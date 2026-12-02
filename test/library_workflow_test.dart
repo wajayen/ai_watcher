@@ -82,7 +82,7 @@ void main() {
         repository.starts,
         store.sources.map((source) => '${source.id}:update').toList(),
       );
-      expect(updater.error('hongguo'), contains('合成站源启动失败'));
+      expect(updater.error('hongguo'), contains('合成站源啟動失敗'));
       for (final source in store.sources.where(
         (source) => source.id != 'hongguo',
       )) {
@@ -119,7 +119,7 @@ void main() {
     () async {
       final repository = LibraryFeatureRepository();
       final browser = CatalogBrowser(repository);
-      final group = SourceGroup('hongguo', '红果', [SourceSite.byId('hongguo')]);
+      final group = SourceGroup('hongguo', '紅果', [SourceSite.byId('hongguo')]);
       repository.cachedPages['hongguo'] = CatalogPage(
         [first],
         page: 7,

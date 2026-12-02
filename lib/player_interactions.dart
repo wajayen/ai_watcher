@@ -65,7 +65,7 @@ class PlayerInteractions extends ChangeNotifier {
     }
     if (!persistent && message.isNotEmpty) {
       _hintTimer = Timer(const Duration(milliseconds: 1200), () {
-        hint(_boosting ? '3 倍速 · 松开恢复' : '', persistent: true);
+        hint(_boosting ? '3 倍速 · 鬆開恢復' : '', persistent: true);
       });
     }
   }
@@ -78,7 +78,7 @@ class PlayerInteractions extends ChangeNotifier {
         .then((_) => player.setRate(value));
     unawaited(
       _rates.catchError((Object _) {
-        hint('倍速调整失败，请重试');
+        hint('倍速調整失敗，請重試');
       }),
     );
     return _rates;
@@ -98,7 +98,7 @@ class PlayerInteractions extends ChangeNotifier {
       _boosting = true;
       _held = true;
       unawaited(_setRate(3));
-      hint('3 倍速 · 松开恢复', persistent: true);
+      hint('3 倍速 · 鬆開恢復', persistent: true);
     });
   }
 
@@ -111,7 +111,7 @@ class PlayerInteractions extends ChangeNotifier {
     _boosting = false;
     if (boosted) {
       unawaited(_setRate(baseSpeed()));
-      if (!silent) hint('恢复 ${baseSpeed()} 倍速');
+      if (!silent) hint('恢復 ${baseSpeed()} 倍速');
     } else if (tap && wasKeyboard) {
       seek(5);
     }
@@ -197,7 +197,7 @@ class PlayerInteractions extends ChangeNotifier {
     final target = (player.state.position.inMilliseconds + seconds * 1000)
         .clamp(0, player.state.duration.inMilliseconds);
     unawaited((onSeek ?? player.seek)(Duration(milliseconds: target)));
-    hint('${seconds > 0 ? '快进至' : '后退至'} ${formatPosition(target / 1000)}');
+    hint('${seconds > 0 ? '快進至' : '後退至'} ${formatPosition(target / 1000)}');
   }
 
   void changeVolume(double delta) {
@@ -205,7 +205,7 @@ class PlayerInteractions extends ChangeNotifier {
     final volume = (player.state.volume + delta).clamp(0.0, 100.0);
     unawaited(player.setVolume(volume));
     if (volume > 0) _unmutedVolume = volume;
-    hint(volume == 0 ? '已静音' : '音量 ${volume.round()}%');
+    hint(volume == 0 ? '已靜音' : '音量 ${volume.round()}%');
   }
 
   void toggleMute() {
@@ -214,7 +214,7 @@ class PlayerInteractions extends ChangeNotifier {
     if (current > 0) _unmutedVolume = current;
     final target = current > 0 ? 0.0 : _unmutedVolume;
     unawaited(player.setVolume(target));
-    hint(target == 0 ? '已静音' : '音量 ${target.round()}%');
+    hint(target == 0 ? '已靜音' : '音量 ${target.round()}%');
   }
 
   KeyEventResult key(KeyEvent event) {

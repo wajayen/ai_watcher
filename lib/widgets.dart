@@ -18,7 +18,7 @@ Future<void> saveUserChange(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('未能保存，请检查存储空间和权限后重试。')));
+      ).showSnackBar(const SnackBar(content: Text('未能儲存，請檢查儲存空間和許可權後重試。')));
     }
   }
 }
@@ -288,7 +288,7 @@ class _CachedCoverImageState extends State<CachedCoverImage> {
     if (_retryOnFailure) _queueRetry();
     return Center(
       child: IconButton(
-        tooltip: '重试海报',
+        tooltip: '重試海報',
         onPressed: () => _retry(path),
         icon: Icon(
           Icons.refresh_rounded,
@@ -498,7 +498,7 @@ class StatusPanel extends StatelessWidget {
     this.message = '',
     this.onRetry,
     this.icon = Icons.movie_filter_outlined,
-    this.action = '重试',
+    this.action = '重試',
     this.secondaryAction,
   });
   final String title;

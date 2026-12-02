@@ -11,7 +11,7 @@ class TaskSnapshotTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix='duanju-snapshot-test-')
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        self.source = self.root / '源码'
+        self.source = self.root / '原始碼'
         self.destination = self.root / 'guoapp'
         for name in REQUIRED_FILES:
             self.write(self.source / name, name)
@@ -26,15 +26,15 @@ class TaskSnapshotTests(unittest.TestCase):
         path.write_text(content, encoding='utf-8')
 
     def test_clean_source_snapshot_has_annotated_tag_and_no_build_dependencies(self):
-        self.write(self.source / 'lib/电视.dart', '电视界面')
+        self.write(self.source / 'lib/電視.dart', '電視介面')
         self.write(self.source / 'build/app.apk', 'compiled binary')
         self.write(self.source / 'android/key.properties', 'private settings')
-        result = finish_task(self.source, self.destination, '完成电视界面')
+        result = finish_task(self.source, self.destination, '完成電視介面')
         self.assertEqual(result.tag, 'v0.1.3')
         self.assertTrue(result.created_commit)
         self.assertEqual(git(self.destination, 'cat-file', '-t', result.tag).stdout.strip(), 'tag')
         self.assertEqual(git(self.destination, 'rev-parse', result.tag + '^{commit}').stdout.strip(), result.commit)
-        self.assertEqual(git(self.destination, 'show', result.tag + ':lib/电视.dart').stdout, '电视界面')
+        self.assertEqual(git(self.destination, 'show', result.tag + ':lib/電視.dart').stdout, '電視介面')
         self.assertFalse((self.destination / 'build').exists())
         self.assertFalse((self.destination / 'android/key.properties').exists())
         self.assertFalse(git(self.destination, 'status', '--porcelain').stdout.strip())
@@ -56,11 +56,11 @@ class TaskSnapshotTests(unittest.TestCase):
 
     def test_repeated_version_does_not_move_tag_and_unchanged_snapshot_is_reused(self):
         first = finish_task(self.source, self.destination, '第一版')
-        reused = finish_task(self.source, self.destination, '核对第一版')
+        reused = finish_task(self.source, self.destination, '核對第一版')
         self.assertFalse(reused.created_commit)
         self.assertEqual(reused.tag, first.tag)
         self.write(self.source / 'lib/main.dart', 'fixed behavior')
-        fixed = finish_task(self.source, self.destination, '同版本修复')
+        fixed = finish_task(self.source, self.destination, '同版本修復')
         self.assertTrue(fixed.tag.startswith('v0.1.3-task-'))
         self.assertEqual(git(self.destination, 'rev-parse', first.tag + '^{commit}').stdout.strip(), first.commit)
         self.assertEqual(git(self.destination, 'rev-parse', fixed.tag + '^{commit}').stdout.strip(), fixed.commit)
@@ -70,20 +70,20 @@ class TaskSnapshotTests(unittest.TestCase):
         before = (self.destination / 'lib/main.dart').read_bytes()
         self.write(self.source / 'lib/main.dart', 'not copied')
         with self.assertRaisesRegex(ValueError, 'tag 已存在'):
-            finish_task(self.source, self.destination, '重复 tag', tag=snapshot.tag)
+            finish_task(self.source, self.destination, '重複 tag', tag=snapshot.tag)
         self.assertEqual((self.destination / 'lib/main.dart').read_bytes(), before)
         nested = self.destination / 'nested'
         nested.mkdir()
         self.write(nested / 'preserved.txt', 'keep')
-        with self.assertRaisesRegex(ValueError, '独立 Git 仓库'):
-            finish_task(self.source, nested, '错误路径')
+        with self.assertRaisesRegex(ValueError, '獨立 Git 倉庫'):
+            finish_task(self.source, nested, '錯誤路徑')
         self.assertEqual((nested / 'preserved.txt').read_text(), 'keep')
 
     def test_working_in_published_repository_keeps_local_build_files_untracked(self):
         finish_task(self.source, self.destination, '第一版')
         self.write(self.destination / 'build/app.apk', 'local build')
         self.write(self.destination / 'lib/main.dart', 'edited in guoapp')
-        result = finish_task(self.destination, self.destination, '直接开发')
+        result = finish_task(self.destination, self.destination, '直接開發')
         self.assertTrue(result.created_commit)
         self.assertEqual((self.destination / 'build/app.apk').read_text(), 'local build')
         tracked = git(self.destination, 'ls-tree', '-r', '--name-only', result.tag).stdout

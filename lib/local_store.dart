@@ -48,10 +48,10 @@ class LocalStore extends ChangeNotifier {
               _snapshot!.values.keys.any(
                 (key) => key.startsWith('profile.'),
               ))) {
-        throw const FormatException('已有用户配置缺失');
+        throw const FormatException('已有使用者配置缺失');
       }
       _profiles = raw == null
-          ? [const LocalProfile(id: 'default', name: '管理员', admin: true)]
+          ? [const LocalProfile(id: 'default', name: '管理員', admin: true)]
           : _readProfiles(jsonDecode(raw));
       _current = _snapshot!.getString('activeProfile') ?? 'default';
       if (!_profiles.any((profile) => profile.id == _current)) {
@@ -61,7 +61,7 @@ class LocalStore extends ChangeNotifier {
       _locked = profile.protected;
       _loadLibrary();
     } catch (_) {
-      _block('本地用户配置损坏，已锁定访问。原始记录已保留，请重新读取或从备份恢复。');
+      _block('本地使用者配置損壞，已鎖定訪問。原始記錄已保留，請重新讀取或從備份恢復。');
     }
   }
 
@@ -78,7 +78,7 @@ class LocalStore extends ChangeNotifier {
         profiles.where((profile) => profile.admin).length != 1 ||
         (profiles.length > 1 &&
             !profiles.firstWhere((profile) => profile.admin).protected)) {
-      throw const FormatException('用户配置无效');
+      throw const FormatException('使用者配置無效');
     }
     return profiles;
   }
@@ -87,7 +87,7 @@ class LocalStore extends ChangeNotifier {
     _configurationError = message;
     _locked = true;
     _profiles = [
-      const LocalProfile(id: 'default', name: '配置待恢复', download: false),
+      const LocalProfile(id: 'default', name: '配置待恢復', download: false),
     ];
     _current = 'default';
     _history.clear();
@@ -255,7 +255,7 @@ class LocalStore extends ChangeNotifier {
     final epoch = _epoch;
     return _queue(() async {
       if (!allowsSource(source) || epoch != _epoch) {
-        throw StateError('当前用户没有此站源权限');
+        throw StateError('當前使用者沒有此站源許可權');
       }
       await _commit({
         _key('source'): source,
@@ -295,7 +295,7 @@ class LocalStore extends ChangeNotifier {
     Set<String> clearSyncProgress = const {},
   }) async {
     final snapshot = _snapshot;
-    if (snapshot == null) throw StateError('请先恢复本地配置');
+    if (snapshot == null) throw StateError('請先恢復本地配置');
     final values = replace ? <String, Object>{} : snapshot.values;
     for (final key in remove) {
       values.remove(key);
@@ -337,7 +337,7 @@ class LocalStore extends ChangeNotifier {
     final epoch = _epoch;
     return _queue(() async {
       if (admin) _requireAdmin();
-      if (locked || epoch != _epoch) throw StateError('当前用户已变更，请重试');
+      if (locked || epoch != _epoch) throw StateError('當前使用者已變更，請重試');
       await _commit({key: value});
       _notify();
     });
@@ -349,7 +349,7 @@ class LocalStore extends ChangeNotifier {
       _setting('autoExport', value, admin: true);
   Future<void> setHideVip(bool value) => _setting(_key('hideVip'), value);
   Future<void> setSource(String value) {
-    if (!allowsSource(value)) return Future.error(StateError('当前用户没有此站源权限'));
+    if (!allowsSource(value)) return Future.error(StateError('當前使用者沒有此站源許可權'));
     return _setting(_key('source'), value);
   }
 
@@ -381,7 +381,7 @@ class LocalStore extends ChangeNotifier {
         entries.remove(drama.id);
         states.remove(drama.id);
       } else {
-        if (entries.length >= 20000) throw StateError('追剧数量已达上限，请先整理追剧');
+        if (entries.length >= 20000) throw StateError('追劇數量已達上限，請先整理追劇');
         entries[drama.id] = drama;
         states[drama.id] = FollowState.initial(drama, _history[drama.id]);
       }
@@ -405,7 +405,7 @@ class LocalStore extends ChangeNotifier {
     return _queue(() async {
       if (!allowsSource(drama.source) || epoch != _epoch) return;
       if (!_favorites.containsKey(drama.id) && _favorites.length >= 20000) {
-        throw StateError('追剧数量已达上限，请先整理追剧');
+        throw StateError('追劇數量已達上限，請先整理追劇');
       }
       final current = _favorites[drama.id]?.merge(drama) ?? drama;
       final entries = Map.of(_favorites)..[drama.id] = current;
@@ -600,12 +600,12 @@ class LocalStore extends ChangeNotifier {
   }
 
   void _requireAdmin() {
-    if (locked || !profile.admin) throw StateError('仅管理员可以修改此设置');
+    if (locked || !profile.admin) throw StateError('僅管理員可以修改此設定');
   }
 
   Future<void> _checkPin(LocalProfile target, String pin) async {
     if (DateTime.now().isBefore(_retryAfter)) {
-      throw StateError('密码输入过于频繁，请稍后再试');
+      throw StateError('密碼輸入過於頻繁，請稍後再試');
     }
     if (!await checkProfilePin(target, pin)) {
       _failures++;
@@ -614,13 +614,13 @@ class LocalStore extends ChangeNotifier {
           Duration(seconds: (_failures * 2).clamp(0, 30)),
         );
       }
-      throw StateError('密码不正确');
+      throw StateError('密碼不正確');
     }
     _failures = 0;
   }
 
   Future<void> switchProfile(String id, {String pin = ''}) => _queue(() async {
-    if (_configurationError != null) throw StateError('本地用户配置损坏，请先恢复');
+    if (_configurationError != null) throw StateError('本地使用者配置損壞，請先恢復');
     final target = _profiles.firstWhere((profile) => profile.id == id);
     await _checkPin(target, pin);
     await _commit({'activeProfile': id});
@@ -649,31 +649,31 @@ class LocalStore extends ChangeNotifier {
     final targetId = old?.id ?? randomProfileToken();
     final cleanName = name.trim();
     if (cleanName.isEmpty || cleanName.length > 40) {
-      throw StateError('用户名需要 1 至 40 个字符');
+      throw StateError('使用者名稱需要 1 至 40 個字元');
     }
     if (sources.any(
       (source) => !SourceSite.knownValues.any((site) => site.id == source),
     )) {
-      throw StateError('站源无效');
+      throw StateError('站源無效');
     }
     if (targetId != 'default' &&
         !_profiles.firstWhere((profile) => profile.admin).protected) {
-      throw StateError('请先为管理员设置密码，再创建或修改其他用户');
+      throw StateError('請先為管理員設定密碼，再建立或修改其他使用者');
     }
     if (old == null && _profiles.length >= 20) {
-      throw StateError('最多支持 20 个本地用户');
+      throw StateError('最多支援 20 個本地使用者');
     }
     var salt = old?.salt ?? '', hash = old?.pinHash ?? '';
     if (pin != null) {
       if (pin.isEmpty) {
         if (targetId == 'default' && _profiles.length > 1) {
-          throw StateError('存在其他用户时不能取消管理员密码');
+          throw StateError('存在其他使用者時不能取消管理員密碼');
         }
         salt = '';
         hash = '';
       } else {
         if (pin.length < 6 || pin.length > 128) {
-          throw StateError('密码需要 6 至 128 个字符');
+          throw StateError('密碼需要 6 至 128 個字元');
         }
         salt = randomProfileToken();
         hash = await hashProfilePin(pin, salt);
@@ -711,7 +711,7 @@ class LocalStore extends ChangeNotifier {
   });
   Future<void> deleteProfile(String id) => _queue(() async {
     _requireAdmin();
-    if (id == 'default') throw StateError('不能删除管理员');
+    if (id == 'default') throw StateError('不能刪除管理員');
     final profiles = _profiles.where((profile) => profile.id != id).toList();
     await _commit({
       'profiles': jsonEncode(
@@ -763,7 +763,7 @@ class LocalStore extends ChangeNotifier {
       },
     });
     if (utf8.encode(content).length > 8 * 1024 * 1024) {
-      throw StateError('备份超过 8 MiB 保存上限，请先整理记录；尚未写出备份文件');
+      throw StateError('備份超過 8 MiB 儲存上限，請先整理記錄；尚未寫出備份檔案');
     }
     validateBackup(content);
     return content;
@@ -771,16 +771,16 @@ class LocalStore extends ChangeNotifier {
 
   Map<String, dynamic> validateBackup(String content) {
     if (utf8.encode(content).length > 8 * 1024 * 1024) {
-      throw const FormatException('备份文件过大');
+      throw const FormatException('備份檔案過大');
     }
     final data = jsonDecode(content) as Map<String, dynamic>;
     if (data['schema'] != 1 || data['app'] != 'zhenguojian') {
-      throw const FormatException('不支持的备份格式');
+      throw const FormatException('不支援的備份格式');
     }
     final profiles = _readProfiles(data['profiles']);
     if (data.containsKey('themeMode') &&
         !{'light', 'dark', 'system'}.contains(data['themeMode'])) {
-      throw const FormatException('备份主题设置无效');
+      throw const FormatException('備份主題設定無效');
     }
     final libraries = data['libraries'] as Map;
     for (final profile in profiles) {
@@ -791,7 +791,7 @@ class LocalStore extends ChangeNotifier {
       if (media.length > 300 ||
           history.length > 300 ||
           favorites.length > 20000) {
-        throw const FormatException('备份记录过多');
+        throw const FormatException('備份記錄過多');
       }
       for (final row in [...history, ...media.values]) {
         WatchEntry.fromJson(Map<String, dynamic>.from(row as Map));
@@ -804,13 +804,13 @@ class LocalStore extends ChangeNotifier {
       _readBackupFollowSync(library);
       if (states.length > 20000 ||
           states.keys.any((id) => id is! String || !favoriteIds.contains(id))) {
-        throw const FormatException('备份追剧状态无效');
+        throw const FormatException('備份追劇狀態無效');
       }
       for (final row in states.values) {
         FollowState.fromJson(Map<String, dynamic>.from(row as Map));
       }
       if (library['hideVip'] is! bool || library['source'] is! String) {
-        throw const FormatException('备份设置无效');
+        throw const FormatException('備份設定無效');
       }
       PlaybackPreferences.fromJson(
         Map<String, dynamic>.from(library['playback'] as Map? ?? {}),
@@ -826,7 +826,7 @@ class LocalStore extends ChangeNotifier {
           searches.any(
             (value) => value is! String || value.runes.length > 80,
           )) {
-        throw const FormatException('备份搜索记录无效');
+        throw const FormatException('備份搜尋記錄無效');
       }
     }
     return data;
@@ -895,7 +895,7 @@ class LocalStore extends ChangeNotifier {
 
   Future<void> recoverBackup(String content, {required String pin}) =>
       _queue(() async {
-        if (_configurationError == null) throw StateError('请从设置中恢复备份');
+        if (_configurationError == null) throw StateError('請從設定中恢復備份');
         final data = validateBackup(content);
         LocalProfile? originalAdmin;
         try {
@@ -924,14 +924,14 @@ class LocalStore extends ChangeNotifier {
         final verifier = originalAdmin?.protected == true
             ? originalAdmin!
             : backupAdmin;
-        if (!verifier.protected) throw StateError('无法验证管理员身份，请使用包含管理员密码的备份恢复');
+        if (!verifier.protected) throw StateError('無法驗證管理員身份，請使用包含管理員密碼的備份恢復');
         await _checkPin(verifier, pin);
         _snapshot ??= LocalSnapshot.empty(preferences);
         await _installBackup(data);
       });
 
   String exportRecoveryData() {
-    if (_configurationError == null) throw StateError('请从设置中导出备份');
+    if (_configurationError == null) throw StateError('請從設定中匯出備份');
     return jsonEncode({
       'app': 'zhenguojian',
       'recovery': true,

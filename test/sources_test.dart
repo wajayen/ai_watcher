@@ -46,7 +46,7 @@ class SourceFixtureRepository extends FixtureRepository {
       'count': 3,
       'running': true,
       'operation': operation,
-      'stage': '查找新剧',
+      'stage': '查詢新劇',
     });
   }
 
@@ -87,7 +87,7 @@ void main() {
           'source': 'hongguo',
           'count': 3,
           'running': true,
-          'stage': '查找新剧',
+          'stage': '查詢新劇',
         }),
       );
       await tester.pump();
@@ -106,10 +106,10 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'profiles': jsonEncode([
-          const LocalProfile(id: 'default', name: '管理员', admin: true).toJson(),
+          const LocalProfile(id: 'default', name: '管理員', admin: true).toJson(),
           const LocalProfile(
             id: 'viewer',
-            name: '只看红果',
+            name: '只看紅果',
             sources: ['hongguo'],
             download: false,
           ).toJson(),
@@ -146,16 +146,16 @@ void main() {
               'count': 7,
               'operation': operation,
               'running': running,
-              'stage': running ? '检测连接' : '检测完成',
+              'stage': running ? '檢測連線' : '檢測完成',
               'health': {
                 'state': state,
                 'checkedAt': '2026-09-21T00:00:00Z',
-                'sample': '合成检测剧集',
+                'sample': '合成檢測劇集',
                 'steps': [
                   {
-                    'name': '入口与目录',
+                    'name': '入口與目錄',
                     'state': 'ok',
-                    'message': '目录可达',
+                    'message': '目錄可達',
                     'httpStatus': 200,
                   },
                 ],
@@ -171,17 +171,17 @@ void main() {
         );
         await tester.pumpAndSettle();
         final toggle = find.byKey(const ValueKey('health-toggle-hongguo'));
-        final sample = find.text('检测剧集：合成检测剧集');
+        final sample = find.text('檢測劇集：合成檢測劇集');
         expect(toggle, findsOneWidget);
         expect(sample, findsNothing);
-        expect(find.byTooltip('复制诊断信息'), findsOneWidget);
+        expect(find.byTooltip('複製診斷資訊'), findsOneWidget);
 
         if (operation == 'check') {
           await tester.tap(find.byKey(const ValueKey('check-hongguo')));
         } else {
-          await tester.tap(find.byTooltip('红果更多操作'));
+          await tester.tap(find.byTooltip('紅果更多操作'));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('仅检测目录'));
+          await tester.tap(find.text('僅檢測目錄'));
         }
         await tester.pump();
         expect(repository.operations, ['hongguo:$operation']);
@@ -196,7 +196,7 @@ void main() {
         repository.pending!.complete(checking);
         repository.pending = null;
         await tester.pump();
-        expect(find.text('检测中'), findsOneWidget);
+        expect(find.text('檢測中'), findsOneWidget);
         expect(sample, findsNothing);
 
         final requests = repository.statusRequests.length;
@@ -211,7 +211,7 @@ void main() {
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
         expect(
-          find.text(operation == 'check' ? '连接检测通过' : '目录正常 · 播放未检测'),
+          find.text(operation == 'check' ? '連線檢測透過' : '目錄正常 · 播放未檢測'),
           findsOneWidget,
         );
         expect(sample, findsNothing);
@@ -219,14 +219,14 @@ void main() {
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         expect(sample, findsOneWidget);
-        expect(find.text('入口与目录：目录可达'), findsOneWidget);
+        expect(find.text('入口與目錄：目錄可達'), findsOneWidget);
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         expect(sample, findsNothing);
         await tester.pump(const Duration(seconds: 10));
         await tester.pump();
         expect(sample, findsNothing);
-        expect(find.byTooltip('复制诊断信息'), findsOneWidget);
+        expect(find.byTooltip('複製診斷資訊'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
         store.dispose();
@@ -249,22 +249,22 @@ void main() {
         'count': 7,
         'page': 3,
         'hasMore': true,
-        'error': '合成 Cloudflare 验证错误',
+        'error': '合成 Cloudflare 驗證錯誤',
         'health': {
           'state': 'failed',
           'checkedAt': '2026-09-19T03:00:00Z',
-          'sample': '无图合成数据',
+          'sample': '無圖合成數據',
           'steps': [
             {
-              'name': '入口与目录',
+              'name': '入口與目錄',
               'state': 'ok',
-              'message': '目录可达',
+              'message': '目錄可達',
               'httpStatus': 200,
             },
             {
-              'name': '播放地址与播放列表',
+              'name': '播放地址與播放列表',
               'state': 'failed',
-              'message': 'Cloudflare 要求浏览器验证',
+              'message': 'Cloudflare 要求瀏覽器驗證',
               'httpStatus': 403,
               'host': 'example.test',
             },
@@ -283,18 +283,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('检测未通过'), findsOneWidget);
+      expect(find.textContaining('檢測未透過'), findsOneWidget);
       expect(find.textContaining('HTTP 403'), findsNothing);
       final toggle = find.byKey(const ValueKey('health-toggle-hongguo'));
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(find.textContaining('HTTP 403'), findsOneWidget);
-      expect(find.textContaining('连接检测通过'), findsNothing);
+      expect(find.textContaining('連線檢測透過'), findsNothing);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(find.textContaining('HTTP 403'), findsNothing);
-      expect(find.textContaining('检测未通过'), findsOneWidget);
+      expect(find.textContaining('檢測未透過'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       store.dispose();

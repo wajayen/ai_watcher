@@ -120,7 +120,7 @@ class _AppBootstrapState extends State<AppBootstrap>
                 !link.receiving ||
                 store!.profileEpoch != epoch ||
                 !store!.allowsSource(request.detail.drama.source)) {
-              throw StateError('当前用户不能接收播放');
+              throw StateError('當前使用者不能接收播放');
             }
             await link.playbackHost?.stop();
             if (request.cancelled ||
@@ -131,7 +131,7 @@ class _AppBootstrapState extends State<AppBootstrap>
               throw StateError('播放接收已取消');
             }
             final navigation = navigator.currentState;
-            if (navigation == null) throw StateError('接收设备界面尚未就绪');
+            if (navigation == null) throw StateError('接收裝置介面尚未就緒');
             unawaited(
               navigation.pushAndRemoveUntil<void>(
                 MaterialPageRoute<void>(
@@ -262,7 +262,7 @@ class DuanjuApp extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      bootstrapError ?? '正在打开$appName',
+                      bootstrapError ?? '正在開啟$appName',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 18),
                     ),
@@ -272,7 +272,7 @@ class DuanjuApp extends StatelessWidget {
                     else
                       FilledButton(
                         onPressed: onRetry,
-                        child: const Text('重新打开'),
+                        child: const Text('重新開啟'),
                       ),
                   ],
                 ),

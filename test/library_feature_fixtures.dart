@@ -24,13 +24,13 @@ class LibraryFeatureRepository extends FixtureRepository {
   static const first = Drama(
     id: 'hongguo:one',
     source: 'hongguo',
-    title: '合成一号',
+    title: '合成一號',
     episodes: 2,
   );
   static const second = Drama(
     id: 'hongguo:two',
     source: 'hongguo',
-    title: '合成二号',
+    title: '合成二號',
     episodes: 2,
   );
 
@@ -59,7 +59,7 @@ class LibraryFeatureRepository extends FixtureRepository {
     'source': source,
     'operation': 'update',
     'running': true,
-    'stage': '查找新剧',
+    'stage': '查詢新劇',
     'startedAt': '2026-09-21T08:00:00Z',
   });
 
@@ -92,7 +92,7 @@ class LibraryFeatureRepository extends FixtureRepository {
     Drama? drama,
   }) async {
     starts.add('$source:$operation');
-    if (startFailures.contains(source)) throw AppFailure('合成站源启动失败');
+    if (startFailures.contains(source)) throw AppFailure('合成站源啟動失敗');
     return statuses[source] = pendingStart == null
         ? running(source)
         : await pendingStart!.future;
@@ -127,7 +127,7 @@ class LibraryFeatureRepository extends FixtureRepository {
   @override
   Future<DramaDetail> detail(Drama drama) async {
     detailRequests.add(drama.id);
-    if (detailFailures.contains(drama.id)) throw AppFailure('合成分集读取失败');
+    if (detailFailures.contains(drama.id)) throw AppFailure('合成分集讀取失敗');
     if (pendingDetail != null) return pendingDetail!.future;
     return details[drama.id] ?? makeDetail(drama, 2);
   }
@@ -145,7 +145,7 @@ class LibraryFeatureRepository extends FixtureRepository {
     ));
     if (failChunkStartingAt == episodes.first.number) {
       failChunkStartingAt = null;
-      throw AppFailure('合成添加失败');
+      throw AppFailure('合成新增失敗');
     }
     if (pendingEnqueue != null) await pendingEnqueue!.future;
     var added = 0;

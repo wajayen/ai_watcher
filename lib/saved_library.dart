@@ -47,8 +47,8 @@ class _SavedLibraryState extends State<SavedLibrary> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('清空观看记录？'),
-        content: const Text('这会删除当前用户的观看进度，追剧状态和手动已看标记会保留。'),
+        title: const Text('清空觀看記錄？'),
+        content: const Text('這會刪除當前使用者的觀看進度，追劇狀態和手動已看標記會保留。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -136,13 +136,13 @@ class _SavedLibraryState extends State<SavedLibrary> {
             children: [
               Expanded(
                 child: Text(
-                  '${widget.history ? '最近观看' : '我的追剧'} · ${all.length}',
+                  '${widget.history ? '最近觀看' : '我的追劇'} · ${all.length}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               if (widget.history && all.isNotEmpty)
                 IconButton(
-                  tooltip: '清空观看记录',
+                  tooltip: '清空觀看記錄',
                   onPressed: _clearHistory,
                   icon: const Icon(Icons.delete_outline_rounded),
                 ),
@@ -159,12 +159,12 @@ class _SavedLibraryState extends State<SavedLibrary> {
             onChanged: (_) => setState(() {}),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: widget.history ? '搜索观看记录' : '搜索追剧',
+              hintText: widget.history ? '搜尋觀看記錄' : '搜尋追劇',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _search.text.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: '清空搜索',
+                      tooltip: '清空搜尋',
                       onPressed: () => setState(_search.clear),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -204,7 +204,7 @@ class _SavedLibraryState extends State<SavedLibrary> {
                 key: const ValueKey('continue-watching'),
                 leading: const Icon(Icons.play_circle_outline),
                 title: Text(
-                  '继续观看 · ${resume.drama.title}',
+                  '繼續觀看 · ${resume.drama.title}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -219,10 +219,10 @@ class _SavedLibraryState extends State<SavedLibrary> {
       final empty = StatusPanel(
         title: all.isEmpty
             ? widget.history
-                  ? '还没有观看记录'
-                  : '还没有追剧'
-            : '没有匹配的记录',
-        message: all.isEmpty ? '去发现页，挑一部喜欢的短剧。' : '可以更换搜索词或筛选条件。',
+                  ? '還沒有觀看記錄'
+                  : '還沒有追劇'
+            : '沒有匹配的記錄',
+        message: all.isEmpty ? '去發現頁，挑一部喜歡的短劇。' : '可以更換搜尋詞或篩選條件。',
         icon: widget.history
             ? Icons.history_rounded
             : Icons.bookmark_border_rounded,

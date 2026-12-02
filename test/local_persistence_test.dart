@@ -34,8 +34,8 @@ class FailingPreferences extends InMemorySharedPreferencesStore {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const drama = Drama(id: 'hongguo:1', source: 'hongguo', title: '旧资料');
-  const next = Drama(id: 'hongguo:2', source: 'hongguo', title: '新资料');
+  const drama = Drama(id: 'hongguo:1', source: 'hongguo', title: '舊資料');
+  const next = Drama(id: 'hongguo:2', source: 'hongguo', title: '新資料');
 
   Future<(LocalStore, FailingPreferences)> create([
     Map<String, Object> initial = const {},
@@ -180,7 +180,7 @@ void main() {
       ]);
       await store.saveProfile(
         id: 'default',
-        name: '管理员',
+        name: '管理員',
         sources: [],
         download: true,
         pin: 'abcdef12',
@@ -189,7 +189,7 @@ void main() {
         const PlaybackPreferences(speed: 1.5, quality: 720, autoAdvance: false),
       );
       await store.saveProfile(
-        name: '访客',
+        name: '訪客',
         sources: ['hongguo'],
         download: false,
       );
@@ -213,7 +213,7 @@ void main() {
     jsonEncode([
       const LocalProfile(
         id: 'default',
-        name: '管理员',
+        name: '管理員',
         admin: true,
         salt: '11111111111111111111111111111111',
         pinHash:
@@ -224,7 +224,7 @@ void main() {
     jsonEncode([
       {
         'id': 'default',
-        'name': '管理员',
+        'name': '管理員',
         'admin': true,
         'sources': [],
         'salt': 'bad',
@@ -249,7 +249,7 @@ void main() {
         final restored = await restart(platform);
         expect(restored.configurationError, isNotNull);
         expect(restored.preferences.get('profiles'), records);
-        expect(store.exportRecoveryData(), contains('旧资料'));
+        expect(store.exportRecoveryData(), contains('舊資料'));
       },
     );
   }
@@ -261,11 +261,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: ProfilesScreen(store: store, locked: true)),
       );
-      expect(find.text('从备份恢复'), findsOneWidget);
-      expect(find.text('重新读取配置'), findsOneWidget);
-      expect(find.text('导出原始配置'), findsOneWidget);
-      expect(find.text('添加用户'), findsNothing);
-      expect(find.text('管理员 · 全部权限'), findsNothing);
+      expect(find.text('從備份恢復'), findsOneWidget);
+      expect(find.text('重新讀取配置'), findsOneWidget);
+      expect(find.text('匯出原始配置'), findsOneWidget);
+      expect(find.text('新增使用者'), findsNothing);
+      expect(find.text('管理員 · 全部許可權'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

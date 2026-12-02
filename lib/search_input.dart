@@ -155,7 +155,7 @@ class _SearchInputState extends State<SearchInput> {
             children: [
               if (controller.text.isNotEmpty)
                 IconButton(
-                  tooltip: '清空搜索',
+                  tooltip: '清空搜尋',
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () {
                     _cancel();
@@ -165,7 +165,7 @@ class _SearchInputState extends State<SearchInput> {
                   },
                 ),
               IconButton(
-                tooltip: '搜索',
+                tooltip: '搜尋',
                 icon: const Icon(Icons.arrow_forward_rounded),
                 onPressed: () => _submit(controller.text),
               ),

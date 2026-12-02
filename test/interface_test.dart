@@ -65,20 +65,20 @@ void main() {
           isNot(firstAngle),
         );
         expect(tester.widget<IconButton>(button).onPressed, isNull);
-        expect(find.text('短标题'), findsOneWidget);
+        expect(find.text('短標題'), findsOneWidget);
         await tester.tap(refresh);
         expect(repository.requests.length, requests + 1);
         repository.pendingCatalog = null;
         if (fails) {
-          pending.completeError(AppFailure('合成更新失败'));
+          pending.completeError(AppFailure('合成更新失敗'));
         } else {
           pending.complete(CatalogPage(repository.dramas('hongguo')));
         }
         await tester.pumpAndSettle();
         expect(tester.widget<RotationTransition>(rotation).turns.value, 0);
         expect(tester.widget<IconButton>(button).onPressed, isNotNull);
-        expect(find.text('短标题'), findsOneWidget);
-        if (fails) expect(find.text('合成更新失败'), findsOneWidget);
+        expect(find.text('短標題'), findsOneWidget);
+        if (fails) expect(find.text('合成更新失敗'), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     },
@@ -103,14 +103,14 @@ void main() {
     for (final group in SourceGroup.fromSources(SourceSite.values)) {
       await select(group.name);
       if (group.id == 'huangdou') {
-        expect(find.text('会员合成剧'), findsNothing);
-        await tester.tap(find.byTooltip('VIP：隐藏'));
+        expect(find.text('會員合成劇'), findsNothing);
+        await tester.tap(find.byTooltip('VIP：隱藏'));
         await tester.pumpAndSettle();
-        expect(find.text('会员合成剧'), findsOneWidget);
+        expect(find.text('會員合成劇'), findsOneWidget);
       } else {
-        expect(find.byTooltip('VIP：隐藏'), findsNothing);
-        expect(find.byTooltip('VIP：显示'), findsNothing);
-        expect(find.text('会员合成剧'), findsWidgets);
+        expect(find.byTooltip('VIP：隱藏'), findsNothing);
+        expect(find.byTooltip('VIP：顯示'), findsNothing);
+        expect(find.text('會員合成劇'), findsWidgets);
       }
     }
     if (!allSourcesEnabled) {
@@ -119,13 +119,13 @@ void main() {
       }
       return;
     }
-    await select('黄豆');
-    expect(find.byTooltip('VIP：显示'), findsOneWidget);
-    await tester.tap(find.byTooltip('VIP：显示'));
+    await select('黃豆');
+    expect(find.byTooltip('VIP：顯示'), findsOneWidget);
+    await tester.tap(find.byTooltip('VIP：顯示'));
     await tester.pumpAndSettle();
     expect(store.hideVip, isTrue);
-    await select('红果');
-    expect(find.text('会员合成剧'), findsOneWidget);
+    await select('紅果');
+    expect(find.text('會員合成劇'), findsOneWidget);
     expect(find.textContaining('VIP：'), findsNothing);
   });
 
@@ -166,7 +166,7 @@ void main() {
               ? find.byKey(ValueKey('bottom-nav-$tab'))
               : find.descendant(
                   of: find.byType(NavigationRail),
-                  matching: find.text(tab == 1 ? '追剧' : '最近观看'),
+                  matching: find.text(tab == 1 ? '追劇' : '最近觀看'),
                 );
           await tester.tap(destination);
           await tester.pumpAndSettle();
@@ -218,7 +218,7 @@ void main() {
         final local = find.byKey(const ValueKey('download-local-media'));
         expect(
           tester.getCenter(menu).dy,
-          closeTo(tester.getCenter(find.text('下载任务')).dy, .01),
+          closeTo(tester.getCenter(find.text('下載任務')).dy, .01),
         );
         expect(tester.getRect(menu).left, greaterThan(layout.$1.width / 2));
         expect(
@@ -247,13 +247,13 @@ void main() {
         );
         await tester.tap(menu);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('全部暂停'));
+        await tester.tap(find.text('全部暫停'));
         await tester.pumpAndSettle();
         expect(repository.commands, ['pauseAll:']);
         expect(repository.jobs.where((job) => job.active), isEmpty);
         await tester.tap(menu);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('全部继续'));
+        await tester.tap(find.text('全部繼續'));
         await tester.pumpAndSettle();
         expect(repository.commands.last, 'resumeAll:');
         expect(repository.jobs.where((job) => job.active).length, 2);

@@ -17,10 +17,10 @@ def main():
     add_variant_argument(parser)
     variant = BuildVariant(parser.parse_args().all_sources)
     if platform.system() != 'Windows':
-        raise SystemExit('此检查需要 Windows。')
+        raise SystemExit('此檢查需要 Windows。')
     version = re.search(r'^version:\s*(\S+)', (root / 'pubspec.yaml').read_text(encoding='utf-8'), re.MULTILINE).group(1)
     package = root / 'dist' / 'windows' / f'{variant.slug}-{version}-windows-x64.zip'
-    with tempfile.TemporaryDirectory(prefix='zhenguojian-smoke-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='watcher-smoke-') as temporary:
         directory = Path(temporary)
         with zipfile.ZipFile(package) as archive:
             archive.extractall(directory)
@@ -34,10 +34,10 @@ def main():
         if report.is_file():
             evidence = json.loads(report.read_text(encoding='utf-8'))
         else:
-            evidence = {'ok': False, 'error': '未生成检查结果，退出码 ' + str(result.returncode)}
+            evidence = {'ok': False, 'error': '未生成檢查結果，退出碼 ' + str(result.returncode)}
         print(json.dumps(evidence, ensure_ascii=False))
         if evidence.get('ok') is not True:
-            raise SystemExit('Windows 包启动验收未通过：' + json.dumps(evidence, ensure_ascii=False))
+            raise SystemExit('Windows 包啟動驗收未透過：' + json.dumps(evidence, ensure_ascii=False))
         output = root / 'build' / 'windows-package-smoke.json'
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')

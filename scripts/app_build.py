@@ -8,11 +8,11 @@ class BuildVariant:
 
     @property
     def name(self):
-        return '真果鉴' if self.all_sources else '红果鉴'
+        return '觀影者' if self.all_sources else '紅果鑑'
 
     @property
     def slug(self):
-        return 'zhenguojian' if self.all_sources else 'hongguojian'
+        return 'watcher' if self.all_sources else 'hongguojian'
 
     @property
     def arguments(self):
@@ -40,4 +40,4 @@ class BuildVariant:
 
 def add_variant_argument(parser):
     parser.add_argument('--all-sources', action='store_true',
-                        help='构建包含全部站源的真果鉴；默认构建仅红果的红果鉴')
+                        help='構建包含全部站源的觀影者；預設構建僅紅果的紅果鑑')

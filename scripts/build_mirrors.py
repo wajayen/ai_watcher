@@ -32,7 +32,7 @@ def mirrored_pub_lockfile(root, environment):
         yield
     finally:
         if lockfile.read_bytes() != rewritten:
-            raise RuntimeError('构建期间锁文件发生变化，未覆盖；原文件保存在 ' + str(backup))
+            raise RuntimeError('構建期間鎖檔案發生變化，未覆蓋；原檔案儲存在 ' + str(backup))
         lockfile.write_bytes(original)
         backup.unlink()
 

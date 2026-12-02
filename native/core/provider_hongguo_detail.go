@@ -52,6 +52,12 @@ func (downloader *Downloader) hongguoAppDetail(ctx context.Context, seriesID str
 	if err == nil {
 		entry, err = parseHongguoAppDetail(result, seriesID)
 	}
+	if err != nil {
+		if sdkEntry, sdkErr := downloader.hongguoSDKDetail(ctx, seriesID); sdkErr == nil && sdkEntry.Drama.SourceID != "" {
+			sdkEntry.Drama = mergeDramaMetadata(entry.Drama, sdkEntry.Drama)
+			entry, err = sdkEntry, nil
+		}
+	}
 	client.mu.Lock()
 	if err == nil {
 		if len(client.details) >= 128 {

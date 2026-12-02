@@ -15,7 +15,7 @@ class DownloadPreferencesScreen extends StatelessWidget {
     builder: (context, _) {
       final preferences = store.downloadPreferences;
       return Scaffold(
-        appBar: AppBar(title: const Text('下载偏好')),
+        appBar: AppBar(title: const Text('下載偏好')),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
@@ -23,17 +23,17 @@ class DownloadPreferencesScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               children: [
                 ListTile(
-                  title: const Text('默认画质'),
-                  subtitle: const Text('指定画质不可用时，使用源站提供的可用版本。'),
+                  title: const Text('預設畫質'),
+                  subtitle: const Text('指定畫質不可用時，使用源站提供的可用版本。'),
                 ),
                 DropdownButtonFormField<int>(
                   initialValue: preferences.quality,
-                  decoration: const InputDecoration(labelText: '下载画质'),
+                  decoration: const InputDecoration(labelText: '下載畫質'),
                   items: [
                     for (final value in DownloadPreferences.qualities)
                       DropdownMenuItem(
                         value: value,
-                        child: Text(value == 0 ? '自动 · 优先高清' : '${value}P'),
+                        child: Text(value == 0 ? '自動 · 優先高畫質' : '${value}P'),
                       ),
                   ],
                   onChanged: !store.canDownload
@@ -52,8 +52,8 @@ class DownloadPreferencesScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 SwitchListTile(
                   value: preferences.includeVip,
-                  title: const Text('默认包含 VIP 集'),
-                  subtitle: const Text('VIP 集可能仅提供试看内容；下载前仍可调整选择。'),
+                  title: const Text('預設包含 VIP 集'),
+                  subtitle: const Text('VIP 集可能僅提供試看內容；下載前仍可調整選擇。'),
                   onChanged: !store.canDownload
                       ? null
                       : (value) => saveUserChange(
@@ -65,7 +65,7 @@ class DownloadPreferencesScreen extends StatelessWidget {
                 ),
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('偏好保存在当前用户中，应用于下载选集、批量下载和更新本剧。'),
+                  child: Text('偏好儲存在當前使用者中，應用於下載選集、批次下載和更新本劇。'),
                 ),
               ],
             ),
@@ -153,7 +153,7 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
       setState(() => _settings = settings);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('设置已保存，将用于后续请求和下载任务')));
+      ).showSnackBar(const SnackBar(content: Text('設定已儲存，將用於後續請求和下載任務')));
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -179,20 +179,20 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('网络与资源'),
+      title: const Text('網路與資源'),
       actions: [
         TextButton(
           onPressed: _busy || _settings == null || !_allowed ? null : _save,
-          child: const Text('保存'),
+          child: const Text('儲存'),
         ),
       ],
     ),
     body: !_allowed
-        ? const StatusPanel(title: '需要管理员权限', message: '请返回后切换管理员。')
+        ? const StatusPanel(title: '需要管理員許可權', message: '請返回後切換管理員。')
         : _settings == null
         ? _error == null
               ? const Center(child: CircularProgressIndicator())
-              : StatusPanel(title: '无法读取设置', message: _error!, onRetry: _load)
+              : StatusPanel(title: '無法讀取設定', message: _error!, onRetry: _load)
         : Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
@@ -207,11 +207,11 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                     ),
                   DropdownButtonFormField<String>(
                     initialValue: _mode,
-                    decoration: const InputDecoration(labelText: '连接方式'),
+                    decoration: const InputDecoration(labelText: '連線方式'),
                     items: const [
-                      DropdownMenuItem(value: 'auto', child: Text('自动')),
-                      DropdownMenuItem(value: 'direct', child: Text('直连')),
-                      DropdownMenuItem(value: 'manual', child: Text('手动代理')),
+                      DropdownMenuItem(value: 'auto', child: Text('自動')),
+                      DropdownMenuItem(value: 'direct', child: Text('直連')),
+                      DropdownMenuItem(value: 'manual', child: Text('手動代理')),
                     ],
                     onChanged: _busy
                         ? null
@@ -222,7 +222,7 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                         _settings!.systemProxyStatus.isEmpty
-                            ? '使用系统静态代理；未配置时使用环境变量或直连。'
+                            ? '使用系統靜態代理；未配置時使用環境變數或直連。'
                             : _settings!.systemProxyStatus,
                       ),
                     ),
@@ -237,10 +237,10 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                         decoration: InputDecoration(
                           labelText: '代理地址',
                           hintText: 'http://127.0.0.1:7890',
-                          helperText: '支持 HTTP、HTTPS、SOCKS5；仅保存在本机，不进入配置备份。',
+                          helperText: '支援 HTTP、HTTPS、SOCKS5；僅儲存在本機，不進入配置備份。',
                           helperMaxLines: 3,
                           suffixIcon: IconButton(
-                            tooltip: _showProxy ? '隐藏代理地址' : '显示代理地址',
+                            tooltip: _showProxy ? '隱藏代理地址' : '顯示代理地址',
                             onPressed: () =>
                                 setState(() => _showProxy = !_showProxy),
                             icon: Icon(
@@ -253,9 +253,9 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                       ),
                     ),
                   const SizedBox(height: 28),
-                  _count('目录请求并发', _catalog, (value) => _catalog = value),
+                  _count('目錄請求併發', _catalog, (value) => _catalog = value),
                   const SizedBox(height: 16),
-                  Text('目录请求间隔 · $_interval 毫秒'),
+                  Text('目錄請求間隔 · $_interval 毫秒'),
                   Slider(
                     value: _interval.toDouble(),
                     min: 0,
@@ -267,13 +267,13 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                         : (value) => setState(() => _interval = value.round()),
                   ),
                   const SizedBox(height: 16),
-                  _count('同时下载数量', _downloads, (value) => _downloads = value),
+                  _count('同時下載數量', _downloads, (value) => _downloads = value),
                   const SizedBox(height: 12),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _folders,
-                    title: const Text('按站源分类保存'),
-                    subtitle: const Text('新任务放入各站源的子目录，已有下载继续使用原位置。'),
+                    title: const Text('按站源分類儲存'),
+                    subtitle: const Text('新任務放入各站源的子目錄，已有下載繼續使用原位置。'),
                     onChanged: _busy
                         ? null
                         : (value) => setState(() => _folders = value),

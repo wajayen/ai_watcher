@@ -8,7 +8,7 @@ List<DownloadJob> continuousMergeJobs(List<DownloadJob> selected) {
       jobs.any((job) => !job.completed) ||
       jobs.map((job) => job.drama.id).toSet().length != 1 ||
       jobs.map((job) => job.episode.number).toSet().length != jobs.length) {
-    throw AppFailure('请选择同一部剧 2 至 10000 集已下载的视频，集数不能重复');
+    throw AppFailure('請選擇同一部劇 2 至 10000 集已下載的影片，集數不能重複');
   }
   final missing = <int>[];
   for (var i = 1; i < jobs.length; i++) {
@@ -22,7 +22,7 @@ List<DownloadJob> continuousMergeJobs(List<DownloadJob> selected) {
   }
   if (missing.isNotEmpty) {
     throw AppFailure(
-      '分集不连续，缺少第 ${missing.join('、')}${missing.length == 12 ? '…' : ''} 集，请补齐后合并',
+      '分集不連續，缺少第 ${missing.join('、')}${missing.length == 12 ? '…' : ''} 集，請補齊後合併',
     );
   }
   return jobs;
@@ -35,7 +35,7 @@ extension MediaMergeOperations on MediaLibrary {
   Future<LocalMediaItem> merge(List<DownloadJob> selected) async {
     final jobs = continuousMergeJobs(selected);
     return _task(
-      '准备合并',
+      '準備合併',
       (temporary) => _mergeFiles(
         jobs,
         temporary,
@@ -46,7 +46,7 @@ extension MediaMergeOperations on MediaLibrary {
   }
 
   Future<LocalMediaItem> _mergeQueued(MergeQueueJob task) => _task(
-    '恢复合并进度',
+    '恢復合併進度',
     (temporary) async {
       final existing = _items
           .where(
@@ -71,7 +71,7 @@ extension MediaMergeOperations on MediaLibrary {
         if (job == null ||
             !job.completed ||
             _sourceVersion(job) != task.versions[id]) {
-          throw AppFailure('原分集已删除、重新下载或未完成，请重新建立合并任务；已保存的处理进度保留');
+          throw AppFailure('原分集已刪除、重新下載或未完成，請重新建立合併任務；已儲存的處理進度保留');
         }
         jobs.add(job);
       }
@@ -88,7 +88,7 @@ extension MediaMergeOperations on MediaLibrary {
     double weight = .09,
   }) async {
     _check();
-    status = '完整解码校验成品';
+    status = '完整解碼校驗成品';
     notifyListeners();
     await executor.run(
       [
@@ -127,7 +127,7 @@ extension MediaMergeOperations on MediaLibrary {
       final plan = await repository.localPlayback(job.drama, job.episode);
       _check();
       if (plan == null || !plan.local) {
-        throw AppFailure('第 ${job.episode.number} 集没有完整的本地文件');
+        throw AppFailure('第 ${job.episode.number} 集沒有完整的本地檔案');
       }
       final stat = await File(plan.url).stat();
       sources.add([
@@ -149,13 +149,13 @@ extension MediaMergeOperations on MediaLibrary {
     };
     if (await checkpointFile.exists()) {
       if (await checkpointFile.length() > 8 * 1024 * 1024) {
-        throw AppFailure('合并恢复记录过大，已保留原文件');
+        throw AppFailure('合併恢復記錄過大，已保留原檔案');
       }
       checkpoint = Map<String, dynamic>.from(
         jsonDecode(await checkpointFile.readAsString()) as Map,
       );
       if (checkpoint['fingerprint'] != fingerprint) {
-        throw AppFailure('原分集或合并参数已改变，请取消此任务后重新加入；原视频保留');
+        throw AppFailure('原分集或合併引數已改變，請取消此任務後重新加入；原影片保留');
       }
     }
     final originals = Map<String, dynamic>.from(
@@ -253,10 +253,10 @@ extension MediaMergeOperations on MediaLibrary {
     for (var i = 0; i < jobs.length; i++) {
       _check();
       status = plan.videoChanges[i]
-          ? '统一第 ${jobs[i].episode.number} 集视频格式'
+          ? '統一第 ${jobs[i].episode.number} 集影片格式'
           : plan.audioChanges[i]
-          ? '统一第 ${jobs[i].episode.number} 集音轨'
-          : '保留第 ${jobs[i].episode.number} 集码流';
+          ? '統一第 ${jobs[i].episode.number} 集音軌'
+          : '保留第 ${jobs[i].episode.number} 集碼流';
       notifyListeners();
       final target = path.join(
         temporary.path,
@@ -281,7 +281,7 @@ extension MediaMergeOperations on MediaLibrary {
       normalized.add(target);
     }
     _check();
-    status = '合并视频';
+    status = '合併影片';
     notifyListeners();
     final list = File(path.join(temporary.path, 'concat.txt'));
     await list.writeAsString(

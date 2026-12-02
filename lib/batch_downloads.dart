@@ -36,7 +36,7 @@ class BatchDownloads extends ChangeNotifier {
       items = {
         for (final drama in dramas) drama.id: BatchDownloadItem(drama),
       }.values.toList() {
-    if (items.length > maxDramas) throw AppFailure('一次最多选择 $maxDramas 部短剧');
+    if (items.length > maxDramas) throw AppFailure('一次最多選擇 $maxDramas 部短劇');
   }
 
   static const maxDramas = 50;
@@ -114,7 +114,7 @@ class BatchDownloads extends ChangeNotifier {
         if (!item.selected || item.detail != null) continue;
         item.error = null;
         if (!store.allowsSource(item.drama.source)) {
-          item.error = '当前用户没有此站源权限';
+          item.error = '當前使用者沒有此站源許可權';
           continue;
         }
         current = item;
@@ -125,11 +125,11 @@ class BatchDownloads extends ChangeNotifier {
           if (!_valid || !store.allowsSource(item.drama.source)) break;
           if (detail.drama.id != item.drama.id ||
               detail.drama.source != item.drama.source) {
-            throw AppFailure('返回的剧集信息不匹配，请重试');
+            throw AppFailure('返回的劇集資訊不匹配，請重試');
           }
           if (detail.episodes.isEmpty ||
               detail.episodes.any((episode) => episode.number <= 0)) {
-            throw AppFailure('未取得可下载的分集，请更新资料后重试');
+            throw AppFailure('未取得可下載的分集，請更新資料後重試');
           }
           final drama = item.drama.merge(detail.drama);
           item.detail = DramaDetail(
@@ -152,7 +152,7 @@ class BatchDownloads extends ChangeNotifier {
               if (item.detail != null) item.detail!.drama,
           ]);
         } catch (_) {
-          warning = '分集已读取，但追剧资料未能保存；请检查存储空间后重试。';
+          warning = '分集已讀取，但追劇資料未能儲存；請檢查儲存空間後重試。';
         }
       }
     } finally {
@@ -175,7 +175,7 @@ class BatchDownloads extends ChangeNotifier {
         if (!_valid || stopping) break;
         if (!item.selected || item.detail == null) continue;
         if (!store.allowsSource(item.drama.source)) {
-          item.error = '当前用户没有此站源权限';
+          item.error = '當前使用者沒有此站源許可權';
           continue;
         }
         final episodes = item.pending(includeVip);
@@ -198,7 +198,7 @@ class BatchDownloads extends ChangeNotifier {
               quality: quality,
             );
             if (count < 0 || count > chunk.length) {
-              throw AppFailure('未能确认添加数量，请重试');
+              throw AppFailure('未能確認新增數量，請重試');
             }
             item.added += count;
             item.existing += chunk.length - count;

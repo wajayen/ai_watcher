@@ -70,7 +70,7 @@ class BuildMirrorTests(unittest.TestCase):
             lock = root / 'pubspec.lock'
             original = b'packages:\n  test:\n    description:\n      url: "https://pub.dev"\n'
             lock.write_bytes(original)
-            with self.assertRaisesRegex(RuntimeError, '未覆盖'):
+            with self.assertRaisesRegex(RuntimeError, '未覆蓋'):
                 with mirrored_pub_lockfile(root, {'PUB_HOSTED_URL': 'https://pub.flutter-io.cn'}):
                     lock.write_text('user change', encoding='utf-8')
             self.assertEqual(lock.read_text(encoding='utf-8'), 'user change')

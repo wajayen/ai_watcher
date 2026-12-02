@@ -3,15 +3,17 @@ import 'dart:math';
 import 'core_bridge.dart';
 import 'models.dart';
 
+bool _isFaceSwap(String name) => name.contains('換臉') || name.contains('换脸');
+
 String categoryName(String name) {
   final compact = name.trim().replaceAll(RegExp(r'\s+'), '');
   return switch (compact) {
-    'AI成人短剧' || 'AI短剧' => 'AI 短剧',
-    'AI成人漫剧' || 'AI漫剧' => 'AI 漫剧',
-    'AI换脸' => 'AI 换脸',
+    'AI成人短劇' || 'AI短劇' => 'AI 短劇',
+    'AI成人漫劇' || 'AI漫劇' => 'AI 漫劇',
+    'AI換臉' => 'AI 換臉',
     'AI魔改' => 'AI 魔改',
-    'AI剧' => 'AI 剧',
-    '' => '未分类',
+    'AI劇' => 'AI 劇',
+    '' => '未分類',
     _ => name.trim(),
   };
 }
@@ -115,7 +117,7 @@ class CatalogBrowser {
         failures.add(source.groupName);
       }
     });
-    return failures.isEmpty ? null : '部分分类暂未加载，点击重试';
+    return failures.isEmpty ? null : '部分分類暫未載入，點選重試';
   }
 
   List<_CatalogChoice> _choices(SourceGroup group) {
@@ -124,6 +126,7 @@ class CatalogBrowser {
       for (final category in _menus[source.id] ?? const <CatalogCategory>[]) {
         if (category.id.isEmpty) continue;
         final name = categoryName(category.name);
+        if (_isFaceSwap(name)) continue;
         final choice = choices.putIfAbsent(
           name,
           () => _CatalogChoice(CatalogCategory('category:$name', name)),
@@ -135,7 +138,7 @@ class CatalogBrowser {
       for (final source in group.sources)
         for (final item in _library[source.id]?.values ?? const <Drama>[])
           categoryName(item.category),
-    }.toList()..sort();
+    }.where((name) => !_isFaceSwap(name)).toList()..sort();
     for (final name in names) {
       choices.putIfAbsent(
         name,
@@ -165,14 +168,14 @@ class CatalogBrowser {
     void Function(CatalogPage)? onCached,
   }) async {
     if (cacheOnly && (more || force || query.trim().isNotEmpty)) {
-      throw AppFailure('缓存读取不能同时请求搜索或续页');
+      throw AppFailure('快取讀取不能同時請求搜尋或續頁');
     }
     final request = ++_generation;
     for (final session in _sessions.values) {
       session.generation++;
     }
     await repository.cancelCatalog();
-    if (request != _generation) throw AppFailure('已取消加载');
+    if (request != _generation) throw AppFailure('已取消載入');
     final choice = query.isEmpty ? _choice(group, category) : null;
     final requests = choice != null && !choice.category.local
         ? choice.requests

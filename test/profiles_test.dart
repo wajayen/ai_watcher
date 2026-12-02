@@ -13,8 +13,8 @@ import 'fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const drama = Drama(id: 'hongguo:1', source: 'hongguo', title: '合成短剧');
-  const denied = Drama(id: 'huangdou:2', source: 'huangdou', title: '受限合成短剧');
+  const drama = Drama(id: 'hongguo:1', source: 'hongguo', title: '合成短劇');
+  const denied = Drama(id: 'huangdou:2', source: 'huangdou', title: '受限合成短劇');
 
   test(
     'profiles require an admin password, isolate records and lock on restart',
@@ -24,18 +24,18 @@ void main() {
       final store = LocalStore(prefs);
       await store.toggleFavorite(drama);
       await expectLater(
-        store.saveProfile(name: '访客', sources: ['hongguo'], download: false),
+        store.saveProfile(name: '訪客', sources: ['hongguo'], download: false),
         throwsStateError,
       );
       await store.saveProfile(
         id: 'default',
-        name: '管理员',
+        name: '管理員',
         sources: [],
         download: true,
         pin: 'abcdef12',
       );
       await store.saveProfile(
-        name: '访客',
+        name: '訪客',
         sources: ['hongguo'],
         download: false,
       );
@@ -109,7 +109,7 @@ void main() {
         'profiles': jsonEncode([
           const LocalProfile(
             id: 'default',
-            name: '管理员',
+            name: '管理員',
             admin: true,
             salt: '11111111111111111111111111111111',
             pinHash:
@@ -117,7 +117,7 @@ void main() {
           ).toJson(),
           const LocalProfile(
             id: 'viewer',
-            name: '只看红果',
+            name: '只看紅果',
             sources: ['hongguo'],
             download: false,
           ).toJson(),
@@ -144,7 +144,7 @@ void main() {
             isA<AppFailure>().having(
               (e) => e.message,
               'message',
-              anyOf(contains('权限'), contains('版本不包含')),
+              anyOf(contains('許可權'), contains('版本不包含')),
             ),
           ),
         );
@@ -160,7 +160,7 @@ void main() {
       'profiles': jsonEncode([
         const LocalProfile(
           id: 'default',
-          name: '管理员',
+          name: '管理員',
           admin: true,
           salt: '11111111111111111111111111111111',
           pinHash:
@@ -168,7 +168,7 @@ void main() {
         ).toJson(),
         const LocalProfile(
           id: 'viewer',
-          name: '只看红果',
+          name: '只看紅果',
           sources: ['hongguo'],
           download: false,
         ).toJson(),
@@ -180,10 +180,10 @@ void main() {
       DuanjuApp(repository: FixtureRepository(), store: store),
     );
     await tester.pumpAndSettle();
-    expect(find.text('下载'), findsNothing);
-    expect(find.text('黄豆'), findsNothing);
-    expect(find.text('黄果 AI'), findsNothing);
-    expect(find.text('红果'), findsOneWidget);
+    expect(find.text('下載'), findsNothing);
+    expect(find.text('黃豆'), findsNothing);
+    expect(find.text('黃果 AI'), findsNothing);
+    expect(find.text('紅果'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     store.dispose();
   });

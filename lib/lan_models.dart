@@ -28,7 +28,7 @@ class LanPeer {
         port > 65535 ||
         !{'phone', 'computer', 'tv'}.contains(kind) ||
         row['protocol'] != 1) {
-      throw const FormatException('设备信息或协议版本无效');
+      throw const FormatException('裝置資訊或協議版本無效');
     }
     return LanPeer(
       id: id,
@@ -91,7 +91,7 @@ const lanLegacySources = {
 Set<String> lanSources(Object? value, {bool advertised = false}) {
   if (value is! List ||
       value.length > (advertised ? 32 : SourceSite.knownValues.length)) {
-    throw const FormatException('设备站源范围无效');
+    throw const FormatException('裝置站源範圍無效');
   }
   final result = value.map((source) => lanText(source, 32)).toSet();
   if (advertised) {
@@ -104,7 +104,7 @@ Set<String> lanSources(Object? value, {bool advertised = false}) {
   if (result.any(
     (source) => !SourceSite.knownValues.any((site) => site.id == source),
   )) {
-    throw const FormatException('设备站源范围无效');
+    throw const FormatException('裝置站源範圍無效');
   }
   return result;
 }
@@ -164,7 +164,7 @@ class LanPlaybackIntent {
         position < 0 ||
         position > 604800 ||
         row['playing'] is! bool) {
-      throw const FormatException('推送播放信息无效');
+      throw const FormatException('推送播放資訊無效');
     }
     return LanPlaybackIntent(
       drama: drama,
@@ -207,8 +207,9 @@ class LanIncomingPlayback {
   Future<void> Function()? stop;
 
   void fail(String message) {
-    if (!started.isCompleted)
+    if (!started.isCompleted) {
       started.complete({'state': 'failed', 'message': message});
+    }
   }
 
   void acknowledge(double position) {

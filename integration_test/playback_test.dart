@@ -27,7 +27,7 @@ class DeviceFixtureRepository extends AppRepository {
   static const drama = Drama(
     id: 'hongguo:700001',
     source: 'hongguo',
-    title: '设备播放验证',
+    title: '裝置播放驗證',
     episodes: 3,
   );
 
@@ -249,7 +249,7 @@ void main() {
             player().state.position.inMilliseconds > 500,
         'decode episode $episode',
       );
-      expect(find.text('暂时无法播放'), findsNothing);
+      expect(find.text('暫時無法播放'), findsNothing);
       expect(tester.takeException(), isNull);
       samples.add({
         'episode': episode,
@@ -263,8 +263,8 @@ void main() {
     }
 
     await tester.pumpWidget(DuanjuApp(repository: repository, store: store));
-    await until(() => find.text('设备播放验证').evaluate().isNotEmpty, 'catalog');
-    await tester.tap(find.text('设备播放验证'));
+    await until(() => find.text('裝置播放驗證').evaluate().isNotEmpty, 'catalog');
+    await tester.tap(find.text('裝置播放驗證'));
     await until(
       () => find.byKey(const ValueKey('episode-1')).evaluate().isNotEmpty,
       'detail',
@@ -278,7 +278,7 @@ void main() {
     await tester.fling(find.byType(Video), const Offset(0, -160), 900);
     await decoded(2);
 
-    await tester.tap(find.byTooltip('旋转与全屏').first);
+    await tester.tap(find.byTooltip('旋轉與全屏').first);
     await until(
       () =>
           MediaQuery.orientationOf(tester.element(find.byType(Video))) ==
@@ -375,7 +375,7 @@ void main() {
         'automatic backup and resume',
       );
       expect(repository.primaryCalls, 1);
-      expect(find.text('暂时无法播放'), findsNothing);
+      expect(find.text('暫時無法播放'), findsNothing);
       expect(repository.activeSessions.length, 1);
       await tester.tap(find.byTooltip('播放倍速'));
       await tester.pump(const Duration(milliseconds: 200));
@@ -388,7 +388,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.text('1080P').last);
       await until(
-        () => find.text('暂时无法播放').evaluate().isNotEmpty,
+        () => find.text('暫時無法播放').evaluate().isNotEmpty,
         'bounded retry failure',
       );
       expect(repository.primaryCalls, 3);
@@ -399,7 +399,7 @@ void main() {
       expect(repository.activeSessions, isEmpty);
 
       repository.failAll = false;
-      await tester.tap(find.text('重试播放'));
+      await tester.tap(find.text('重試播放'));
       await until(
         () =>
             repository.fallbackCalls == 4 &&
@@ -408,7 +408,7 @@ void main() {
             (player().state.width ?? 0) > 0,
         'manual retry keeps progress and speed',
       );
-      expect(find.text('暂时无法播放'), findsNothing);
+      expect(find.text('暫時無法播放'), findsNothing);
       expect(tester.takeException(), isNull);
       binding.reportData ??= {};
       binding.reportData!['recovery'] = {
@@ -465,15 +465,15 @@ void main() {
           DuanjuApp(repository: repository, store: store),
         );
         await until(
-          () => find.text('设备播放验证').evaluate().isNotEmpty,
+          () => find.text('裝置播放驗證').evaluate().isNotEmpty,
           'download catalog',
         );
-        await tester.tap(find.text('设备播放验证'));
+        await tester.tap(find.text('裝置播放驗證'));
         await until(
-          () => find.byTooltip('下载选集').evaluate().isNotEmpty,
+          () => find.byTooltip('下載選集').evaluate().isNotEmpty,
           'download detail',
         );
-        await tester.tap(find.byTooltip('下载选集'));
+        await tester.tap(find.byTooltip('下載選集'));
         await until(
           () => find
               .byKey(const ValueKey('enqueue-downloads'))
@@ -483,7 +483,7 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('enqueue-downloads')));
         await until(
-          () => find.text('查看').evaluate().isNotEmpty,
+          () => find.text('檢視').evaluate().isNotEmpty,
           'enqueue feedback',
         );
         final timer = Stopwatch()..start();
@@ -532,7 +532,7 @@ void main() {
                 player().state.position.inMilliseconds > 500,
             'offline decode $number',
           );
-          expect(find.text('暂时无法播放'), findsNothing);
+          expect(find.text('暫時無法播放'), findsNothing);
           await player().seek(const Duration(seconds: 6));
           await until(
             () => player().state.position.inMilliseconds >= 6000,
@@ -640,7 +640,7 @@ void main() {
       const drama = Drama(
         id: 'hongguo:700009',
         source: 'hongguo',
-        title: '后台下载合成验证',
+        title: '後臺下載合成驗證',
         episodes: 1,
       );
       final episode = Episode({

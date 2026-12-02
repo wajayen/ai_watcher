@@ -93,9 +93,9 @@ void main() {
       expect(find.byKey(const ValueKey('tv-nav-0')), findsOneWidget);
       await tester.tap(find.byTooltip('更多'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('界面模式'));
+      await tester.tap(find.text('介面模式'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('手机 / 电脑'));
+      await tester.tap(find.text('手機 / 電腦'));
       await tester.pumpAndSettle();
       expect(store.displayMode, 'standard');
       expect(find.byKey(const ValueKey('tv-nav-0')), findsNothing);
@@ -142,9 +142,9 @@ void main() {
         focusRemote(tester, find.byKey(const ValueKey('episode-1')));
         await tester.pumpAndSettle();
         await press(tester, LogicalKeyboardKey.select);
-        expect(find.text('这是一集 VIP 内容'), findsOneWidget);
+        expect(find.text('這是一集 VIP 內容'), findsOneWidget);
         await press(tester, LogicalKeyboardKey.goBack);
-        expect(find.text('这是一集 VIP 内容'), findsNothing);
+        expect(find.text('這是一集 VIP 內容'), findsNothing);
         expect(FocusManager.instance.primaryFocus?.debugLabel, 'remote-1');
         await press(tester, LogicalKeyboardKey.escape);
         expect(
@@ -170,7 +170,7 @@ void main() {
               itemExtent: 100,
               autofocus: true,
               footer: Center(
-                child: RemoteButton(label: '加载更多', onPressed: () => loaded++),
+                child: RemoteButton(label: '載入更多', onPressed: () => loaded++),
               ),
               itemBuilder: (_, index, node, onFocus) => RemoteEpisodeButton(
                 number: index,

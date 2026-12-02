@@ -53,13 +53,13 @@ class DanmakuController extends ChangeNotifier {
   bool get loading => _pendingStart != null;
   bool get canRetry => visible && _failures.isNotEmpty;
   String get status {
-    if (!_enabled) return '弹幕已关闭';
-    if (_plan?.local == true) return '本地播放不加载弹幕';
-    if (_plan != null && !supported) return '本集暂不支持弹幕';
-    if (canRetry) return '弹幕暂不可用，可重试';
-    if (loading && _pages.isEmpty) return '正在加载弹幕';
+    if (!_enabled) return '彈幕已關閉';
+    if (_plan?.local == true) return '本地播放不載入彈幕';
+    if (_plan != null && !supported) return '本集暫不支援彈幕';
+    if (canRetry) return '彈幕暫不可用，可重試';
+    if (loading && _pages.isEmpty) return '正在載入彈幕';
     if (_pages.isNotEmpty) {
-      return items.isEmpty ? '这段暂无弹幕' : '已载入 ${items.length} 条弹幕';
+      return items.isEmpty ? '這段暫無彈幕' : '已載入 ${items.length} 條彈幕';
     }
     return '等待播放';
   }
@@ -242,7 +242,7 @@ class DanmakuController extends ChangeNotifier {
           page.items.any(
             (item) => item.timeMs < start || item.timeMs >= page.nextMs,
           )) {
-        throw const FormatException('弹幕时间范围无效');
+        throw const FormatException('彈幕時間範圍無效');
       }
       _pages[start] = page;
       _failures.remove(start);

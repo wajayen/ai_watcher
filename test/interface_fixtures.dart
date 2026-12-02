@@ -27,19 +27,19 @@ class InterfaceRepository extends FixtureRepository {
   }
 
   List<Drama> dramas(String source) => [
-    Drama(id: '$source:1', source: source, title: '短标题', episodes: 12),
+    Drama(id: '$source:1', source: source, title: '短標題', episodes: 12),
     Drama(
       id: '$source:2',
       source: source,
-      title: '这是用于检查两行标题与海报对齐的合成短剧',
-      category: '合成分类',
+      title: '這是用於檢查兩行標題與海報對齊的合成短劇',
+      category: '合成分類',
       episodes: 30,
     ),
     Drama(
       id: '$source:3',
       source: source,
-      title: '会员合成剧',
-      category: '用于检查长分类文字的显示范围',
+      title: '會員合成劇',
+      category: '用於檢查長分類文字的顯示範圍',
       vip: true,
     ),
   ];

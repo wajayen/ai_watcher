@@ -39,7 +39,7 @@ class DanmakuPage {
         next <= startMs ||
         next > durationMs ||
         rows is! List) {
-      throw const FormatException('弹幕分集或时间范围不符');
+      throw const FormatException('彈幕分集或時間範圍不符');
     }
     final items = <DanmakuItem>[];
     final seen = <String>{};

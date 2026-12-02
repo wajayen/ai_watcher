@@ -1,11 +1,11 @@
 import 'models.dart';
 
 enum CatalogSort {
-  source('默认顺序'),
-  name('名称'),
-  season('自然季号'),
-  date('上线日期'),
-  heat('热度'),
+  source('預設順序'),
+  name('名稱'),
+  season('自然季號'),
+  date('上線日期'),
+  heat('熱度'),
   views('播放量');
 
   const CatalogSort(this.label);
@@ -78,15 +78,15 @@ bool matchesDramaQuery(Drama drama, String query) {
 double? catalogMetric(String text) {
   final cleaned = text.toLowerCase().replaceAll(RegExp(r'[,，\s]'), '');
   final match = RegExp(
-    r'^(\d+(?:\.\d+)?)([亿万千wkmb]?)(?:\+)?(?:次播放|次观看|人看过|热度|播放|观看|次)?\+?$',
+    r'^(\d+(?:\.\d+)?)([億萬千wkmb]?)(?:\+)?(?:次播放|次觀看|人看過|熱度|播放|觀看|次)?\+?$',
   ).firstMatch(cleaned);
   if (match == null) return null;
   final number = double.tryParse(match[1]!);
   if (number == null || !number.isFinite) return null;
   return number *
       switch (match[2]) {
-        '亿' => 100000000,
-        '万' || 'w' => 10000,
+        '億' => 100000000,
+        '萬' || 'w' => 10000,
         '千' || 'k' => 1000,
         'm' => 1000000,
         'b' => 1000000000,
@@ -129,7 +129,7 @@ int _seasonNumber(String label) {
 
 String _naturalTitle(String title) =>
     normalizedSearchText(title).replaceAllMapped(
-      RegExp(r'第([0-9零〇一二两兩三四五六七八九十百]+)([季部])'),
+      RegExp(r'第([0-9零〇一二兩兩三四五六七八九十百]+)([季部])'),
       (match) => '第${_seasonNumber(match[1]!)}${match[2]}',
     );
 

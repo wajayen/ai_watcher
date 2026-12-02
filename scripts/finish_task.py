@@ -20,7 +20,7 @@ def git(repository, *arguments, allowed=(0,)):
     result = subprocess.run(['git', '-C', str(repository), *arguments],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
     if result.returncode not in allowed:
-        raise ValueError(result.stderr.strip() or result.stdout.strip() or 'Git 操作失败')
+        raise ValueError(result.stderr.strip() or result.stdout.strip() or 'Git 操作失敗')
     return result
 
 
@@ -31,34 +31,34 @@ def tag_exists(repository, tag):
 
 def finish_task(source, destination, message, tag=None):
     if destination.is_symlink():
-        raise ValueError('同步目标不能是符号链接')
+        raise ValueError('同步目標不能是符號連結')
     source, destination = source.resolve(), destination.resolve()
     selected = source_files(source)
     if not message.strip():
-        raise ValueError('请填写本次完成的变更说明')
+        raise ValueError('請填寫本次完成的變更說明')
     repository = Path(git(destination, 'rev-parse', '--show-toplevel').stdout.strip()).resolve()
     if repository != destination:
-        raise ValueError('目标必须是独立 Git 仓库的根目录')
+        raise ValueError('目標必須是獨立 Git 倉庫的根目錄')
     for name in ('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'):
         pending = Path(git(destination, 'rev-parse', '--git-path', name).stdout.strip())
         if not pending.is_absolute():
             pending = destination / pending
         if pending.exists():
-            raise ValueError('Git 正在合并或变基，请完成该操作后再保存版本')
+            raise ValueError('Git 正在合併或變基，請完成該操作後再儲存版本')
     if git(destination, 'symbolic-ref', '--quiet', 'HEAD', allowed=(0, 1)).returncode:
-        raise ValueError('请在开发分支上保存版本，当前处于 detached HEAD 状态')
+        raise ValueError('請在開發分支上儲存版本，當前處於 detached HEAD 狀態')
     version = re.search(r'^version:\s*(\d+\.\d+\.\d+(?:-[\w.-]+)?)(?:\+[\w.-]+)?\s*$',
                         (source / 'pubspec.yaml').read_text(encoding='utf-8'), re.MULTILINE)
     if not version:
-        raise ValueError('pubspec.yaml 缺少有效版本号')
+        raise ValueError('pubspec.yaml 缺少有效版本號')
     base_tag = tag or 'v' + version.group(1)
     git(destination, 'check-ref-format', 'refs/tags/' + base_tag)
     if tag and tag_exists(destination, tag):
-        raise ValueError('tag 已存在，不会覆盖：' + tag)
+        raise ValueError('tag 已存在，不會覆蓋：' + tag)
     if source != destination:
         synchronize(source, destination)
         if synchronize(source, destination, check=True).changed:
-            raise ValueError('源码同步校验未通过')
+            raise ValueError('原始碼同步校驗未透過')
     names = sorted(path.as_posix() for path in selected)
     tracked = set(git(destination, 'ls-files', '-z').stdout.strip('\x00').split('\x00')) - {''}
     removed = sorted(tracked - set(names))
@@ -68,14 +68,14 @@ def finish_task(source, destination, message, tag=None):
         git(destination, 'add', '--force', '--', *names[offset:offset + 100])
     staged = set(git(destination, 'ls-files', '-z').stdout.strip('\x00').split('\x00')) - {''}
     if staged != set(names):
-        raise ValueError('Git 暂存区不符合纯源码清单，未创建提交')
+        raise ValueError('Git 暫存區不符合純原始碼清單，未建立提交')
     changes = git(destination, 'diff', '--cached', '--quiet', allowed=(0, 1)).returncode == 1
     if changes:
         git(destination, 'commit', '-m', message)
     commit = git(destination, 'rev-parse', 'HEAD').stdout.strip()
     git(destination, 'diff', '--quiet', 'HEAD')
     if source != destination and synchronize(source, destination, check=True).changed:
-        raise ValueError('提交后源码发生变化，请重新完成同步')
+        raise ValueError('提交後原始碼發生變化，請重新完成同步')
     chosen = base_tag
     if tag_exists(destination, chosen):
         previous = git(destination, 'rev-parse', chosen + '^{commit}').stdout.strip()
@@ -95,9 +95,9 @@ def finish_task(source, destination, message, tag=None):
 
 def main():
     source = Path(__file__).resolve().parents[1]
-    parser = argparse.ArgumentParser(description='同步干净源码并创建本地提交和恢复 tag，不推送远程仓库。')
-    parser.add_argument('--message', required=True, help='本次实际完成的变更')
-    parser.add_argument('--tag', help='指定 tag；已存在时拒绝覆盖')
+    parser = argparse.ArgumentParser(description='同步乾淨原始碼並建立本地提交和恢復 tag，不推送遠端倉庫。')
+    parser.add_argument('--message', required=True, help='本次實際完成的變更')
+    parser.add_argument('--tag', help='指定 tag；已存在時拒絕覆蓋')
     parser.add_argument('--destination', type=Path, default=source.parent / 'guoapp')
     options = parser.parse_args()
     try:
@@ -105,9 +105,9 @@ def main():
     except (OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 1
-    print('已保存恢复版本：' + result.tag)
+    print('已儲存恢復版本：' + result.tag)
     print('提交：' + result.commit)
-    print('源码目录：' + str(options.destination.resolve()))
+    print('原始碼目錄：' + str(options.destination.resolve()))
     return 0
 
 

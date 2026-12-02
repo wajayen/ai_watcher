@@ -34,19 +34,19 @@ class CategoryRepository extends FixtureRepository {
   }) async => switch (source) {
     'hongguo' => const [
       CatalogCategory.all,
-      CatalogCategory('short_play', '真人剧'),
-      CatalogCategory('comic_series', '漫剧'),
-      CatalogCategory('ai_series', 'AI 剧'),
+      CatalogCategory('short_play', '真人劇'),
+      CatalogCategory('comic_series', '漫劇'),
+      CatalogCategory('ai_series', 'AI 劇'),
     ],
     'huangguo-video' => const [CatalogCategory.all, CatalogCategory('2', '短片')],
     'huangguoai' => const [
       CatalogCategory.all,
-      CatalogCategory('ai-duanju', 'AI 短剧'),
-      CatalogCategory('ai-manju', 'AI 漫剧'),
+      CatalogCategory('ai-duanju', 'AI 短劇'),
+      CatalogCategory('ai-manju', 'AI 漫劇'),
     ],
     'cloudfront' => const [
       CatalogCategory.all,
-      CatalogCategory('old-short', 'AI成人短剧'),
+      CatalogCategory('old-short', 'AI成人短劇'),
     ],
     _ => const [CatalogCategory.all],
   };
@@ -60,7 +60,7 @@ class CategoryRepository extends FixtureRepository {
     bool force = false,
   }) async {
     categoryRequests.add('$source|$category|$page');
-    if (source == 'cloudfront' && failLegacy) throw AppFailure('合成入口失败');
+    if (source == 'cloudfront' && failLegacy) throw AppFailure('合成入口失敗');
     if (category == 'ai-manju' && pendingComic != null) {
       return pendingComic!.future;
     }
@@ -70,7 +70,7 @@ class CategoryRepository extends FixtureRepository {
           id: '$source:$category:$page',
           source: source,
           title: '$source · ${category.isEmpty ? '全部' : category}',
-          category: source == 'hongguo' ? '异能' : '',
+          category: source == 'hongguo' ? '異能' : '',
         ),
       ],
       page: page,
@@ -80,8 +80,8 @@ class CategoryRepository extends FixtureRepository {
 
   @override
   Future<List<RankingBoard>> rankingBoards() async => const [
-    RankingBoard(id: 'hongguo-hot', source: 'hongguo', name: '总热播榜'),
-    RankingBoard(id: 'hongguo-real', source: 'hongguo', name: '真人剧榜'),
+    RankingBoard(id: 'hongguo-hot', source: 'hongguo', name: '總熱播榜'),
+    RankingBoard(id: 'hongguo-real', source: 'hongguo', name: '真人劇榜'),
   ];
 
   @override
@@ -98,7 +98,7 @@ class CategoryRepository extends FixtureRepository {
           Drama(
             id: 'hongguo:rank:$board:$page',
             source: 'hongguo',
-            title: '合成榜单第$page页',
+            title: '合成榜單第$page頁',
           ),
         ),
       ],
@@ -165,15 +165,15 @@ void main() {
     (tester) async {
       final repository = CategoryRepository();
       await mount(tester, repository, source: 'huangguoai');
-      expect(find.text('黄果'), findsOneWidget);
+      expect(find.text('黃果'), findsOneWidget);
       expect(find.text('入口'), findsNothing);
-      expect(find.text('旧版'), findsNothing);
+      expect(find.text('舊版'), findsNothing);
       expect(
         repository.categoryRequests.toSet(),
         containsAll(['huangguo-video||1', 'huangguoai||1', 'cloudfront||1']),
       );
-      expect(find.text('AI成人短剧'), findsNothing);
-      expect(find.text('AI 短剧'), findsOneWidget);
+      expect(find.text('AI成人短劇'), findsNothing);
+      expect(find.text('AI 短劇'), findsOneWidget);
       Future<void> choose(String name) async {
         final chip = find.widgetWithText(ChoiceChip, name);
         await tester.ensureVisible(chip);
@@ -184,16 +184,16 @@ void main() {
 
       final pending = Completer<CatalogPage>();
       repository.pendingComic = pending;
-      await choose('AI 漫剧');
-      await choose('AI 短剧');
+      await choose('AI 漫劇');
+      await choose('AI 短劇');
       await tester.pumpAndSettle();
       pending.complete(
         CatalogPage(const [
-          Drama(id: 'huangguoai:stale', source: 'huangguoai', title: '过期分类结果'),
+          Drama(id: 'huangguoai:stale', source: 'huangguoai', title: '過期分類結果'),
         ]),
       );
       await tester.pumpAndSettle();
-      expect(find.text('过期分类结果'), findsNothing);
+      expect(find.text('過期分類結果'), findsNothing);
       expect(
         repository.categoryRequests,
         containsAll(['huangguoai|ai-duanju|1', 'cloudfront|old-short|1']),
@@ -213,23 +213,23 @@ void main() {
         Drama(
           id: 'hongguo:old1',
           source: 'hongguo',
-          title: '缓存剧甲',
+          title: '快取劇甲',
           category: '都市',
         ),
         Drama(
           id: 'hongguo:old2',
           source: 'hongguo',
-          title: '缓存剧乙',
-          category: '成长',
+          title: '快取劇乙',
+          category: '成長',
         ),
       ], page: 7);
       final browser = CatalogBrowser(repository);
-      const group = SourceGroup('hongguo', '红果', [SourceSite.hongguo]);
+      const group = SourceGroup('hongguo', '紅果', [SourceSite.hongguo]);
       await browser.loadCategories(group);
-      await browser.load(group, category: 'category:漫剧');
+      await browser.load(group, category: 'category:漫劇');
       expect(
         browser.categories(group).map((category) => category.name),
-        containsAll(['真人剧', '漫剧', 'AI 剧', '都市', '成长', '异能']),
+        containsAll(['真人劇', '漫劇', 'AI 劇', '都市', '成長', '異能']),
       );
       final local = await browser.load(group, category: 'local:都市');
       expect(local.items.map((drama) => drama.id), contains('hongguo:old1'));
@@ -248,7 +248,7 @@ void main() {
       ).firstWhere((group) => group.id == 'huangguo');
       final first = await browser.load(group);
       expect(first.items.length, 2);
-      expect(first.warning, '合成入口失败');
+      expect(first.warning, '合成入口失敗');
       repository.failLegacy = false;
       final next = await browser.load(group, more: true);
       expect(
@@ -272,14 +272,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('open-rankings')));
       await tester.pumpAndSettle();
       expect(repository.rankRequests, ['hongguo-hot|1|false']);
-      expect(find.text('总热播榜'), findsOneWidget);
-      await tester.tap(find.text('加载更多'));
+      expect(find.text('總熱播榜'), findsOneWidget);
+      await tester.tap(find.text('載入更多'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('rank-21-hongguo:rank:hongguo-hot:2')),
         findsOneWidget,
       );
-      await tester.tap(find.text('真人剧榜'));
+      await tester.tap(find.text('真人劇榜'));
       await tester.pumpAndSettle();
       expect(repository.rankRequests.last, 'hongguo-real|1|false');
       expect(

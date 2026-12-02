@@ -24,7 +24,7 @@ Future<CatalogView?> chooseCatalogView(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('排序与筛选', style: Theme.of(context).textTheme.titleLarge),
+            Text('排序與篩選', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             Wrap(
               spacing: 8,
@@ -40,7 +40,7 @@ Future<CatalogView?> chooseCatalogView(
               ],
             ),
             const SizedBox(height: 24),
-            const Text('剧集状态'),
+            const Text('劇集狀態'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -48,9 +48,9 @@ Future<CatalogView?> chooseCatalogView(
               children: [
                 for (final entry in const {
                   '': '全部',
-                  'ongoing': '连载中',
-                  'finished': '已完结',
-                  'unknown': '状态未知',
+                  'ongoing': '連載中',
+                  'finished': '已完結',
+                  'unknown': '狀態未知',
                 }.entries)
                   ChoiceChip(
                     label: Text(entry.value),
@@ -63,7 +63,7 @@ Future<CatalogView?> chooseCatalogView(
             ),
             const SizedBox(height: 16),
             Text(
-              '排序和筛选作用于已加载的剧集；缺少排序资料的条目排在最后。',
+              '排序和篩選作用於已載入的劇集；缺少排序資料的條目排在最後。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 20),
@@ -71,7 +71,7 @@ Future<CatalogView?> chooseCatalogView(
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => Navigator.pop(context, selected),
-                child: const Text('应用'),
+                child: const Text('應用'),
               ),
             ),
           ],

@@ -39,7 +39,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
     });
     if (choices.length > 500) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已选前 500 集；可清空后按分组选择其他集数，或从发现页使用整剧批量下载')),
+        const SnackBar(content: Text('已選前 500 集；可清空後按分組選擇其他集數，或從發現頁使用整劇批次下載')),
       );
     }
   }
@@ -48,7 +48,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
     if (!_selected.contains(episode.number) && _selected.length >= 500) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('一次最多加入 500 集，请分批下载')));
+      ).showSnackBar(const SnackBar(content: Text('一次最多加入 500 集，請分批下載')));
       return;
     }
     setState(() {
@@ -64,22 +64,22 @@ class _DownloadPickerState extends State<DownloadPicker> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('下载选集'),
+        title: const Text('下載選集'),
         actions: [
           TextButton(
             onPressed: () => _select(episodes),
-            child: const Text('全选'),
+            child: const Text('全選'),
           ),
           PopupMenuButton<String>(
-            tooltip: '选择范围',
+            tooltip: '選擇範圍',
             onSelected: (value) => _select(
               value == 'free'
                   ? episodes.where((e) => !e.vip)
                   : const <Episode>[],
             ),
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'clear', child: Text('清空选择')),
-              PopupMenuItem(value: 'free', child: Text('仅非 VIP')),
+              PopupMenuItem(value: 'clear', child: Text('清空選擇')),
+              PopupMenuItem(value: 'free', child: Text('僅非 VIP')),
             ],
           ),
         ],
@@ -110,7 +110,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
                     spacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Text('画质'),
+                      const Text('畫質'),
                       DropdownButton<int>(
                         key: const ValueKey('download-quality'),
                         value: _quality,
@@ -119,7 +119,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
                         items: [
                           const DropdownMenuItem(
                             value: 0,
-                            child: Text('自动 · 优先高清'),
+                            child: Text('自動 · 優先高畫質'),
                           ),
                           for (final quality in [1080, 720, 480])
                             DropdownMenuItem(
@@ -134,7 +134,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Text(
-                    '保存源站原始视频；指定画质不可用时使用可用版本。下载时请保持应用运行。',
+                    '儲存源站原始影片；指定畫質不可用時使用可用版本。下載時請保持應用執行。',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -144,7 +144,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
                     child: Text(
-                      '已选 VIP 集可能只能下载试看内容。',
+                      '已選 VIP 集可能只能下載試看內容。',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.tertiary,
                       ),
@@ -177,7 +177,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
                             ),
                           ),
                     icon: const Icon(Icons.download_rounded),
-                    label: Text('加入下载 · ${_selected.length} 集'),
+                    label: Text('加入下載 · ${_selected.length} 集'),
                   ),
                 ),
               ],

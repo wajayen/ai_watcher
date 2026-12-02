@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>红果鉴</string>
+	<string>紅果鑑</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -36,7 +36,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>用于发现局域网设备、同步追剧进度和推送播放，以及读取设备内播放服务。</string>
+	<string>用於發現區域網裝置、同步追劇進度和推送播放，以及讀取裝置內播放服務。</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_zgj-link._tcp</string>
