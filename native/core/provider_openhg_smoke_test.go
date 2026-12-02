@@ -59,4 +59,21 @@ func TestHongguoSDKDetailRuntimeSmoke(t *testing.T) {
 			t.Fatalf("chapter[%d] 缺 ID/VideoURL: %+v", i, ch)
 		}
 	}
+
+	engine, err := newNativeEngine(t.TempDir())
+	if err != nil {
+		t.Fatalf("newNativeEngine: %v", err)
+	}
+	videoID := got.Chapters[0].VideoURL
+	if len(videoID) > len("hongguo-cenc://") {
+		videoID = videoID[len("hongguo-cenc://"):]
+	}
+	media, err := engine.downloader.resolveHongguoOpenHGMedia(ctx, videoID)
+	if err != nil {
+		t.Fatalf("resolveHongguoOpenHGMedia(%s): %v", videoID, err)
+	}
+	if media.URL == "" {
+		t.Fatalf("resolveHongguoOpenHGMedia(%s) returned empty URL", videoID)
+	}
+	t.Logf("resolveHongguoOpenHGMedia OK: quality=%d variants=%d", media.Quality, len(media.Variants))
 }

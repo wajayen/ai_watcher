@@ -27,22 +27,38 @@ type openhgHTTPTransport struct {
 	client *http.Client
 }
 
+func guestCookieAllowed(value string) bool {
+	lower := strings.ToLower(value)
+	if strings.Contains(lower, "session") || strings.Contains(lower, "odin_tt") {
+		return false
+	}
+	return strings.Contains(value, "passport_csrf_token=;") &&
+		strings.Contains(value, "install_id=") &&
+		strings.Contains(value, "ttreq=")
+}
+
 func (t openhgHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, error) {
 	if req == nil {
 		return nil, errors.New("请求为空")
+	}
+	for k, v := range req.Headers {
+		if strings.EqualFold(k, "Authorization") || (strings.EqualFold(k, "Cookie") && !guestCookieAllowed(v)) {
+			return nil, fmt.Errorf("%w: credential header refused", sdk.ErrAuthenticationRequired)
+		}
 	}
 	var body io.Reader
 	if len(req.Body) > 0 {
 		body = bytes.NewReader(req.Body)
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, req.Method, req.URL, body)
+	method := req.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, method, req.URL, body)
 	if err != nil {
 		return nil, err
 	}
 	for k, v := range req.Headers {
-		if strings.EqualFold(k, "Authorization") || strings.EqualFold(k, "Cookie") {
-			return nil, errors.New("匿名请求禁止携带凭证头")
-		}
 		httpReq.Header.Set(k, v)
 	}
 	resp, err := t.client.Do(httpReq)
@@ -50,12 +66,15 @@ func (t openhgHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Res
 		return nil, err
 	}
 	defer resp.Body.Close()
-	rawBody, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	rawBody, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return nil, err
 	}
 	headers := make(map[string]string, len(resp.Header))
 	for k, vals := range resp.Header {
+		if strings.EqualFold(k, "Set-Cookie") || strings.EqualFold(k, "Cookie") {
+			continue
+		}
 		if len(vals) > 0 {
 			headers[k] = vals[0]
 		}
