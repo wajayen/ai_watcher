@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:dart_cast/dart_cast.dart';
+import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
 
@@ -18,6 +22,7 @@ class CastController extends ChangeNotifier {
   CastDevice? _device;
   StreamSubscription<List<CastDevice>>? _discovery;
   StreamSubscription<SessionState>? _sessionUpdates;
+  _CastTransmuxer? _transmuxer;
   bool _scanning = false;
   bool _connecting = false;
   Object? _discoveryError;
@@ -116,33 +121,45 @@ class CastController extends ChangeNotifier {
   }) async {
     _connecting = true;
     notifyListeners();
+    _CastTransmuxer? prepared;
     try {
       final session = await _castService.connect(device);
       _session = session;
       _device = device;
       final path = Uri.tryParse(plan.url)?.path.toLowerCase() ?? '';
-      final mediaType = _mediaType(path);
-      final startPosition = position > Duration.zero ? position : null;
-      final knownDuration = duration > Duration.zero ? duration : null;
-      final uri = Uri.tryParse(plan.url);
+      var mediaUrl = plan.url;
+      var mediaType = _mediaType(path);
+      var mediaHeaders = plan.headers;
+      var startPosition = position > Duration.zero ? position : null;
+      var knownDuration = duration > Duration.zero ? duration : null;
+      if (plan.decryptionKey.isNotEmpty) {
+        prepared = await _CastTransmuxer.start(plan: plan, position: position);
+        mediaUrl = prepared.playlistUrl;
+        mediaType = CastMediaType.hls;
+        mediaHeaders = const {};
+        startPosition = null;
+        knownDuration = duration > position ? duration - position : null;
+      }
+      final uri = Uri.tryParse(mediaUrl);
       final localFile =
           plan.local &&
+          prepared == null &&
           uri != null &&
           uri.scheme != 'http' &&
           uri.scheme != 'https' &&
           uri.scheme != 'content';
       final media = localFile
           ? CastMedia.file(
-              filePath: uri!.scheme == 'file' ? uri.toFilePath() : plan.url,
+              filePath: uri.scheme == 'file' ? uri.toFilePath() : mediaUrl,
               type: mediaType,
               title: title,
               startPosition: startPosition,
               duration: knownDuration,
             )
           : CastMedia(
-              url: plan.url,
+              url: mediaUrl,
               type: mediaType,
-              httpHeaders: plan.headers,
+              httpHeaders: mediaHeaders,
               title: title,
               startPosition: startPosition,
               duration: knownDuration,
@@ -150,6 +167,9 @@ class CastController extends ChangeNotifier {
       await session.loadMedia(media);
       await _sessionUpdates?.cancel();
       _sessionUpdates = session.stateStream.listen((_) => notifyListeners());
+      await _transmuxer?.dispose();
+      _transmuxer = prepared;
+      prepared = null;
     } catch (_) {
       final active = _castService.activeSession;
       if (active != null) {
@@ -159,6 +179,7 @@ class CastController extends ChangeNotifier {
           _service?.stopDiscovery();
         }
       }
+      await prepared?.dispose();
       _session = null;
       _device = null;
       rethrow;
@@ -196,6 +217,8 @@ class CastController extends ChangeNotifier {
       await active.stop();
       await active.disconnect();
     }
+    await _transmuxer?.dispose();
+    _transmuxer = null;
   }
 
   @override
@@ -207,9 +230,171 @@ class CastController extends ChangeNotifier {
     unawaited(_sessionUpdates?.cancel());
     unawaited(_releaseMulticastLock());
     unawaited(_service?.dispose());
+    unawaited(_transmuxer?.dispose());
+    _transmuxer = null;
     _service = null;
     _session = null;
     _device = null;
     super.dispose();
+  }
+}
+
+class _CastTransmuxer {
+  _CastTransmuxer({
+    required this.directory,
+    required this.server,
+    required this.token,
+    required this.playlistUrl,
+  });
+
+  final Directory directory;
+  final HttpServer server;
+  final String token;
+  final String playlistUrl;
+  int? _sessionId;
+  bool _processFinished = false;
+  bool _disposed = false;
+
+  static Future<_CastTransmuxer> start({
+    required PlaybackPlan plan,
+    required Duration position,
+  }) async {
+    final temporaryRoot = await getTemporaryDirectory();
+    final directory = await temporaryRoot.createTemp('watcher-cast-');
+    HttpServer? server;
+    _CastTransmuxer? worker;
+    try {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final token = List.generate(
+        32,
+        (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      worker = _CastTransmuxer(
+        directory: directory,
+        server: server,
+        token: token,
+        playlistUrl: 'http://127.0.0.1:${server.port}/$token/index.m3u8',
+      );
+      server.listen(worker._serve);
+      final output = p.join(directory.path, 'index.m3u8');
+      final segmentPattern = p.join(directory.path, 'segment-%06d.ts');
+      final args = <String>[
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-nostdin',
+        '-y',
+        '-protocol_whitelist',
+        'file,http,https,tcp,tls,crypto,data',
+        '-rw_timeout',
+        '20000000',
+        '-re',
+        if (position > Duration.zero) ...[
+          '-ss',
+          (position.inMilliseconds / 1000).toStringAsFixed(3),
+        ],
+        '-cenc_decryption_key',
+        plan.decryptionKey,
+        '-i',
+        plan.url,
+        '-map',
+        '0:v:0?',
+        '-map',
+        '0:a:0?',
+        '-c:v',
+        'copy',
+        '-c:a',
+        'copy',
+        '-f',
+        'hls',
+        '-hls_time',
+        '4',
+        '-hls_list_size',
+        '0',
+        '-hls_playlist_type',
+        'event',
+        '-hls_flags',
+        'independent_segments+temp_file',
+        '-hls_segment_filename',
+        segmentPattern,
+        output,
+      ];
+      final run = await FFmpegKit.executeWithArgumentsAsync(args, (session) {
+        worker?._processFinished = true;
+      });
+      worker._sessionId = run.getSessionId();
+      final deadline = DateTime.now().add(const Duration(seconds: 45));
+      while (DateTime.now().isBefore(deadline)) {
+        if (worker._disposed) throw StateError('投放前處理已取消');
+        if (worker._hasReadySegment()) return worker;
+        if (worker._processFinished) {
+          throw StateError('加密影片轉換失敗，電視無法解碼此串流');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      throw TimeoutException('加密影片準備逾時');
+    } catch (_) {
+      if (worker?._sessionId case final sessionId?) {
+        await FFmpegKit.cancel(sessionId).catchError((_) {});
+      }
+      await server?.close(force: true);
+      await directory.delete(recursive: true).catchError((_) => directory);
+      rethrow;
+    }
+  }
+
+  bool _hasReadySegment() {
+    final playlist = File(p.join(directory.path, 'index.m3u8'));
+    if (!playlist.existsSync() || playlist.lengthSync() == 0) return false;
+    for (final line in playlist.readAsLinesSync()) {
+      final name = line.trim();
+      if (name.isEmpty || name.startsWith('#')) continue;
+      final segment = File(p.join(directory.path, name));
+      if (segment.existsSync() && segment.lengthSync() > 0) return true;
+    }
+    return false;
+  }
+
+  Future<void> _serve(HttpRequest request) async {
+    final parts = request.uri.pathSegments;
+    if ((request.method != 'GET' && request.method != 'HEAD') ||
+        parts.length != 2 ||
+        parts.first != token ||
+        p.basename(parts.last) != parts.last) {
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+      return;
+    }
+    final file = File(p.join(directory.path, parts.last));
+    if (!await file.exists()) {
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+      return;
+    }
+    request.response.headers.set(
+      HttpHeaders.contentTypeHeader,
+      parts.last.endsWith('.m3u8')
+          ? 'application/vnd.apple.mpegurl'
+          : 'video/mp2t',
+    );
+    request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+    if (request.method == 'HEAD') {
+      request.response.contentLength = await file.length();
+      await request.response.close();
+      return;
+    }
+    await request.response.addStream(file.openRead());
+    await request.response.close();
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    final sessionId = _sessionId;
+    if (sessionId != null && !_processFinished) {
+      await FFmpegKit.cancel(sessionId).catchError((_) {});
+    }
+    await server.close(force: true);
+    await directory.delete(recursive: true).catchError((_) => directory);
   }
 }
