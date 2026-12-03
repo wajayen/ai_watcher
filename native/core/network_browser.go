@@ -59,7 +59,6 @@ func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHT
 	options := []tlsclient.HttpClientOption{
 		tlsclient.WithClientProfile(profiles.Chrome_150),
 		tlsclient.WithRandomTLSExtensionOrder(),
-		tlsclient.WithDisableHttp3(),
 		tlsclient.WithNotFollowRedirects(),
 		tlsclient.WithTimeoutSeconds(45),
 		tlsclient.WithProxyUrl(proxy),
@@ -68,6 +67,11 @@ func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHT
 			IdleConnTimeout: &idleTimeout, MaxIdleConns: 8, MaxIdleConnsPerHost: 4,
 			MaxResponseHeaderBytes: 1 << 20,
 		}),
+	}
+	if transport.source == sourceHongguo && proxy == "" {
+		options = append(options, tlsclient.WithProtocolRacing())
+	} else {
+		options = append(options, tlsclient.WithDisableHttp3())
 	}
 	if transport.insecure {
 		options = append(options, tlsclient.WithInsecureSkipVerify())
