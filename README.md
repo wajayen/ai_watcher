@@ -43,9 +43,10 @@ Flutter 原生橋接程式包含 Android、Windows 與 iOS 載入路徑；本輪
 | 4. 取消讀取競態 | 先確認併發讀取容量，再取消同工作階段的舊請求，避免容量滿載時新舊請求都失敗 | 全站源版 ARM64 APK `0.2.16+39` 已建置；競態行為未經自動化或裝置驗證 |
 | 5. 站源播放憑證刷新競態 | 同一批等待請求共用憑證刷新結果，避免刷新失敗時併發請求依序重試並放大來源端負載 | 全站源版 ARM64 APK `0.2.16+40` 已建置；併發故障行為未經自動化或裝置驗證 |
 | 6. `nativeEngine` 模組整理 | 將資料與持久化、讀取請求、設定、區網、播放、站源目錄狀態拆成內嵌元件；保留既有欄位提升存取方式 | 第一階段全站源版 ARM64 APK `0.2.16+41` 已建置；後續服務邊界整理與平台驗證尚未完成 |
-| 7. 紅果空回應恢復與診斷 | App 播放接口遇到空 200 時依設定重試；記錄 OpenHG/App 接口狀態碼、主機與回應類型，不記錄播放 ID、Cookie 或回應內容 | 全站源版 ARM64 APK `0.2.16+42` 已建置；需在使用端確認原錯誤是否恢復，上游若持續回空仍可能取流失敗 |
+| 7. 紅果空回應恢復與診斷 | App 播放接口遇到空 200 時依設定重試；記錄 OpenHG/App 接口狀態碼、主機與回應類型，不記錄播放 ID、Cookie 或回應內容 | 使用者提供 `0.2.16+42` 檢測紀錄，V5/App 仍返回空資料；上游空回應問題尚未解決 |
+| 8. 紅果備援接口 TLS 協商 | 對備援播放主機使用 HTTP/1.1 專用 TLS 協商，避開原本的 ALPN `no application protocol` 失敗 | 全站源版 ARM64 APK `0.2.16+43` 已建置；備援主機連線是否恢復待使用端確認 |
 
-最新版本為 `0.2.16+42`。第一項紅果版與全站源版 APK 為 `0.2.16+36`；第二項全站源版 APK 為 `dist/android/watcher-0.2.16+37-arm64-v8a.apk`；第三項全站源版 APK：`dist/android/watcher-0.2.16+38-arm64-v8a.apk`；第四項全站源版 APK：`dist/android/watcher-0.2.16+39-arm64-v8a.apk`；第五項全站源版 APK：`dist/android/watcher-0.2.16+40-arm64-v8a.apk`；`nativeEngine` 拆分第一階段 APK：`dist/android/watcher-0.2.16+41-arm64-v8a.apk`；紅果空回應重試/診斷 APK：`dist/android/watcher-0.2.16+42-arm64-v8a.apk`。建置時 Flutter 提示 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin；此警告未阻止 APK 產生。
+最新版本為 `0.2.16+43`。第一項紅果版與全站源版 APK 為 `0.2.16+36`；第二項全站源版 APK 為 `dist/android/watcher-0.2.16+37-arm64-v8a.apk`；第三項全站源版 APK：`dist/android/watcher-0.2.16+38-arm64-v8a.apk`；第四項全站源版 APK：`dist/android/watcher-0.2.16+39-arm64-v8a.apk`；第五項全站源版 APK：`dist/android/watcher-0.2.16+40-arm64-v8a.apk`；`nativeEngine` 拆分第一階段 APK：`dist/android/watcher-0.2.16+41-arm64-v8a.apk`；紅果空回應重試/診斷 APK：`dist/android/watcher-0.2.16+42-arm64-v8a.apk`；備援接口 HTTP/1.1 TLS 回退 APK：`dist/android/watcher-0.2.16+43-arm64-v8a.apk`。建置時 Flutter 提示 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin；此警告未阻止 APK 產生。
 
 本輪沒有執行 Flutter / Go 自動化測試、靜態分析、裝置安裝或執行期驗收。APK 建置成功只確認該配置可編譯與打包，不代表功能已驗收。
 
