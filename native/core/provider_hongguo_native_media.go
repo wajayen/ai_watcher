@@ -2,58 +2,100 @@ package core
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"duanjuapp/native/core/hongguosign"
+	"github.com/beilunyang/openhongguo/sdk"
+	"github.com/beilunyang/openhongguo/sdk/model"
 )
+
+const hongguoPreloadVersionCode = "74532"
+const hongguoPreloadVersionName = "7.4.5.32"
 
 func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, videoID string) (providerMedia, error) {
 	if !hongguoNumericID.MatchString(videoID) {
 		return providerMedia{}, errors.New("红果视频 ID 无效")
 	}
-	query := url.Values{
-		"klink_egdi": {"AAI29o4dI-eMiO73_SRSbZ_0By1v3fUSriNeu8-L951MoXhWT88pzj5B"},
-		"iid":        {"3788260546453235"}, "device_id": {"538083340353620"},
-		"ac": {"wifi"}, "channel": {"oppo_8662_64"}, "aid": {"8662"}, "app_name": {"novelread"},
-		"version_code": {"71532"}, "version_name": {"7.1.5.32"}, "device_platform": {"android"}, "os": {"android"},
-		"ssmix": {"a"}, "device_type": {"SM-N9860"}, "device_brand": {"Samsung"}, "language": {"zh"},
-		"os_api": {"28"}, "os_version": {"9"}, "manifest_version_code": {"71532"}, "resolution": {"900*1600"},
-		"dpi": {"320"}, "update_version_code": {"71532"}, "host_abi": {"arm64-v8a"}, "dragon_device_type": {"pad"},
-		"pv_player": {"71532"}, "compliance_status": {"0"}, "need_personal_recommend": {"1"},
-		"player_so_load": {"1"}, "is_android_pad_screen": {"0"},
+	profile, err := downloader.hongguoPreloadProfile(ctx)
+	if err != nil {
+		return providerMedia{}, fmt.Errorf("红果 App 预热身份准备失败: %w", err)
 	}
-	body, err := json.Marshal(map[string]any{
+	device := model.DefaultDevice
+	if profile.Device != nil {
+		device = profile.Device.OrDefault()
+	}
+	kind, pad := "phone", "0"
+	if device.Pad {
+		kind, pad = "pad", "1"
+	}
+	queryPairs := [][2]string{
+		{"device_platform", "android"}, {"os", "android"}, {"ssmix", "a"}, {"_rticket", ""},
+		{"cdid", profile.CDID}, {"channel", device.Channel}, {"aid", "8662"}, {"app_name", "novelread"},
+		{"version_code", hongguoPreloadVersionCode}, {"version_name", hongguoPreloadVersionName},
+		{"manifest_version_code", hongguoPreloadVersionCode}, {"update_version_code", hongguoPreloadVersionCode},
+		{"resolution", device.Resolution}, {"dpi", strconv.Itoa(device.DPI)}, {"device_type", device.Model},
+		{"device_brand", device.Brand}, {"language", "zh"}, {"os_api", strconv.Itoa(device.OSAPI)},
+		{"os_version", device.OSVersion}, {"ac", "wifi"}, {"host_abi", "arm64-v8a"},
+		{"dragon_device_type", kind}, {"pv_player", hongguoPreloadVersionCode}, {"compliance_status", "0"},
+		{"need_personal_recommend", "1"}, {"player_so_load", "1"}, {"is_android_pad_screen", pad},
+		{"iid", profile.InstallID}, {"device_id", profile.DeviceID},
+	}
+	plainBody, err := json.Marshal(map[string]any{
 		"biz_param": map[string]any{
-			"detail_page_version": 0, "device_level": 3, "disable_digg_stat": false,
-			"need_all_video_definition": true, "need_mp4_align": false, "use_os_player": false,
-			"use_server_dns": false, "video_platform": 1024,
+			"detail_page_version": 0, "device_level": 2, "disable_digg_stat": false,
+			"disable_video_relate_book": false, "need_all_video_definition": true,
+			"need_mp4_align": false, "use_os_player": false, "use_server_dns": false,
+			"video_platform": 1024,
 		},
 		"dr_scene": "preload", "mixed_video_id_map": map[string][]string{"1004": {videoID}},
 	})
 	if err != nil {
 		return providerMedia{}, err
 	}
-	var lastErr error
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	if _, err := writer.Write(plainBody); err != nil {
+		return providerMedia{}, err
+	}
+	if err := writer.Close(); err != nil {
+		return providerMedia{}, err
+	}
+	body := compressed.Bytes()
+	var attempts []string
 	for _, host := range hongguoPreloadHosts {
-		request, err := http.NewRequestWithContext(ctx, http.MethodPost, host+"/novel/player/multi_video_model/preload/v1?"+query.Encode(), bytes.NewReader(body))
+		now := time.Now()
+		query, headers, err := hongguosign.NewPlaybackV5Signer(now.UnixMilli()).Sign(queryPairs, now.UnixMilli(), body, nil)
+		if err != nil {
+			return providerMedia{}, fmt.Errorf("红果 App 预热签章失败: %w", err)
+		}
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, host+"/novel/player/multi_video_model/preload/v1?"+query, bytes.NewReader(body))
 		if err != nil {
 			return providerMedia{}, err
 		}
-		request.Header.Set("User-Agent", hongguoPreloadUserAgent)
-		request.Header.Set("Referer", "https://novelquickapp.com/")
-		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("Accept", "application/json")
+		request.Header.Set("User-Agent", fmt.Sprintf("com.phoenix.read/%s (Linux; U; Android %s; zh_CN; %s; Build/%s)", hongguoPreloadVersionCode, device.OSVersion, device.Model, device.Build))
+		request.Header.Set("Referer", "https://novel.snssdk.com/")
+		request.Header.Set("Accept", "application/json; charset=utf-8,application/x-protobuf")
+		request.Header.Set("Content-Encoding", "gzip")
+		request.Header.Set("X-XS-From-Web", "0")
+		request.Header.Set("Sdk-Version", "2")
+		for name, value := range headers {
+			request.Header.Set(name, value)
+		}
 		response, err := downloader.doCatalogRequestWithTimeout(request, 15*time.Second)
 		if err != nil {
-			lastErr = err
+			attempts = append(attempts, request.URL.Hostname()+": "+truncate(err.Error(), 180))
 			if ctx.Err() != nil {
 				return providerMedia{}, ctx.Err()
 			}
@@ -62,15 +104,18 @@ func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, vi
 		content, readErr := io.ReadAll(io.LimitReader(response.Body, providerMaxBodyBytes+1))
 		response.Body.Close()
 		if readErr != nil {
-			lastErr = readErr
+			attempts = append(attempts, request.URL.Hostname()+": response read failed")
 			continue
 		}
 		if response.StatusCode != http.StatusOK {
-			lastErr = fmt.Errorf("红果 App 预热接口 HTTP %d", response.StatusCode)
+			attempts = append(attempts, fmt.Sprintf("%s: HTTP %d", request.URL.Hostname(), response.StatusCode))
+			if response.StatusCode >= 400 && response.StatusCode < 500 {
+				break
+			}
 			continue
 		}
 		if len(content) == 0 {
-			lastErr = errors.New("红果 App 预热接口返回空数据")
+			attempts = append(attempts, request.URL.Hostname()+": HTTP 200 empty body")
 			downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.preload_empty_response", Level: "warning", Source: sourceHongguo,
 				Host: request.URL.Hostname(), HTTPStatus: response.StatusCode, ResponseType: truncate(response.Header.Get("Content-Type"), 128),
 				Message: "红果 App 预热接口返回空 response body，正在尝试其他 API 镜像"})
@@ -83,30 +128,62 @@ func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, vi
 		decoder := json.NewDecoder(bytes.NewReader(content))
 		decoder.UseNumber()
 		if err := decoder.Decode(&result); err != nil || result == nil {
-			lastErr = errors.New("红果 App 预热接口返回格式异常")
+			attempts = append(attempts, request.URL.Hostname()+": malformed JSON response")
 			continue
 		}
 		code := firstNonEmpty(mapString(result, "code", "Code", "status_code"), mapString(nestedMap(result, "BaseResp"), "StatusCode"))
 		if code != "" && code != "0" {
-			lastErr = fmt.Errorf("红果 App 预热接口暂不可用（%s）", truncate(code, 20))
+			attempts = append(attempts, request.URL.Hostname()+": API code "+truncate(code, 20))
 			continue
 		}
 		entry := nestedMap(result, "data", videoID)
 		model, _ := entry["video_model"].(map[string]any)
 		if encoded, ok := entry["video_model"].(string); ok {
 			if err := json.Unmarshal([]byte(encoded), &model); err != nil {
-				lastErr = errors.New("红果 App 预热播放信息格式异常")
+				attempts = append(attempts, request.URL.Hostname()+": invalid video model")
 				continue
 			}
 		}
 		media, err := selectHongguoAppMedia(model)
 		if err != nil {
-			lastErr = err
+			attempts = append(attempts, request.URL.Hostname()+": "+err.Error())
 			continue
 		}
 		return media, nil
 	}
-	return providerMedia{}, lastErr
+	return providerMedia{}, fmt.Errorf("红果 App 预热取流失败（%s）", strings.Join(attempts, "; "))
+}
+
+func (downloader *Downloader) hongguoPreloadProfile(ctx context.Context) (*sdk.DeviceProfile, error) {
+	client, err := downloader.openhgLazy()
+	if err != nil {
+		return nil, err
+	}
+	profilePath := filepath.Join(downloader.cfg.dataDir, "openhg-profile.json")
+	load := func() (*sdk.DeviceProfile, error) {
+		data, readErr := os.ReadFile(profilePath)
+		if readErr != nil {
+			return nil, readErr
+		}
+		var current sdk.DeviceProfile
+		if decodeErr := json.Unmarshal(data, &current); decodeErr != nil {
+			return nil, decodeErr
+		}
+		return &current, nil
+	}
+	profile, err := load()
+	valid := err == nil && profile != nil && hongguoNumericID.MatchString(profile.DeviceID) && hongguoNumericID.MatchString(profile.InstallID) && profile.CDID != ""
+	deviceMatches := profile != nil && profile.Device != nil && profile.Device.Model == "25053RT47C" && profile.Device.Brand == "Redmi" && profile.Device.OSVersion == "16"
+	if !valid || !deviceMatches {
+		if err := client.ResetDevice(ctx); err != nil {
+			return nil, fmt.Errorf("匿名裝置註冊失敗: %w", err)
+		}
+		profile, err = load()
+	}
+	if err != nil || profile == nil || !hongguoNumericID.MatchString(profile.DeviceID) || !hongguoNumericID.MatchString(profile.InstallID) || profile.CDID == "" {
+		return nil, errors.New("匿名裝置資料不完整")
+	}
+	return profile, nil
 }
 
 func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoID string) (providerMedia, error) {
