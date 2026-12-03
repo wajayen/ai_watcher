@@ -104,6 +104,13 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 	if chapter.Source == sourceHuangju {
 		return d.resolveHuangjuMedia(ctx, task)
 	}
+	if isRuleSourceID(chapter.Source) {
+		src, ok := d.rules.get(chapter.Source)
+		if !ok {
+			return providerMedia{}, fmt.Errorf("規則站源 %s 未啟用或不存在", chapter.Source)
+		}
+		return d.resolveRuleMedia(ctx, src, task)
+	}
 	if strings.HasPrefix(chapter.VideoURL, "hongguo-cenc://") {
 		return d.resolveHongguoMedia(ctx, task)
 	}

@@ -197,13 +197,13 @@ def synchronize(source, destination, check=False):
 
 def main():
     source = Path(__file__).resolve().parents[1]
-    parser = argparse.ArgumentParser(description='將可釋出的純原始碼同步到 ../guoapp，並保留目標 .git。')
-    parser.add_argument('--destination', type=Path, default=source.parent / 'guoapp', help='覆蓋默認同步目標')
+    parser = argparse.ArgumentParser(description='檢查或同步乾淨的原始碼檔案清單。')
+    parser.add_argument('--destination', type=Path, default=source, help='指定原始碼同步目標')
     parser.add_argument('--check', action='store_true', help='只檢查是否一致，不修改檔案')
     options = parser.parse_args()
     destination = options.destination.expanduser()
     if destination.resolve() == source:
-        print('當前已在釋出原始碼目錄，跳過向自身同步；需要另一份映象時指定 --destination。')
+        print('目前使用專案原始 Git 倉庫，沒有獨立的原始碼鏡像。')
         return 0
     try:
         result = synchronize(source, destination, check=options.check)

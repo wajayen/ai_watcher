@@ -89,7 +89,7 @@ func isHuangguoProviderSource(source string) bool {
 	case sourceHuangguoAI, sourceHuangguoVideo, sourceHuangdou, sourceHongguo, sourceHuangju, sourceCloudFront:
 		return true
 	default:
-		return false
+		return isRuleSourceID(source)
 	}
 }
 

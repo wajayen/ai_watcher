@@ -95,10 +95,10 @@ def finish_task(source, destination, message, tag=None):
 
 def main():
     source = Path(__file__).resolve().parents[1]
-    parser = argparse.ArgumentParser(description='同步乾淨原始碼並建立本地提交和恢復 tag，不推送遠端倉庫。')
+    parser = argparse.ArgumentParser(description='在目前 GitHub 原始碼倉庫建立本地提交和恢復 tag。')
     parser.add_argument('--message', required=True, help='本次實際完成的變更')
     parser.add_argument('--tag', help='指定 tag；已存在時拒絕覆蓋')
-    parser.add_argument('--destination', type=Path, default=source.parent / 'guoapp')
+    parser.add_argument('--destination', type=Path, default=source)
     options = parser.parse_args()
     try:
         result = finish_task(source, options.destination.expanduser(), options.message, options.tag)
@@ -107,7 +107,7 @@ def main():
         return 1
     print('已儲存恢復版本：' + result.tag)
     print('提交：' + result.commit)
-    print('原始碼目錄：' + str(options.destination.resolve()))
+    print('原始碼倉庫：' + str(options.destination.resolve()))
     return 0
 
 
