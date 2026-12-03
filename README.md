@@ -24,7 +24,7 @@ Flutter 負責介面與平台整合；Go 原生核心透過 FFI 提供站源、�
 
 ## 平台與發佈狀態
 
-目前 `pubspec.yaml` 版本為 `0.3.4`。本版已完成來源即時分類讀取與繁體中文介面文案修改；建置完成前不列為可驗收版本。Android ARM64 APK 與 Windows x64 套件的狀態以本次建置結果為準；Windows ZIP 包含執行所需檔案，請解壓後啟動 `watcher.exe`。單獨的 EXE 不包含完整執行環境。
+目前 `pubspec.yaml` 版本為 `0.3.5`。本版修正黃豆新 API 協定與站源備援；已實測取得列表、分集詳情和 HTTP 200 的 HLS 播放清單，尚未編譯或在播放器中驗證影片播放，因此不列為可驗收版本。Android ARM64 APK 與 Windows x64 套件的狀態以本次建置結果為準；Windows ZIP 包含執行所需檔案，請解壓後啟動 `watcher.exe`。單獨的 EXE 不包含完整執行環境。
 
 原始碼包含 Android、Windows、Android TV 與 iOS 的平台整合。Android TV 與 iOS 的實機行為尚未完成集中驗證；建置成功或程式碼存在不等於平台驗收通過。依目前開發約定，測試與回歸暫停，待安排後集中執行。
 
