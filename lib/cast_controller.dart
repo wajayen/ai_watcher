@@ -132,7 +132,7 @@ class CastController extends ChangeNotifier {
       var mediaHeaders = plan.headers;
       var startPosition = position > Duration.zero ? position : null;
       var knownDuration = duration > Duration.zero ? duration : null;
-      if (plan.decryptionKey.isNotEmpty || !plan.local) {
+      if (plan.decryptionKey.isNotEmpty) {
         prepared = await _CastTransmuxer.start(plan: plan, position: position);
         mediaUrl = prepared.playlistUrl;
         mediaType = CastMediaType.hls;
@@ -166,7 +166,20 @@ class CastController extends ChangeNotifier {
             );
       await session.loadMedia(media);
       await _sessionUpdates?.cancel();
-      _sessionUpdates = session.stateStream.listen((_) => notifyListeners());
+      _sessionUpdates = session.stateStream.listen((state) {
+        if (state == SessionState.disconnected &&
+            identical(_session, session)) {
+          _session = null;
+          _device = null;
+          final updates = _sessionUpdates;
+          _sessionUpdates = null;
+          unawaited(updates?.cancel());
+          final transmuxer = _transmuxer;
+          _transmuxer = null;
+          unawaited(transmuxer?.dispose());
+        }
+        notifyListeners();
+      });
       await _transmuxer?.dispose();
       _transmuxer = prepared;
       prepared = null;
