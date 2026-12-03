@@ -104,6 +104,9 @@ func canonicalProviderSource(source string) string {
 	case "cloudfront":
 		return sourceCloudFront
 	default:
+		if isHuangdouHost(strings.ToLower(strings.TrimSpace(source))) {
+			return sourceHuangdou
+		}
 		return strings.TrimSpace(source)
 	}
 }

@@ -52,7 +52,7 @@ func providerSourceForURL(raw string) string {
 		return sourceHuangguoAI
 	case host == "huangguo.video":
 		return sourceHuangguoVideo
-	case host == "tideember.cc" || host == "xqjurgek.top":
+	case isHuangdouHost(host):
 		return sourceHuangdou
 	case host == "hongguoduanju.com" || host == "www.hongguoduanju.com":
 		return sourceHongguo
@@ -83,13 +83,40 @@ func (d *Downloader) providerURLCandidates(raw string) []string {
 	add(rehostProviderURL(parsed, preferred))
 	configured := d.providerBaseURL(source)
 	add(rehostProviderURL(parsed, configured))
+	if source == sourceHuangdou {
+		for _, candidate := range huangdouHosts {
+			add(rehostProviderURL(parsed, candidate))
+		}
+		return candidates
+	}
 	if providerSourceForURL(configured) == "" {
 		return candidates
 	}
-	for _, candidate := range providerURLCandidates(raw) {
-		add(candidate)
+	switch source {
+	case sourceHuangguoAI:
+		for _, candidate := range huangguoAIBaseMirrors {
+			add(rehostProviderURL(parsed, candidate))
+		}
+	case sourceHuangguoVideo:
+		add(rehostProviderURL(parsed, huangguoVideoBaseURL))
+	case sourceHongguo:
+		add(rehostProviderURL(parsed, hongguoBaseURL))
 	}
 	return candidates
+}
+
+func isHuangdouHost(host string) bool {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "tideember.cc" || host == "xqjurgek.top" {
+		return true
+	}
+	for _, candidate := range huangdouHosts {
+		parsed, err := url.Parse(candidate)
+		if err == nil && host == strings.ToLower(parsed.Hostname()) {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (providerMedia, error) {
@@ -139,7 +166,7 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 			if err != nil {
 				return providerMedia{}, err
 			}
-			media.Referer = client.host + "/home"
+			media.Referer = client.host + "/"
 		}
 	}
 	if chapter.PageURL != "" && (chapter.Source == sourceHuangguoAI || chapter.Source == sourceHuangguoVideo) {
