@@ -18,7 +18,14 @@ type huangguoPreviewSession struct {
 	mu      sync.Mutex
 	token   string
 	expires time.Time
-	pending chan struct{}
+	pending *huangguoPreviewRefresh
+}
+
+type huangguoPreviewRefresh struct {
+	done   chan struct{}
+	token  string
+	expires time.Time
+	err    error
 }
 
 func mediaRequestHeaders(request *http.Request, referer string) {
@@ -65,22 +72,23 @@ func (d *Downloader) huangguoPreviewToken(ctx context.Context, origin, referer s
 		if pending := session.pending; pending != nil {
 			session.mu.Unlock()
 			select {
-			case <-pending:
-				continue
+			case <-pending.done:
+				return pending.token, pending.err
 			case <-ctx.Done():
 				return "", ctx.Err()
 			}
 		}
-		pending := make(chan struct{})
+		pending := &huangguoPreviewRefresh{done: make(chan struct{})}
 		session.pending = pending
 		session.mu.Unlock()
 		token, expiry, err := d.fetchHuangguoPreviewToken(ctx, origin, referer)
 		session.mu.Lock()
+		pending.token, pending.expires, pending.err = token, expiry, err
 		if err == nil {
 			session.token, session.expires = token, expiry
 		}
 		session.pending = nil
-		close(pending)
+		close(pending.done)
 		session.mu.Unlock()
 		return token, err
 	}
