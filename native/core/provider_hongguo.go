@@ -202,6 +202,13 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 	if !hongguoNumericID.MatchString(videoID) || !hongguoNumericID.MatchString(seriesID) {
 		return providerMedia{}, fmt.Errorf("红果章节 ID 无效，请重新获取章节")
 	}
+	media, videoTabErr := d.resolveHongguoUnsignedVideoTab(ctx, videoID)
+	if videoTabErr == nil {
+		return media, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return providerMedia{}, err
+	}
 	media, preloadErr := d.resolveHongguoPreloadMedia(ctx, videoID)
 	if preloadErr == nil {
 		return media, nil
@@ -234,7 +241,7 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 	if apiErr == nil {
 		return media, nil
 	}
-	return providerMedia{}, fmt.Errorf("红果网页取流失败：%v；App 预热取流失败：%v；V5 取流失败：%v；App 取流失败：%v；备用取流失败：%w", publicError(pageErr), publicError(preloadErr), publicError(openHGErr), publicError(nativeErr), apiErr)
+	return providerMedia{}, fmt.Errorf("红果未签章 video_tab 取流失败：%v；网页取流失败：%v；App 预热取流失败：%v；V5 取流失败：%v；App 取流失败：%v；备用取流失败：%w", publicError(videoTabErr), publicError(pageErr), publicError(preloadErr), publicError(openHGErr), publicError(nativeErr), apiErr)
 }
 
 func (d *Downloader) resolveHongguoWebMedia(ctx context.Context, seriesID, videoID string) (providerMedia, error) {

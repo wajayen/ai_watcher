@@ -48,8 +48,9 @@ Flutter 原生橋接程式包含 Android、Windows 與 iOS 載入路徑；本輪
 | 9. 紅果 App 預熱取流 | 將匿名裝置註冊版本、V5 播放版本與 Medusa 狀態對齊為 7.4.5.32 / 312；+48 的四個預熱主機皆回 HTTP 200 空 body，因此 +49 會在舊身份尚未對齊時重新註冊 | 全站源版 ARM64 APK `0.2.16+49` 已建置；使用者回報四個預熱主機均 HTTP 200 空 body，播放仍失敗 |
 | 10. 紅果網頁播放回退 | 公開播放頁改走 `novelquickapp.com/player/{series_id}/{video_id}`，限制 HTML 解析 2 MiB，支援 JSON-LD `TVEpisode.contentUrl`；使用者實測此頁 HTTP 404，已下調回退順位 | 全站源版 ARM64 APK `0.2.16+50` 已建置；此路線無效，保留為低順位回退 |
 | 11. 紅果 V5 空回應修正 | 補齊 Medusa V5 裝置／程序封包、程序令牌、計數器與旗標；空回應不再盲目重註冊匿名身份；網頁 404 路線移至 App 取流之後 | 全站源版 ARM64 APK `0.2.16+51` 已建置；未執行測試或實機播放驗證 |
+| 12. 紅果未簽章 `video_tab` 取流候選 | 依社群裝置端案例，以匿名裝置資料、播放頁 User-Agent 與 `video_tab/multi_video_model/v1` 參數發送未簽章 GET；只接受回應中與所選集數 ID 完全相符的媒體模型，再交由既有解析器處理 | 全站源版 ARM64 APK `0.2.16+52` 已建置，供使用者實機驗證；本機網路未取得可用媒體，播放能力尚未確認 |
 
-最新全站源版為 `0.2.16+51`：`dist/android/watcher-0.2.16+51-arm64-v8a.apk`。取流協定參考 [hongguoTV PR #114](https://github.com/N3urda/hongguoTV/pull/114)、[hongguoTV PR #122](https://github.com/N3urda/hongguoTV/pull/122) 與 [V5 欄位驗證紀錄](https://github.com/N3urda/hongguoTV/blob/main/kotlin-tv/SIGNING_V5.md)；此第三方匿名接口實測不代表紅果官方 API 或本站實機驗收。舊版本 APK 路徑見本 README 的待辦紀錄與 `dist/android`。
+最新全站源版為 `0.2.16+52`：`dist/android/watcher-0.2.16+52-arm64-v8a.apk`。新增未簽章 `video_tab` 路線的參考為 [hongguoTV 修正提交](https://github.com/N3urda/hongguoTV/commit/53c77aec1e6916f6a627bbddab1ad32c5a65fdb7)；第三方裝置案例不代表此 APK 已能取得可播放媒體，需由使用者實機驗證。其他取流協定參考 [hongguoTV PR #114](https://github.com/N3urda/hongguoTV/pull/114)、[hongguoTV PR #122](https://github.com/N3urda/hongguoTV/pull/122) 與 [V5 欄位驗證紀錄](https://github.com/N3urda/hongguoTV/blob/main/kotlin-tv/SIGNING_V5.md)。舊版本 APK 路徑見本 README 的待辦紀錄與 `dist/android`。
 
 本輪沒有執行 Flutter / Go 自動化測試、靜態分析、裝置安裝或執行期驗收。APK 建置成功只確認該配置可編譯與打包，不代表功能已驗收。紅果 V5 欄位修正參考 [N3urda/hongguoTV PR #122](https://github.com/N3urda/hongguoTV/pull/122) 與其 [V5 欄位驗證紀錄](https://github.com/N3urda/hongguoTV/blob/main/kotlin-tv/SIGNING_V5.md)；這些是第三方匿名接口實測結果，不代表紅果官方 API 或本站實機驗收。
 
