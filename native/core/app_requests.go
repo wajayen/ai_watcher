@@ -31,11 +31,11 @@ func (engine *nativeEngine) beginRead(ctx context.Context, input nativeInput) (c
 	if input.Sequence <= previous.sequence {
 		return nil, nil, context.Canceled
 	}
-	if previous.cancel != nil {
-		previous.cancel()
-	}
 	if engine.readCount >= 16 || len(engine.reads) >= 128 && previous.sequence == 0 {
 		return nil, nil, errors.New("正在处理的请求较多，请稍后重试")
+	}
+	if previous.cancel != nil {
+		previous.cancel()
 	}
 	work, cancel := context.WithCancel(ctx)
 	engine.reads[input.Session] = nativeReadRequest{sequence: input.Sequence, cancel: cancel, updated: time.Now()}

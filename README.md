@@ -1,4 +1,4 @@
-# 真果鑑
+# 觀影者
 
 ## 專案
 
@@ -40,11 +40,11 @@ Flutter 原生橋接程式包含 Android、Windows 與 iOS 載入路徑；本輪
 | 1. 原生請求輸入邊界 | 嚴格解析 JSON、拒絕未知欄位，限制請求及巢狀資料欄位大小與數量 | 紅果版與全站源版 ARM64 APK 均已建置；行為測試與裝置驗證未執行 |
 | 2. 下載中斷恢復 | 在正式檔 rename 前保存已完整接收的長度；重啟後核對正式檔大小並補寫完成標記 | 全站源版 ARM64 APK `0.2.16+37` 已建置；中斷恢復行為未經自動化或裝置驗證 |
 | 3. 區域網路首次配對 | 雙方首次配對均顯示裝置 ID 與 SHA-256 憑證指紋並明確確認；未配對裝置不自動連線 | 全站源版 ARM64 APK `0.2.16+38` 已建置；雙裝置配對與指紋核對未驗證 |
-| 4. 取消讀取競態 | 核對新舊請求、序號及取消時序 | 尚未開始 |
+| 4. 取消讀取競態 | 先確認併發讀取容量，再取消同工作階段的舊請求，避免容量滿載時新舊請求都失敗 | 全站源版 ARM64 APK `0.2.16+39` 已建置；競態行為未經自動化或裝置驗證 |
 | 5. 站源訪客授權競態 | 核對併發授權、失效更新、取消與重試時序 | 尚未開始 |
 | 6. `nativeEngine` 模組整理 | 前五項完成後才開始拆分責任邊界 | 尚未開始 |
 
-最新版本為 `0.2.16+38`。第一項紅果版與全站源版 APK 為 `0.2.16+36`；第二項全站源版 APK 為 `dist/android/watcher-0.2.16+37-arm64-v8a.apk`；第三項全站源版 APK：`dist/android/watcher-0.2.16+38-arm64-v8a.apk`。建置時 Flutter 提示 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin；此警告未阻止 APK 產生。
+最新版本為 `0.2.16+39`。第一項紅果版與全站源版 APK 為 `0.2.16+36`；第二項全站源版 APK 為 `dist/android/watcher-0.2.16+37-arm64-v8a.apk`；第三項全站源版 APK：`dist/android/watcher-0.2.16+38-arm64-v8a.apk`；第四項全站源版 APK：`dist/android/watcher-0.2.16+39-arm64-v8a.apk`。建置時 Flutter 提示 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin；此警告未阻止 APK 產生。
 
 本輪沒有執行 Flutter / Go 自動化測試、靜態分析、裝置安裝或執行期驗收。APK 建置成功只確認該配置可編譯與打包，不代表功能已驗收。
 
