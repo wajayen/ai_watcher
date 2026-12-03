@@ -10,7 +10,7 @@ class SourceSyncTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix='duanju-source-sync-')
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        self.source = self.root / '原始碼'
+        self.source = self.root / '源码'
         self.destination = self.root / 'guoapp'
         for name in REQUIRED_FILES:
             self.write(self.source / name, name)
@@ -21,7 +21,7 @@ class SourceSyncTests(unittest.TestCase):
 
     def test_only_source_is_copied_and_git_is_preserved(self):
         for name in [
-            'lib/pages/首頁.dart', 'assets/icon.svg', 'test/fixtures/synthetic.json',
+            'lib/pages/首页.dart', 'assets/icon.svg', 'test/fixtures/synthetic.json',
             'native/core/provider.go', 'windows/runner/main.cpp', 'scripts/build_android.py',
         ]:
             self.write(self.source / name, 'source')
@@ -36,7 +36,6 @@ class SourceSyncTests(unittest.TestCase):
             'windows/flutter/generated_plugins.cmake',
             'scripts/__pycache__/script.pyc', 'scripts/.env.local', '.DS_Store',
             '.git/config', 'sdk/flutter/lib/framework.dart', 'docs/old-note.md',
-            'native/core/_uncommitted_bak_20261201/probe.go', 'lib/main.dart.bak_20261202',
         ]
         for name in excluded:
             self.write(self.source / name, 'must not be copied')
@@ -47,7 +46,7 @@ class SourceSyncTests(unittest.TestCase):
         self.write(self.destination / 'lib/removed.dart', 'old source')
         result = synchronize(self.source, self.destination)
         self.assertTrue(result.changed)
-        self.assertEqual((self.destination / 'lib/pages/首頁.dart').read_text(), 'source')
+        self.assertEqual((self.destination / 'lib/pages/首页.dart').read_text(), 'source')
         for name in excluded:
             if not name.startswith('.git/'):
                 self.assertFalse((self.destination / name).exists(), name)

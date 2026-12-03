@@ -38,5 +38,3 @@ ios/Flutter/flutter_export_environment.sh
 ios/Runner/GeneratedPluginRegistrant.*
 ios/DuanjuCore/*.xcframework/
 **/xcuserdata/
-*.bak_*
-_uncommitted_bak_*/

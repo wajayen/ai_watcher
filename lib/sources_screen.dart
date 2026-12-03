@@ -9,7 +9,7 @@ import 'models.dart';
 import 'source_status.dart';
 
 String sourceTimestamp(DateTime? value) {
-  if (value == null) return '尚無記錄';
+  if (value == null) return '尚无记录';
   final local = value.toLocal();
   String two(int number) => number.toString().padLeft(2, '0');
   return '${local.month}/${local.day} ${two(local.hour)}:${two(local.minute)}';
@@ -134,12 +134,12 @@ class _SourcesScreenState extends State<SourcesScreen> {
   Future<void> _copy(SourceSite source, SourceStatus status) async {
     final text = StringBuffer('${source.name}\n');
     text.writeln(
-      '快取 ${status.count} 部，更新 ${sourceTimestamp(status.updatedAt)}',
+      '缓存 ${status.count} 部，更新 ${sourceTimestamp(status.updatedAt)}',
     );
     final health = status.health;
     if (health != null) {
       text.writeln('${health.label} · ${sourceTimestamp(health.checkedAt)}');
-      if (health.sample.isNotEmpty) text.writeln('檢測劇集：${health.sample}');
+      if (health.sample.isNotEmpty) text.writeln('检测剧集：${health.sample}');
       for (final step in health.steps) {
         text.writeln('${step.name}：${step.message}');
         text.writeln(
@@ -154,7 +154,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
     if (mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('診斷資訊已複製')));
+      ).showSnackBar(const SnackBar(content: Text('诊断信息已复制')));
     }
   }
 
@@ -181,13 +181,13 @@ class _SourcesScreenState extends State<SourcesScreen> {
                   const Padding(
                     padding: EdgeInsets.only(bottom: 16),
                     child: Text(
-                      '各站源可分別更新和檢測。更新會查詢新劇、繼續載入一頁歷史內容，並分批補齊資料；離開此頁後任務繼續。',
+                      '各站源可分别更新和检测。更新会查找新剧、继续加载一页历史内容，并分批补齐资料；离开此页后任务继续。',
                     ),
                   ),
                   if (sources.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(24),
-                      child: Text('當前使用者沒有可用站源'),
+                      child: Text('当前用户没有可用站源'),
                     ),
                   for (final group in SourceGroup.fromSources(sources))
                     if (group.id == 'huangguo')
@@ -199,9 +199,9 @@ class _SourcesScreenState extends State<SourcesScreen> {
                             (source) => source.id == widget.initialSource,
                           ),
                           leading: const Icon(Icons.hub_outlined),
-                          title: const Text('黃果'),
+                          title: const Text('黄果'),
                           subtitle: Text(
-                            '${group.sources.length} 個入口 · ${group.sources.fold<int>(0, (count, source) => count + (_statuses[source.id]?.count ?? 0))} 部',
+                            '${group.sources.length} 个入口 · ${group.sources.fold<int>(0, (count, source) => count + (_statuses[source.id]?.count ?? 0))} 部',
                           ),
                           childrenPadding: const EdgeInsets.all(8),
                           children: [
@@ -257,7 +257,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
             Text('最近更新：${sourceTimestamp(status?.updatedAt)}'),
             if (status != null && status.count > 0)
               Text(
-                '已載入至第 ${status.page} 頁${status.hasMore ? ' · 可繼續載入' : ' · 當前分頁已載入完'}',
+                '已加载至第 ${status.page} 页${status.hasMore ? ' · 可继续加载' : ' · 当前分页已加载完'}',
               ),
             const SizedBox(height: 12),
             Wrap(
@@ -275,7 +275,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
                   key: ValueKey('check-${source.id}'),
                   onPressed: enabled ? () => _run(source, 'check') : null,
                   icon: const Icon(Icons.network_check),
-                  label: const Text('檢測連線與播放'),
+                  label: const Text('检测连接与播放'),
                 ),
                 if (status?.running == true)
                   TextButton(
@@ -290,18 +290,18 @@ class _SourcesScreenState extends State<SourcesScreen> {
                     PopupMenuItem(
                       value: 'more',
                       enabled: status?.hasMore ?? true,
-                      child: const Text('繼續載入一頁'),
+                      child: const Text('继续加载一页'),
                     ),
-                    const PopupMenuItem(value: 'metadata', child: Text('補齊資料')),
+                    const PopupMenuItem(value: 'metadata', child: Text('补齐资料')),
                     if (source.id == 'huangdou')
                       PopupMenuItem(
                         value: 'vipMetadata',
                         enabled: (status?.unknownVip ?? 0) > 0,
-                        child: Text('補齊 VIP 資料（${status?.unknownVip ?? 0} 部）'),
+                        child: Text('补齐 VIP 资料（${status?.unknownVip ?? 0} 部）'),
                       ),
                     const PopupMenuItem(
                       value: 'checkCatalog',
-                      child: Text('僅檢測目錄'),
+                      child: Text('仅检测目录'),
                     ),
                   ],
                 ),
@@ -316,7 +316,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                '${status?.stage ?? '準備中'}${(status?.total ?? 0) > 0 ? ' · ${status!.completed}/${status.total}' : ''}',
+                '${status?.stage ?? '准备中'}${(status?.total ?? 0) > 0 ? ' · ${status!.completed}/${status.total}' : ''}',
               ),
             ] else if (status != null && status.stage.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -328,7 +328,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  '請在 $seconds 秒後重試',
+                  '请在 $seconds 秒后重试',
                   style: TextStyle(color: colors.error),
                 ),
               ),
@@ -357,7 +357,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
                           ? () => _run(source, 'retrySave')
                           : null,
                       icon: const Icon(Icons.save_outlined),
-                      label: const Text('重試儲存'),
+                      label: const Text('重试保存'),
                     ),
                   ],
                 ),
@@ -370,7 +370,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
                     child: Semantics(
                       expanded: healthExpanded,
                       child: Tooltip(
-                        message: healthExpanded ? '收起檢測詳情' : '展開檢測詳情',
+                        message: healthExpanded ? '收起检测详情' : '展开检测详情',
                         child: TextButton(
                           key: ValueKey('health-toggle-${source.id}'),
                           onPressed: () => setState(() {
@@ -416,14 +416,14 @@ class _SourcesScreenState extends State<SourcesScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '複製診斷資訊',
+                    tooltip: '复制诊断信息',
                     onPressed: () => _copy(source, status!),
                     icon: const Icon(Icons.copy_rounded),
                   ),
                 ],
               ),
               if (healthExpanded) ...[
-                if (health.sample.isNotEmpty) Text('檢測劇集：${health.sample}'),
+                if (health.sample.isNotEmpty) Text('检测剧集：${health.sample}'),
                 for (final step in health.steps)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -459,7 +459,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
               ],
             ] else ...[
               const SizedBox(height: 12),
-              const Text('尚未檢測連線'),
+              const Text('尚未检测连接'),
             ],
           ],
         ),
@@ -493,6 +493,6 @@ class SourceDiagnosticsButton extends StatelessWidget {
       ),
     ),
     icon: const Icon(Icons.network_check),
-    label: const Text('站源診斷'),
+    label: const Text('站源诊断'),
   );
 }

@@ -24,7 +24,7 @@ void main() {
   Drama drama(int episodes) => Drama(
     id: 'hongguo:follow',
     source: 'hongguo',
-    title: '合成追劇',
+    title: '合成追剧',
     episodes: episodes,
   );
   WatchEntry watch({int episode = 2, double position = 12}) => WatchEntry(
@@ -170,12 +170,12 @@ void main() {
     await store.saveWatch(watch());
     await store.saveProfile(
       id: 'default',
-      name: '管理員',
+      name: '管理员',
       sources: [],
       download: true,
       pin: 'abcdef12',
     );
-    await store.saveProfile(name: '訪客', sources: ['hongguo'], download: false);
+    await store.saveProfile(name: '访客', sources: ['hongguo'], download: false);
     final guest = store.profiles.firstWhere((profile) => !profile.admin);
     await store.switchProfile(guest.id);
     expect(store.following('hongguo:follow'), isNull);

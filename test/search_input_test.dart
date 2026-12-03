@@ -18,11 +18,11 @@ void main() {
               padding: const EdgeInsets.all(20),
               child: SearchInput(
                 controller: controller,
-                hint: '搜尋',
+                hint: '搜索',
                 onSearch: searches.add,
                 suggestions: (query) async {
                   calls.add(query);
-                  return query == '永' ? first.future : ['永世長青'];
+                  return query == '永' ? first.future : ['永世长青'];
                 },
               ),
             ),
@@ -37,19 +37,19 @@ void main() {
       await tester.enterText(find.byType(TextField), '永世');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
-      first.complete(['舊候選']);
+      first.complete(['旧候选']);
       await tester.pumpAndSettle();
-      expect(find.text('舊候選'), findsNothing);
+      expect(find.text('旧候选'), findsNothing);
       final item = find.byKey(const ValueKey('search-suggestion-0'));
       expect(item, findsOneWidget);
       final text = tester.widget<Text>(
         find.descendant(of: item, matching: find.byType(Text)).first,
       );
-      expect(text.textSpan!.toPlainText(), '永世長青');
+      expect(text.textSpan!.toPlainText(), '永世长青');
       await tester.tap(item);
       await tester.pumpAndSettle();
-      expect(searches, ['永世長青']);
-      expect(controller.text, '永世長青');
+      expect(searches, ['永世长青']);
+      expect(controller.text, '永世长青');
       expect(item, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
@@ -66,7 +66,7 @@ void main() {
         home: Scaffold(
           body: SearchInput(
             controller: controller,
-            hint: '搜尋',
+            hint: '搜索',
             onSearch: searches.add,
             suggestions: (_) async => throw StateError('offline'),
           ),
@@ -76,9 +76,9 @@ void main() {
     await tester.enterText(find.byType(TextField), '重生');
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('搜尋'));
+    await tester.tap(find.byTooltip('搜索'));
     expect(searches, ['重生']);
-    await tester.tap(find.byTooltip('清空搜尋'));
+    await tester.tap(find.byTooltip('清空搜索'));
     await tester.pumpAndSettle();
     expect(controller.text, isEmpty);
     expect(tester.takeException(), isNull);

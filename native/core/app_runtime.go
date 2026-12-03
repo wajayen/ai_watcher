@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -50,8 +49,6 @@ type Downloader struct {
 	proxyRouter           *proxyRouter
 	hongguoOnce           sync.Once
 	hongguo               *hongguoAppClient
-	openhgMu              sync.Mutex
-	openhg                openhgPlaybackClient
 	huangjuOnce           sync.Once
 	huangju               *huangjuAPIClient
 	diagnostics           *diagnosticLog
@@ -62,7 +59,6 @@ type Downloader struct {
 	legacy                *legacyAPIClient
 	previewMu             sync.Mutex
 	previewSessions       map[string]*huangguoPreviewSession
-	rules                 *ruleSourceRegistry
 }
 
 func defaultConfig() Config { return Config{MaxPagesPerSort: 1, PageSize: 30, Retries: 2} }
@@ -111,9 +107,6 @@ type nativeInput struct {
 	Session          string                  `json:"session"`
 	Sequence         int64                   `json:"sequence"`
 	Force            bool                    `json:"force"`
-	Rules            string                  `json:"rules"`
-	URL              string                  `json:"url"`
-	Enabled          bool                    `json:"enabled"`
 }
 
 type nativeCatalogResult struct {
@@ -142,7 +135,18 @@ type nativePlan struct {
 	RouteCount      int               `json:"routeCount"`
 }
 
-type nativeEngineState struct {
+type nativeEngine struct {
+	lanMu            sync.Mutex
+	lan              *nativeLANServer
+	settingsMu       sync.Mutex
+	settings         nativeResourceSettings
+	readMu           sync.Mutex
+	reads            map[string]nativeReadRequest
+	readCount        int
+	work             map[string]bool
+	downloads        *nativeDownloads
+	downloader       *Downloader
+	directory        string
 	mu               sync.Mutex
 	catalogs         map[string][]nativeDrama
 	catalogStates    map[string]nativeCatalogState
@@ -151,51 +155,16 @@ type nativeEngineState struct {
 	recommendations  map[string]nativeRecommendationState
 	catalogSaveError error
 	sourceSaveError  error
-	sourceTasks      map[string]*nativeSourceTask
-	sourceRecords    map[string]nativeSourceRecord
-}
-
-type nativeEngineRequests struct {
-	readMu    sync.Mutex
-	reads     map[string]nativeReadRequest
-	readCount int
-}
-
-type nativeEngineSettings struct {
-	settingsMu sync.Mutex
-	settings   nativeResourceSettings
-}
-
-type nativeEngineLAN struct {
-	lanMu sync.Mutex
-	lan   *nativeLANServer
-}
-
-type nativeEnginePlayback struct {
+	covers           *nativeCoverCache
+	stream           *nativeStreamServer
 	playbacks        map[string]nativePlaybackChoice
 	playbackMu       sync.Mutex
 	playbackSequence int64
 	playbackCancel   context.CancelFunc
-}
-
-type nativeEngineSourceCatalog struct {
-	sourceCatalogMu sync.Mutex
-	sourceCatalogs  map[string]chan struct{}
-}
-
-type nativeEngine struct {
-	nativeEngineState
-	nativeEngineRequests
-	nativeEngineSettings
-	nativeEngineLAN
-	nativeEnginePlayback
-	nativeEngineSourceCatalog
-	work       map[string]bool
-	downloads  *nativeDownloads
-	downloader *Downloader
-	directory  string
-	covers     *nativeCoverCache
-	stream     *nativeStreamServer
+	sourceTasks      map[string]*nativeSourceTask
+	sourceRecords    map[string]nativeSourceRecord
+	sourceCatalogMu  sync.Mutex
+	sourceCatalogs   map[string]chan struct{}
 }
 
 var nativeState struct {
@@ -278,17 +247,14 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 	cfg.dataDir = directory
 	router := &proxyRouter{}
 	d := &Downloader{cfg: cfg, providerHosts: map[string]string{}, proxyRouter: router,
-		limiter: newRequestLimiter(3, 250*time.Millisecond), diagnostics: newDiagnosticLog(directory),
-		rules: newRuleSourceRegistry(directory)}
+		limiter: newRequestLimiter(3, 250*time.Millisecond), diagnostics: newDiagnosticLog(directory)}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	transport.MaxIdleConnsPerHost = 8
 	transport.ResponseHeaderTimeout = 20 * time.Second
 	transport.Proxy = router.proxy
 	cdn := newCDNTransport(transport, newDNSResolver(transport))
-	providerTransport := newHuangguoBrowserTransport(cdn, d)
-	transportWithFallback := newProtocolFallbackTransport(providerTransport, transport, hongguoPlaybackAPIHost)
-	d.client = &http.Client{Transport: transportWithFallback, Timeout: 45 * time.Second,
+	d.client = &http.Client{Transport: newHuangguoBrowserTransport(cdn, d), Timeout: 45 * time.Second,
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
 				return errors.New("站源重定向次数过多")
@@ -298,9 +264,7 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 			}
 			return nil
 		}}
-	engine := &nativeEngine{downloader: d, directory: directory, nativeEngineState: nativeEngineState{
-		catalogs: map[string][]nativeDrama{}, catalogStates: map[string]nativeCatalogState{},
-	}}
+	engine := &nativeEngine{downloader: d, directory: directory, catalogs: map[string][]nativeDrama{}, catalogStates: map[string]nativeCatalogState{}}
 	engine.loadResourceSettings()
 	d.loadRankingCache()
 	engine.loadCatalogCache()
@@ -317,13 +281,8 @@ func NativeRequest(raw string) (result string) {
 		}
 	}()
 	var input nativeInput
-	decoder := json.NewDecoder(strings.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if len(raw) > 1<<20 || decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
+	if len(raw) > 1<<20 || json.Unmarshal([]byte(raw), &input) != nil {
 		return `{"ok":false,"error":"请求格式无效"}`
-	}
-	if err := validateNativeInput(input); err != nil {
-		return `{"ok":false,"error":"请求字段超出限制"}`
 	}
 	data, err := nativeDispatch(input)
 	envelope := map[string]any{"ok": err == nil}
@@ -507,40 +466,6 @@ func nativeDispatch(input nativeInput) (any, error) {
 	case "release":
 		engine.nativeReleasePlayback(input.Session)
 		return true, nil
-	case "ruleSources":
-		return map[string]any{"items": engine.downloader.rules.list()}, nil
-	case "importRuleSources":
-		items, err := parseRuleSourcePayload([]byte(input.Rules), "")
-		if err != nil {
-			return nil, err
-		}
-		if _, err := engine.downloader.rules.upsert(items); err != nil {
-			return nil, err
-		}
-		return map[string]any{"items": engine.downloader.rules.list()}, nil
-	case "syncRuleSubscription":
-		body, _, err := engine.downloader.fetchRuleText(ctx, strings.TrimSpace(input.URL), http.MethodGet, nil)
-		if err != nil {
-			return nil, err
-		}
-		items, err := parseRuleSourcePayload([]byte(body), strings.TrimSpace(input.URL))
-		if err != nil {
-			return nil, err
-		}
-		if _, err := engine.downloader.rules.upsert(items); err != nil {
-			return nil, err
-		}
-		return map[string]any{"items": engine.downloader.rules.list()}, nil
-	case "toggleRuleSource":
-		if err := engine.downloader.rules.setEnabled(input.Source, input.Enabled); err != nil {
-			return nil, err
-		}
-		return map[string]any{"items": engine.downloader.rules.list()}, nil
-	case "deleteRuleSource":
-		if err := engine.downloader.rules.remove(input.Source); err != nil {
-			return nil, err
-		}
-		return map[string]any{"items": engine.downloader.rules.list()}, nil
 	default:
 		return nil, errors.New("不支持的应用操作")
 	}
@@ -600,19 +525,6 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 		}
 		result.HasMore = more
 		return result, nil
-	}
-	if query != "" && isRuleSourceID(source) {
-		if src, ok := d.rules.get(source); ok && strings.TrimSpace(src.Search.URL) != "" {
-			items, more, err := d.searchRuleSource(ctx, src, query, page)
-			if err != nil {
-				return result, err
-			}
-			for _, drama := range items {
-				result.Items = append(result.Items, nativeNormalize(drama))
-			}
-			result.HasMore = more
-			return result, nil
-		}
 	}
 	if query != "" {
 		engine.mu.Lock()
@@ -695,14 +607,6 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 		result.HasMore = len(items) >= 20
 	case sourceCloudFront:
 		items, result.HasMore, err = d.fetchLegacyCatalogCategoryPage(ctx, page, category)
-	default:
-		if isRuleSourceID(source) {
-			src, ok := d.rules.get(source)
-			if !ok {
-				return result, errors.New("規則站源未啟用或不存在")
-			}
-			items, result.HasMore, err = d.fetchRuleCatalog(ctx, src, page, category)
-		}
 	}
 	if err != nil && len(items) == 0 {
 		return result, err

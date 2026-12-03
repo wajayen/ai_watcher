@@ -18,12 +18,12 @@ Future<void> showDramaActions(
   final following = store.following(drama.id);
   final choices = <(String, String, IconData)>[
     if (onContinue != null && store.watched(drama.id) != null)
-      ('continue', '繼續觀看', Icons.play_arrow_rounded),
-    ('favorite', following == null ? '加入追劇' : '取消追劇', Icons.bookmark_outline),
+      ('continue', '继续观看', Icons.play_arrow_rounded),
+    ('favorite', following == null ? '加入追剧' : '取消追剧', Icons.bookmark_outline),
     for (final status in FollowStatus.values)
       (
         'status:${status.name}',
-        '標記${status.label}',
+        '标记${status.label}',
         switch (status) {
           FollowStatus.planned => Icons.bookmark_add_outlined,
           FollowStatus.watching => Icons.play_circle_outline,
@@ -33,15 +33,15 @@ Future<void> showDramaActions(
     if (following != null && following.newEpisodes > 0)
       (
         'read',
-        '標記 ${following.newEpisodes} 集更新已讀',
+        '标记 ${following.newEpisodes} 集更新已读',
         Icons.mark_email_read_outlined,
       ),
     if (onDownload != null && store.canDownload)
-      ('download', '下載選集', Icons.download_outlined),
+      ('download', '下载选集', Icons.download_outlined),
     if (onSelect != null && store.canDownload)
-      ('select', '多選下載', Icons.checklist_rounded),
+      ('select', '多选下载', Icons.checklist_rounded),
     if (history && store.watched(drama.id) != null)
-      ('removeHistory', '刪除這條觀看記錄', Icons.history_toggle_off),
+      ('removeHistory', '删除这条观看记录', Icons.history_toggle_off),
   ];
   final choice = await showDialog<String>(
     context: context,
@@ -64,7 +64,7 @@ Future<void> showDramaActions(
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 10, 24, 8),
           child: Text(
-            '手動標記已看會保留真實播放進度。',
+            '手动标记已看会保留真实播放进度。',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),

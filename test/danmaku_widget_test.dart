@@ -129,13 +129,13 @@ void main() {
       expect(x(), closeTo(buffered, .01));
       controller.beginSeek();
       await tester.pump();
-      expect(find.text('合成彈幕 1001'), findsNothing);
+      expect(find.text('合成弹幕 1001'), findsNothing);
       controller.endSeek(const Duration(seconds: 6));
       await tester.pump();
       expect(x(), closeTo(start - travel * .75, .1));
       controller.setEnabled(false);
       await tester.pump();
-      expect(find.text('合成彈幕 1001'), findsNothing);
+      expect(find.text('合成弹幕 1001'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -149,7 +149,7 @@ void main() {
       final store = await mount(tester, repository, player);
       expect(player.opened.length, 1);
       expect(player.state.playing, isTrue);
-      expect(find.text('正在準備播放'), findsNothing);
+      expect(find.text('正在准备播放'), findsNothing);
       final old = repository.danmakuCalls.single;
       await tester.tap(find.byKey(const ValueKey('play-episode-2')));
       await settle(tester);
@@ -157,10 +157,10 @@ void main() {
       expect(current.plan.danmakuId, '1002');
       old.result.complete(DanmakuFixtureRepository.page(old));
       await settle(tester);
-      expect(find.text('合成彈幕 1001'), findsNothing);
+      expect(find.text('合成弹幕 1001'), findsNothing);
       current.result.complete(DanmakuFixtureRepository.page(current));
       await settle(tester);
-      expect(find.text('合成彈幕 1002'), findsOneWidget);
+      expect(find.text('合成弹幕 1002'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('player-danmaku-settings')));
       await settle(tester);
       await tester.ensureVisible(
@@ -169,7 +169,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('player-danmaku-enabled')));
       await settle(tester);
       expect(store.playbackPreferences.danmaku, isFalse);
-      expect(find.text('合成彈幕 1002'), findsNothing);
+      expect(find.text('合成弹幕 1002'), findsNothing);
       expect(repository.primaryCalls, 2);
       expect(repository.fallbackCalls, 0);
       await unmount(tester, player);
@@ -183,10 +183,10 @@ void main() {
       final player = ScriptedPlayer();
       await mount(tester, repository, player);
       expect(player.state.playing, isTrue);
-      expect(find.text('暫時無法播放'), findsNothing);
+      expect(find.text('暂时无法播放'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('player-danmaku-settings')));
       await settle(tester);
-      expect(find.text('彈幕暫不可用，可重試'), findsOneWidget);
+      expect(find.text('弹幕暂不可用，可重试'), findsOneWidget);
       repository.failDanmaku = false;
       await tester.ensureVisible(
         find.byKey(const ValueKey('player-danmaku-retry')),
@@ -197,7 +197,7 @@ void main() {
       expect(repository.primaryCalls, 1);
       expect(repository.fallbackCalls, 0);
       expect(player.state.playing, isTrue);
-      expect(find.text('已載入 1 條彈幕'), findsOneWidget);
+      expect(find.text('已载入 1 条弹幕'), findsOneWidget);
       await unmount(tester, player);
     },
   );
@@ -211,7 +211,7 @@ void main() {
     expect(repository.danmakuCalls, isEmpty);
     await tester.tap(find.byKey(const ValueKey('player-danmaku-settings')));
     await settle(tester);
-    expect(find.text('本地播放不載入彈幕'), findsOneWidget);
+    expect(find.text('本地播放不加载弹幕'), findsOneWidget);
     await unmount(tester, player);
   });
 
@@ -223,17 +223,17 @@ void main() {
           [
             LocalProfile(
               id: 'default',
-              name: '管理員',
+              name: '管理员',
               admin: true,
               salt: ''.padLeft(32, 'a'),
               pinHash: ''.padLeft(64, 'b'),
             ),
             const LocalProfile(
               id: 'viewer',
-              name: '觀看使用者',
+              name: '观看用户',
               sources: ['hongguo'],
             ),
-            const LocalProfile(id: 'visitor', name: '訪客', download: false),
+            const LocalProfile(id: 'visitor', name: '访客', download: false),
           ].map((profile) => profile.toJson()).toList(),
         ),
         'activeProfile': 'viewer',
@@ -246,7 +246,7 @@ void main() {
       pending.result.complete(DanmakuFixtureRepository.page(pending));
       await settle(tester);
       expect(repository.danmakuCancellations, 1);
-      expect(find.text('合成彈幕 1001'), findsNothing);
+      expect(find.text('合成弹幕 1001'), findsNothing);
       await unmount(tester, player);
     },
     timeout: const Timeout(Duration(seconds: 45)),
@@ -279,7 +279,7 @@ void main() {
                 favorite: false,
                 mobile: true,
                 showDanmaku: true,
-                danmakuStatus: '這段暫無彈幕',
+                danmakuStatus: '这段暂无弹幕',
                 onEpisode: (_) {},
                 onFavorite: () async {},
                 onPreferences: (value) async {
@@ -314,17 +314,17 @@ void main() {
                       onFavorite: () {},
                       showDanmaku: true,
                       danmaku: true,
-                      danmakuStatus: '這段暫無彈幕',
+                      danmakuStatus: '这段暂无弹幕',
                     ),
                   );
                 },
-                child: const Text('開啟電視設定'),
+                child: const Text('打开电视设置'),
               ),
             ),
           ),
         ),
       );
-      await tester.tap(find.text('開啟電視設定'));
+      await tester.tap(find.text('打开电视设置'));
       await settle(tester);
       await tester.ensureVisible(
         find.byKey(const ValueKey('tv-danmaku-enabled')),

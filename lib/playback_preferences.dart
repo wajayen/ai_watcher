@@ -44,7 +44,7 @@ class PlaybackPreferences {
     final danmaku = value['danmaku'] as bool? ?? true;
     final preload = value['preload'] as bool? ?? true;
     if (!playbackSpeeds.contains(speed) || quality < 0 || quality > 4320) {
-      throw const FormatException('播放偏好無效');
+      throw const FormatException('播放偏好无效');
     }
     return PlaybackPreferences(
       speed: speed,

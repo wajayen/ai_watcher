@@ -1,1 +1,0 @@
-Derived from github.com/beilunyang/openhongguo v0.4.1 internal/protocol/sign, licensed under Apache-2.0. The package name and the default Medusa message field 21 value were adapted for the Hongguo 7.4.5.32 playback profile.

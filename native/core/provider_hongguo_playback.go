@@ -18,8 +18,6 @@ import (
 
 const hongguoPlaybackAPI = "https://djapi.999888456.xyz/api/hongguo/play"
 
-const hongguoPlaybackAPIHost = "djapi.999888456.xyz"
-
 var hongguoNumericID = regexp.MustCompile(`^[0-9]{1,32}$`)
 
 var hongguoQualityNumber = regexp.MustCompile(`[0-9]+`)

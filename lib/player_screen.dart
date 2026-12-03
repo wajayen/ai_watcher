@@ -28,8 +28,6 @@ import 'sources_screen.dart';
 import 'lan_controller.dart';
 import 'lan_screen.dart';
 
-part 'player_screen_views.dart';
-
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
     super.key,
@@ -106,7 +104,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   bool _foreground = true;
   bool _playIntent = true;
   bool _pendingError = false;
-  String _loadingMessage = '正在準備播放';
+  String _loadingMessage = '正在准备播放';
   String? _error;
   String? _saveWarning;
   PlaybackPlan? _plan;
@@ -127,9 +125,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     preload: _preloadEnabled,
   );
   String get _qualityLabel => _plan?.local == true
-      ? '本地原畫'
+      ? '本地原画'
       : _requestedQuality == 0
-      ? '自動'
+      ? '自动'
       : '${_requestedQuality}P';
   String get _session => _plan?.session ?? '';
   double get _currentPosition =>
@@ -177,8 +175,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       onFullscreen: _rotate,
       onEpisode: (direction) {
         final next = _index + direction;
-        if (next < 0) return '已經是第一集';
-        if (next >= widget.detail.episodes.length) return '已經是最後一集';
+        if (next < 0) return '已经是第一集';
+        if (next >= widget.detail.episodes.length) return '已经是最后一集';
         unawaited(_play(next));
         return '第 ${widget.detail.episodes[next].number} 集';
       },
@@ -283,10 +281,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
     if (_profileEpoch != widget.store.profileEpoch ||
         handoff?.cancelled == true) {
-      handoff?.fail('接收使用者已變更，推送已取消');
-      if (handoff != null) {
+      handoff?.fail('接收用户已变更，推送已取消');
+      if (handoff != null)
         unawaited(widget.repository.release(handoff.plan.session));
-      }
       _loading = false;
       _error = '播放接收已取消';
     } else {
@@ -312,7 +309,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _preloader.clear();
       _handoffOwned = false;
       _playIntent = false;
-      widget.handoff?.fail('接收端使用者已變更');
+      widget.handoff?.fail('接收端用户已变更');
       unawaited(_player.pause());
     }
     if (!_closed &&
@@ -328,7 +325,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       LanPlaybackHost(
         identity: _lanIdentity,
         title:
-            '${widget.detail.drama.title} · 第 ${widget.detail.episodes[_index].number} 集',
+            widget.detail.drama.title +
+            ' · 第 ' +
+            widget.detail.episodes[_index].number.toString() +
+            ' 集',
         stop: _stopForLan,
       ),
     );
@@ -345,23 +345,21 @@ class _PlayerScreenState extends State<PlayerScreen>
         _error != null ||
         _openedIndex != _index ||
         _index != widget.initialIndex ||
-        widget.store.profileEpoch != _profileEpoch) {
+        widget.store.profileEpoch != _profileEpoch)
       return;
-    }
     final state = _player.state;
     final position = state.position.inMilliseconds / 1000;
     final duration = state.duration.inMilliseconds / 1000;
     if (duration > 0 && handoff.position > duration + 2) {
-      handoff.fail('續播位置超過接收端分集時長');
+      handoff.fail('续播位置超过接收端分集时长');
       return;
     }
     if (!state.playing ||
         state.buffering ||
         (state.width ?? 0) <= 0 ||
         position < handoff.position - .5 ||
-        position > handoff.position + 20) {
+        position > handoff.position + 20)
       return;
-    }
     _lanFirstPosition ??= position;
     if (position >= _lanFirstPosition! + .15) handoff.acknowledge(position);
   }
@@ -371,9 +369,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     await _serialize(() async {
       if (_closed ||
           generation != _generation ||
-          widget.store.profileEpoch != _profileEpoch) {
+          widget.store.profileEpoch != _profileEpoch)
         return;
-      }
       _playIntent = false;
       _interactions.cancel();
       _health.reset();
@@ -389,9 +386,8 @@ class _PlayerScreenState extends State<PlayerScreen>
         _closed ||
         _loading ||
         _error != null ||
-        widget.mediaId != null) {
+        widget.mediaId != null)
       return;
-    }
     final generation = _generation;
     final index = _index;
     bool current() =>
@@ -414,9 +410,9 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
         stillCurrent: current,
         onAccepted: () async {
-          if (!current()) throw StateError('本機播放內容已變更');
+          if (!current()) throw StateError('本机播放内容已变更');
           await _stopForLan();
-          if (!current()) throw StateError('本機播放內容已變更');
+          if (!current()) throw StateError('本机播放内容已变更');
         },
       );
     } catch (error) {
@@ -597,9 +593,9 @@ class _PlayerScreenState extends State<PlayerScreen>
           _localFailure = current.local;
           _error = current.local
               ? widget.allowOnlineFallback
-                    ? '本地影片讀取失敗，請重試或重新下載；也可以手動改為線上播放。'
-                    : '本地成品讀取失敗，請重試或重新生成。'
-              : '自動恢復未成功，請檢查網路後重試，也可換一集或選擇其他清晰度。';
+                    ? '本地视频读取失败，请重试或重新下载；也可以手动改为在线播放。'
+                    : '本地成品读取失败，请重试或重新生成。'
+              : '自动恢复未成功，请检查网络后重试，也可换一集或选择其他清晰度。';
         });
       }
       return;
@@ -661,7 +657,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       }
     } catch (_) {
       if (mounted && !_closed && _saveWarning == null) {
-        setState(() => _saveWarning = '觀看進度尚未儲存，請檢查儲存空間後重試。');
+        setState(() => _saveWarning = '观看进度尚未保存，请检查存储空间后重试。');
       }
     }
   }
@@ -690,7 +686,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         handoffPlan == null &&
         recoveryAction == null) {
       _handoffOwned = false;
-      widget.handoff?.fail('接收端已更換播放內容');
+      widget.handoff?.fail('接收端已更换播放内容');
     }
     if (index != _index) _forceOnline = false;
     final warmed =
@@ -722,9 +718,9 @@ class _PlayerScreenState extends State<PlayerScreen>
       _error = null;
       _localFailure = false;
       _loadingMessage = switch (recoveryAction) {
-        PlaybackRecoveryAction.alternative => '正在切換備用線路',
-        PlaybackRecoveryAction.refresh => '正在重新獲取播放地址',
-        _ => '正在準備播放',
+        PlaybackRecoveryAction.alternative => '正在切换备用线路',
+        PlaybackRecoveryAction.refresh => '正在重新获取播放地址',
+        _ => '正在准备播放',
       };
     });
     LanController.current?.detachPlayback(_lanIdentity);
@@ -773,7 +769,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           return;
         }
         if (plan.url.isEmpty) {
-          throw AppFailure('站源未返回播放地址，請重試');
+          throw AppFailure('站源未返回播放地址，请重试');
         }
         final platform = _player.platform;
         if (platform is NativePlayer) {
@@ -837,7 +833,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               _localFailure =
                   (error is AppFailure && error.code == 'local_media') ||
                   (widget.localOnly && !_forceOnline);
-              _error = error is AppFailure ? error.message : '無法播放這一集，請重試或換一集。';
+              _error = error is AppFailure ? error.message : '无法播放这一集，请重试或换一集。';
               widget.handoff?.fail(_error!);
             });
           }
@@ -919,7 +915,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           _fullscreen = previous;
           _automaticFullscreenSuppressed = previousSuppressed;
         });
-        _notice('無法切換全屏，請重試');
+        _notice('无法切换全屏，请重试');
       }
     } finally {
       _rotating = false;
@@ -936,7 +932,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Future<void> _setPreferences(PlaybackPreferences preferences) async {
     if (_closed || widget.store.profileEpoch != _profileEpoch) {
-      throw StateError('當前使用者已變更');
+      throw StateError('当前用户已变更');
     }
     _interactions.cancel();
     await widget.store.setPlaybackPreferences(preferences);
@@ -964,7 +960,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     try {
       await widget.store.toggleFavorite(widget.detail.drama);
     } catch (_) {
-      _notice('追劇記錄未能儲存，請檢查儲存空間後重試');
+      _notice('追剧记录未能保存，请检查存储空间后重试');
     }
   }
 
@@ -1020,7 +1016,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   Future<void> _seekTo(Duration target) async {
     if (_closed || _loading || _error != null) return;
     _handoffOwned = false;
-    widget.handoff?.fail('接收端已調整播放位置');
+    widget.handoff?.fail('接收端已调整播放位置');
     final ticket = ++_seekSequence;
     final generation = _generation;
     _danmaku.beginSeek();
@@ -1029,7 +1025,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       await _player.seek(target);
       succeeded = true;
     } catch (_) {
-      _notice('跳轉失敗，請重試');
+      _notice('跳转失败，请重试');
     } finally {
       if (!_closed && ticket == _seekSequence && generation == _generation) {
         _danmaku.endSeek(succeeded ? target : _player.state.position);
@@ -1108,7 +1104,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
       );
     } catch (_) {
-      _notice('播放偏好未能儲存，請重試');
+      _notice('播放偏好未能保存，请重试');
     }
   }
 
@@ -1167,6 +1163,328 @@ class _PlayerScreenState extends State<PlayerScreen>
     child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppTheme.systemBars(Brightness.dark),
       child: Builder(builder: _buildPlayer),
+    ),
+  );
+
+  Widget _buildPlayer(BuildContext context) {
+    final title = widget.detail.drama.title;
+    final episode = widget.detail.episodes[_index];
+    final fullscreen = _showFullscreen;
+    return PopScope(
+      canPop: _television || !fullscreen,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && fullscreen && !_television) {
+          _rotate();
+        }
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): _back,
+          const SingleActivator(LogicalKeyboardKey.goBack): _back,
+        },
+        child: Focus(
+          focusNode: _playerFocus,
+          onKeyEvent: (_, event) {
+            if (_television ||
+                _panelOpen ||
+                !_playerFocus.hasPrimaryFocus ||
+                !(ModalRoute.of(context)?.isCurrent ?? true)) {
+              return KeyEventResult.ignored;
+            }
+            return _interactions.key(event);
+          },
+          autofocus: !_television,
+          canRequestFocus: !_television,
+          skipTraversal: _television,
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            appBar: fullscreen
+                ? null
+                : AppBar(
+                    title: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    backgroundColor: const Color(0xFF101114),
+                    actions: [
+                      IconButton(
+                        tooltip: '旋转与全屏',
+                        onPressed: _rotate,
+                        icon: const Icon(Icons.screen_rotation_alt_rounded),
+                      ),
+                    ],
+                  ),
+            body: SafeArea(
+              top: false,
+              bottom: !fullscreen,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final desktop = constraints.maxWidth >= 840;
+                  if (fullscreen) {
+                    return _videoPane(context);
+                  }
+                  if (desktop ||
+                      constraints.maxWidth > constraints.maxHeight * 1.3) {
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Expanded(child: _videoPane(context)),
+                              _actionBar(episode),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: desktop ? 312 : 210,
+                          child: _episodePanel(),
+                        ),
+                      ],
+                    );
+                  }
+                  final height = (constraints.maxWidth / _aspectRatio).clamp(
+                    0.0,
+                    constraints.maxHeight * .64,
+                  );
+                  return Column(
+                    children: [
+                      SizedBox(
+                        height: height,
+                        width: double.infinity,
+                        child: _videoPane(context),
+                      ),
+                      _actionBar(episode),
+                      Expanded(child: _episodePanel()),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _videoPane(BuildContext context) {
+    final title =
+        '${widget.detail.drama.title} · 第 ${widget.detail.episodes[_index].number} 集${_plan?.local == true ? ' · 本地' : ''}${widget.detail.episodes[_index].vip ? ' · VIP 试看' : ''}${(_plan?.routeIndex ?? 0) > 0 ? ' · 线路 ${_plan!.routeIndex + 1}' : ''}';
+    final Widget controls = _television
+        ? TelevisionControls(
+            player: _player,
+            title: title,
+            enabled: !_loading && _error == null,
+            onTogglePlayback: _togglePlayback,
+            onSeek: _seek,
+            onPrevious: _index > 0 ? () => _play(_index - 1) : null,
+            onNext: _index + 1 < widget.detail.episodes.length
+                ? () => _play(_index + 1)
+                : null,
+            onEpisodes: () => _televisionEpisodes(context),
+            onSettings: () => _televisionSettings(context),
+            onBack: _back,
+            onPush: widget.mediaId == null ? _pushToDevice : null,
+          )
+        : PlayerControls(
+            player: _player,
+            interactions: _interactions,
+            enabled: !_loading && _error == null,
+            panelOpen: _panelOpen,
+            fullscreen: _showFullscreen,
+            title: title,
+            onTogglePlayback: _togglePlayback,
+            swipeEnabled: _mobile,
+            onFullscreen: _rotate,
+            onFocusSurface: _playerFocus.requestFocus,
+            onSeek: _seekTo,
+            speed: _speed,
+            qualityLabel: _qualityLabel,
+            onEpisodes: () => _openPanel(PlayerMenuSection.episodes),
+            onSpeed: () => _openPanel(PlayerMenuSection.speed),
+            onQuality: () => _openPanel(PlayerMenuSection.quality),
+            onSettings: () => _openPanel(PlayerMenuSection.settings),
+            onPush: widget.mediaId == null ? _pushToDevice : null,
+            onPrevious: _index > 0 ? () => _play(_index - 1) : null,
+            onNext: _index + 1 < widget.detail.episodes.length
+                ? () => _play(_index + 1)
+                : null,
+          );
+    final layeredControls = Stack(
+      fit: StackFit.expand,
+      children: [
+        DanmakuOverlay(controller: _danmaku, aspectRatio: _aspectRatio),
+        controls,
+      ],
+    );
+    return Stack(
+      key: _videoPaneKey,
+      fit: StackFit.expand,
+      children: [
+        if (widget.videoBuilder != null)
+          widget.videoBuilder!(layeredControls)
+        else
+          Video(
+            controller: _video!,
+            fit: BoxFit.contain,
+            controls: (_) => layeredControls,
+          ),
+        if (_loading)
+          ColoredBox(
+            color: Colors.black.withValues(alpha: .78),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(_loadingMessage),
+                ],
+              ),
+            ),
+          ),
+        if (_error != null)
+          ColoredBox(
+            color: Colors.black.withValues(alpha: .9),
+            child: StatusPanel(
+              title: '暂时无法播放',
+              message: _error!,
+              onRetry: () => _retry(),
+              action: _localFailure ? '重试本地播放' : '重试播放',
+              secondaryAction: _localFailure && widget.allowOnlineFallback
+                  ? TextButton.icon(
+                      onPressed: _switchOnline,
+                      icon: const Icon(Icons.cloud_outlined),
+                      label: const Text('改为在线播放'),
+                    )
+                  : !_localFailure &&
+                        !widget.localOnly &&
+                        widget.repository.supportsSourceManagement
+                  ? SourceDiagnosticsButton(
+                      repository: widget.repository,
+                      store: widget.store,
+                      drama: widget.detail.drama,
+                    )
+                  : null,
+              icon: Icons.play_disabled_rounded,
+            ),
+          ),
+        if ((_loading || _error != null) && _showFullscreen && !_television)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: '退出全屏',
+                    onPressed: _rotate,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => _openPanel(PlayerMenuSection.episodes),
+                    child: const Text('选集'),
+                  ),
+                  IconButton(
+                    tooltip: '播放设置',
+                    onPressed: () => _openPanel(PlayerMenuSection.settings),
+                    icon: const Icon(Icons.tune_rounded),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (_saveWarning != null)
+          Positioned(
+            top: 52,
+            left: 12,
+            right: 12,
+            child: SafeArea(
+              bottom: false,
+              child: Material(
+                color: const Color(0xE6322424),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(_saveWarning!, style: const TextStyle(fontSize: 12)),
+                      TextButton(
+                        onPressed: _saveProgress,
+                        child: const Text('重试保存'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _actionBar(Episode episode) => Container(
+    color: const Color(0xFF191A20),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    child: LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          IconButton(
+            tooltip: '上一集',
+            onPressed: _index > 0 ? () => _play(_index - 1) : null,
+            icon: const Icon(Icons.skip_previous_rounded),
+          ),
+          Flexible(
+            child: TextButton(
+              onPressed: () => _openPanel(PlayerMenuSection.episodes),
+              child: Text(
+                '第 ${episode.number} 集 ▾',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '下一集',
+            onPressed: _index + 1 < widget.detail.episodes.length
+                ? () => _play(_index + 1)
+                : null,
+            icon: const Icon(Icons.skip_next_rounded),
+          ),
+          const Spacer(),
+          if (constraints.maxWidth >= 440)
+            TextButton(
+              onPressed: () => _openPanel(PlayerMenuSection.speed),
+              child: Text('${_speed}x'),
+            ),
+          if (constraints.maxWidth >= 560)
+            TextButton(
+              onPressed: () => _openPanel(PlayerMenuSection.quality),
+              child: Text(_qualityLabel),
+            ),
+          if (widget.mediaId == null)
+            LanPushButton(
+              key: const ValueKey('player-lan-push'),
+              onPressed: _loading || _error != null ? null : _pushToDevice,
+            ),
+          IconButton(
+            key: const ValueKey('player-danmaku-settings'),
+            tooltip: '播放设置 · 画质、倍速与弹幕',
+            onPressed: () => _openPanel(PlayerMenuSection.settings),
+            icon: const Icon(Icons.tune_rounded),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _episodePanel() => ColoredBox(
+    color: const Color(0xFF101114),
+    child: PlayerEpisodeGrid(
+      episodes: widget.detail.episodes,
+      currentIndex: _index,
+      onSelected: (index) => _play(index),
     ),
   );
 }

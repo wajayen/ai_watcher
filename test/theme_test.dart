@@ -105,14 +105,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bottom-nav-1')));
     await tester.pumpAndSettle();
-    expect(find.text('我的追劇'), findsOneWidget);
+    expect(find.text('我的追剧'), findsOneWidget);
     await tester.tap(find.byTooltip('更多'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('設定與備份'));
+    await tester.tap(find.text('设置与备份'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('theme-setting')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('淺色'));
+    await tester.tap(find.text('浅色'));
     await tester.pumpAndSettle();
     expect(store.themeMode, 'light');
     expect(
@@ -129,7 +129,7 @@ void main() {
     );
     await tester.tap(find.byType(BackButton).last);
     await tester.pumpAndSettle();
-    expect(find.text('我的追劇'), findsOneWidget);
+    expect(find.text('我的追剧'), findsOneWidget);
     expect(
       tester
           .widget<AppBottomNavigation>(find.byType(AppBottomNavigation))
@@ -151,7 +151,7 @@ void main() {
       Brightness.light,
     );
     expect(repository.requests.length, requests);
-    expect(find.text('我的追劇'), findsOneWidget);
+    expect(find.text('我的追剧'), findsOneWidget);
     tester.platformDispatcher.clearPlatformBrightnessTestValue();
     await tester.pumpWidget(const SizedBox.shrink());
     store.dispose();
@@ -180,20 +180,20 @@ void main() {
                     destinations: [
                       const NavigationDestination(
                         icon: Icon(Icons.explore_outlined),
-                        label: '發現',
+                        label: '发现',
                       ),
                       const NavigationDestination(
                         icon: Icon(Icons.bookmark_border),
-                        label: '追劇',
+                        label: '追剧',
                       ),
                       const NavigationDestination(
                         icon: Icon(Icons.history),
-                        label: '最近觀看',
+                        label: '最近观看',
                       ),
                       if (count == 4)
                         const NavigationDestination(
                           icon: Icon(Icons.download_outlined),
-                          label: '下載',
+                          label: '下载',
                         ),
                     ],
                   ),
@@ -217,7 +217,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(selected, i);
         }
-        expect(find.text('最近觀看'), findsOneWidget);
+        expect(find.text('最近观看'), findsOneWidget);
         semantics.dispose();
         expect(tester.takeException(), isNull);
       },

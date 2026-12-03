@@ -19,13 +19,6 @@ const hongguoAppBaseURL = "https://api5-normal-sinfonlineb.fqnovel.com"
 
 const hongguoAppUserAgent = "com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
 
-var hongguoPreloadHosts = []string{
-	"https://reading.snssdk.com",
-	"https://api5-normal-sinfonlineb.fqnovel.com",
-	"https://api5-normal-sinfonlinec.fqnovel.com",
-	"https://api5-normal-lq.fqnovel.com",
-}
-
 type hongguoCatalogCursor struct {
 	Offset        int       `json:"offset"`
 	SessionID     string    `json:"sessionId,omitempty"`
@@ -225,14 +218,7 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 			}
 			continue
 		}
-		if len(content) == 0 {
-			lastErr = errors.New("红果 App 接口返回空数据")
-			downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.app_empty_response", Level: "warning", Source: sourceHongguo,
-				Host: request.URL.Hostname(), HTTPStatus: response.StatusCode, ResponseType: truncate(response.Header.Get("Content-Type"), 128),
-				Attempt: attempt + 1, Message: "红果 App 接口返回空 response body，正在依据重试设置重试"})
-			continue
-		}
-		if len(content) > providerMaxBodyBytes {
+		if len(content) == 0 || len(content) > providerMaxBodyBytes {
 			return nil, errors.New("红果 App 接口未返回有效数据")
 		}
 		var result map[string]any

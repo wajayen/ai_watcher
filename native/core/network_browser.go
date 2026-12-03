@@ -25,7 +25,6 @@ type huangguoBrowserTransport struct {
 	base      http.RoundTripper
 	router    *proxyRouter
 	host      string
-	source    string
 	insecure  bool
 	record    func(diagnosticEvent)
 	mu        sync.Mutex
@@ -35,12 +34,8 @@ type huangguoBrowserTransport struct {
 
 func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader) *huangguoBrowserTransport {
 	configured, _ := url.Parse(downloader.providerBaseURL(sourceHuangguoVideo))
-	return newProviderBrowserTransport(base, downloader, configured.Host, sourceHuangguoVideo)
-}
-
-func newProviderBrowserTransport(base http.RoundTripper, downloader *Downloader, host, source string) *huangguoBrowserTransport {
 	transport := &huangguoBrowserTransport{
-		base: base, router: downloader.proxyRouter, host: host, source: source,
+		base: base, router: downloader.proxyRouter, host: configured.Host,
 		insecure: downloader.cfg.InsecureTLS, record: downloader.recordDiagnostic,
 		clients: make(map[string]browserHTTPClient),
 	}
@@ -51,7 +46,7 @@ func newProviderBrowserTransport(base http.RoundTripper, downloader *Downloader,
 func (transport *huangguoBrowserTransport) matches(request *http.Request) bool {
 	return (request.Method == http.MethodGet || request.Method == http.MethodHead) &&
 		(request.URL.Scheme == "http" || request.URL.Scheme == "https") &&
-		(strings.EqualFold(request.URL.Host, transport.host) || transport.source == sourceHuangguoVideo && strings.EqualFold(request.URL.Hostname(), "huangguo.video"))
+		(strings.EqualFold(request.URL.Host, transport.host) || strings.EqualFold(request.URL.Hostname(), "huangguo.video"))
 }
 
 func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHTTPClient, error) {
@@ -191,7 +186,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		if result.StatusCode >= 400 || strings.EqualFold(result.Header.Get("Cf-Mitigated"), "challenge") {
 			level = "warning"
 		}
-		transport.record(diagnosticEvent{Event: "network.browser_request", Level: level, Source: transport.source,
+		transport.record(diagnosticEvent{Event: "network.browser_request", Level: level, Source: sourceHuangguoVideo,
 			Host: request.URL.Hostname(), HTTPStatus: result.StatusCode, Client: huangguoBrowserProfile,
 			Protocol: result.Proto, CFRay: truncate(result.Header.Get("Cf-Ray"), 128),
 			ResponseType: truncate(result.Header.Get("Content-Type"), 128), Message: "黄果浏览器指纹请求完成"})

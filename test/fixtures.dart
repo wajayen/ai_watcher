@@ -11,14 +11,14 @@ class FixtureRepository extends AppRepository {
   static const free = Drama(
     id: 'hongguo:100',
     source: 'hongguo',
-    title: '測試短劇',
+    title: '测试短剧',
     episodes: 2,
-    category: '合成數據',
+    category: '合成数据',
   );
   static const vip = Drama(
     id: 'huangdou:200',
     source: 'huangdou',
-    title: '會員測試劇',
+    title: '会员测试剧',
     episodes: 4,
     vip: true,
   );
@@ -29,7 +29,7 @@ class FixtureRepository extends AppRepository {
       cachedPages[source] ?? CatalogPage([]);
   @override
   Future<String> cover(Drama drama, {bool force = false}) async =>
-      throw AppFailure('合成劇集沒有遠端海報');
+      throw AppFailure('合成剧集没有远程海报');
   @override
   Future<CatalogPage> catalog(
     String source, {
@@ -42,7 +42,7 @@ class FixtureRepository extends AppRepository {
     pages.add(page);
     forced.add(force);
     if (fail) {
-      throw AppFailure('合成網路錯誤');
+      throw AppFailure('合成网络错误');
     }
     return CatalogPage([free, vip], page: page);
   }
@@ -64,7 +64,7 @@ class FixtureRepository extends AppRepository {
   }) async => const PlaybackPlan(url: 'https://example.test/synthetic.mp4');
   @override
   Future<PlaybackPlan> fallback(PlaybackPlan current) async =>
-      throw AppFailure('沒有備用線路');
+      throw AppFailure('没有备用线路');
   @override
   Future<void> cancelPlayback() async {}
   @override

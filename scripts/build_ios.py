@@ -7,7 +7,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from app_build import BuildVariant, add_variant_argument
@@ -21,10 +20,10 @@ def run(arguments, **kwargs):
 
 def build_core(simulator=False, variant=BuildVariant()):
     if platform.system() != 'Darwin':
-        raise SystemExit('iOS 構建需要 macOS 和完整 Xcode。')
+        raise SystemExit('iOS 构建需要 macOS 和完整 Xcode。')
     go = shutil.which('go')
     if not go:
-        raise SystemExit('請安裝 Go 1.24.1 或更新版本。')
+        raise SystemExit('请安装 Go 1.24.1 或更新版本。')
     environment = os.environ.copy()
     environment.setdefault('GOPROXY', 'https://goproxy.cn,direct')
     environment.setdefault('GOSUMDB', 'off')
@@ -69,10 +68,10 @@ def build_core(simulator=False, variant=BuildVariant()):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='構建紅果鑑 / 真果鑑 iOS 核心和應用')
+    parser = argparse.ArgumentParser(description='构建红果鉴 / 真果鉴 iOS 核心和应用')
     parser.add_argument('--core-only', action='store_true')
-    parser.add_argument('--simulator', action='store_true', help='額外生成模擬器核心；不啟動模擬器')
-    parser.add_argument('--export-options', type=Path, help='使用自己的 Xcode 簽名配置匯出 IPA')
+    parser.add_argument('--simulator', action='store_true', help='额外生成模拟器核心；不启动模拟器')
+    parser.add_argument('--export-options', type=Path, help='使用自己的 Xcode 签名配置导出 IPA')
     add_variant_argument(parser)
     options = parser.parse_args()
     variant = BuildVariant(options.all_sources)
@@ -81,7 +80,7 @@ def main():
         return
     flutter = shutil.which('flutter')
     if not flutter or not shutil.which('pod'):
-        raise SystemExit('請安裝 Flutter 和 CocoaPods。')
+        raise SystemExit('请安装 Flutter 和 CocoaPods。')
     run([flutter, 'pub', 'get', '--enforce-lockfile'])
     run(['pod', 'install'], cwd=root / 'ios')
     output = root / 'dist' / 'ios'
@@ -104,16 +103,11 @@ def main():
         for symbol in ['_DuanjuRequest', '_DuanjuFree']:
             if symbol not in symbols:
                 raise SystemExit('iOS 包缺少 FFI 入口：' + symbol)
-        destination = output / f'{variant.slug}-{version}-ios-unsigned.ipa'
-        with tempfile.TemporaryDirectory(prefix='duanju-ipa-') as temporary:
-            payload = Path(temporary) / 'Payload'
-            payload.mkdir()
-            shutil.copytree(application, payload / 'Runner.app', symlinks=True)
-            shutil.rmtree(payload / 'Runner.app' / '_CodeSignature', ignore_errors=True)
-            run(['zip', '-qry', str(destination), 'Payload'], cwd=temporary)
+        destination = output / f'{variant.slug}-{version}-ios-unsigned-app.zip'
+        run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(application), str(destination)])
         artifacts.append(destination)
     if not artifacts:
-        raise SystemExit('未生成 iOS 安裝包。')
+        raise SystemExit('未生成 iOS 安装包。')
     checksums = []
     for artifact in sorted(output.glob(f'*-{version}-ios*')):
         digest = hashlib.sha256()

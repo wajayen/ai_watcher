@@ -211,7 +211,7 @@ void main() {
       const drama = Drama(
         id: 'hongguo:cancel',
         source: 'hongguo',
-        title: '取消測試',
+        title: '取消测试',
       );
       final jobs = [
         for (var i = 0; i < 2; i++)
@@ -258,7 +258,7 @@ void main() {
   test(
     'real offline merge, CENC remux and Emby export remain playable after deleting inputs',
     () async {
-      final directory = await Directory.systemTemp.createTemp("觀影者 '合成-");
+      final directory = await Directory.systemTemp.createTemp("真果鉴 '合成-");
       SharedPreferences.setMockInitialValues({});
       final store = LocalStore(await SharedPreferences.getInstance());
       final executor = ProcessMediaExecutor();
@@ -309,7 +309,7 @@ void main() {
         const drama = Drama(
           id: 'hongguo:100',
           source: 'hongguo',
-          title: '合成 <&> 測試',
+          title: '合成 <&> 测试',
           episodes: 3,
           cover: 'https://example.invalid/poster.jpg',
         );
@@ -350,7 +350,7 @@ void main() {
         final nfo = await File(
           path.join(show.path, 'tvshow.nfo'),
         ).readAsString();
-        expect(nfo, contains('合成 &lt;&amp;&gt; 測試'));
+        expect(nfo, contains('合成 &lt;&amp;&gt; 测试'));
         expect(nfo, contains('https://example.invalid/poster.jpg'));
         for (final file in files) {
           await File(file).delete();

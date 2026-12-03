@@ -18,7 +18,7 @@ import 'resource_settings_screen.dart';
 import 'lan_screen.dart';
 
 String storageSize(int bytes) {
-  if (bytes < 0) return '暫不可用';
+  if (bytes < 0) return '暂不可用';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
   if (bytes < 1024 * 1024 * 1024) {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
@@ -46,7 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final selected = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('外觀主題'),
+        title: const Text('外观主题'),
         children: [
           RadioGroup<String>(
             groupValue: widget.store.themeMode,
@@ -59,7 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: mode,
                     title: Text(AppTheme.label(mode)),
                     subtitle: mode == 'system'
-                        ? const Text('隨裝置的深色模式自動切換')
+                        ? const Text('随设备的深色模式自动切换')
                         : null,
                   ),
               ],
@@ -87,7 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           bytes: Uint8List.fromList(utf8.encode(content)),
           mimeType: 'application/json',
         );
-        if (saved != null && mounted) setState(() => _message = '備份已儲存');
+        if (saved != null && mounted) setState(() => _message = '备份已保存');
       } else {
         final file = await FilePicker.pickFile(
           type: FileType.custom,
@@ -96,7 +96,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (file == null || !mounted) return;
         final size = await file.length();
         if (size == null || size > 8 * 1024 * 1024) {
-          throw const FormatException('備份檔案過大或無法讀取');
+          throw const FormatException('备份文件过大或无法读取');
         }
         final content = utf8.decode(await file.readAsBytes());
         final data = widget.store.validateBackup(content);
@@ -104,9 +104,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final accepted = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('恢復備份？'),
+            title: const Text('恢复备份？'),
             content: Text(
-              '包含 ${(data['profiles'] as List).length} 個使用者。將替換本機的使用者、追劇、觀看記錄和偏好設定；已下載影片保留。恢復後使用備份內的管理員密碼登入。',
+              '包含 ${(data['profiles'] as List).length} 个用户。将替换本机的用户、追剧、观看记录和偏好设置；已下载视频保留。恢复后使用备份内的管理员密码登录。',
             ),
             actions: [
               TextButton(
@@ -115,7 +115,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('恢復'),
+                child: const Text('恢复'),
               ),
             ],
           ),
@@ -135,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.store,
     builder: (_, _) => Scaffold(
-      appBar: AppBar(title: const Text('設定與備份')),
+      appBar: AppBar(title: const Text('设置与备份')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -145,8 +145,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 key: const ValueKey('lan-settings'),
                 leading: const Icon(Icons.devices_rounded),
-                title: const Text('裝置互聯'),
-                subtitle: const Text('區域網自動同步追劇與推送播放'),
+                title: const Text('设备互联'),
+                subtitle: const Text('局域网自动同步追剧与推送播放'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => openLanSync(context),
               ),
@@ -154,7 +154,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(Icons.dns_outlined),
                   title: const Text('站源管理'),
-                  subtitle: const Text('獨立更新、連線與播放檢測'),
+                  subtitle: const Text('独立更新、连接与播放检测'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.push(
                     context,
@@ -169,15 +169,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 key: const ValueKey('theme-setting'),
                 leading: const Icon(Icons.palette_outlined),
-                title: const Text('外觀主題'),
+                title: const Text('外观主题'),
                 subtitle: Text(AppTheme.label(widget.store.themeMode)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: _chooseTheme,
               ),
               ListTile(
                 leading: const Icon(Icons.people_outline),
-                title: const Text('使用者管理'),
-                subtitle: Text('當前：${widget.store.profile.name}'),
+                title: const Text('用户管理'),
+                subtitle: Text('当前：${widget.store.profile.name}'),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(
@@ -188,7 +188,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (widget.store.canDownload)
                 ListTile(
                   leading: const Icon(Icons.download_outlined),
-                  title: const Text('下載偏好'),
+                  title: const Text('下载偏好'),
                   subtitle: Text(widget.store.downloadPreferences.qualityLabel),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.push(
@@ -202,8 +202,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (widget.store.canDownload)
                 ListTile(
                   leading: const Icon(Icons.folder_outlined),
-                  title: const Text('下載目錄與空間'),
-                  subtitle: const Text('檢視儲存用量、遷移已下載檔案'),
+                  title: const Text('下载目录与空间'),
+                  subtitle: const Text('查看存储用量、迁移已下载文件'),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute<void>(
@@ -217,8 +217,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (widget.store.profile.admin) ...[
                 ListTile(
                   leading: const Icon(Icons.settings_ethernet_rounded),
-                  title: const Text('網路與資源'),
-                  subtitle: const Text('代理、目錄請求間隔、下載併發與站源目錄'),
+                  title: const Text('网络与资源'),
+                  subtitle: const Text('代理、目录请求间隔、下载并发与站源目录'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.push(
                     context,
@@ -232,9 +232,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 SwitchListTile(
                   value: widget.store.autoExport,
-                  title: const Text('下載完成後自動匯出 Emby'),
+                  title: const Text('下载完成后自动导出 Emby'),
                   subtitle: const Text(
-                    '在下載目錄的 exports 中生成影片和海報 URL 元資料，可將該目錄加入 Emby 媒體庫。',
+                    '在下载目录的 exports 中生成视频和海报 URL 元数据，可将该目录加入 Emby 媒体库。',
                   ),
                   onChanged: _busy
                       ? null
@@ -253,8 +253,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 SwitchListTile(
                   value: widget.store.exportPosters,
-                  title: const Text('同時匯出海報檔案'),
-                  subtitle: const Text('預設只寫海報 URL。源站海報需要解密或外部讀取失敗時可開啟。'),
+                  title: const Text('同时导出海报文件'),
+                  subtitle: const Text('默认只写海报 URL。源站海报需要解密或外部读取失败时可开启。'),
                   onChanged: _busy
                       ? null
                       : (value) => saveUserChange(
@@ -264,20 +264,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ListTile(
                   leading: const Icon(Icons.backup_outlined),
-                  title: const Text('匯出配置備份'),
-                  subtitle: const Text('包含本地使用者、追劇、歷史和設定，不含影片檔案'),
+                  title: const Text('导出配置备份'),
+                  subtitle: const Text('包含本地用户、追剧、历史和设置，不含视频文件'),
                   onTap: _busy ? null : () => _backup(false),
                 ),
                 ListTile(
                   leading: const Icon(Icons.restore),
-                  title: const Text('恢復配置備份'),
+                  title: const Text('恢复配置备份'),
                   onTap: _busy ? null : () => _backup(true),
                 ),
               ],
               if (Platform.isIOS)
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('iOS 下載和媒體處理需要保持應用在前臺；切到後臺會暫停，回到前臺後可繼續。'),
+                  child: Text('iOS 下载和媒体处理需要保持应用在前台；切到后台会暂停，回到前台后可继续。'),
                 ),
               if (_busy) const LinearProgressIndicator(),
               if (_message != null)
@@ -333,23 +333,23 @@ class _StorageScreenState extends State<StorageScreen> {
     String? parent;
     if (Platform.isAndroid || Platform.isIOS) {
       final support = await getApplicationSupportDirectory();
-      final directories = <String, String>{support.path: '應用內部儲存'};
+      final directories = <String, String>{support.path: '应用内部存储'};
       if (Platform.isAndroid) {
         final external = await getExternalStorageDirectories() ?? [];
         for (var i = 0; i < external.length; i++) {
           directories[external[i].path] = i == 0
-              ? '裝置共享儲存（應用目錄）'
-              : 'SD 卡 ${i + 1}（應用目錄）';
+              ? '设备共享存储（应用目录）'
+              : 'SD 卡 ${i + 1}（应用目录）';
         }
       } else {
         final documents = await getApplicationDocumentsDirectory();
-        directories[documents.path] = '檔案 App 可見目錄';
+        directories[documents.path] = '文件 App 可见目录';
       }
       if (!mounted) return;
       parent = await showDialog<String>(
         context: context,
         builder: (context) => SimpleDialog(
-          title: const Text('選擇下載位置'),
+          title: const Text('选择下载位置'),
           children: [
             for (final entry in directories.entries)
               SimpleDialogOption(
@@ -360,15 +360,15 @@ class _StorageScreenState extends State<StorageScreen> {
         ),
       );
     } else {
-      parent = await FilePicker.getDirectoryPath(dialogTitle: '選擇下載儲存位置');
+      parent = await FilePicker.getDirectoryPath(dialogTitle: '选择下载保存位置');
     }
     if (parent == null || !mounted) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('遷移已下載內容？'),
+        title: const Text('迁移已下载内容？'),
         content: Text(
-          '將影片、合併成品及匯出內容遷移到：\n$parent\n\n下載會先暫停，複製成功後清理舊目錄。請保證目標有足夠空間，並在完成後繼續下載。',
+          '将视频、合并成品及导出内容迁移到：\n$parent\n\n下载会先暂停，复制成功后清理旧目录。请保证目标有足够空间，并在完成后继续下载。',
         ),
         actions: [
           TextButton(
@@ -377,7 +377,7 @@ class _StorageScreenState extends State<StorageScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('遷移'),
+            child: const Text('迁移'),
           ),
         ],
       ),
@@ -401,7 +401,7 @@ class _StorageScreenState extends State<StorageScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: Scaffold(
-      appBar: AppBar(title: const Text('下載目錄與空間')),
+      appBar: AppBar(title: const Text('下载目录与空间')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -415,10 +415,10 @@ class _StorageScreenState extends State<StorageScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '剩餘 ${storageSize((_info!['free'] as num?)?.toInt() ?? -1)} · ${_info!['files'] ?? 0} 個檔案',
+                  '剩余 ${storageSize((_info!['free'] as num?)?.toInt() ?? -1)} · ${_info!['files'] ?? 0} 个文件',
                 ),
                 const SizedBox(height: 24),
-                const Text('當前下載目錄'),
+                const Text('当前下载目录'),
                 const SizedBox(height: 8),
                 SelectableText(_info!['directory'] as String? ?? ''),
                 TextButton.icon(
@@ -426,17 +426,17 @@ class _StorageScreenState extends State<StorageScreen> {
                     ClipboardData(text: _info!['directory'] as String? ?? ''),
                   ),
                   icon: const Icon(Icons.copy),
-                  label: const Text('複製路徑'),
+                  label: const Text('复制路径'),
                 ),
                 const SizedBox(height: 20),
-                const Text('在下載頁刪除不需要的分集，在本地媒體頁刪除合併成品或 Emby 匯出，可釋放空間。'),
+                const Text('在下载页删除不需要的分集，在本地媒体页删除合并成品或 Emby 导出，可释放空间。'),
               ],
               if (_busy || (_info == null && _error == null))
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: LinearProgressIndicator(),
                 ),
-              if (_busy) const Text('正在遷移，請保持應用執行…'),
+              if (_busy) const Text('正在迁移，请保持应用运行…'),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -446,11 +446,11 @@ class _StorageScreenState extends State<StorageScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _move,
                   icon: const Icon(Icons.drive_file_move_outline),
-                  label: const Text('更改並遷移目錄'),
+                  label: const Text('更改并迁移目录'),
                 ),
               TextButton(
                 onPressed: _busy ? null : _refresh,
-                child: const Text('重新整理用量'),
+                child: const Text('刷新用量'),
               ),
             ],
           ),

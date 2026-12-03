@@ -38,7 +38,7 @@ EXCLUDED_PATTERNS = (
     '*.apk', '*.aab', '*.ipa', '*.exe', '*.zip', '*.7z', '*.tar', '*.gz',
     '*.tgz', '*.jks', '*.keystore', '*.p12', '*.pfx', '*.pem', '*.key',
     '*.suo', '*.user', '*.userosscache', '*.sln.docstates', '*.xcframework',
-    '*.framework', '*.xcuserstate', '._*', '*.bak_*', '_uncommitted_bak_*',
+    '*.framework', '*.xcuserstate', '._*',
 )
 EXCLUDED_PATHS = {
     'android/gradlew', 'android/gradlew.bat',
@@ -69,9 +69,7 @@ class SyncResult:
 
 
 def excluded(relative):
-    embedded_sdk = relative.parts[:3] == ('native', 'third_party', 'openhongguo')
-    if any(part in EXCLUDED_DIRECTORIES and not (embedded_sdk and index == 3 and part == 'sdk')
-           for index, part in enumerate(relative.parts)):
+    if any(part in EXCLUDED_DIRECTORIES for part in relative.parts):
         return True
     name = relative.name
     if name in EXCLUDED_NAMES or relative.as_posix() in EXCLUDED_PATHS:
@@ -108,7 +106,7 @@ def source_files(source):
             selected[relative] = path
     missing = REQUIRED_FILES - {path.as_posix() for path in selected}
     if missing:
-        raise ValueError('原始碼缺少必要檔案，未執行同步：' + ', '.join(sorted(missing)))
+        raise ValueError('源码缺少必要文件，未执行同步：' + ', '.join(sorted(missing)))
     return selected
 
 
@@ -169,12 +167,12 @@ def copy_source(source, destination):
 
 def synchronize(source, destination, check=False):
     if destination.is_symlink():
-        raise ValueError('同步目標不能是符號連結')
+        raise ValueError('同步目标不能是符号链接')
     source, destination = source.resolve(), destination.resolve()
     if source == destination or source in destination.parents or destination in source.parents:
-        raise ValueError('原始碼目錄與同步目標必須互不包含，不能向自身同步')
+        raise ValueError('源码目录与同步目标必须互不包含，不能向自身同步')
     if destination.exists() and not destination.is_dir():
-        raise ValueError('同步目標必須是目錄')
+        raise ValueError('同步目标必须是目录')
     selected = source_files(source)
     updated, removed = inspect_destination(destination, selected)
     if not check:
@@ -189,7 +187,7 @@ def synchronize(source, destination, check=False):
             copy_source(selected[relative], destination / relative)
         pending, unexpected = inspect_destination(destination, selected)
         if pending or unexpected:
-            raise ValueError('同步後校驗未透過，請重新執行同步')
+            raise ValueError('同步后校验未通过，请重新执行同步')
     return SyncResult(
         files=len(selected), total_bytes=sum(path.stat().st_size for path in selected.values()),
         updated=tuple(path.as_posix() for path in updated),
@@ -199,13 +197,13 @@ def synchronize(source, destination, check=False):
 
 def main():
     source = Path(__file__).resolve().parents[1]
-    parser = argparse.ArgumentParser(description='檢查或同步乾淨的原始碼檔案清單。')
-    parser.add_argument('--destination', type=Path, default=source, help='指定原始碼同步目標')
-    parser.add_argument('--check', action='store_true', help='只檢查是否一致，不修改檔案')
+    parser = argparse.ArgumentParser(description='将可发布的纯源码同步到 ../guoapp，并保留目标 .git。')
+    parser.add_argument('--destination', type=Path, default=source.parent / 'guoapp', help='覆盖默认同步目标')
+    parser.add_argument('--check', action='store_true', help='只检查是否一致，不修改文件')
     options = parser.parse_args()
     destination = options.destination.expanduser()
     if destination.resolve() == source:
-        print('目前使用專案原始 Git 倉庫，沒有獨立的原始碼鏡像。')
+        print('当前已在发布源码目录，跳过向自身同步；需要另一份镜像时指定 --destination。')
         return 0
     try:
         result = synchronize(source, destination, check=options.check)
@@ -213,11 +211,11 @@ def main():
         print(str(error), file=sys.stderr)
         return 2
     if options.check:
-        print('原始碼需要同步。' if result.changed else f'原始碼一致：{result.files} 個檔案。')
+        print('源码需要同步。' if result.changed else f'源码一致：{result.files} 个文件。')
     else:
-        print(f'已同步 {result.files} 個原始碼檔案（{result.total_bytes / 1024:.1f} KB），'
-              f'更新 {len(result.updated)} 個，清理 {len(result.removed)} 項。')
-    print('目標：' + str(destination.resolve()))
+        print(f'已同步 {result.files} 个源码文件（{result.total_bytes / 1024:.1f} KB），'
+              f'更新 {len(result.updated)} 个，清理 {len(result.removed)} 项。')
+    print('目标：' + str(destination.resolve()))
     if options.check and result.changed:
         for name in result.updated[:10]:
             print('待更新：' + name)

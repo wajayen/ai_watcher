@@ -57,10 +57,10 @@ void main() {
         'nextMs': 30000,
         'items': [
           {'id': 'literal', 'text': '<b>文字</b>\n第二行', 'timeMs': 0},
-          {'id': 'later', 'text': '下一條', 'timeMs': 15000},
-          {'id': 'literal', 'text': '重複', 'timeMs': 1},
-          {'id': 'fraction', 'text': '無效', 'timeMs': 1.2},
-          {'id': 'missing', 'text': '普通評論'},
+          {'id': 'later', 'text': '下一条', 'timeMs': 15000},
+          {'id': 'literal', 'text': '重复', 'timeMs': 1},
+          {'id': 'fraction', 'text': '无效', 'timeMs': 1.2},
+          {'id': 'missing', 'text': '普通评论'},
           {'id': 'outside', 'text': '越界', 'timeMs': 30000},
         ],
       };
@@ -313,7 +313,7 @@ void main() {
         for (var i = 0; i < 120; i++)
           DanmakuItem(
             id: '$i',
-            text: i.isEven ? '短' : '較長的合成文字',
+            text: i.isEven ? '短' : '较长的合成文字',
             timeMs: i * 180,
           ),
       ];
@@ -356,7 +356,7 @@ void main() {
       addTearDown(store.dispose);
       await store.saveProfile(
         id: 'default',
-        name: '管理員',
+        name: '管理员',
         sources: [],
         download: true,
         pin: 'synthetic-pin',
@@ -366,7 +366,7 @@ void main() {
       );
       final backup = await store.exportBackup();
       await store.saveProfile(
-        name: '訪客',
+        name: '访客',
         sources: ['hongguo'],
         download: false,
       );

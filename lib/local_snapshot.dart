@@ -58,11 +58,11 @@ class LocalSnapshot {
     }
     final decoded = jsonDecode(raw) as Map;
     if (decoded['version'] != 1 || decoded['values'] is! Map) {
-      throw const FormatException('本地配置快照無效');
+      throw const FormatException('本地配置快照无效');
     }
     final values = Map<String, Object>.from(decoded['values'] as Map);
     if (!values.containsKey('profiles')) {
-      throw const FormatException('本地配置快照無效');
+      throw const FormatException('本地配置快照无效');
     }
     _validate(values);
     _values = values;
@@ -77,7 +77,7 @@ class LocalSnapshot {
       }.contains(entry.key.split('.').last);
       if (!owns(entry.key) ||
           (boolean ? entry.value is! bool : entry.value is! String)) {
-        throw const FormatException('本地配置欄位無效');
+        throw const FormatException('本地配置字段无效');
       }
     }
   }
@@ -93,31 +93,31 @@ class LocalSnapshot {
   };
 
   Future<void> commit(Map<String, Object> values) async {
-    if (values.keys.any((key) => !owns(key))) throw StateError('無效的本地配置欄位');
+    if (values.keys.any((key) => !owns(key))) throw StateError('无效的本地配置字段');
     final content = jsonEncode({'version': 1, 'values': values});
     if (utf8.encode(content).length > 16 * 1024 * 1024) {
-      throw StateError('本地記錄超過儲存上限，請先匯出備份並清理記錄');
+      throw StateError('本地记录超过保存上限，请先导出备份并清理记录');
     }
     final previous = preferences.get(storageKey);
     try {
       if (!await preferences.setString(storageKey, content)) {
-        throw StateError('本地配置未能儲存');
+        throw StateError('本地配置未能保存');
       }
     } catch (_) {
       try {
         await preferences.reload();
         if (preferences.get(storageKey) != previous) {
           final restored = await _restore(previous);
-          if (!restored) throw StateError('無法恢復原配置');
+          if (!restored) throw StateError('无法恢复原配置');
           await preferences.reload();
           if (preferences.get(storageKey) != previous) {
-            throw StateError('無法恢復原配置');
+            throw StateError('无法恢复原配置');
           }
         }
       } catch (_) {
         throw const SnapshotRecoveryRequired();
       }
-      throw StateError('未能儲存，原有記錄已保留；請檢查儲存空間和許可權後重試');
+      throw StateError('未能保存，原有记录已保留；请检查存储空间和权限后重试');
     }
     _values = Map.of(values);
   }
@@ -126,5 +126,5 @@ class LocalSnapshot {
 class SnapshotRecoveryRequired implements Exception {
   const SnapshotRecoveryRequired();
   @override
-  String toString() => '無法確認本地配置儲存結果，已鎖定訪問；請重新讀取配置或恢復備份';
+  String toString() => '无法确认本地配置保存结果，已锁定访问；请重新读取配置或恢复备份';
 }

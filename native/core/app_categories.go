@@ -60,9 +60,6 @@ func validNativeCategory(source, category string) bool {
 	case sourceHuangju:
 		return category == huangjuNewestCategory || validHuangjuID(category) && !strings.HasPrefix(category, "@")
 	}
-	if isRuleSourceID(source) {
-		return strings.TrimSpace(category) == category
-	}
 	return false
 }
 
@@ -78,18 +75,6 @@ func (engine *nativeEngine) nativeCategories(ctx context.Context, source string,
 	case sourceHuangguoAI:
 		return append(all, nativeAICategories...), nil
 	case sourceHuangdou:
-		return all, nil
-	}
-	if isRuleSourceID(source) {
-		src, ok := engine.downloader.rules.get(source)
-		if !ok {
-			return nil, errors.New("規則站源未啟用或不存在")
-		}
-		for _, cat := range src.Categories {
-			if cat.ID != "" && cat.Name != "" {
-				all = append(all, nativeCategory{ID: cat.ID, Name: cat.Name})
-			}
-		}
 		return all, nil
 	}
 	engine.mu.Lock()

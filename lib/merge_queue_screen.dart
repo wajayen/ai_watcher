@@ -72,18 +72,18 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, change) => AlertDialog(
-            title: const Text('選擇要合併的劇'),
+            title: const Text('选择要合并的剧'),
             content: SizedBox(
               width: 520,
               height: MediaQuery.sizeOf(context).height * .6,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('按已有的連續集數合併，每次最多加入 50 部。中斷後可從儲存的步驟繼續。'),
+                  const Text('按已有的连续集数合并，每次最多加入 50 部。中断后可从保存的步骤继续。'),
                   const SizedBox(height: 8),
                   Expanded(
                     child: rows.isEmpty
-                        ? const Center(child: Text('請先下載至少兩集連續影片'))
+                        ? const Center(child: Text('请先下载至少两集连续视频'))
                         : ListView.builder(
                             itemCount: rows.length,
                             itemBuilder: (_, index) {
@@ -94,7 +94,7 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
                                 title: Text(row.value.first.drama.title),
                                 subtitle: Text(
                                   errors[row.key] ??
-                                      '已下載 ${row.value.length} 集 · 第 ${row.value.map((job) => job.episode.number).reduce((a, b) => a < b ? a : b)}–${row.value.map((job) => job.episode.number).reduce((a, b) => a > b ? a : b)} 集',
+                                      '已下载 ${row.value.length} 集 · 第 ${row.value.map((job) => job.episode.number).reduce((a, b) => a < b ? a : b)}–${row.value.map((job) => job.episode.number).reduce((a, b) => a > b ? a : b)} 集',
                                 ),
                                 onChanged: errors.containsKey(row.key)
                                     ? null
@@ -113,8 +113,8 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: cleanup,
-                    title: const Text('完成後刪除原分集'),
-                    subtitle: const Text('僅在成品透過完整解碼並儲存後刪除；預設保留原影片。'),
+                    title: const Text('完成后删除原分集'),
+                    subtitle: const Text('仅在成品通过完整解码并保存后删除；默认保留原视频。'),
                     onChanged: (value) => change(() => cleanup = value == true),
                   ),
                 ],
@@ -142,7 +142,7 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('已加入 $count 部，已有合併任務自動跳過')));
+        ).showSnackBar(SnackBar(content: Text('已加入 $count 部，已有合并任务自动跳过')));
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -167,17 +167,17 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
       final jobs = widget.library.merges.items;
       return Scaffold(
         appBar: AppBar(
-          title: const Text('合併佇列'),
+          title: const Text('合并队列'),
           actions: [
             IconButton(
-              tooltip: '新增多部劇',
+              tooltip: '添加多部剧',
               onPressed: _adding || !_allowed ? null : _add,
               icon: const Icon(Icons.add_rounded),
             ),
           ],
         ),
         body: !_allowed
-            ? const StatusPanel(title: '當前使用者已切換', message: '請返回後重新開啟合併佇列。')
+            ? const StatusPanel(title: '当前用户已切换', message: '请返回后重新打开合并队列。')
             : _loading
             ? const Center(child: CircularProgressIndicator())
             : Column(
@@ -192,12 +192,12 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
                   Expanded(
                     child: jobs.isEmpty
                         ? StatusPanel(
-                            title: '還沒有合併任務',
-                            message: '選擇多部劇加入佇列，依次合併已下載的連續分集。',
+                            title: '还没有合并任务',
+                            message: '选择多部剧加入队列，依次合并已下载的连续分集。',
                             secondaryAction: FilledButton.icon(
                               onPressed: _adding ? null : _add,
                               icon: const Icon(Icons.add_rounded),
-                              label: const Text('新增劇集'),
+                              label: const Text('添加剧集'),
                             ),
                           )
                         : ListView.builder(
@@ -223,7 +223,7 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
-                                        '第 ${job.episodes.first}–${job.episodes.last} 集 · ${job.label}${job.cleanup ? ' · 完成後清理分集' : ''}',
+                                        '第 ${job.episodes.first}–${job.episodes.last} 集 · ${job.label}${job.cleanup ? ' · 完成后清理分集' : ''}',
                                       ),
                                       if (processing) ...[
                                         const SizedBox(height: 10),
@@ -252,7 +252,7 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
                                               icon: const Icon(
                                                 Icons.pause_rounded,
                                               ),
-                                              label: const Text('暫停'),
+                                              label: const Text('暂停'),
                                             ),
                                           if (job.state == 'paused' ||
                                               job.state == 'failed')
@@ -264,8 +264,8 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
                                               ),
                                               label: Text(
                                                 job.state == 'failed'
-                                                    ? '重試'
-                                                    : '繼續',
+                                                    ? '重试'
+                                                    : '继续',
                                               ),
                                             ),
                                           if (job.state != 'completed' &&
@@ -273,14 +273,14 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
                                             TextButton(
                                               onPressed: () =>
                                                   _control(job, 'cancel'),
-                                              child: const Text('取消任務'),
+                                              child: const Text('取消任务'),
                                             ),
                                           if (job.state == 'completed' ||
                                               job.state == 'cancelled')
                                             TextButton(
                                               onPressed: () =>
                                                   _control(job, 'forget'),
-                                              child: const Text('清理記錄'),
+                                              child: const Text('清理记录'),
                                             ),
                                         ],
                                       ),

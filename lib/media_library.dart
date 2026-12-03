@@ -62,7 +62,7 @@ class LocalMediaItem {
   factory LocalMediaItem.fromJson(Map<String, dynamic> value) {
     final file = value['file'] as String;
     if (path.isAbsolute(file) || file.split(RegExp(r'[/\\]')).contains('..')) {
-      throw const FormatException('媒體路徑無效');
+      throw const FormatException('媒体路径无效');
     }
     return LocalMediaItem(
       id: value['id'] as String,
@@ -70,7 +70,7 @@ class LocalMediaItem {
       file: file,
       kind: value['kind'] as String,
       episodes: (value['episodes'] as List).map(intValue).toList(),
-      duration: (value['duration'] as num?)?.toDouble() ?? 0,
+      duration: (value['duration'] as num).toDouble(),
       bytes: intValue(value['bytes']),
       created: DateTime.parse(value['created'] as String),
       videoTranscodes: intValue(value['videoTranscodes']),
@@ -117,7 +117,7 @@ String _safeName(String name) {
       .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '_')
       .trim()
       .replaceAll(RegExp(r'[. ]+$'), '');
-  if (result.isEmpty) result = '短劇';
+  if (result.isEmpty) result = '短剧';
   return String.fromCharCodes(result.runes.take(60));
 }
 
@@ -213,16 +213,16 @@ class MediaLibrary extends ChangeNotifier {
           .toList()
         ..sort((a, b) => b.created.compareTo(a.created));
   String fileFor(LocalMediaItem item) {
-    if (root == null) throw AppFailure('媒體目錄尚未就緒');
+    if (root == null) throw AppFailure('媒体目录尚未就绪');
     final file = path.join(root!, item.file);
-    if (!path.isWithin(root!, file)) throw AppFailure('媒體路徑無效');
+    if (!path.isWithin(root!, file)) throw AppFailure('媒体路径无效');
     return file;
   }
 
   Future<void> reload({bool duringTask = false}) async {
     if (busy && !duringTask) return;
     final directory = await repository.downloadDirectory();
-    if (directory.isEmpty) throw AppFailure('無法讀取下載位置');
+    if (directory.isEmpty) throw AppFailure('无法读取下载位置');
     final file = File(path.join(directory, 'media-library.json'));
     var items = <LocalMediaItem>[];
     final skipped = <String>{},
@@ -230,7 +230,7 @@ class MediaLibrary extends ChangeNotifier {
         numbers = <String, int>{};
     if (await file.exists()) {
       if (await file.length() > 16 * 1024 * 1024) {
-        throw AppFailure('本地媒體記錄過大，原檔案已保留');
+        throw AppFailure('本地媒体记录过大，原文件已保留');
       }
       final data = jsonDecode(await file.readAsString()) as Map;
       items = (data['items'] as List)
@@ -241,17 +241,17 @@ class MediaLibrary extends ChangeNotifier {
           )
           .toList();
       if (items.map((item) => item.id).toSet().length != items.length) {
-        throw AppFailure('本地媒體記錄重複，原檔案已保留');
+        throw AppFailure('本地媒体记录重复，原文件已保留');
       }
       skipped.addAll((data['skipped'] as List? ?? []).cast<String>());
       for (final entry in (data['showFolders'] as Map? ?? {}).entries) {
         final folder = entry.value as String;
-        if (!_validShowFolder(folder)) throw AppFailure('匯出目錄記錄無效，原檔案已保留');
+        if (!_validShowFolder(folder)) throw AppFailure('导出目录记录无效，原文件已保留');
         folders[entry.key as String] = folder;
       }
       for (final entry in (data['specialNumbers'] as Map? ?? {}).entries) {
         final number = intValue(entry.value);
-        if (number < 1 || number > 100000) throw AppFailure('特別篇編號無效，原檔案已保留');
+        if (number < 1 || number > 100000) throw AppFailure('特别篇编号无效，原文件已保留');
         numbers[entry.key as String] = number;
       }
       for (final item in items.where((item) => !item.merged)) {
@@ -261,7 +261,7 @@ class MediaLibrary extends ChangeNotifier {
         }
       }
       if (folders.values.toSet().length != folders.length) {
-        throw AppFailure('不同劇集的匯出目錄衝突，原檔案已保留');
+        throw AppFailure('不同剧集的导出目录冲突，原文件已保留');
       }
       for (final item in items.where(
         (item) =>
@@ -278,7 +278,7 @@ class MediaLibrary extends ChangeNotifier {
       for (final entry in numbers.entries) {
         final show = entry.key.split('\u0000').first;
         if (!uniqueNumbers.add('$show\u0000${entry.value}')) {
-          throw AppFailure('特別篇編號重複，原檔案已保留');
+          throw AppFailure('特别篇编号重复，原文件已保留');
         }
       }
     }
@@ -312,7 +312,7 @@ class MediaLibrary extends ChangeNotifier {
       'specialNumbers': _specialNumbers,
     });
     if (utf8.encode(content).length > 16 * 1024 * 1024) {
-      throw AppFailure('本地媒體記錄已滿，請先整理成品記錄');
+      throw AppFailure('本地媒体记录已满，请先整理成品记录');
     }
     await _writeText(File(path.join(root!, 'media-library.json')), content);
   }
@@ -324,7 +324,7 @@ class MediaLibrary extends ChangeNotifier {
         !store.canDownload ||
         _taskEpoch != null && _taskEpoch != store.profileEpoch ||
         _taskSources.any((source) => !store.allowsSource(source))) {
-      throw AppFailure('本地媒體處理已停止，原分集和恢復記錄保留');
+      throw AppFailure('本地媒体处理已停止，原分集和恢复记录保留');
     }
   }
 
@@ -334,10 +334,10 @@ class MediaLibrary extends ChangeNotifier {
     String? workspace,
     Set<String> sources = const {},
   }) async {
-    if (busy) throw AppFailure('已有本地媒體任務正在處理');
+    if (busy) throw AppFailure('已有本地媒体任务正在处理');
     if (!store.canDownload ||
         sources.any((source) => !store.allowsSource(source))) {
-      throw AppFailure('當前使用者沒有媒體處理許可權');
+      throw AppFailure('当前用户没有媒体处理权限');
     }
     _taskEpoch = store.profileEpoch;
     _taskSources = sources;
@@ -362,7 +362,7 @@ class MediaLibrary extends ChangeNotifier {
       }
       if (workspace != null) {
         if (!RegExp(r'^[a-zA-Z0-9_-]{1,100}$').hasMatch(workspace)) {
-          throw AppFailure('合併任務編號無效');
+          throw AppFailure('合并任务编号无效');
         }
         temporary = Directory(path.join(root!, '.merge-work', workspace));
         await temporary.create(recursive: true);
@@ -372,11 +372,11 @@ class MediaLibrary extends ChangeNotifier {
       _check();
       final result = await action(temporary);
       progress = 1;
-      status = '處理完成';
+      status = '处理完成';
       return result;
     } catch (failure) {
       error = failure.toString();
-      status = _cancelled ? '已取消' : '處理未完成';
+      status = _cancelled ? '已取消' : '处理未完成';
       rethrow;
     } finally {
       if (workspace == null && temporary != null && await temporary.exists()) {
@@ -414,9 +414,9 @@ class MediaLibrary extends ChangeNotifier {
     final plan = await repository.localPlayback(job.drama, job.episode);
     _check();
     if (plan == null || !plan.local) {
-      throw AppFailure('第 ${job.episode.number} 集尚未完整下載');
+      throw AppFailure('第 ${job.episode.number} 集尚未完整下载');
     }
-    status = '讀取第 ${job.episode.number} 集';
+    status = '读取第 ${job.episode.number} 集';
     notifyListeners();
     final input = <String>[];
     if (plan.decryptionKey.isNotEmpty) {
@@ -469,8 +469,8 @@ class MediaLibrary extends ChangeNotifier {
   }) async {
     final jobs = selected.where((job) => job.completed).toList()
       ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
-    if (jobs.isEmpty) throw AppFailure('沒有已下載的分集');
-    await _task('準備匯出 Emby', (temporary) async {
+    if (jobs.isEmpty) throw AppFailure('没有已下载的分集');
+    await _task('准备导出 Emby', (temporary) async {
       for (var i = 0; i < jobs.length; i++) {
         _check();
         final job = jobs[i], id = 'export-${jobs[i].id}';
@@ -493,7 +493,7 @@ class MediaLibrary extends ChangeNotifier {
           .8 / jobs.length,
         );
         _check();
-        status = '匯出第 ${job.episode.number} 集';
+        status = '导出第 ${job.episode.number} 集';
         notifyListeners();
         final show = await _showDirectory(job.drama);
         final relative = path.join(
@@ -565,7 +565,7 @@ class MediaLibrary extends ChangeNotifier {
   }
 
   Future<void> remove(LocalMediaItem selected) async {
-    await _task('刪除本地媒體', (_) async {
+    await _task('删除本地媒体', (_) async {
       final item = _items.where((item) => item.id == selected.id).firstOrNull;
       if (item == null) return;
       final file = File(fileFor(item));

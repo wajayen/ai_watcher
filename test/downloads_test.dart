@@ -93,7 +93,7 @@ class DownloadRepository extends FixtureRepository {
     int quality = 0,
   }) async {
     final plan = await localPlayback(drama, episode);
-    if (plan == null) throw AppFailure('本地檔案缺失', code: 'local_media');
+    if (plan == null) throw AppFailure('本地文件缺失', code: 'local_media');
     return plan;
   }
 
@@ -110,7 +110,7 @@ class DownloadRepository extends FixtureRepository {
   @override
   Future<PlaybackPlan> fallback(PlaybackPlan current) async {
     alternateCalls++;
-    throw AppFailure('本地影片不應該自動切線');
+    throw AppFailure('本地视频不应该自动切线');
   }
 }
 
@@ -186,14 +186,14 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('下載選集'));
+        await tester.tap(find.byTooltip('下载选集'));
         await tester.pumpAndSettle();
-        expect(find.text('加入下載 · 2 集'), findsOneWidget);
-        expect(find.text('已選 VIP 集可能只能下載試看內容。'), findsNothing);
-        await tester.tap(find.text('全選'));
+        expect(find.text('加入下载 · 2 集'), findsOneWidget);
+        expect(find.text('已选 VIP 集可能只能下载试看内容。'), findsNothing);
+        await tester.tap(find.text('全选'));
         await tester.pumpAndSettle();
-        expect(find.text('已選 VIP 集可能只能下載試看內容。'), findsOneWidget);
-        await tester.tap(find.text('僅非 VIP'));
+        expect(find.text('已选 VIP 集可能只能下载试看内容。'), findsOneWidget);
+        await tester.tap(find.text('仅非 VIP'));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('download-quality')));
         await tester.pumpAndSettle();
@@ -204,7 +204,7 @@ void main() {
         expect(repository.selected, [1, 2]);
         expect(repository.quality, 720);
         expect(
-          find.text(added == 0 ? '所選集數已在下載列表中' : '已加入 2 集，已有任務自動跳過'),
+          find.text(added == 0 ? '所选集数已在下载列表中' : '已加入 2 集，已有任务自动跳过'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -234,7 +234,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('resume-1')));
     await tick(tester);
     expect(repository.commands.last, 'resume:1');
-    await tester.tap(find.text('已下載').first);
+    await tester.tap(find.text('已下载').first);
     await tick(tester);
     expect(find.byKey(const ValueKey('download-task-1')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('remove-2')));
@@ -244,10 +244,10 @@ void main() {
     expect(repository.commands, isNot(contains('remove:2')));
     await tester.tap(find.byKey(const ValueKey('remove-2')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('刪除'));
+    await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();
     expect(repository.commands.last, 'remove:2');
-    expect(find.text('暫無符合條件的任務'), findsOneWidget);
+    expect(find.text('暂无符合条件的任务'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
   });
@@ -327,13 +327,13 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         await tick(tester);
-        expect(find.text('重試本地播放'), findsOneWidget);
+        expect(find.text('重试本地播放'), findsOneWidget);
         await tester.pump(const Duration(seconds: 25));
         expect(repository.onlineCalls, 0);
         expect(repository.alternateCalls, 0);
         expect(repository.localCalls, 1);
-        await tester.ensureVisible(find.text('改為線上播放'));
-        await tester.tap(find.text('改為線上播放'));
+        await tester.ensureVisible(find.text('改为在线播放'));
+        await tester.tap(find.text('改为在线播放'));
         await tick(tester);
         expect(repository.onlineCalls, 1);
         expect(player.opened.last.uri, contains('online.mp4'));
@@ -370,7 +370,7 @@ void main() {
         ),
       );
       await tick(tester);
-      expect(find.text('改為線上播放'), findsOneWidget);
+      expect(find.text('改为在线播放'), findsOneWidget);
       expect(player.opened, isEmpty);
       expect(repository.onlineCalls, 0);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -405,7 +405,7 @@ void main() {
       }
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
-      expect(find.text('測試短劇 · 第 13 集').last, findsOneWidget);
+      expect(find.text('测试短剧 · 第 13 集').last, findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tick(tester);
       expect(repository.commands.last, 'resume:13');

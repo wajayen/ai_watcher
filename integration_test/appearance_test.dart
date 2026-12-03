@@ -60,11 +60,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('更多'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('設定與備份'));
+    await tester.tap(find.text('设置与备份'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('theme-setting')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('淺色'));
+    await tester.tap(find.text('浅色'));
     await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.byType(SettingsScreen))).brightness,
@@ -90,7 +90,7 @@ void main() {
     await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
     await tester.pumpAndSettle();
     await capture('appearance-light-keyboard-return');
-    await tester.tap(find.text('裝置播放驗證'));
+    await tester.tap(find.text('设备播放验证'));
     await until(
       () => find.byKey(const ValueKey('episode-1')).evaluate().isNotEmpty,
       'detail',
@@ -111,7 +111,7 @@ void main() {
       Brightness.dark,
     );
     await capture('appearance-dark-player');
-    await tester.tap(find.byTooltip('旋轉與全屏').first);
+    await tester.tap(find.byTooltip('旋转与全屏').first);
     await until(
       () =>
           MediaQuery.orientationOf(tester.element(find.byType(Video))) ==

@@ -64,7 +64,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('history-search')),
-        '一號',
+        '一号',
       );
       await tester.pumpAndSettle();
       expect(find.byKey(ValueKey('saved-${first.id}')), findsOneWidget);
@@ -73,8 +73,8 @@ void main() {
       expect(continued, [first.id]);
       await tester.tap(find.byKey(ValueKey('drama-actions-${first.id}')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('刪除這條觀看記錄'));
-      await tester.tap(find.text('刪除這條觀看記錄'));
+      await tester.ensureVisible(find.text('删除这条观看记录'));
+      await tester.tap(find.text('删除这条观看记录'));
       await tester.pumpAndSettle();
       expect(store.history.single.drama.id, second.id);
       expect(store.following(first.id)!.manuallyWatched, isTrue);
@@ -96,7 +96,7 @@ void main() {
         const Drama(
           id: 'hongguo:one',
           source: 'hongguo',
-          title: '合成一號',
+          title: '合成一号',
           episodes: 5,
         ),
       );
@@ -122,10 +122,10 @@ void main() {
       expect(find.byKey(ValueKey('saved-${second.id}')), findsNothing);
       await tester.tap(find.byKey(ValueKey('drama-actions-${first.id}')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('標記 3 集更新已讀'));
+      await tester.tap(find.text('标记 3 集更新已读'));
       await tester.pumpAndSettle();
       expect(store.following(first.id)!.newEpisodes, 0);
-      expect(find.text('沒有匹配的記錄'), findsOneWidget);
+      expect(find.text('没有匹配的记录'), findsOneWidget);
       expect(store.history, isEmpty);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -155,11 +155,11 @@ void main() {
           const Drama(
             id: 'hongguo:one',
             source: 'hongguo',
-            title: '合成一號',
+            title: '合成一号',
             episodes: 5,
           ),
           second,
-          const Drama(id: 'hongguo:new', source: 'hongguo', title: '新發現的合成劇'),
+          const Drama(id: 'hongguo:new', source: 'hongguo', title: '新发现的合成剧'),
         ],
         fresh: false,
         page: 4,
@@ -170,7 +170,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pumpAndSettle();
       expect(repository.requests.length, before);
-      expect(find.text('新發現的合成劇'), findsOneWidget);
+      expect(find.text('新发现的合成剧'), findsOneWidget);
       expect(store.following(first.id)!.newEpisodes, 3);
       expect(
         tester
@@ -202,7 +202,7 @@ void main() {
       await tester.tap(find.byKey(ValueKey(first.id)));
       await tester.tap(find.byKey(ValueKey(second.id)));
       await tester.pump();
-      expect(find.text('已選 2 部'), findsOneWidget);
+      expect(find.text('已选 2 部'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('download-selected-dramas')));
       await tester.pumpAndSettle();
       expect(find.byType(BatchDownloadScreen), findsOneWidget);

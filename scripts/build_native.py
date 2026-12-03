@@ -21,7 +21,7 @@ environment.setdefault('GOSUMDB', 'off')
 environment['CGO_ENABLED'] = '1'
 go = shutil.which('go')
 if not go:
-    raise SystemExit('請先安裝 Go 1.24.1 或更新版本。')
+    raise SystemExit('请先安装 Go 1.24.1 或更新版本。')
 bootstrap_env = environment.copy()
 bootstrap_env['GOSUMDB'] = os.environ.get('GOSUMDB', 'sum.golang.org')
 if bootstrap_env['GOSUMDB'] == 'off':
@@ -44,7 +44,7 @@ def build(goos, architecture, compiler, output, extra=None):
 if options.platform == 'android':
     sdk = os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT')
     if not sdk:
-        raise SystemExit('請設定 ANDROID_HOME 為 Android SDK 目錄。')
+        raise SystemExit('请设置 ANDROID_HOME 为 Android SDK 目录。')
     ndk = Path(os.environ.get('ANDROID_NDK_HOME', Path(sdk) / 'ndk' / '28.2.13676358'))
     host = {'Darwin': 'darwin-x86_64', 'Linux': 'linux-x86_64', 'Windows': 'windows-x86_64'}[platform.system()]
     compilers = ndk / 'toolchains' / 'llvm' / 'prebuilt' / host / 'bin'
@@ -57,7 +57,7 @@ if options.platform == 'android':
         architecture, name = mappings[abi]
         compiler = compilers / (name + ('.cmd' if platform.system() == 'Windows' else ''))
         if not compiler.exists():
-            raise SystemExit('缺少 Android NDK 編譯器：' + str(compiler))
+            raise SystemExit('缺少 Android NDK 编译器：' + str(compiler))
         output = root / 'android' / 'app' / 'src' / 'main' / 'jniLibs' / abi / 'libduanju_core.so'
         extra = {'CGO_LDFLAGS': '-Wl,-z,max-page-size=16384'}
         if architecture == 'arm':
@@ -66,12 +66,12 @@ if options.platform == 'android':
 elif options.platform == 'windows':
     compiler = shutil.which('x86_64-w64-mingw32-gcc') or (shutil.which('gcc') if platform.system() == 'Windows' else None)
     if not compiler:
-        raise SystemExit('請安裝 MinGW-w64，並將其 bin 目錄加入 PATH。')
+        raise SystemExit('请安装 MinGW-w64，并将其 bin 目录加入 PATH。')
     build('windows', 'amd64', compiler, root / 'windows' / 'runner' / 'duanju_core.dll',
           {'CGO_LDFLAGS': '-static-libgcc'})
 else:
     compiler = shutil.which('clang')
     if not compiler:
-        raise SystemExit('需要安裝 Xcode Command Line Tools。')
+        raise SystemExit('需要安装 Xcode Command Line Tools。')
     build('darwin', 'arm64' if platform.machine() == 'arm64' else 'amd64', compiler,
           root / 'native' / 'build' / 'darwin' / 'libduanju_core.dylib')

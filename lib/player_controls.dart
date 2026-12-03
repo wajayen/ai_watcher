@@ -5,8 +5,8 @@ import 'package:media_kit/media_kit.dart';
 
 import 'player_interactions.dart';
 import 'playback_buffer.dart';
-import 'lan_screen.dart';
 import 'widgets.dart';
+import 'lan_screen.dart';
 
 class PlayerControls extends StatefulWidget {
   const PlayerControls({
@@ -268,7 +268,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                     ),
                                   IconButton(
                                     key: const ValueKey('player-settings'),
-                                    tooltip: '播放設定',
+                                    tooltip: '播放设置',
                                     onPressed: () => _panel(widget.onSettings),
                                     icon: const Icon(Icons.tune_rounded),
                                   ),
@@ -292,7 +292,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                     ),
                                     const SizedBox(width: 12),
                                     IconButton.filledTonal(
-                                      tooltip: state.playing ? '暫停' : '播放',
+                                      tooltip: state.playing ? '暂停' : '播放',
                                       iconSize: 38,
                                       onPressed: () {
                                         widget.onTogglePlayback();
@@ -374,7 +374,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       if (constraints.maxHeight <
                                           (widget.fullscreen ? 420 : 300))
                                         IconButton(
-                                          tooltip: state.playing ? '暫停' : '播放',
+                                          tooltip: state.playing ? '暂停' : '播放',
                                           onPressed: widget.enabled
                                               ? widget.onTogglePlayback
                                               : null,
@@ -395,8 +395,8 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       if (!widget.swipeEnabled)
                                         IconButton(
                                           tooltip: state.volume == 0
-                                              ? '取消靜音'
-                                              : '靜音',
+                                              ? '取消静音'
+                                              : '静音',
                                           onPressed: widget.enabled
                                               ? widget.interactions.toggleMute
                                               : null,
@@ -409,7 +409,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       IconButton(
                                         tooltip: widget.fullscreen
                                             ? '退出全屏'
-                                            : '旋轉與全屏',
+                                            : '旋转与全屏',
                                         onPressed: widget.onFullscreen,
                                         icon: Icon(
                                           widget.fullscreen
@@ -449,7 +449,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                               Icons.grid_view_rounded,
                                               size: 18,
                                             ),
-                                            label: const Text('選集'),
+                                            label: const Text('选集'),
                                           ),
                                         ],
                                       ),

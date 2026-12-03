@@ -45,7 +45,7 @@ class DanmakuFixtureRepository extends RouteRepository {
     items: [
       DanmakuItem(
         id: '${request.plan.danmakuId}-${request.startMs}',
-        text: '合成彈幕 ${request.plan.danmakuId}',
+        text: '合成弹幕 ${request.plan.danmakuId}',
         timeMs: request.startMs,
       ),
     ],
@@ -60,7 +60,7 @@ class DanmakuFixtureRepository extends RouteRepository {
     final request = DanmakuRequest(plan, startMs, durationMs);
     danmakuCalls.add(request);
     if (holdDanmaku) return request.result.future;
-    if (failDanmaku) throw AppFailure('合成彈幕失敗');
+    if (failDanmaku) throw AppFailure('合成弹幕失败');
     return response?.call(request) ?? page(request);
   }
 

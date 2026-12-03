@@ -82,21 +82,21 @@ void main() {
       repository.pendingCatalog = null;
       pending.complete(CatalogPage(repository.dramas('hongguo')));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('更新當前站源'), findsOneWidget);
+      expect(find.byTooltip('更新当前站源'), findsOneWidget);
 
       if (allSourcesEnabled) {
-        await source('黃豆');
-        expect(find.byTooltip('VIP：隱藏'), findsOneWidget);
-        expect(find.text('會員合成劇'), findsNothing);
+        await source('黄豆');
+        expect(find.byTooltip('VIP：隐藏'), findsOneWidget);
+        expect(find.text('会员合成剧'), findsNothing);
         await capture('interface-huangdou-vip');
-        for (final name in ['黃果', '紅果']) {
+        for (final name in ['黄果', '红果']) {
           await source(name);
           expect(find.textContaining('VIP：'), findsNothing);
-          expect(find.text('會員合成劇'), findsWidgets);
+          expect(find.text('会员合成剧'), findsWidgets);
         }
       } else {
-        expect(find.text('黃豆'), findsNothing);
-        expect(find.text('紅果'), findsOneWidget);
+        expect(find.text('黄豆'), findsNothing);
+        expect(find.text('红果'), findsOneWidget);
       }
       await store.setThemeMode('dark');
       await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
       await tester.tap(menu);
       await tester.pumpAndSettle();
       await capture('interface-download-queue-menu');
-      await tester.tap(find.text('全部暫停'));
+      await tester.tap(find.text('全部暂停'));
       await tester.pumpAndSettle();
       expect(repository.jobs.where((job) => job.active), isEmpty);
       await tester.tap(find.byKey(const ValueKey('download-filter-completed')));

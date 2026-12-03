@@ -12,9 +12,9 @@ abstract final class AppTheme {
   };
 
   static String label(String preference) => switch (preference) {
-    'light' => '淺色',
+    'light' => '浅色',
     'dark' => '深色',
-    _ => '跟隨系統',
+    _ => '跟随系统',
   };
 
   static SystemUiOverlayStyle systemBars(Brightness brightness) {

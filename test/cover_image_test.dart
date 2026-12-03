@@ -15,7 +15,7 @@ class CoverFixtureRepository extends FixtureRepository {
   Future<String> cover(Drama drama, {bool force = false}) async {
     attempts.add(force);
     if (!force) {
-      throw AppFailure('合成海報首次請求失敗');
+      throw AppFailure('合成海报首次请求失败');
     }
     return File('test/fixtures/cover.png').absolute.path;
   }
@@ -39,7 +39,7 @@ void main() {
     );
     await tester.pumpWidget(widget);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('重試海報'), findsOneWidget);
+    expect(find.byTooltip('重试海报'), findsOneWidget);
     Object? decodeFailure;
     await tester.runAsync(() async {
       await precacheImage(
@@ -53,7 +53,7 @@ void main() {
       );
     });
     expect(decodeFailure, isNull);
-    await tester.tap(find.byTooltip('重試海報'));
+    await tester.tap(find.byTooltip('重试海报'));
     await tester.pumpAndSettle();
     expect(repository.attempts, [false, true]);
     expect(find.byType(Image), findsOneWidget);

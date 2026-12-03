@@ -112,50 +112,6 @@ class _AppBootstrapState extends State<AppBootstrap>
                 : 'phone',
           );
           LanController.current = link;
-          link.confirmPeer = (peer, {required incoming}) async {
-            if (!mounted || store!.locked) return false;
-            final context = navigator.currentContext;
-            if (context == null || !context.mounted) return false;
-            final fingerprint = peer.pin.replaceAllMapped(
-              RegExp(r'.{4}'),
-              (match) => '${match[0]} ',
-            );
-            return await showDialog<bool>(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (context) => AlertDialog(
-                    title: Text(incoming ? '允许新设备配对？' : '确认要连接此设备？'),
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('设备：${peer.name}'),
-                        const SizedBox(height: 8),
-                        Text('设备 ID：${peer.id}'),
-                        const SizedBox(height: 8),
-                        const Text('安全指纹：'),
-                        SelectableText(
-                          fingerprint.trimRight(),
-                          style: const TextStyle(fontFamily: 'monospace'),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text('请在两台设备上核对完整指纹，一致后再确认配对。'),
-                      ],
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('拒绝'),
-                      ),
-                      FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('指纹一致，配对'),
-                      ),
-                    ],
-                  ),
-                ) ??
-                false;
-          };
           link.openPlayback = (request) async {
             final epoch = request.profileEpoch;
             if (request.cancelled ||
@@ -164,7 +120,7 @@ class _AppBootstrapState extends State<AppBootstrap>
                 !link.receiving ||
                 store!.profileEpoch != epoch ||
                 !store!.allowsSource(request.detail.drama.source)) {
-              throw StateError('當前使用者不能接收播放');
+              throw StateError('当前用户不能接收播放');
             }
             await link.playbackHost?.stop();
             if (request.cancelled ||
@@ -175,7 +131,7 @@ class _AppBootstrapState extends State<AppBootstrap>
               throw StateError('播放接收已取消');
             }
             final navigation = navigator.currentState;
-            if (navigation == null) throw StateError('接收裝置介面尚未就緒');
+            if (navigation == null) throw StateError('接收设备界面尚未就绪');
             unawaited(
               navigation.pushAndRemoveUntil<void>(
                 MaterialPageRoute<void>(
@@ -306,7 +262,7 @@ class DuanjuApp extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      bootstrapError ?? '正在開啟$appName',
+                      bootstrapError ?? '正在打开$appName',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 18),
                     ),
@@ -316,7 +272,7 @@ class DuanjuApp extends StatelessWidget {
                     else
                       FilledButton(
                         onPressed: onRetry,
-                        child: const Text('重新開啟'),
+                        child: const Text('重新打开'),
                       ),
                   ],
                 ),

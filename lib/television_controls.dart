@@ -315,7 +315,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                     children: [
                       RemoteTarget(
                         key: const ValueKey('tv-progress'),
-                        label: '播放進度，左右鍵快進或後退十秒',
+                        label: '播放进度，左右键快进或后退十秒',
                         focusNode: _progress,
                         onPressed: widget.onTogglePlayback,
                         child: Column(
@@ -355,7 +355,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                                 ),
                                 const Spacer(),
                                 const Text(
-                                  '左右快進 · 確認暫停',
+                                  '左右快进 · 确认暂停',
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: Colors.white70,
@@ -379,7 +379,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                             ),
                             RemoteButton(
                               key: const ValueKey('tv-play-pause'),
-                              label: state.playing ? '暫停' : '播放',
+                              label: state.playing ? '暂停' : '播放',
                               icon: state.playing
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
@@ -397,7 +397,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                             ),
                             RemoteButton(
                               key: const ValueKey('tv-episodes'),
-                              label: '選集',
+                              label: '选集',
                               icon: Icons.grid_view_rounded,
                               focusNode: _episodes,
                               onPressed: () =>
@@ -414,7 +414,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                               ),
                             RemoteButton(
                               key: const ValueKey('tv-settings'),
-                              label: '播放設定',
+                              label: '播放设置',
                               icon: Icons.tune_rounded,
                               focusNode: _settings,
                               onPressed: () =>
@@ -425,7 +425,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        '控制條隱藏後：左右快進 10 秒，上下或確認鍵顯示控制條',
+                        '控制条隐藏后：左右快进 10 秒，上下或确认键显示控制条',
                         style: TextStyle(fontSize: 13, color: Colors.white70),
                       ),
                     ],
@@ -451,7 +451,7 @@ class TelevisionEpisodeDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('選集 · 共 ${episodes.length} 集'),
+    title: Text('选集 · 共 ${episodes.length} 集'),
     content: SizedBox(
       width: 700,
       height: MediaQuery.sizeOf(context).height * .55,
@@ -530,7 +530,7 @@ class TelevisionSettingsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('播放設定'),
+    title: const Text('播放设置'),
     content: SizedBox(
       width: 640,
       child: SingleChildScrollView(
@@ -570,7 +570,7 @@ class TelevisionSettingsDialog extends StatelessWidget {
                 ])
                   RemoteButton(
                     key: ValueKey('tv-quality-$value'),
-                    label: value == 0 ? '自動（優先高畫質）' : '${value}P',
+                    label: value == 0 ? '自动（优先高清）' : '${value}P',
                     selected: value == quality,
                     onPressed: () => Navigator.pop(
                       context,
@@ -583,7 +583,7 @@ class TelevisionSettingsDialog extends StatelessWidget {
             if (showDanmaku) ...[
               RemoteButton(
                 key: const ValueKey('tv-danmaku-enabled'),
-                label: danmaku ? '彈幕：開' : '彈幕：關',
+                label: danmaku ? '弹幕：开' : '弹幕：关',
                 onPressed: () => Navigator.pop(
                   context,
                   TelevisionPlaybackSetting(danmaku: !danmaku),
@@ -594,14 +594,14 @@ class TelevisionSettingsDialog extends StatelessWidget {
               if (onRetryDanmaku != null)
                 RemoteButton(
                   key: const ValueKey('tv-danmaku-retry'),
-                  label: '重試彈幕',
+                  label: '重试弹幕',
                   onPressed: onRetryDanmaku,
                 ),
               const SizedBox(height: 20),
             ],
             RemoteButton(
               key: const ValueKey('tv-auto-advance'),
-              label: autoAdvance ? '自動連播：開' : '自動連播：關',
+              label: autoAdvance ? '自动连播：开' : '自动连播：关',
               onPressed: () => Navigator.pop(
                 context,
                 TelevisionPlaybackSetting(autoAdvance: !autoAdvance),
@@ -610,7 +610,7 @@ class TelevisionSettingsDialog extends StatelessWidget {
             const SizedBox(height: 16),
             RemoteButton(
               key: const ValueKey('tv-preload-enabled'),
-              label: preload ? '下一集預載入：開' : '下一集預載入：關',
+              label: preload ? '下一集预加载：开' : '下一集预加载：关',
               onPressed: () => Navigator.pop(
                 context,
                 TelevisionPlaybackSetting(preload: !preload),
@@ -620,7 +620,7 @@ class TelevisionSettingsDialog extends StatelessWidget {
             Text(preloadStatus, style: const TextStyle(fontSize: 14)),
             const SizedBox(height: 20),
             RemoteButton(
-              label: favorite ? '取消追劇' : '加入追劇',
+              label: favorite ? '取消追剧' : '加入追剧',
               icon: favorite
                   ? Icons.bookmark_rounded
                   : Icons.bookmark_border_rounded,

@@ -16,14 +16,13 @@ extension LocalStoreSync on LocalStore {
     final raw = library['followSync'];
     if (raw == null) return null;
     if (raw is! List || raw.length > LanDocument.limit) {
-      throw const FormatException('備份同步記錄數量無效');
+      throw const FormatException('备份同步记录数量无效');
     }
     final records = <String, LanRecord>{};
     for (final row in raw) {
       final record = LanRecord.fromJson(row);
-      if (records.containsKey(record.id)) {
-        throw const FormatException('備份同步記錄重複');
-      }
+      if (records.containsKey(record.id))
+        throw const FormatException('备份同步记录重复');
       records[record.id] = record;
     }
     final favorites = (library['favorites'] as List)
@@ -35,13 +34,13 @@ extension LocalStoreSync on LocalStore {
         .toSet();
     if (favorites.length != followed.length ||
         !followed.containsAll(favorites)) {
-      throw const FormatException('備份同步記錄與追劇列表不一致');
+      throw const FormatException('备份同步记录与追剧列表不一致');
     }
     return records;
   }
 
   LanDocument get lanDocument {
-    if (locked) throw StateError('請先解鎖當前使用者');
+    if (locked) throw StateError('请先解锁当前用户');
     final cached = _lanDocumentCache;
     if (cached != null) return cached.copy();
     final raw = _string(_key('lanRecords'));
@@ -72,7 +71,7 @@ extension LocalStoreSync on LocalStore {
   Future<void> ensureLanRecords() {
     final epoch = _epoch;
     return _queue(() async {
-      if (locked || epoch != _epoch) throw StateError('當前使用者已變更');
+      if (locked || epoch != _epoch) throw StateError('当前用户已变更');
       final document = lanDocument;
       await _commit({
         _key('lanRecords'): jsonEncode(document.toJson()),
@@ -146,24 +145,24 @@ extension LocalStoreSync on LocalStore {
           isCurrent?.call() == false ||
           sources.isEmpty ||
           !sources.every(allowsSource)) {
-        throw StateError('當前使用者或站源許可權已變更，請重新連線');
+        throw StateError('当前用户或站源权限已变更，请重新连接');
       }
       if (lanReceipt(operation) != null) return;
       final document = lanDocument;
       if (document.hashFor(sources) != base) {
-        throw StateError('記錄剛剛發生變化，請重新同步或預覽');
+        throw StateError('记录刚刚发生变化，请重新同步或预览');
       }
       if (incoming.length > LanDocument.limit ||
           incoming.map((record) => record.id).toSet().length !=
               incoming.length) {
-        throw const FormatException('同步記錄數量無效');
+        throw const FormatException('同步记录数量无效');
       }
       final favorites = Map.of(_favorites);
       final states = Map.of(_followStates);
       final history = Map.of(_history);
       for (final record in incoming) {
         if (!sources.contains(record.drama.source)) {
-          throw StateError('同步包含本次範圍外的站源');
+          throw StateError('同步包含本次范围外的站源');
         }
         final checked = LanRecord.fromJson(record.toJson());
         document.records[checked.id] = checked;
@@ -183,7 +182,7 @@ extension LocalStoreSync on LocalStore {
       }
       if (favorites.length > 20000 ||
           document.records.length > LanDocument.limit) {
-        throw StateError('合併後的追劇記錄超過本機上限，原記錄已保留');
+        throw StateError('合并后的追剧记录超过本机上限，原记录已保留');
       }
       final sorted = history.values.toList()
         ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
@@ -219,7 +218,7 @@ extension LocalStoreSync on LocalStore {
   ) {
     final epoch = _epoch;
     return _queue(() async {
-      if (locked || epoch != _epoch) throw StateError('當前使用者已變更');
+      if (locked || epoch != _epoch) throw StateError('当前用户已变更');
       final document = lanDocument;
       final record = document.records[id];
       final cell = record?.fields[field];
@@ -227,12 +226,12 @@ extension LocalStoreSync on LocalStore {
           cell == null ||
           record.hash != base ||
           !allowsSource(record.drama.source)) {
-        throw StateError('記錄已更新，請重新選擇');
+        throw StateError('记录已更新，请重新选择');
       }
       if (!cell.values.any(
         (candidate) => lanJSON(candidate.toJson()) == lanJSON(choice.toJson()),
       )) {
-        throw StateError('此衝突選項已失效');
+        throw StateError('此冲突选项已失效');
       }
       final next = record.withField(field, document.edit(cell, choice.value));
       document.records[id] = next;

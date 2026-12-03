@@ -1,0 +1,11 @@
+=== RUN   TestProbeSampleNoSign
+== 註冊身份 did=1492453498553818 iid=1492453498557914 cookie="store-region=cn-tw; store-region-src=did; install_id=1492453498557914; ttreq=1$b8d464b34228b66a2c0c741d60e6a5de5b02d91c"
+
+== A. /byte/ugc/multi_video_model/ 註冊態+無簽章 ==
+  A. status=404 bodyLen=144 code="" err=HTTP 404
+
+== B. /novel/player/video_detail/v1/ 無簽章+cookie ==
+  B. status=200 bodyLen=0 code="" err=empty body
+--- PASS: TestProbeSampleNoSign (0.93s)
+PASS
+ok  	duanjuapp/native/core	1.143s

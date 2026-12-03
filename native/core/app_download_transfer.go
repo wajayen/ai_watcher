@@ -142,35 +142,6 @@ func nativeDownloadRange(value string) (int64, int64, int64, bool) {
 	return start, end, total, start >= 0 && end >= start && total > end
 }
 
-func nativeDownloadRecoverCommitted(target string, key bool, metadata *nativeDownloadFileState, progress func(int64, int64)) (int64, bool, error) {
-	if metadata.Complete {
-		info, err := os.Stat(target)
-		if err == nil && info.Mode().IsRegular() && info.Size() == metadata.Total && info.Size() > 0 && (!key || info.Size() == 16) {
-			progress(info.Size(), info.Size())
-			return info.Size(), true, nil
-		}
-		return 0, false, nil
-	}
-	if metadata.Total <= 0 {
-		return 0, false, nil
-	}
-	info, err := os.Stat(target)
-	if err != nil || !info.Mode().IsRegular() || info.Size() != metadata.Total || (key && info.Size() != 16) {
-		return 0, false, nil
-	}
-	metadata.Complete = true
-	encoded, err := json.Marshal(metadata)
-	if err == nil {
-		err = nativeDownloadWrite(target+".json", encoded)
-	}
-	if err != nil {
-		metadata.Complete = false
-		return 0, false, err
-	}
-	progress(info.Size(), info.Size())
-	return info.Size(), true, nil
-}
-
 func (manager *nativeDownloads) downloadFile(ctx context.Context, address, referer, target string, key bool, progress func(int64, int64)) (int64, error) {
 	var metadata nativeDownloadFileState
 	if data, err := os.ReadFile(target + ".json"); err == nil {
@@ -179,10 +150,11 @@ func (manager *nativeDownloads) downloadFile(ctx context.Context, address, refer
 	if metadata.URL != address {
 		metadata = nativeDownloadFileState{}
 	}
-	if size, recovered, err := nativeDownloadRecoverCommitted(target, key, &metadata, progress); err != nil {
-		return 0, err
-	} else if recovered {
-		return size, nil
+	if metadata.Complete {
+		if info, err := os.Stat(target); err == nil && info.Size() == metadata.Total && info.Size() > 0 && (!key || info.Size() == 16) {
+			progress(info.Size(), info.Size())
+			return info.Size(), nil
+		}
 	}
 	partial := target + ".part"
 	offset := int64(0)
@@ -317,18 +289,10 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 	if closeErr != nil {
 		return received, false, closeErr
 	}
-	metadata.Total = received
-	encoded, err = json.Marshal(metadata)
-	if err != nil {
-		return received, false, err
-	}
-	if err = nativeDownloadWrite(target+".json", encoded); err != nil {
-		return received, false, err
-	}
 	if err = os.Rename(target+".part", target); err != nil {
 		return received, false, err
 	}
-	metadata.Complete = true
+	metadata.Complete, metadata.Total = true, received
 	encoded, _ = json.Marshal(metadata)
 	if err = nativeDownloadWrite(target+".json", encoded); err != nil {
 		return received, false, err

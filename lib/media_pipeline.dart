@@ -85,7 +85,7 @@ class MergePlan {
   factory MergePlan.create(List<MediaProbe> probes) {
     if (probes.length < 2 ||
         probes.any((p) => p.videoCodec.isEmpty || p.duration <= 0)) {
-      throw AppFailure('請至少選擇兩集完整影片');
+      throw AppFailure('请至少选择两集完整视频');
     }
     final video = _majority(probes, (p) => p.videoSignature);
     final withAudio = probes.where((p) => p.hasAudio).toList();
@@ -102,7 +102,7 @@ class MergePlan {
         audio?.audio['codec_name'] == 'aac' && ac.any((change) => change);
     if (canonicalAac) ac = List.filled(probes.length, true);
     if (vc.any((v) => v) && !{'h264', 'hevc'}.contains(video.videoCodec)) {
-      throw AppFailure('多數分集為 ${video.videoCodec}，當前不能將其他格式轉換為此編碼；原檔案已保留。');
+      throw AppFailure('多数分集为 ${video.videoCodec}，当前不能将其他格式转换为此编码；原文件已保留。');
     }
     for (var i = 0; i < probes.length; i++) {
       if (!vc[i]) continue;
@@ -113,7 +113,7 @@ class MergePlan {
               target == 'smpte2084' ||
               target == 'arib-std-b67') &&
           source != target) {
-        throw AppFailure('分集包含不同 HDR 色彩格式，暫不自動轉換，避免改變畫面色彩。');
+        throw AppFailure('分集包含不同 HDR 色彩格式，暂不自动转换，避免改变画面色彩。');
       }
     }
     if (audio != null &&
@@ -128,7 +128,7 @@ class MergePlan {
           'pcm_s16le',
           'pcm_s24le',
         }.contains(audio.audio['codec_name'])) {
-      throw AppFailure('多數音軌格式暫不支援統一編碼，可先按分集匯出。');
+      throw AppFailure('多数音轨格式暂不支持统一编码，可先按分集导出。');
     }
     final transport =
         {'h264', 'hevc'}.contains(video.videoCodec) &&
@@ -138,7 +138,7 @@ class MergePlan {
         probes.any(
           (p) => p.video['extradata_hash'] != video.video['extradata_hash'],
         )) {
-      throw AppFailure('影片編碼引數不適合直接拼接，可保留分集並匯出 Emby。');
+      throw AppFailure('视频编码参数不适合直接拼接，可保留分集并导出 Emby。');
     }
     return MergePlan._(video, audio, vc, ac, transport, canonicalAac);
   }
@@ -261,7 +261,7 @@ class FFmpegExecutor implements MediaExecutor {
       file,
     ]);
     final data = session.getMediaInformation()?.getAllProperties();
-    if (data == null) throw AppFailure('無法讀取本地影片資訊，請檢查檔案完整性。');
+    if (data == null) throw AppFailure('无法读取本地视频信息，请检查文件完整性。');
     return MediaProbe(Map<String, dynamic>.from(data));
   }
 
@@ -293,13 +293,13 @@ class FFmpegExecutor implements MediaExecutor {
                 ? null
                 : AppFailure(
                     _cancelled || ReturnCode.isCancel(code)
-                        ? '已取消本地媒體處理'
-                        : '本地媒體處理失敗（${code?.getValue() ?? -1}），原分集已保留。',
+                        ? '已取消本地媒体处理'
+                        : '本地媒体处理失败（${code?.getValue() ?? -1}），原分集已保留。',
                   ),
           );
         } catch (_) {
           if (!finished.isCompleted) {
-            finished.complete(AppFailure('無法讀取媒體處理結果，原分集已保留。'));
+            finished.complete(AppFailure('无法读取媒体处理结果，原分集已保留。'));
           }
         }
       },
@@ -333,13 +333,13 @@ void verifyMediaDuration(MediaProbe probe, double expected) {
       probe.duration <= 0 ||
       expected > 0 &&
           (probe.duration - expected).abs() > max(2, expected * .02)) {
-    throw AppFailure('生成的影片時長或影片軌不完整，原分集已保留。');
+    throw AppFailure('生成的视频时长或视频轨不完整，原分集已保留。');
   }
 }
 
 String concatFileLine(String file) {
   if (file.contains('\n') || file.contains('\r')) {
-    throw AppFailure('檔案路徑不能包含換行');
+    throw AppFailure('文件路径不能包含换行');
   }
   return "file '${file.replaceAll("'", "'\\''")}'";
 }

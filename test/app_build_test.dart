@@ -25,7 +25,7 @@ void main() {
       final repository = FixtureRepository();
       await tester.pumpWidget(DuanjuApp(repository: repository, store: store));
       await tester.pumpAndSettle();
-      expect(find.text(allSourcesEnabled ? '真果鑑' : '紅果鑑'), findsOneWidget);
+      expect(find.text(allSourcesEnabled ? '真果鉴' : '红果鉴'), findsOneWidget);
       expect(appSlug, allSourcesEnabled ? 'zhenguojian' : 'hongguojian');
       expect(repository.requests, [allSourcesEnabled ? 'huangdou' : 'hongguo']);
       expect(store.sources.length, allSourcesEnabled ? 5 : 1);
@@ -92,14 +92,14 @@ void main() {
         'profiles': jsonEncode([
           LocalProfile(
             id: 'default',
-            name: '管理員',
+            name: '管理员',
             admin: true,
             salt: '0' * 32,
             pinHash: '1' * 64,
           ).toJson(),
           const LocalProfile(
             id: 'viewer',
-            name: '已有使用者',
+            name: '已有用户',
             sources: ['huangdou'],
             download: false,
           ).toJson(),
@@ -130,7 +130,7 @@ void main() {
         'unknown',
       ];
       for (final source in denied) {
-        final drama = Drama(id: '$source:123', source: source, title: '合成數據');
+        final drama = Drama(id: '$source:123', source: source, title: '合成数据');
         final episode = Episode({'id': '1'}, 1);
         for (final request in [
           () => repository.catalog(source),
@@ -153,7 +153,7 @@ void main() {
               isA<AppFailure>().having(
                 (error) => error.message,
                 'message',
-                '當前版本不包含此站源',
+                '当前版本不包含此站源',
               ),
             ),
           );
