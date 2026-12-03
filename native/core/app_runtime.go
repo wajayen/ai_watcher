@@ -286,7 +286,8 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 	transport.ResponseHeaderTimeout = 20 * time.Second
 	transport.Proxy = router.proxy
 	cdn := newCDNTransport(transport, newDNSResolver(transport))
-	transportWithFallback := newProtocolFallbackTransport(newHuangguoBrowserTransport(cdn, d), transport, hongguoPlaybackAPIHost)
+	providerTransport := newHuangguoBrowserTransport(cdn, d)
+	transportWithFallback := newProviderBrowserTransport(providerTransport, d, hongguoPlaybackAPIHost, sourceHongguo)
 	d.client = &http.Client{Transport: transportWithFallback, Timeout: 45 * time.Second,
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
