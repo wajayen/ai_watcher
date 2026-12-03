@@ -112,6 +112,50 @@ class _AppBootstrapState extends State<AppBootstrap>
                 : 'phone',
           );
           LanController.current = link;
+          link.confirmPeer = (peer, {required incoming}) async {
+            if (!mounted || store!.locked) return false;
+            final context = navigator.currentContext;
+            if (context == null || !context.mounted) return false;
+            final fingerprint = peer.pin.replaceAllMapped(
+              RegExp(r'.{4}'),
+              (match) => '${match[0]} ',
+            );
+            return await showDialog<bool>(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (context) => AlertDialog(
+                    title: Text(incoming ? '允许新设备配对？' : '确认要连接此设备？'),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('设备：${peer.name}'),
+                        const SizedBox(height: 8),
+                        Text('设备 ID：${peer.id}'),
+                        const SizedBox(height: 8),
+                        const Text('安全指纹：'),
+                        SelectableText(
+                          fingerprint.trimRight(),
+                          style: const TextStyle(fontFamily: 'monospace'),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text('请在两台设备上核对完整指纹，一致后再确认配对。'),
+                      ],
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('拒绝'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('指纹一致，配对'),
+                      ),
+                    ],
+                  ),
+                ) ??
+                false;
+          };
           link.openPlayback = (request) async {
             final epoch = request.profileEpoch;
             if (request.cancelled ||

@@ -203,7 +203,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                       SwitchListTile.adaptive(
                         key: const ValueKey('lan-enabled'),
                         title: const Text('设备互联'),
-                        subtitle: const Text('同一局域网直连，接收端无需点击确认'),
+                        subtitle: const Text('同一局域网直连，新设备配对需双方核对指纹'),
                         value: link.enabled,
                         onChanged: _busy || link.store.locked
                             ? null
@@ -581,7 +581,7 @@ class _LanDevicesState extends State<_LanDevices> {
               children: [
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('只发现一台设备时自动连接；多台时选择接收设备，对方无需确认。'),
+                  child: Text('首次配对需在两台设备核对指纹并确认；已配对设备可自动连接。'),
                 ),
                 if (peers.isEmpty)
                   Padding(

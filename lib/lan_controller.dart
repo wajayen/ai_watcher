@@ -71,6 +71,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   LanConnection? connection;
   LanPlaybackHost? playbackHost;
   Future<void> Function(LanIncomingPlayback)? openPlayback;
+  Future<bool> Function(LanPeer peer, {required bool incoming})? confirmPeer;
   String? error;
   String discoveryMessage = '';
   String syncMessage = '尚未同步';
@@ -481,6 +482,17 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     return peer;
   }
 
+  Future<void> _confirmFirstPair(LanPeer peer, {required bool incoming}) async {
+    _checkPin(peer);
+    final pins = lanMap(settings['pins'] ?? {});
+    if (pins[peer.id] == peer.pin) return;
+    final confirm = confirmPeer;
+    if (confirm == null || !await confirm(peer, incoming: incoming)) {
+      throw StateError('未確認裝置指紋，已取消首次配對');
+    }
+    _checkPin(peer);
+  }
+
   void _checkPin(LanPeer peer) {
     final pins = lanMap(settings['pins'] ?? {});
     final pin = pins[peer.id];
@@ -553,6 +565,11 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     _notify();
     try {
+      await _confirmFirstPair(peer, incoming: false);
+      _checkUser(epoch);
+      if (_disposed || run != _run || _selected != peer.id || !receiving) {
+        throw StateError('連線已取消');
+      }
       final grant = await _native('allow', {
         'deviceId': peer.id,
         'pin': peer.pin,
@@ -654,17 +671,10 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     }
     try {
       final previous = remembered;
-      final peer = previous == null
-          ? (_peers.length == 1 ? _peers.single : null)
-          : _peers.where((peer) => peer.id == previous.id).firstOrNull ??
-                previous;
-      if (peer == null) return;
-      if (previous == null &&
-          local!.id.compareTo(peer.id) > 0 &&
-          DateTime.now().difference(_scanStarted) <
-              const Duration(seconds: 7)) {
-        return;
-      }
+      if (previous == null) return;
+      final peer =
+          _peers.where((peer) => peer.id == previous.id).firstOrNull ??
+          previous;
       await connect(peer, automatic: true);
     } catch (failure) {
       error = failure.toString();
@@ -685,6 +695,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<Map<String, dynamic>> _acceptPair(Map<String, dynamic> event) async {
+    final epoch = store.profileEpoch;
+    final run = _run;
     final body = lanMap(event['payload']);
     final peer = LanPeer.fromJson(body);
     if (peer.id != event['peerId'] || peer.pin != event['pin']) {
@@ -699,6 +711,9 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         _connecting && _selected.isNotEmpty && _selected != peer.id) {
       throw StateError('接收裝置已有其他連線，當前連線不會被搶佔');
     }
+    await _confirmFirstPair(peer, incoming: true);
+    _checkUser(epoch);
+    if (run != _run || !receiving) throw StateError('當前使用者已變更，請重新連線');
     final port = peer.port;
     final host = lanText(event['host'], 128);
     final address = host.contains(':') ? '[$host]:$port' : '$host:$port';
@@ -710,7 +725,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     if (connection != null && connection!.account != reverse.account) {
       throw StateError('此裝置已切換使用者，請先斷開舊連線');
     }
-    final run = _run;
     final grant = await _native('allow', {
       'deviceId': peer.id,
       'pin': peer.pin,
