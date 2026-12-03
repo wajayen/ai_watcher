@@ -350,7 +350,7 @@ class RemoteEpisodeButton extends StatelessWidget {
     onFocus: onFocus,
     selected: current,
     onPressed: onPressed,
-    label: '第 $number 集${vip ? '，VIP 试看' : ''}',
+    label: '第 $number 集${vip ? '，VIP 試看' : ''}',
     child: Center(
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -420,7 +420,7 @@ class _TelevisionSearchDialogState extends State<TelevisionSearchDialog> {
               SearchInput(
                 autofocus: true,
                 controller: _controller,
-                hint: '输入剧名',
+                hint: '輸入劇名',
                 suggestions: widget.suggestions,
                 onCancel: widget.onCancel,
                 onSearch: (value) => Navigator.pop(context, value),

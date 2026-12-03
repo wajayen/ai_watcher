@@ -125,7 +125,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     preload: _preloadEnabled,
   );
   String get _qualityLabel => _plan?.local == true
-      ? '本地原画'
+      ? '本機原畫'
       : _requestedQuality == 0
       ? '自动'
       : '${_requestedQuality}P';
@@ -175,8 +175,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       onFullscreen: _rotate,
       onEpisode: (direction) {
         final next = _index + direction;
-        if (next < 0) return '已经是第一集';
-        if (next >= widget.detail.episodes.length) return '已经是最后一集';
+        if (next < 0) return '已是第一集';
+        if (next >= widget.detail.episodes.length) return '已是最後一集';
         unawaited(_play(next));
         return '第 ${widget.detail.episodes[next].number} 集';
       },
@@ -351,7 +351,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final position = state.position.inMilliseconds / 1000;
     final duration = state.duration.inMilliseconds / 1000;
     if (duration > 0 && handoff.position > duration + 2) {
-      handoff.fail('续播位置超过接收端分集时长');
+      handoff.fail('續播位置超過接收端分集長度');
       return;
     }
     if (!state.playing ||
@@ -593,9 +593,9 @@ class _PlayerScreenState extends State<PlayerScreen>
           _localFailure = current.local;
           _error = current.local
               ? widget.allowOnlineFallback
-                    ? '本地视频读取失败，请重试或重新下载；也可以手动改为在线播放。'
-                    : '本地成品读取失败，请重试或重新生成。'
-              : '自动恢复未成功，请检查网络后重试，也可换一集或选择其他清晰度。';
+                    ? '本機影片讀取失敗，請重試或重新下載；也可以手動改為線上播放。'
+                    : '本機成品讀取失敗，請重試或重新產生。'
+              : '自動恢復失敗，請檢查網路後重試，也可切換分集或選擇其他畫質。';
         });
       }
       return;
@@ -657,7 +657,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       }
     } catch (_) {
       if (mounted && !_closed && _saveWarning == null) {
-        setState(() => _saveWarning = '观看进度尚未保存，请检查存储空间后重试。');
+        setState(() => _saveWarning = '觀看進度尚未儲存，請檢查儲存空間後重試。');
       }
     }
   }
@@ -686,7 +686,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         handoffPlan == null &&
         recoveryAction == null) {
       _handoffOwned = false;
-      widget.handoff?.fail('接收端已更换播放内容');
+      widget.handoff?.fail('接收端已更換播放內容');
     }
     if (index != _index) _forceOnline = false;
     final warmed =
@@ -718,7 +718,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _error = null;
       _localFailure = false;
       _loadingMessage = switch (recoveryAction) {
-        PlaybackRecoveryAction.alternative => '正在切换备用线路',
+        PlaybackRecoveryAction.alternative => '正在切換備用線路',
         PlaybackRecoveryAction.refresh => '正在重新获取播放地址',
         _ => '正在准备播放',
       };
@@ -769,7 +769,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           return;
         }
         if (plan.url.isEmpty) {
-          throw AppFailure('站源未返回播放地址，请重试');
+          throw AppFailure('站源未回傳播放位址，請重試');
         }
         final platform = _player.platform;
         if (platform is NativePlayer) {
@@ -833,7 +833,9 @@ class _PlayerScreenState extends State<PlayerScreen>
               _localFailure =
                   (error is AppFailure && error.code == 'local_media') ||
                   (widget.localOnly && !_forceOnline);
-              _error = error is AppFailure ? error.message : '无法播放这一集，请重试或换一集。';
+              _error = error is AppFailure
+                  ? error.message
+                  : '無法播放此分集，請重試或切換分集。';
               widget.handoff?.fail(_error!);
             });
           }
@@ -915,7 +917,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           _fullscreen = previous;
           _automaticFullscreenSuppressed = previousSuppressed;
         });
-        _notice('无法切换全屏，请重试');
+        _notice('無法切換全螢幕，請重試');
       }
     } finally {
       _rotating = false;
@@ -932,7 +934,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Future<void> _setPreferences(PlaybackPreferences preferences) async {
     if (_closed || widget.store.profileEpoch != _profileEpoch) {
-      throw StateError('当前用户已变更');
+      throw StateError('目前使用者已變更');
     }
     _interactions.cancel();
     await widget.store.setPlaybackPreferences(preferences);
@@ -960,7 +962,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     try {
       await widget.store.toggleFavorite(widget.detail.drama);
     } catch (_) {
-      _notice('追剧记录未能保存，请检查存储空间后重试');
+      _notice('追劇記錄無法儲存，請檢查儲存空間後重試');
     }
   }
 
@@ -1025,7 +1027,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       await _player.seek(target);
       succeeded = true;
     } catch (_) {
-      _notice('跳转失败，请重试');
+      _notice('跳轉失敗，請重試');
     } finally {
       if (!_closed && ticket == _seekSequence && generation == _generation) {
         _danmaku.endSeek(succeeded ? target : _player.state.position);
@@ -1104,7 +1106,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
       );
     } catch (_) {
-      _notice('播放偏好未能保存，请重试');
+      _notice('播放偏好無法儲存，請重試');
     }
   }
 
@@ -1209,7 +1211,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                     backgroundColor: const Color(0xFF101114),
                     actions: [
                       IconButton(
-                        tooltip: '旋转与全屏',
+                        tooltip: '旋轉與全螢幕',
                         onPressed: _rotate,
                         icon: const Icon(Icons.screen_rotation_alt_rounded),
                       ),
@@ -1269,7 +1271,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Widget _videoPane(BuildContext context) {
     final title =
-        '${widget.detail.drama.title} · 第 ${widget.detail.episodes[_index].number} 集${_plan?.local == true ? ' · 本地' : ''}${widget.detail.episodes[_index].vip ? ' · VIP 试看' : ''}${(_plan?.routeIndex ?? 0) > 0 ? ' · 线路 ${_plan!.routeIndex + 1}' : ''}';
+        '${widget.detail.drama.title} · 第 ${widget.detail.episodes[_index].number} 集${_plan?.local == true ? ' · 本機' : ''}${widget.detail.episodes[_index].vip ? ' · VIP 試看' : ''}${(_plan?.routeIndex ?? 0) > 0 ? ' · 線路 ${_plan!.routeIndex + 1}' : ''}';
     final Widget controls = _television
         ? TelevisionControls(
             player: _player,
@@ -1347,15 +1349,15 @@ class _PlayerScreenState extends State<PlayerScreen>
           ColoredBox(
             color: Colors.black.withValues(alpha: .9),
             child: StatusPanel(
-              title: '暂时无法播放',
+              title: '暫時無法播放',
               message: _error!,
               onRetry: () => _retry(),
-              action: _localFailure ? '重试本地播放' : '重试播放',
+              action: _localFailure ? '重試本機播放' : '重試播放',
               secondaryAction: _localFailure && widget.allowOnlineFallback
                   ? TextButton.icon(
                       onPressed: _switchOnline,
                       icon: const Icon(Icons.cloud_outlined),
-                      label: const Text('改为在线播放'),
+                      label: const Text('改為線上播放'),
                     )
                   : !_localFailure &&
                         !widget.localOnly &&
@@ -1383,10 +1385,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                   const Spacer(),
                   TextButton(
                     onPressed: () => _openPanel(PlayerMenuSection.episodes),
-                    child: const Text('选集'),
+                    child: const Text('選集'),
                   ),
                   IconButton(
-                    tooltip: '播放设置',
+                    tooltip: '播放設定',
                     onPressed: () => _openPanel(PlayerMenuSection.settings),
                     icon: const Icon(Icons.tune_rounded),
                   ),
@@ -1412,7 +1414,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                       Text(_saveWarning!, style: const TextStyle(fontSize: 12)),
                       TextButton(
                         onPressed: _saveProgress,
-                        child: const Text('重试保存'),
+                        child: const Text('重試儲存'),
                       ),
                     ],
                   ),
@@ -1470,7 +1472,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
           IconButton(
             key: const ValueKey('player-danmaku-settings'),
-            tooltip: '播放设置 · 画质、倍速与弹幕',
+            tooltip: '播放設定 · 畫質、倍速與彈幕',
             onPressed: () => _openPanel(PlayerMenuSection.settings),
             icon: const Icon(Icons.tune_rounded),
           ),

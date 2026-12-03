@@ -14,22 +14,22 @@ class SourceSite {
     'huangguo-video' || 'huangguoai' || 'cloudfront' => 'huangguo',
     _ => id,
   };
-  String get groupName => groupId == 'huangguo' ? '黄果' : name;
+  String get groupName => groupId == 'huangguo' ? '黃果' : name;
   String get entryName => switch (id) {
-    'huangguo-video' => '视频',
+    'huangguo-video' => '影片',
     'huangguoai' => 'AI',
-    'cloudfront' => '旧版',
+    'cloudfront' => '舊版',
     _ => name,
   };
 
-  static const hongguo = SourceSite('hongguo', '红果', '短剧 · 漫剧 · AI 剧');
+  static const hongguo = SourceSite('hongguo', '紅果', '短劇 · 漫劇 · AI 劇');
   static const knownValues = [
     hongguo,
-    SourceSite('huangdou', '黄豆', '精选短剧'),
-    SourceSite('huangju', '黄剧', '热门 · 最新 · 分类短剧'),
-    SourceSite('huangguo-video', '黄果视频', '视频剧集'),
-    SourceSite('huangguoai', '黄果 AI', 'AI 短剧'),
-    SourceSite('cloudfront', '黄果旧版', '旧 API 剧库'),
+    SourceSite('huangdou', '黃豆', '精選短劇'),
+    SourceSite('huangju', '黃劇', '熱門 · 最新 · 分類短劇'),
+    SourceSite('huangguo-video', '黃果影片', '影片劇集'),
+    SourceSite('huangguoai', '黃果 AI', 'AI 短劇'),
+    SourceSite('cloudfront', '黃果舊版', '舊 API 劇庫'),
   ];
   static const values = allSourcesEnabled ? knownValues : [hongguo];
   static bool isAvailable(String id) => values.any((site) => site.id == id);
@@ -104,16 +104,16 @@ class Drama {
   final List<String> tags;
   final String releaseStatus;
   String get releaseLabel => switch (releaseStatus) {
-    'finished' || 'completed' => '已完结',
-    'ongoing' => '连载中',
-    _ => '状态未知',
+    'finished' || 'completed' => '已完結',
+    'ongoing' => '連載中',
+    _ => '狀態未知',
   };
 
   factory Drama.fromJson(Map<String, dynamic> json) => Drama(
     id: json['id'] as String? ?? '',
     source: json['source'] as String? ?? 'hongguo',
     sourceId: json['sourceId'] as String? ?? '',
-    title: json['title'] as String? ?? '短剧',
+    title: json['title'] as String? ?? '短劇',
     description: json['description'] as String? ?? '',
     cover: json['cover'] as String? ?? '',
     episodes: intValue(json['episodes']),
@@ -152,21 +152,21 @@ class Drama {
   Drama merge(Drama fresh) {
     if (id != fresh.id) return fresh;
     const genericCategories = {
-      '短剧',
+      '短劇',
       '真人剧',
       '漫剧',
       'AI剧',
       'AI 剧',
-      'AI短剧',
-      'AI 短剧',
-      'AI漫剧',
-      'AI 漫剧',
+      'AI短劇',
+      'AI 短劇',
+      'AI漫劇',
+      'AI 漫劇',
     };
     return Drama(
       id: id,
       source: fresh.source.isEmpty ? source : fresh.source,
       sourceId: fresh.sourceId.isEmpty ? sourceId : fresh.sourceId,
-      title: fresh.title.isEmpty || fresh.title == '短剧' ? title : fresh.title,
+      title: fresh.title.isEmpty || fresh.title == '短劇' ? title : fresh.title,
       description: fresh.description.isEmpty ? description : fresh.description,
       cover: fresh.cover.isEmpty ? cover : fresh.cover,
       episodes: fresh.episodes > 0 ? fresh.episodes : episodes,
@@ -361,11 +361,11 @@ class DownloadJob {
   bool get active => state == 'queued' || state == 'downloading';
   bool get resumable => state == 'paused' || state == 'failed';
   String get stateLabel => switch (state) {
-    'queued' => '等待下载',
-    'downloading' => '正在下载',
+    'queued' => '等待下載',
+    'downloading' => '正在下載',
     'paused' => '已暂停',
-    'failed' => '下载失败',
-    'completed' => '已下载',
+    'failed' => '下載失敗',
+    'completed' => '已下載',
     'removing' => '正在取消',
     _ => '等待更新',
   };

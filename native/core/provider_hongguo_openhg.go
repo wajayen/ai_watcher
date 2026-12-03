@@ -112,6 +112,35 @@ func (d *Downloader) openhgLazy() (*sdk.Client, error) {
 	return client, nil
 }
 
+func (d *Downloader) fetchHongguoCategories(ctx context.Context) ([]nativeCategory, error) {
+	client, err := d.openhgLazy()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := client.ShortFilterPanel(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	var categories []nativeCategory
+	for _, row := range rows {
+		if row.Key != "genre" {
+			continue
+		}
+		for _, option := range row.Options {
+			id := strings.TrimSpace(option.Value)
+			name := strings.TrimSpace(option.Name)
+			if id == "" || name == "" || id == "all" {
+				continue
+			}
+			categories = append(categories, nativeCategory{ID: id, Name: name})
+		}
+	}
+	if len(categories) == 0 {
+		return nil, errors.New("红果来源未返回有效分类")
+	}
+	return categories, nil
+}
+
 func (d *Downloader) resolveHongguoOpenHGMedia(ctx context.Context, videoID string) (providerMedia, error) {
 	if !hongguoNumericID.MatchString(videoID) {
 		return providerMedia{}, errors.New("红果视频 ID 无效")

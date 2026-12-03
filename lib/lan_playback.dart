@@ -91,7 +91,7 @@ extension LanPlayback on LanController {
   ) async {
     final id = lanText(body['id'], 32);
     if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(id))
-      throw const FormatException('播放交接标识无效');
+      throw const FormatException('播放交接識別碼無效');
     var pending = _preparedPlayback;
     if (path == 'play/cancel') {
       if (pending?.id == id && pending?.remote == remote)
@@ -106,20 +106,20 @@ extension LanPlayback on LanController {
       final intent = LanPlaybackIntent.fromJson(body['intent']);
       if (!store.allowsSource(intent.drama.source) ||
           !remote.sources.contains(intent.drama.source)) {
-        throw StateError('接收设备当前用户没有此站源权限');
+        throw StateError('接收裝置的目前使用者沒有此站源權限');
       }
       if (!intent.playing || openPlayback == null)
-        throw StateError('接收设备暂不能开始播放');
+        throw StateError('接收裝置暫時無法開始播放');
       if (pending != null && pending.id == id) {
         if (pending.intent.identity != intent.identity ||
             pending.remote != remote) {
-          throw StateError('重复的播放交接内容不一致');
+          throw StateError('重複的播放交接內容不一致');
         }
         return pending.result;
       }
       if (pending != null &&
           {'preparing', 'prepared', 'starting'}.contains(pending.state)) {
-        throw StateError('接收设备正在处理另一次推送');
+        throw StateError('接收裝置正在處理另一筆推送');
       }
       pending = _LanPreparedPlayback(
         id,
@@ -133,30 +133,30 @@ extension LanPlayback on LanController {
       return pending.result;
     }
     if (pending == null || pending.id != id || pending.remote != remote) {
-      throw StateError('播放准备已过期，请重新推送');
+      throw StateError('播放準備已過期，請重新推送');
     }
     if (path == 'play/status') return pending.result;
     if (path == 'play/start') {
       if (pending.state != 'prepared') return pending.result;
       if (playbackHost?.identity != pending.previousHost) {
         await _cancelIncomingPlayback(id: id);
-        throw StateError('接收端播放内容已变化，请重新推送');
+        throw StateError('接收端播放內容已變更，請重新推送');
       }
       final position = body['position'];
       if (position is! num ||
           !position.isFinite ||
           position < 0 ||
           position > 604800) {
-        throw const FormatException('推送播放位置无效');
+        throw const FormatException('推送播放位置無效');
       }
       if (body['identity'] != pending.intent.identity)
-        throw StateError('推送的分集已变化');
+        throw StateError('推送的分集已變更');
       pending.playback!.position = position.toDouble();
       pending.state = 'starting';
       unawaited(_startPlayback(pending));
       return pending.result;
     }
-    throw StateError('不支持此播放交接操作');
+    throw StateError('不支援此播放交接操作');
   }
 
   Future<void> _preparePlayback(_LanPreparedPlayback pending) async {
@@ -196,7 +196,7 @@ extension LanPlayback on LanController {
             detail = DramaDetail(
               selected.drama,
               jobs.map((job) => job.episode).toList(),
-              warning: '当前仅列出接收设备已下载的分集',
+              warning: '目前僅列出接收裝置已下載的分集',
             );
           }
         }
@@ -213,20 +213,20 @@ extension LanPlayback on LanController {
         return;
       }
       if (detail.drama.id != pending.intent.drama.id)
-        throw StateError('接收端剧目身份不一致');
+        throw StateError('接收端劇目身分不一致');
       final index = detail.episodes.indexWhere(
         (episode) =>
             episode.number == pending.intent.episode &&
             (pending.intent.episodeID.isEmpty ||
                 episode.id == pending.intent.episodeID),
       );
-      if (index < 0) throw StateError('接收端尚未取得这一个分集，请更新剧目后重试');
+      if (index < 0) throw StateError('接收端尚未取得此分集，請更新劇目後重試');
       plan ??= await repository.prepareHandoff(
         detail.drama,
         detail.episodes[index],
         quality: store.playbackPreferences.quality,
       );
-      if (plan == null || plan.url.isEmpty) throw StateError('接收端未能取得播放资源');
+      if (plan == null || plan.url.isEmpty) throw StateError('接收端無法取得播放資源');
       if (pending.cancelled ||
           _preparedPlayback != pending ||
           _run != run ||
@@ -263,19 +263,19 @@ extension LanPlayback on LanController {
     final playback = pending.playback!;
     try {
       if (pending.cancelled || !receiving || connection != pending.remote) {
-        throw StateError('设备连接已变更');
+        throw StateError('裝置連線已變更');
       }
       await openPlayback!(playback);
       final result = await playback.started.future.timeout(
         const Duration(seconds: 40),
-        onTimeout: () => {'state': 'failed', 'message': '接收端尚未确认定位并开播，请重试'},
+        onTimeout: () => {'state': 'failed', 'message': '接收端尚未確認定位並開始播放，請重試'},
       );
       if (pending.cancelled || run != _run || _preparedPlayback != pending) {
         await playback.stop?.call();
         return;
       }
       if (result['state'] != 'playing')
-        throw StateError(result['message'] as String? ?? '接收端播放失败');
+        throw StateError(result['message'] as String? ?? '接收端播放失敗');
       pending.state = 'playing';
       pending.actualPosition = (result['position'] as num).toDouble();
       _playReceipts[pending.id] = pending.result;
@@ -303,18 +303,18 @@ extension LanPlayback on LanController {
     required Future<void> Function() onAccepted,
     required Future<bool> Function(String title) confirmReplace,
   }) async {
-    if (_pushing) throw StateError('正在推送，请稍候');
+    if (_pushing) throw StateError('正在推送，請稍候');
     final remote = connection;
-    if (remote == null) throw StateError('请先选择接收设备');
+    if (remote == null) throw StateError('請先選擇接收裝置');
     final intent = snapshot();
     if (!remote.sources.contains(intent.drama.source))
-      throw StateError('对方当前用户没有此站源权限');
+      throw StateError('對方的目前使用者沒有此站源權限');
     final run = _run;
     final id = lanID();
     final ticket = ++_pushSequence;
     var accepted = false;
     _pushing = true;
-    pushMessage = '对方准备中';
+    pushMessage = '對方準備中';
     _notify();
     bool valid() =>
         !_disposed &&
@@ -337,11 +337,11 @@ extension LanPlayback on LanController {
       );
       final replacing = ready['replacing'] as String? ?? '';
       if (replacing.isNotEmpty && !await confirmReplace(replacing)) {
-        throw StateError('已取消推送，本机继续播放');
+        throw StateError('已取消推送，本機會繼續播放');
       }
-      if (!valid()) throw StateError('本机播放内容已变更，推送已取消');
+      if (!valid()) throw StateError('本機播放內容已變更，推送已取消');
       final latest = snapshot();
-      pushMessage = '对方正在定位并开播';
+      pushMessage = '對方正在定位並開始播放';
       _notify();
       await _request('play/start', {
         'id': id,
@@ -349,7 +349,7 @@ extension LanPlayback on LanController {
         'position': latest.position,
       }, owner: 'play');
       await _waitPlayback(id, 'playing', valid, const Duration(seconds: 50));
-      if (!valid()) throw StateError('播放内容已变更，忽略过期交接');
+      if (!valid()) throw StateError('播放內容已變更，忽略過期交接');
       await onAccepted();
       accepted = true;
       pushMessage = '已在 ' + remote.peer.name + ' 播放';
@@ -376,15 +376,15 @@ extension LanPlayback on LanController {
   ) async {
     final deadline = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(deadline)) {
-      if (!valid()) throw StateError('推送已取消，本机继续播放');
+      if (!valid()) throw StateError('推送已取消，本機會繼續播放');
       final response = await _request('play/status', {'id': id}, owner: 'play');
       if (response['state'] == goal) return response;
       if (response['state'] == 'failed' || response['state'] == 'cancelled') {
-        throw StateError(response['message'] as String? ?? '对方未能完成播放');
+        throw StateError(response['message'] as String? ?? '對方無法完成播放');
       }
       await Future<void>.delayed(const Duration(milliseconds: 650));
     }
-    throw StateError('等待对方播放超时，本机继续播放');
+    throw StateError('等待對方播放逾時，本機會繼續播放');
   }
 
   Future<void> cancelPush() async {
@@ -396,7 +396,7 @@ extension LanPlayback on LanController {
         'requestId': id,
       }).catchError((Object _) => <String, dynamic>{});
     }
-    pushMessage = '已取消推送，本机继续播放';
+    pushMessage = '已取消推送，本機繼續播放';
     _notify();
   }
 }

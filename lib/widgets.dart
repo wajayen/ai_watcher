@@ -18,7 +18,7 @@ Future<void> saveUserChange(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('未能保存，请检查存储空间和权限后重试。')));
+      ).showSnackBar(const SnackBar(content: Text('無法儲存，請檢查儲存空間與權限後重試。')));
     }
   }
 }

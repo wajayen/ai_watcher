@@ -74,7 +74,7 @@ void openLanSync(BuildContext context) {
   if (controller == null) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('设备互联尚未就绪')));
+    ).showSnackBar(const SnackBar(content: Text('裝置互聯尚未就緒')));
     return;
   }
   Navigator.push(
@@ -119,12 +119,12 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
     final value = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('设备名称'),
+        title: const Text('裝置名稱'),
         content: TextField(
           controller: name,
           maxLength: 60,
           autofocus: true,
-          decoration: const InputDecoration(labelText: '在其他设备上显示的名称'),
+          decoration: const InputDecoration(labelText: '顯示於其他裝置的名稱'),
           onSubmitted: (_) => Navigator.pop(context, name.text),
         ),
         actions: [
@@ -190,7 +190,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
       final controlsEnabled =
           !_busy && !_cancelling && !link.syncing && !link.store.locked;
       return Scaffold(
-        appBar: AppBar(title: const Text('追剧同步')),
+        appBar: AppBar(title: const Text('追劇同步')),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
@@ -202,8 +202,8 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                     children: [
                       SwitchListTile.adaptive(
                         key: const ValueKey('lan-enabled'),
-                        title: const Text('设备互联'),
-                        subtitle: const Text('同一局域网直连，接收端无需点击确认'),
+                        title: const Text('裝置互聯'),
+                        subtitle: const Text('在同一區域網路直接連線，接收端無須點選確認'),
                         value: link.enabled,
                         onChanged: _busy || link.store.locked
                             ? null
@@ -212,9 +212,9 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                       ListTile(
                         leading: Icon(lanDeviceIcon(link.kind)),
                         title: Text(link.deviceName),
-                        subtitle: Text('本机用户 · ' + link.store.profile.name),
+                        subtitle: Text('本機使用者 · ' + link.store.profile.name),
                         trailing: IconButton(
-                          tooltip: '修改设备名称',
+                          tooltip: '修改裝置名稱',
                           onPressed: _busy ? null : _rename,
                           icon: const Icon(Icons.edit_outlined),
                         ),
@@ -240,13 +240,13 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                         ),
                         subtitle: Text(
                           remote == null
-                              ? '仅发现一台设备时自动连接，多台时由发起端选择'
-                              : '对方用户 · ' + remote.user,
+                              ? '只找到一台裝置時會自動連線，多台時由發起端選擇'
+                              : '對方使用者 · ' + remote.user,
                         ),
                         trailing: remote == null
                             ? null
                             : PopupMenuButton<String>(
-                                tooltip: '设备操作',
+                                tooltip: '裝置操作',
                                 onSelected: (value) => _perform(
                                   () => value == 'forget'
                                       ? link.forget(remote.peer)
@@ -255,11 +255,11 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                                 itemBuilder: (_) => const [
                                   PopupMenuItem(
                                     value: 'disconnect',
-                                    child: Text('断开连接'),
+                                    child: Text('中斷連線'),
                                   ),
                                   PopupMenuItem(
                                     value: 'forget',
-                                    child: Text('忘记配对'),
+                                    child: Text('忘記配對'),
                                   ),
                                 ],
                               ),
@@ -268,7 +268,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.devices_other_rounded),
-                          label: Text(remote == null ? '选择设备' : '切换设备'),
+                          label: Text(remote == null ? '選擇裝置' : '切換裝置'),
                           onPressed: _busy || link.store.locked
                               ? null
                               : () => chooseLanDevice(
@@ -289,7 +289,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                       SwitchListTile.adaptive(
                         key: const ValueKey('lan-auto-sync'),
                         title: const Text('自动同步'),
-                        subtitle: const Text('同步追剧、观看状态和这些剧目的续播进度'),
+                        subtitle: const Text('同步追劇、觀看狀態與這些劇目的續播進度'),
                         value: link.autoSync,
                         onChanged: controlsEnabled
                             ? (value) => _perform(() => link.setAutoSync(value))
@@ -325,12 +325,12 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                                 ),
                               if (link.lastRemoteCount != null)
                                 Text(
-                                  '对方：' + link.lastRemoteCount!.label,
+                                  '對方：' + link.lastRemoteCount!.label,
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               if (link.skipped > 0)
                                 Text(
-                                  '保留范围外记录：' + link.skipped.toString(),
+                                  '保留範圍外的記錄：' + link.skipped.toString(),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                             ],
@@ -362,8 +362,8 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.compare_arrows_rounded),
-                      title: Text('$conflicts 项记录待处理'),
-                      subtitle: const Text('两端同时修改的内容已保留，选择要继续使用的记录'),
+                      title: Text('$conflicts 項記錄待處理'),
+                      subtitle: const Text('兩端同時修改的內容已保留，請選擇要繼續使用的記錄'),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.push(
                         context,
@@ -375,8 +375,8 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                   ),
                 ListTile(
                   leading: const Icon(Icons.sync_alt_rounded),
-                  title: const Text('手动同步'),
-                  subtitle: const Text('双向合并、覆盖对方或覆盖本机'),
+                  title: const Text('手動同步'),
+                  subtitle: const Text('雙向合併、覆寫對方或覆寫本機'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   enabled: remote != null && controlsEnabled,
                   onTap: remote != null && controlsEnabled ? _manual : null,
@@ -399,24 +399,24 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                 if (link.local != null)
                   ExpansionTile(
                     leading: const Icon(Icons.info_outline_rounded),
-                    title: const Text('本机地址与连接帮助'),
+                    title: const Text('本機位址與連線說明'),
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: [
                       const Text(
-                        '两台设备都需开启设备互联并保持前台。发现失败时，可在另一端输入下列地址；Windows 需允许本应用通过专用网络防火墙。',
+                        '兩台裝置都需要開啟裝置互聯並保持應用在前景。若自動尋找失敗，可在另一端輸入以下位址；Windows 需允許本應用通過私人網路防火牆。',
                       ),
                       for (final address in link.local!.addresses)
                         ListTile(
                           title: SelectableText(address),
                           trailing: IconButton(
-                            tooltip: '复制地址',
+                            tooltip: '複製位址',
                             icon: const Icon(Icons.copy_rounded),
                             onPressed: () =>
                                 Clipboard.setData(ClipboardData(text: address)),
                           ),
                         ),
                       if (link.local!.addresses.isEmpty)
-                        const Text('尚未取得局域网地址，请检查 Wi-Fi 或网线连接。'),
+                        const Text('尚未取得區域網路位址，請檢查 Wi-Fi 或網路線連線。'),
                     ],
                   ),
               ],
@@ -500,7 +500,7 @@ class _LanDevicesState extends State<_LanDevices> {
     });
     try {
       if (_epoch != link.store.profileEpoch || link.store.locked)
-        throw StateError('当前用户已变更');
+        throw StateError('目前使用者已變更');
       final selected = peer ?? await link.probe(_address.text);
       if (!mounted || _epoch != link.store.profileEpoch || link.store.locked)
         return;
@@ -558,17 +558,17 @@ class _LanDevicesState extends State<_LanDevices> {
               children: [
                 Expanded(
                   child: Text(
-                    widget.change ? '切换设备' : '连接设备',
+                    widget.change ? '切換裝置' : '連線裝置',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
                 IconButton(
-                  tooltip: '重新搜索',
+                  tooltip: '重新搜尋',
                   onPressed: _busy ? null : link.rescan,
                   icon: const Icon(Icons.refresh_rounded),
                 ),
                 IconButton(
-                  tooltip: '关闭',
+                  tooltip: '關閉',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded),
                 ),
@@ -582,7 +582,7 @@ class _LanDevicesState extends State<_LanDevices> {
               children: [
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('只发现一台设备时自动连接；多台时选择接收设备，对方无需确认。'),
+                  child: Text('只找到一台裝置時會自動連線；多台時請選擇接收裝置，對方無須確認。'),
                 ),
                 if (peers.isEmpty)
                   Padding(
@@ -591,10 +591,10 @@ class _LanDevicesState extends State<_LanDevices> {
                       children: [
                         const Icon(Icons.wifi_find_rounded, size: 48),
                         const SizedBox(height: 12),
-                        Text(link.receiving ? '正在发现同一网络中的设备' : '正在开启设备互联'),
+                        Text(link.receiving ? '正在尋找同一網路中的裝置' : '正在開啟裝置互聯'),
                         const SizedBox(height: 8),
                         const Text(
-                          '请让另一台设备也开启设备互联并保持应用在前台。',
+                          '請讓另一台裝置也開啟裝置互聯並保持應用在前景。',
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -613,17 +613,17 @@ class _LanDevicesState extends State<_LanDevices> {
                       ),
                       subtitle: Text(
                         link.connection?.peer.id == peer.id
-                            ? '已连接'
+                            ? '已連線'
                             : link.peers.any((found) => found.id == peer.id)
-                            ? '可连接'
-                            : '上次连接的设备',
+                            ? '可連線'
+                            : '上次連線的裝置',
                       ),
                       trailing: PopupMenuButton<String>(
-                        tooltip: '设备操作',
+                        tooltip: '裝置操作',
                         enabled: !_busy && !link.connecting,
                         onSelected: (_) => _forget(peer),
                         itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'forget', child: Text('忘记配对')),
+                          PopupMenuItem(value: 'forget', child: Text('忘記配對')),
                         ],
                       ),
                       onTap: _busy || link.connecting
@@ -649,7 +649,7 @@ class _LanDevicesState extends State<_LanDevices> {
                 TextButton.icon(
                   onPressed: () => setState(() => _manual = !_manual),
                   icon: const Icon(Icons.keyboard_rounded),
-                  label: const Text('输入地址连接'),
+                  label: const Text('輸入位址連線'),
                 ),
                 if (_manual) ...[
                   TextField(
@@ -657,7 +657,7 @@ class _LanDevicesState extends State<_LanDevices> {
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: const InputDecoration(
-                      labelText: '对方显示的本机地址',
+                      labelText: '對方顯示的本機位址',
                       hintText: '192.168.1.8:53120',
                     ),
                     onSubmitted: (_) => _connect(null),
@@ -665,7 +665,7 @@ class _LanDevicesState extends State<_LanDevices> {
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: _busy ? null : () => _connect(null),
-                    child: const Text('连接'),
+                    child: const Text('連線'),
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -731,7 +731,7 @@ class _LanManualState extends State<_LanManual> {
       if (_epoch != link.store.profileEpoch ||
           link.store.locked ||
           link.connection != _connection) {
-        throw StateError('设备或用户已变更，请关闭面板后重新操作');
+        throw StateError('裝置或使用者已變更，請關閉面板後重新操作');
       }
       if (_preview == null) {
         final preview = await link.preview(_mode);
@@ -753,7 +753,7 @@ class _LanManualState extends State<_LanManual> {
 
   @override
   Widget build(BuildContext context) {
-    final name = link.connection?.peer.name ?? '对方';
+    final name = link.connection?.peer.name ?? '對方';
     return PopScope<void>(
       canPop: !_busy && !_cancelling,
       child: SafeArea(
@@ -772,7 +772,7 @@ class _LanManualState extends State<_LanManual> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: '關閉',
                     onPressed: _busy ? null : () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -801,9 +801,9 @@ class _LanManualState extends State<_LanManual> {
                           ),
                           title: Text(mode.label),
                           subtitle: Text(switch (mode) {
-                            LanSyncMode.merge => '本机 ↔ $name · 合并双方记录',
-                            LanSyncMode.push => '本机 → $name · 以本机记录替换对方',
-                            LanSyncMode.pull => '$name → 本机 · 以对方记录替换本机',
+                            LanSyncMode.merge => '本機 ↔ $name · 合併雙方記錄',
+                            LanSyncMode.push => '本機 → $name · 以本機記錄取代對方',
+                            LanSyncMode.pull => '$name → 本機 · 以對方記錄取代本機',
                           }),
                           onTap: _busy
                               ? null
@@ -842,7 +842,7 @@ class _LanManualState extends State<_LanManual> {
                                 child: Text(
                                   '双方范围外的 ' +
                                       preview.skipped.toString() +
-                                      ' 条记录会保留',
+                                      ' 筆記錄會保留',
                                 ),
                               ),
                             if (_mode != LanSyncMode.merge)
@@ -850,14 +850,14 @@ class _LanManualState extends State<_LanManual> {
                                 padding: const EdgeInsets.only(top: 16),
                                 child: Text(
                                   _mode == LanSyncMode.push
-                                      ? '将覆盖 $name 的当前用户记录；移除 ' +
+                                      ? '將覆寫 $name 的目前使用者記錄；移除 ' +
                                             preview.remoteCount.removed
                                                 .toString() +
-                                            ' 部追剧。'
-                                      : '将覆盖本机当前用户记录；移除 ' +
+                                            ' 部追劇。'
+                                      : '將覆寫本機目前使用者記錄；移除 ' +
                                             preview.localCount.removed
                                                 .toString() +
-                                            ' 部追剧。',
+                                            ' 部追劇。',
                                 ),
                               ),
                           ],
@@ -891,7 +891,7 @@ class _LanManualState extends State<_LanManual> {
                         _preview == null
                             ? '查看预览'
                             : _mode == LanSyncMode.merge
-                            ? '开始同步'
+                            ? '開始同步'
                             : _mode.label,
                       ),
                     ),
@@ -908,8 +908,8 @@ class _LanConflicts extends StatelessWidget {
   final LanController controller;
 
   String _value(String field, Object? value) {
-    if (field == 'member') return value == true ? '保留追剧' : '取消追剧';
-    if (value == null) return '清空续播进度';
+    if (field == 'member') return value == true ? '保留追劇' : '取消追劇';
+    if (value == null) return '清除續播進度';
     final row = lanMap(value);
     if (field == 'status') {
       return switch (row['status']) {
@@ -938,12 +938,12 @@ class _LanConflicts extends StatelessWidget {
                 )
                 .toList();
       return Scaffold(
-        appBar: AppBar(title: const Text('处理记录冲突')),
+        appBar: AppBar(title: const Text('處理記錄衝突')),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: records.isEmpty
-                ? const Center(child: Text('没有待处理的冲突'))
+                ? const Center(child: Text('沒有待處理的衝突'))
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: records.length,
@@ -968,9 +968,9 @@ class _LanConflicts extends StatelessWidget {
                                     bottom: 4,
                                   ),
                                   child: Text(switch (field.key) {
-                                    'member' => '追剧列表',
-                                    'status' => '观看状态',
-                                    _ => '续播进度',
+                                    'member' => '追劇清單',
+                                    'status' => '觀看狀態',
+                                    _ => '續播進度',
                                   }),
                                 ),
                                 for (final candidate in field.value.values)
@@ -981,7 +981,7 @@ class _LanConflicts extends StatelessWidget {
                                     title: Text(
                                       _value(field.key, candidate.value),
                                     ),
-                                    subtitle: const Text('使用这条记录'),
+                                    subtitle: const Text('使用這筆記錄'),
                                     onTap: () =>
                                         saveUserChange(context, () async {
                                           await controller.store
@@ -1098,8 +1098,8 @@ class _LanPushPanelState extends State<_LanPushPanel> {
           return await showDialog<bool>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text('切换对方正在播放的内容？'),
-                  content: Text('对方正在播放“$title”，继续后将接续本机当前分集。'),
+                  title: const Text('切換對方正在播放的內容？'),
+                  content: Text('對方正在播放「$title」，繼續後會接續本機目前的分集。'),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, false),
@@ -1153,8 +1153,8 @@ class _LanPushPanelState extends State<_LanPushPanel> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '接收设备 · ' +
-                        (widget.controller.connection?.peer.name ?? '连接已断开'),
+                    '接收裝置 · ' +
+                        (widget.controller.connection?.peer.name ?? '連線已中斷'),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
@@ -1171,7 +1171,7 @@ class _LanPushPanelState extends State<_LanPushPanel> {
                     const Padding(
                       padding: EdgeInsets.only(top: 16),
                       child: Text(
-                        '对方实际开播后，本机自动暂停。',
+                        '對方實際開始播放後，本機會自動暫停。',
                         textAlign: TextAlign.center,
                       ),
                     ),

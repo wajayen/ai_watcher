@@ -72,6 +72,32 @@ func TestNativeCategoryDiscoveryUsesSourceLinks(t *testing.T) {
 	}
 }
 
+func TestHuangguoAICategoriesUseOnlyCurrentSiteNavigation(t *testing.T) {
+	categories := parseHuangguoAICategories(`<a href="/ai-duanju/"><b>AI短剧</b></a><a href="/ai-manju/">AI漫剧</a><a href="/ai-huanlian/">AI换脸</a><a href="/ai-mogai/">AI魔改</a><a href="https://example.com/ai-duanju/">外站</a><a href="/ai-duanju/">重复</a>`)
+	if len(categories) != 2 || categories[0].ID != "ai-duanju" || categories[0].Name != "AI短剧" || categories[1].ID != "ai-manju" {
+		t.Fatal("AI category discovery included removed, duplicate, or foreign navigation", categories)
+	}
+}
+
+func TestHuangguoAICategoriesProbeLiveEndpoints(t *testing.T) {
+	d := sourceFixtureDownloader(t, func(request *http.Request) (*http.Response, error) {
+		switch request.URL.Path {
+		case "/":
+			return sourceFixtureResponse(request, 200, `<a href="/ai-duanju/">AI短剧</a><a href="/ai-manju/">AI漫剧</a>`), nil
+		case "/api/videos/category/ai-duanju":
+			return sourceFixtureResponse(request, 200, `{"data":[]}`), nil
+		case "/api/videos/category/ai-manju":
+			return sourceFixtureResponse(request, 410, `removed`), nil
+		default:
+			return nil, fmt.Errorf("unexpected request path %s", request.URL.Path)
+		}
+	})
+	categories, err := d.fetchHuangguoAICategories(context.Background())
+	if err != nil || len(categories) != 1 || categories[0].ID != "ai-duanju" {
+		t.Fatal("AI categories were not verified against live endpoints", categories, err)
+	}
+}
+
 func TestLegacyResource404KeepsHealthyEndpoint(t *testing.T) {
 	d := legacyFixtureDownloader(t, func(request *http.Request) (*http.Response, error) {
 		if strings.Contains(request.URL.Path, "/detail/") {

@@ -83,22 +83,22 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
     final selected = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('导出哪部剧到 Emby？'),
+        title: const Text('要將哪部劇匯出至 Emby？'),
         children: [
           if (_jobs.isNotEmpty)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, '*'),
-              child: Text('全部已下载 · ${_jobs.length} 集'),
+              child: Text('全部已下載 · ${_jobs.length} 集'),
             ),
           for (final entry in groups.entries)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, entry.key),
               child: Text(
-                '${entry.value.first.drama.title} · 已下载 ${entry.value.length} 集',
+                '${entry.value.first.drama.title} · 已下載 ${entry.value.length} 集',
               ),
             ),
           if (groups.isEmpty)
-            const Padding(padding: EdgeInsets.all(20), child: Text('请先下载分集')),
+            const Padding(padding: EdgeInsets.all(20), child: Text('請先下載分集')),
         ],
       ),
     );
@@ -120,7 +120,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
     final watch = widget.store.mediaWatched(item.id);
     final episode = Episode({
       'id': item.id,
-      'title': item.merged ? '合并视频' : '第 ${item.episodes.first} 集',
+      'title': item.merged ? '合併影片' : '第 ${item.episodes.first} 集',
       'currentEpisode': item.episodes.first,
     }, 1);
     await Navigator.push(
@@ -150,9 +150,9 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除此媒体文件？'),
+        title: const Text('刪除此媒體檔案？'),
         content: Text(
-          '将删除此成品文件。已单独保存的原分集不受影响。${item.merged || item.special ? '' : '此分集不再自动导出，需要时可手动重新导出。'}',
+          '將刪除此成品檔案。已分別儲存的原始分集不受影響。${item.merged || item.special ? '' : '此分集不會再自動匯出，需要時可手動重新匯出。'}',
         ),
         actions: [
           TextButton(
@@ -161,7 +161,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: const Text('刪除'),
           ),
         ],
       ),
@@ -197,7 +197,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
           .toList();
       return Scaffold(
         appBar: AppBar(
-          title: const Text('本地媒体'),
+          title: const Text('本機媒體'),
           actions: [
             IconButton(
               tooltip: '刷新',
@@ -216,12 +216,12 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                 runSpacing: 8,
                 children: [
                   ChoiceChip(
-                    label: const Text('合并成品'),
+                    label: const Text('合併成品'),
                     selected: _merged,
                     onSelected: (_) => setState(() => _merged = true),
                   ),
                   ChoiceChip(
-                    label: const Text('Emby 导出'),
+                    label: const Text('Emby 匯出'),
                     selected: !_merged,
                     onSelected: (_) => setState(() => _merged = false),
                   ),
@@ -230,7 +230,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                         ? null
                         : () => _create(_merged),
                     icon: Icon(_merged ? Icons.merge : Icons.output),
-                    label: Text(_merged ? '合并已下载分集' : '导出已下载分集'),
+                    label: Text(_merged ? '合併已下載分集' : '匯出已下載分集'),
                   ),
                 ],
               ),
@@ -271,7 +271,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      '将 exports 目录加入 Emby 电视节目库，可读取分集名称和海报元数据。自动导出可在设置中开启。',
+                      '將 exports 目錄加入 Emby 電視節目庫，即可讀取分集名稱與海報中繼資料。可在設定中開啟自動匯出。',
                     ),
                     if (library.root != null)
                       TextButton.icon(
@@ -282,7 +282,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.copy),
-                        label: const Text('复制 Emby 媒体目录'),
+                        label: const Text('複製 Emby 媒體目錄'),
                       ),
                   ],
                 ),
@@ -292,7 +292,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : items.isEmpty
                   ? Center(
-                      child: Text(_merged ? '合并成品会显示在这里，可直接播放和续播。' : '暂未导出媒体'),
+                      child: Text(_merged ? '合併成品會顯示於此，可直接播放與續播。' : '尚未匯出媒體'),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
@@ -314,14 +314,14 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   '${item.merged
-                                      ? '已合并 ${item.episodes.length} 集'
+                                      ? '已合併 ${item.episodes.length} 集'
                                       : item.special
                                       ? '特别篇 ${item.specialNumber} · 第 ${item.episodes.first}–${item.episodes.last} 集'
                                       : '第 ${item.episodes.first} 集'} · ${storageSize(item.bytes)}',
                                 ),
                                 if (item.merged)
                                   Text(
-                                    '视频转码 ${item.videoTranscodes} 集 · 音轨处理 ${item.audioTranscodes} 集',
+                                    '影片轉碼 ${item.videoTranscodes} 集 · 音軌處理 ${item.audioTranscodes} 集',
                                     style: Theme.of(
                                       context,
                                     ).textTheme.bodySmall,
@@ -332,7 +332,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                                         ? null
                                         : () => _exportMerged(item),
                                     icon: const Icon(Icons.output_rounded),
-                                    label: const Text('导出到 Emby 特别篇'),
+                                    label: const Text('匯出至 Emby 特別篇'),
                                   ),
                                 Row(
                                   children: [
@@ -344,12 +344,12 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                                                 item.episodes.length ==
                                                     item.drama.episodes
                                             ? '全集播放'
-                                            : '本地播放',
+                                            : '本機播放',
                                       ),
                                     ),
                                     const Spacer(),
                                     IconButton(
-                                      tooltip: '复制文件路径',
+                                      tooltip: '複製檔案路徑',
                                       onPressed: () => Clipboard.setData(
                                         ClipboardData(
                                           text: library.fileFor(item),
@@ -358,7 +358,7 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                                       icon: const Icon(Icons.copy),
                                     ),
                                     IconButton(
-                                      tooltip: '删除成品',
+                                      tooltip: '刪除成品',
                                       onPressed: library.busy
                                           ? null
                                           : () => _remove(item),
@@ -388,10 +388,10 @@ class _LocalFileRepository extends AppRepository {
   final String file;
   Future<PlaybackPlan> _plan() async {
     if (!store.canDownload || !store.allowsSource(item.drama.source)) {
-      throw AppFailure('当前用户无权读取此视频');
+      throw AppFailure('目前使用者無權讀取此影片');
     }
     if (!await File(file).exists() || await File(file).length() == 0) {
-      throw AppFailure('本地成品文件缺失，请重新生成。', code: 'local_media');
+      throw AppFailure('本機成品檔案不存在，請重新產生。', code: 'local_media');
     }
     return PlaybackPlan(url: file, local: true);
   }
@@ -438,7 +438,7 @@ class _LocalFileRepository extends AppRepository {
     Drama drama,
     Episode episode, {
     int quality = 0,
-  }) => throw AppFailure('此成品仅支持本地播放');
+  }) => throw AppFailure('此成品僅支援本機播放');
   @override
   Future<PlaybackPlan> fallback(PlaybackPlan current) => _plan();
   @override

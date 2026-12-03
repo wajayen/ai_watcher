@@ -170,7 +170,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: PopupMenuButton<SourceGroup>(
-          tooltip: '切换榜单站源',
+          tooltip: '切換榜單站源',
           enabled: groups.length > 1,
           onSelected: (group) =>
               _select(_boards.firstWhere((board) => board.groupId == group.id)),
@@ -183,8 +183,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
             children: [
               Text(
                 _board == null
-                    ? '榜单'
-                    : '${SourceSite.byId(_board!.source).groupName}榜单',
+                    ? '排行榜'
+                    : '${SourceSite.byId(_board!.source).groupName}排行榜',
               ),
               if (groups.length > 1) const Icon(Icons.expand_more_rounded),
             ],
@@ -193,7 +193,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
         actions: [
           RefreshAction(
             loading: _loading || _more,
-            tooltip: '更新榜单',
+            tooltip: '更新排行榜',
             onPressed: _board == null ? _initialize : () => _load(force: true),
           ),
         ],
@@ -247,7 +247,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                       onPressed: _loading || _more
                           ? null
                           : () => _load(more: _failedMore, force: true),
-                      child: const Text('重试'),
+                      child: const Text('重試'),
                     ),
                   ],
                 ),
@@ -257,8 +257,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : items.isEmpty
                   ? StatusPanel(
-                      title: _error == null ? '暂无榜单内容' : '榜单暂时无法加载',
-                      message: _error ?? '当前站源暂无可显示的榜单。',
+                      title: _error == null ? '暫無榜單內容' : '榜單暫時無法載入',
+                      message: _error ?? '目前站源暫無可顯示的榜單。',
                       onRetry: _board == null
                           ? _initialize
                           : () => _load(force: true),
@@ -282,11 +282,11 @@ class _RankingsScreenState extends State<RankingsScreen> {
                                   : _hasMore
                                   ? OutlinedButton(
                                       onPressed: () => _load(more: true),
-                                      child: const Text('加载更多'),
+                                      child: const Text('載入更多'),
                                     )
                                   : const Padding(
                                       padding: EdgeInsets.all(16),
-                                      child: Text('已显示全部榜单'),
+                                      child: Text('已顯示所有排行榜'),
                                     ),
                             );
                           }

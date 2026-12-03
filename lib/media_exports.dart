@@ -12,10 +12,10 @@ bool _validShowFolder(String folder) {
 
 String embySpecialNfo(LocalMediaItem item, int number) =>
     '<?xml version="1.0" encoding="utf-8"?>\n<episodedetails>'
-    '<title>${xmlText(item.drama.title)} · 合并第 ${item.episodes.first}–${item.episodes.last} 集</title>'
+    '<title>${xmlText(item.drama.title)} · 合併第 ${item.episodes.first}–${item.episodes.last} 集</title>'
     '<showtitle>${xmlText(item.drama.title)}</showtitle><season>0</season><episode>$number</episode>'
     '<displayseason>1</displayseason><displayepisode>${item.episodes.last + 1}</displayepisode>'
-    '<plot>${xmlText('合并第 ${item.episodes.first}–${item.episodes.last} 集，共 ${item.episodes.length} 集。\n${item.drama.description}')}</plot>'
+    '<plot>${xmlText('合併第 ${item.episodes.first}–${item.episodes.last} 集，共 ${item.episodes.length} 集。\n${item.drama.description}')}</plot>'
     '<uniqueid type="zhenguojian" default="true">${xmlText(item.special ? item.id : 'special-${item.id}')}</uniqueid></episodedetails>\n';
 
 extension MediaExportOperations on MediaLibrary {
@@ -31,7 +31,7 @@ extension MediaExportOperations on MediaLibrary {
       '${_safeName(drama.title)} [${drama.source}-$hash]',
     );
     if (_showFolders.values.contains(folder)) {
-      throw AppFailure('导出目录与另一部剧冲突，请检查本地媒体记录');
+      throw AppFailure('匯出目錄與另一部劇衝突，請檢查本機媒體記錄');
     }
     _showFolders[drama.id] = folder;
     try {
@@ -82,21 +82,21 @@ extension MediaExportOperations on MediaLibrary {
       await output.close();
     }
     _check();
-    if (copied != bytes) throw AppFailure('复制成品时文件发生变化，请重试；原成品保留');
+    if (copied != bytes) throw AppFailure('複製成品時檔案發生變更，請重試；原成品會保留');
   }
 
   Future<LocalMediaItem> exportMerged(LocalMediaItem selected) => _task(
-    '准备导出特别篇',
+    '準備匯出特別篇',
     (temporary) async {
       final source = _items
           .where((item) => item.id == selected.id && item.merged)
           .firstOrNull;
       if (source == null || source.episodes.isEmpty) {
-        throw AppFailure('合并成品不存在，请刷新后重试');
+        throw AppFailure('合併成品不存在，請重新整理後重試');
       }
       final file = File(fileFor(source));
       if (!await file.exists() || await file.length() != source.bytes) {
-        throw AppFailure('合并成品缺失或不完整，请重新合并');
+        throw AppFailure('合併成品缺漏或不完整，請重新合併');
       }
       final drama = repository.catalogUpdates.current(source.drama);
       final folder = await _showDirectory(drama);
@@ -111,7 +111,7 @@ extension MediaExportOperations on MediaLibrary {
           if (entry.value > highest) highest = entry.value;
         }
         number = highest + 1;
-        if (number > 100000) throw AppFailure('特别篇数量已达上限');
+        if (number > 100000) throw AppFailure('特別篇數量已達上限');
         _specialNumbers[key] = number;
         try {
           await _save();

@@ -79,7 +79,11 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 		},
 		sourceHuangguoAI: {
 			catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
-				items, more, err := engine.downloader.fetchHuangguoAICatalogPage(ctx, page, category)
+				categories, err := engine.liveCategories(ctx, sourceHuangguoAI, false)
+				if err != nil {
+					return nativeProviderCatalogPage{}, err
+				}
+				items, more, err := engine.downloader.fetchHuangguoAICatalogPage(ctx, page, category, categories[1:])
 				return nativeProviderCatalogPage{Items: items, HasMore: more}, err
 			},
 			detail: func(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {

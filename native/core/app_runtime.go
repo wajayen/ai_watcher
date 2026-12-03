@@ -140,35 +140,37 @@ type nativePlan struct {
 }
 
 type nativeEngine struct {
-	lanMu            sync.Mutex
-	lan              *nativeLANServer
-	settingsMu       sync.Mutex
-	settings         nativeResourceSettings
-	readMu           sync.Mutex
-	reads            map[string]nativeReadRequest
-	readCount        int
-	work             map[string]bool
-	downloads        *nativeDownloads
-	downloader       *Downloader
-	directory        string
-	mu               sync.Mutex
-	catalogs         map[string][]nativeDrama
-	catalogStates    map[string]nativeCatalogState
-	categoryOptions  map[string][]nativeCategory
-	hongguoCatalog   *hongguoCatalogState
-	recommendations  map[string]nativeRecommendationState
-	catalogSaveError error
-	sourceSaveError  error
-	covers           *nativeCoverCache
-	stream           *nativeStreamServer
-	playbacks        map[string]nativePlaybackChoice
-	playbackMu       sync.Mutex
-	playbackSequence int64
-	playbackCancel   context.CancelFunc
-	sourceTasks      map[string]*nativeSourceTask
-	sourceRecords    map[string]nativeSourceRecord
-	sourceCatalogMu  sync.Mutex
-	sourceCatalogs   map[string]chan struct{}
+	lanMu             sync.Mutex
+	lan               *nativeLANServer
+	settingsMu        sync.Mutex
+	settings          nativeResourceSettings
+	readMu            sync.Mutex
+	reads             map[string]nativeReadRequest
+	readCount         int
+	work              map[string]bool
+	downloads         *nativeDownloads
+	downloader        *Downloader
+	directory         string
+	mu                sync.Mutex
+	catalogs          map[string][]nativeDrama
+	catalogStates     map[string]nativeCatalogState
+	categoryOptions   map[string][]nativeCategory
+	categoryMu        sync.Mutex
+	categoryCheckedAt map[string]time.Time
+	hongguoCatalog    *hongguoCatalogState
+	recommendations   map[string]nativeRecommendationState
+	catalogSaveError  error
+	sourceSaveError   error
+	covers            *nativeCoverCache
+	stream            *nativeStreamServer
+	playbacks         map[string]nativePlaybackChoice
+	playbackMu        sync.Mutex
+	playbackSequence  int64
+	playbackCancel    context.CancelFunc
+	sourceTasks       map[string]*nativeSourceTask
+	sourceRecords     map[string]nativeSourceRecord
+	sourceCatalogMu   sync.Mutex
+	sourceCatalogs    map[string]chan struct{}
 }
 
 var nativeState struct {

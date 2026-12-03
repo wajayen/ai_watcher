@@ -26,7 +26,7 @@ class FollowState {
 
   int get newEpisodes =>
       readEpisodes == null ? 0 : max(0, knownEpisodes - readEpisodes!);
-  String get label => manuallyWatched ? '已看 · 手动标记' : status.label;
+  String get label => manuallyWatched ? '已觀看 · 手動標記' : status.label;
 
   factory FollowState.initial(Drama drama, WatchEntry? watch) {
     final count = max(0, drama.episodes);
@@ -104,7 +104,7 @@ class FollowState {
         read != null && (read is! int || read < 0 || read > known) ||
         manual is! bool ||
         manual && status != FollowStatus.watched) {
-      throw const FormatException('追剧状态无效');
+      throw const FormatException('追劇狀態無效');
     }
     return FollowState(
       status: status,

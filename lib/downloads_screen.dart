@@ -125,7 +125,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         )
         .toList();
     if (jobs.isEmpty) {
-      _message('没有适合此操作的任务');
+      _message('沒有適合此操作的工作');
       return;
     }
     if (command == 'remove') {
@@ -133,9 +133,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(completed > 0 ? '删除所选视频？' : '取消所选下载？'),
+          title: Text(completed > 0 ? '刪除所選影片？' : '取消所選下載？'),
           content: Text(
-            '共 ${jobs.length} 项${completed > 0 ? '，包含 $completed 个已下载视频' : ''}，文件也会删除。\n需要保留视频时，请选择“清理任务，保留视频”。',
+            '共 ${jobs.length} 項${completed > 0 ? '，包含 $completed 部已下載影片' : ''}，檔案也會一併刪除。\n若要保留影片，請選擇「清理工作，保留影片」。',
           ),
           actions: [
             TextButton(
@@ -145,7 +145,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认删除'),
+              child: const Text('確認刪除'),
             ),
           ],
         ),
@@ -164,7 +164,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         if (!mounted || !_allowed || _stopBatch) break;
         setState(
           () => _operation =
-              '正在处理 ${math.min(offset + 500, jobs.length)}/${jobs.length} 项',
+              '正在處理 ${math.min(offset + 500, jobs.length)}/${jobs.length} 項',
         );
         final ids = jobs
             .sublist(offset, math.min(offset + 500, jobs.length))
@@ -189,15 +189,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         _selecting = true;
         _retryCommand = command;
         _message(
-          '已处理 $completed 项，${failures.length} 项失败：${failures.values.first}',
+          '已處理 $completed 項，${failures.length} 項失敗：${failures.values.first}',
         );
       } else {
         _message(
           _stopBatch
-              ? '已停止，已处理 $completed 项'
+              ? '已停止，已處理 $completed 項'
               : command == 'archive'
-              ? '已清理 $completed 项任务，视频仍可本地播放'
-              : '已处理 $completed 项',
+              ? '已清理 $completed 項工作，影片仍可在本機播放'
+              : '已處理 $completed 項',
         );
       }
       await _refresh();
@@ -279,7 +279,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, change) => AlertDialog(
-          title: const Text('筛选下载合集'),
+          title: const Text('篩選下載合集'),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -287,20 +287,20 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('任务状态'),
+                  const Text('工作狀態'),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
                       for (final entry in const {
-                        'all': '全部任务',
+                        'all': '全部工作',
                         'pending': '未完成',
-                        'active': '进行中',
+                        'active': '進行中',
                         'paused': '已暂停',
-                        'failed': '失败',
-                        'completed': '已下载',
-                        'archived': '已保留视频',
+                        'failed': '失敗',
+                        'completed': '已下載',
+                        'archived': '已保留影片',
                       }.entries)
                         ChoiceChip(
                           label: Text(entry.value),
@@ -310,7 +310,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  const Text('剧集状态'),
+                  const Text('劇集狀態'),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -318,8 +318,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     children: [
                       for (final entry in const {
                         '': '全部',
-                        'ongoing': '连载中',
-                        'finished': '已完结',
+                        'ongoing': '連載中',
+                        'finished': '已完結',
                       }.entries)
                         ChoiceChip(
                           label: Text(entry.value),
@@ -339,7 +339,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('应用'),
+              child: const Text('套用'),
             ),
           ],
         ),
@@ -356,14 +356,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   List<Widget> _titleActions(List<DownloadCollection> collections) => [
     if (_selecting) ...[
       IconButton(
-        tooltip: '全选当前',
+        tooltip: '全選目前項目',
         onPressed: _busy
             ? null
             : () => _select(collections.expand((c) => c.jobs)),
         icon: const Icon(Icons.select_all_rounded),
       ),
       IconButton(
-        tooltip: '退出多选',
+        tooltip: '結束多選',
         onPressed: _busy
             ? null
             : () => setState(() {
@@ -375,7 +375,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       ),
     ] else ...[
       IconButton(
-        tooltip: '筛选下载合集',
+        tooltip: '篩選下載合集',
         onPressed: _filters,
         icon: Badge(
           isLabelVisible: _filter != 'all' || _release.isNotEmpty,
@@ -383,13 +383,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         ),
       ),
       IconButton(
-        tooltip: '多选下载任务',
+        tooltip: '多選下載工作',
         onPressed: () => setState(() => _selecting = true),
         icon: const Icon(Icons.checklist_rounded),
       ),
       IconButton(
         key: const ValueKey('download-local-media'),
-        tooltip: '本地媒体与合并',
+        tooltip: '本機媒體與合併',
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute<void>(
@@ -404,7 +404,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     ],
     PopupMenuButton<String>(
       key: const ValueKey('download-queue-actions'),
-      tooltip: '队列操作',
+      tooltip: '佇列操作',
       enabled: !_busy,
       onSelected: (value) {
         if (value == 'refresh') {
@@ -414,10 +414,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         }
       },
       itemBuilder: (_) => const [
-        PopupMenuItem(value: 'pause', child: Text('全部暂停')),
-        PopupMenuItem(value: 'resume', child: Text('全部继续')),
-        PopupMenuItem(value: 'archive', child: Text('清理已完成任务，保留视频')),
-        PopupMenuItem(value: 'refresh', child: Text('刷新记录')),
+        PopupMenuItem(value: 'pause', child: Text('全部暫停')),
+        PopupMenuItem(value: 'resume', child: Text('全部繼續')),
+        PopupMenuItem(value: 'archive', child: Text('清理已完成工作，保留影片')),
+        PopupMenuItem(value: 'refresh', child: Text('重新整理記錄')),
       ],
     ),
   ];
@@ -447,8 +447,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
-          '${collection.completed}/${collection.jobs.length} 集已下载 · ${storageSize(collection.bytes)}'
-          '${collection.active > 0 ? ' · ${collection.active} 项进行中' : ''}${collection.failed > 0 ? ' · ${collection.failed} 项失败' : ''}',
+          '${collection.completed}/${collection.jobs.length} 集已下載 · ${storageSize(collection.bytes)}'
+          '${collection.active > 0 ? ' · ${collection.active} 項進行中' : ''}${collection.failed > 0 ? ' · ${collection.failed} 項失敗' : ''}',
         ),
         onTap: () => setState(() {
           if (!_expanded.remove(collection.drama.id)) {
@@ -471,15 +471,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             PopupMenuItem(
               value: 'update',
               enabled: !_updater.busy,
-              child: const Text('更新本剧 · 补充新增与缺失'),
+              child: const Text('更新本劇 · 補齊新增與缺漏'),
             ),
-            const PopupMenuItem(value: 'select', child: Text('选择本合集')),
+            const PopupMenuItem(value: 'select', child: Text('選擇本合集')),
             const PopupMenuItem(value: 'pause', child: Text('暂停本合集')),
-            const PopupMenuItem(value: 'resume', child: Text('继续 / 重试本合集')),
-            const PopupMenuItem(value: 'archive', child: Text('清理已完成任务，保留视频')),
+            const PopupMenuItem(value: 'resume', child: Text('繼續／重試此合集')),
+            const PopupMenuItem(value: 'archive', child: Text('清理已完成工作，保留影片')),
             if (_filter == 'archived')
-              const PopupMenuItem(value: 'restore', child: Text('恢复到任务列表')),
-            const PopupMenuItem(value: 'remove', child: Text('取消任务并删除视频')),
+              const PopupMenuItem(value: 'restore', child: Text('還原至工作列表')),
+            const PopupMenuItem(value: 'remove', child: Text('取消工作並刪除影片')),
           ],
         ),
       ),
@@ -510,7 +510,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               '第 ${job.episode.number} 集${job.episode.vip ? ' · VIP' : ''}',
             ),
             subtitle: Text(
-              '${job.archived ? '已保留视频' : job.stateLabel} · ${storageSize(job.bytes)}'
+              '${job.archived ? '已保留影片' : job.stateLabel} · ${storageSize(job.bytes)}'
               '${job.actualQuality > 0 ? ' · ${job.actualQuality}P' : ''}${job.error.isNotEmpty ? '\n${job.error}' : ''}',
             ),
             onTap: _busy
@@ -534,22 +534,22 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     },
                     itemBuilder: (_) => [
                       if (job.completed)
-                        const PopupMenuItem(value: 'play', child: Text('本地播放')),
+                        const PopupMenuItem(value: 'play', child: Text('本機播放')),
                       if (job.active)
                         const PopupMenuItem(value: 'pause', child: Text('暂停')),
                       if (job.resumable)
                         const PopupMenuItem(
                           value: 'resume',
-                          child: Text('继续 / 重试'),
+                          child: Text('繼續／重試'),
                         ),
                       if (job.completed)
                         PopupMenuItem(
                           value: job.archived ? 'restore' : 'archive',
-                          child: Text(job.archived ? '恢复任务' : '清理任务，保留视频'),
+                          child: Text(job.archived ? '還原工作' : '清理工作，保留影片'),
                         ),
                       PopupMenuItem(
                         value: 'remove',
-                        child: Text(job.completed ? '删除视频' : '取消下载'),
+                        child: Text(job.completed ? '刪除影片' : '取消下載'),
                       ),
                     ],
                   ),
@@ -583,9 +583,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             else ...[
               for (final entry in const {
                 'pause': '暂停',
-                'resume': '继续 / 重试',
-                'archive': '保留视频',
-                'remove': '删除',
+                'resume': '繼續／重試',
+                'archive': '保留影片',
+                'remove': '刪除',
               }.entries)
                 TextButton(
                   onPressed: _selected.isEmpty
@@ -602,7 +602,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     _retryCommand!,
                     _jobs.where((job) => _selected.contains(job.id)),
                   ),
-                  child: const Text('重试失败项'),
+                  child: const Text('重試失敗項目'),
                 ),
             ],
           ],
@@ -614,7 +614,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_allowed) {
-      return const StatusPanel(title: '当前用户无权访问下载', message: '请返回后重新操作。');
+      return const StatusPanel(title: '目前使用者無權存取下載', message: '請返回後重新操作。');
     }
     final collections = _collections;
     final rows = <Object>[
@@ -623,7 +623,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         if (_expanded.contains(collection.drama.id)) ...collection.jobs,
       ],
     ];
-    final title = _selecting ? '已选 ${_selected.length} 项' : '下载合集';
+    final title = _selecting ? '已選 ${_selected.length} 項' : '下載合集';
     final actions = _titleActions(collections);
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -651,7 +651,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             controller: _search,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: '搜索剧名、站源或分类',
+              hintText: '搜尋劇名、站源或分類',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _search.text.isEmpty
                   ? null
@@ -667,7 +667,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
           child: Text(
             '${collections.length} 部 · ${collections.fold<int>(0, (sum, c) => sum + c.jobs.length)} 集'
-            '${_filter == 'archived' ? ' · 已清理任务，视频仍保留' : ''}',
+            '${_filter == 'archived' ? ' · 已清理工作，影片仍保留' : ''}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
@@ -699,14 +699,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               ? const Center(child: CircularProgressIndicator())
               : _error != null && _jobs.isEmpty
               ? StatusPanel(
-                  title: '无法读取下载记录',
+                  title: '無法讀取下載記錄',
                   message: _error!,
                   onRetry: _refresh,
                 )
               : rows.isEmpty
               ? StatusPanel(
-                  title: _jobs.isEmpty ? '还没有下载任务' : '暂无符合条件的任务',
-                  message: '在剧集详情选择下载，或调整筛选查看已保留的视频。',
+                  title: _jobs.isEmpty ? '尚無下載工作' : '沒有符合條件的工作',
+                  message: '請在劇集詳情選擇下載，或調整篩選條件以查看保留的影片。',
                   icon: Icons.download_outlined,
                 )
               : ListView.builder(

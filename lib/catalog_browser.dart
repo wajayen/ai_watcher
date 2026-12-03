@@ -6,12 +6,15 @@ import 'models.dart';
 String categoryName(String name) {
   final compact = name.trim().replaceAll(RegExp(r'\s+'), '');
   return switch (compact) {
-    'AI成人短剧' || 'AI短剧' => 'AI 短剧',
-    'AI成人漫剧' || 'AI漫剧' => 'AI 漫剧',
-    'AI换脸' => 'AI 换脸',
+    'AI成人短剧' || 'AI短剧' || 'AI短劇' => 'AI 短劇',
+    'AI成人漫剧' || 'AI漫剧' || 'AI漫劇' => 'AI 漫劇',
+    'AI换脸' || 'AI換臉' => 'AI 換臉',
     'AI魔改' => 'AI 魔改',
-    'AI剧' => 'AI 剧',
-    '' => '未分类',
+    'AI剧' || 'AI劇' => 'AI 劇',
+    '真人剧' || '真人劇' => '真人劇',
+    '漫剧' || '漫劇' => '漫劇',
+    '短剧' || '短劇' => '短劇',
+    '' => '未分類',
     _ => name.trim(),
   };
 }
@@ -98,6 +101,7 @@ class CatalogBrowser {
     SourceGroup group, {
     bool force = false,
     bool cacheOnly = false,
+    void Function()? onChanged,
   }) async {
     final failures = <String>[];
     await _each(group.sources, (source) async {
@@ -106,16 +110,23 @@ class CatalogBrowser {
         _remember(source.id, cached.items);
       } catch (_) {}
       if (cacheOnly) return;
+      if (force || source.id == 'hongguo' || source.id == 'huangguoai') {
+        _menus.remove(source.id);
+        onChanged?.call();
+      }
       try {
         _menus[source.id] = await repository.categories(
           source.id,
           force: force,
         );
       } catch (_) {
+        _menus.remove(source.id);
         failures.add(source.groupName);
+      } finally {
+        onChanged?.call();
       }
     });
-    return failures.isEmpty ? null : '部分分类暂未加载，点击重试';
+    return failures.isEmpty ? null : '部分分類暫未載入，點選重試';
   }
 
   List<_CatalogChoice> _choices(SourceGroup group) {
@@ -131,8 +142,11 @@ class CatalogBrowser {
         choice.requests[source.id] = category.id;
       }
     }
+    final localSources = group.sources.where(
+      (source) => source.id != 'hongguo' && source.id != 'huangguoai',
+    );
     final names = {
-      for (final source in group.sources)
+      for (final source in localSources)
         for (final item in _library[source.id]?.values ?? const <Drama>[])
           categoryName(item.category),
     }.toList()..sort();
@@ -165,14 +179,14 @@ class CatalogBrowser {
     void Function(CatalogPage)? onCached,
   }) async {
     if (cacheOnly && (more || force || query.trim().isNotEmpty)) {
-      throw AppFailure('缓存读取不能同时请求搜索或续页');
+      throw AppFailure('快取讀取不能同時搜尋或載入下一頁');
     }
     final request = ++_generation;
     for (final session in _sessions.values) {
       session.generation++;
     }
     await repository.cancelCatalog();
-    if (request != _generation) throw AppFailure('已取消加载');
+    if (request != _generation) throw AppFailure('已取消載入');
     final choice = query.isEmpty ? _choice(group, category) : null;
     final requests = choice != null && !choice.category.local
         ? choice.requests

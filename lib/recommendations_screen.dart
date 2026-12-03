@@ -26,9 +26,9 @@ class RecommendationsScreen extends StatefulWidget {
 
 class _RecommendationsScreenState extends State<RecommendationsScreen> {
   static const _genres = [
-    CatalogCategory('short_play', '真人剧'),
-    CatalogCategory('comic_series', '漫剧'),
-    CatalogCategory('ai_series', 'AI 剧'),
+    CatalogCategory('short_play', '真人劇'),
+    CatalogCategory('comic_series', '漫劇'),
+    CatalogCategory('ai_series', 'AI 劇'),
   ];
   final _scroll = ScrollController();
   String _genre = 'short_play';
@@ -133,7 +133,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              '公开推荐 · 已加载 ${_items.length} 部',
+              '公開推薦 · 已載入 ${_items.length} 部',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -157,20 +157,23 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                   onPressed: _loading || _more
                       ? null
                       : () => _load(more: _failedMore, force: !_failedMore),
-                  child: const Text('重试'),
+                  child: const Text('重試'),
                 ),
               ],
             ),
           ),
         Expanded(
           child: !widget.store.allowsSource('hongguo')
-              ? const StatusPanel(title: '当前用户未开放红果', message: '可在用户管理中调整站源权限。')
+              ? const StatusPanel(
+                  title: '目前使用者未開放紅果',
+                  message: '可在使用者管理中調整站源權限。',
+                )
               : _loading && _items.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : _items.isEmpty
               ? StatusPanel(
-                  title: _error == null ? '暂无推荐' : '推荐暂时无法加载',
-                  message: _error ?? '稍后刷新可获取新的推荐。',
+                  title: _error == null ? '暫無推薦' : '推薦暫時無法載入',
+                  message: _error ?? '稍後重新整理即可取得新推薦。',
                   onRetry: () => _load(force: true),
                 )
               : LayoutBuilder(
@@ -222,7 +225,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                                       icon: const Icon(
                                         Icons.auto_awesome_rounded,
                                       ),
-                                      label: const Text('继续推荐'),
+                                      label: const Text('繼續推薦'),
                                     )
                                   : TextButton(
                                       onPressed: () => _load(force: true),
@@ -240,7 +243,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
     );
     if (widget.embedded) return content;
     return Scaffold(
-      appBar: AppBar(title: const Text('红果推荐'), actions: [refresh]),
+      appBar: AppBar(title: const Text('紅果推薦'), actions: [refresh]),
       body: SafeArea(top: false, child: content),
     );
   }

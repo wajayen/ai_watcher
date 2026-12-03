@@ -2,14 +2,19 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
+	"io"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
+	"unicode/utf8"
 )
 
 type nativeCategory struct {
@@ -17,12 +22,16 @@ type nativeCategory struct {
 	Name string `json:"name"`
 }
 
+var nativeCategoryRequest = func(ctx context.Context, client *http.Client, req *http.Request) (*http.Response, error) {
+	return client.Do(req)
+}
+
 var nativeAICategories = []nativeCategory{
 	{ID: "ai-duanju", Name: "AI 短剧"},
 	{ID: "ai-manju", Name: "AI 漫剧"},
-	{ID: "ai-huanlian", Name: "AI 换脸"},
-	{ID: "ai-mogai", Name: "AI 魔改"},
 }
+
+const nativeCategoryCacheTTL = 5 * time.Minute
 
 func nativeCatalogKey(source, category string) string {
 	source = canonicalProviderSource(source)
@@ -47,11 +56,7 @@ func validNativeCategory(source, category string) bool {
 			}
 		}
 	case sourceHuangguoAI:
-		for _, entry := range nativeAICategories {
-			if category == entry.ID {
-				return true
-			}
-		}
+		return category == "ai-duanju" || category == "ai-manju"
 	case sourceHuangguoVideo:
 		id, err := strconv.Atoi(category)
 		return err == nil && id > 0
@@ -67,15 +72,11 @@ func (engine *nativeEngine) nativeCategories(ctx context.Context, source string,
 	source = canonicalProviderSource(source)
 	all := []nativeCategory{{Name: "全部"}}
 	switch source {
-	case sourceHongguo:
-		for _, genre := range hongguoAppGenres {
-			all = append(all, nativeCategory{ID: genre.key, Name: genre.name})
-		}
-		return all, nil
-	case sourceHuangguoAI:
-		return append(all, nativeAICategories...), nil
 	case sourceHuangdou:
 		return all, nil
+	}
+	if source == sourceHongguo || source == sourceHuangguoAI {
+		return engine.liveCategories(ctx, source, force)
 	}
 	engine.mu.Lock()
 	cached := append([]nativeCategory{}, engine.categoryOptions[source]...)
@@ -126,6 +127,133 @@ func (engine *nativeEngine) nativeCategories(ctx context.Context, source string,
 	return all, nil
 }
 
+func (engine *nativeEngine) liveCategories(ctx context.Context, source string, force bool) ([]nativeCategory, error) {
+	engine.categoryMu.Lock()
+	defer engine.categoryMu.Unlock()
+	engine.mu.Lock()
+	cached := append([]nativeCategory(nil), engine.categoryOptions[source]...)
+	checkedAt := engine.categoryCheckedAt[source]
+	engine.mu.Unlock()
+	if !force && len(cached) > 0 && time.Since(checkedAt) < nativeCategoryCacheTTL {
+		return cached, nil
+	}
+	var discovered []nativeCategory
+	var err error
+	switch source {
+	case sourceHongguo:
+		discovered, err = engine.downloader.fetchHongguoCategories(ctx)
+	case sourceHuangguoAI:
+		discovered, err = engine.downloader.fetchHuangguoAICategories(ctx)
+	default:
+		err = errors.New("请选择有效站源")
+	}
+	if err != nil || len(discovered) == 0 {
+		if err == nil {
+			err = errors.New("站源暂未返回内容分类，请稍后重试")
+		}
+		engine.mu.Lock()
+		delete(engine.categoryOptions, source)
+		delete(engine.categoryCheckedAt, source)
+		engine.writeCatalogDiskLocked()
+		engine.mu.Unlock()
+		return nil, err
+	}
+	if source == sourceHongguo {
+		for _, fallback := range hongguoAppGenres {
+			found := false
+			for _, category := range discovered {
+				found = found || category.ID == fallback.key
+			}
+			if !found {
+				discovered = append(discovered, nativeCategory{ID: fallback.key, Name: fallback.name})
+			}
+		}
+	}
+	all := append([]nativeCategory{{Name: "全部"}}, discovered...)
+	engine.mu.Lock()
+	if engine.categoryOptions == nil {
+		engine.categoryOptions = map[string][]nativeCategory{}
+	}
+	if engine.categoryCheckedAt == nil {
+		engine.categoryCheckedAt = map[string]time.Time{}
+	}
+	engine.categoryOptions[source] = all
+	engine.categoryCheckedAt[source] = time.Now()
+	engine.writeCatalogDiskLocked()
+	engine.mu.Unlock()
+	return all, nil
+}
+
+func (d *Downloader) fetchHuangguoAICategories(ctx context.Context) ([]nativeCategory, error) {
+	address := d.providerBaseURL(sourceHuangguoAI) + "/"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36")
+	resp, err := nativeCategoryRequest(ctx, d.client, req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("黃果 AI 首頁 HTTP %d", resp.StatusCode)
+	}
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, err
+	}
+	body := string(bodyBytes)
+	if !utf8.Valid(bodyBytes) {
+		return nil, errors.New("黃果 AI 首頁編碼無效")
+	}
+	links := parseHuangguoAICategories(body)
+	if len(links) == 0 {
+		return nil, errors.New("黄果 AI 页面未返回有效分类")
+	}
+	valid := make([]nativeCategory, 0, len(links))
+	for _, category := range links {
+		endpoint := fmt.Sprintf("%s/api/videos/category/%s?sort=hot&page=1&size=1", d.providerBaseURL(sourceHuangguoAI), url.PathEscape(category.ID))
+		payload, requestErr := d.fetchProviderText(ctx, endpoint, d.providerBaseURL(sourceHuangguoAI)+"/"+category.ID+"/")
+		if requestErr != nil {
+			continue
+		}
+		var decoded any
+		if json.Unmarshal([]byte(payload), &decoded) == nil {
+			valid = append(valid, category)
+		}
+	}
+	if len(valid) == 0 {
+		return nil, errors.New("黄果 AI 来源未返回可用分类")
+	}
+	return valid, nil
+}
+
+func parseHuangguoAICategories(body string) []nativeCategory {
+	allowed := map[string]bool{"ai-duanju": true, "ai-manju": true}
+	seen := map[string]bool{}
+	var categories []nativeCategory
+	for _, match := range categoryAnchorPattern.FindAllStringSubmatch(body, -1) {
+		href := html.UnescapeString(extractAttr("<a "+match[1]+">", "href"))
+		address, err := url.Parse(href)
+		if err != nil || address.Host != "" && !strings.EqualFold(address.Host, "huangguoai.com") {
+			continue
+		}
+		id := strings.Trim(address.Path, "/")
+		if strings.Contains(id, "/") || !allowed[id] || seen[id] {
+			continue
+		}
+		name := strings.TrimSpace(html.UnescapeString(categoryTextPattern.ReplaceAllString(match[2], "")))
+		name = strings.Join(strings.Fields(name), " ")
+		if name == "" || len([]rune(name)) > 24 {
+			continue
+		}
+		seen[id] = true
+		categories = append(categories, nativeCategory{ID: id, Name: name})
+	}
+	return categories
+}
+
 var categoryAnchorPattern = regexp.MustCompile(`(?is)<a\b([^>]*)>(.*?)</a>`)
 var categoryTextPattern = regexp.MustCompile(`(?s)<[^>]*>`)
 
@@ -149,8 +277,7 @@ func parseHuangguoVideoCategories(body string) []nativeCategory {
 	return categories
 }
 
-func (d *Downloader) fetchHuangguoAICatalogPage(ctx context.Context, page int, category string) ([]Drama, bool, error) {
-	categories := nativeAICategories
+func (d *Downloader) fetchHuangguoAICatalogPage(ctx context.Context, page int, category string, categories []nativeCategory) ([]Drama, bool, error) {
 	if category != "" {
 		for _, entry := range categories {
 			if entry.ID == category {

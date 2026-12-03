@@ -18,8 +18,8 @@ Future<void> showDramaActions(
   final following = store.following(drama.id);
   final choices = <(String, String, IconData)>[
     if (onContinue != null && store.watched(drama.id) != null)
-      ('continue', '继续观看', Icons.play_arrow_rounded),
-    ('favorite', following == null ? '加入追剧' : '取消追剧', Icons.bookmark_outline),
+      ('continue', '繼續觀看', Icons.play_arrow_rounded),
+    ('favorite', following == null ? '加入追劇' : '取消追劇', Icons.bookmark_outline),
     for (final status in FollowStatus.values)
       (
         'status:${status.name}',
@@ -37,11 +37,11 @@ Future<void> showDramaActions(
         Icons.mark_email_read_outlined,
       ),
     if (onDownload != null && store.canDownload)
-      ('download', '下载选集', Icons.download_outlined),
+      ('download', '下載選集', Icons.download_outlined),
     if (onSelect != null && store.canDownload)
-      ('select', '多选下载', Icons.checklist_rounded),
+      ('select', '多選下載', Icons.checklist_rounded),
     if (history && store.watched(drama.id) != null)
-      ('removeHistory', '删除这条观看记录', Icons.history_toggle_off),
+      ('removeHistory', '刪除這筆觀看記錄', Icons.history_toggle_off),
   ];
   final choice = await showDialog<String>(
     context: context,
@@ -64,7 +64,7 @@ Future<void> showDramaActions(
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 10, 24, 8),
           child: Text(
-            '手动标记已看会保留真实播放进度。',
+            '手動標記已觀看會保留實際播放進度。',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),

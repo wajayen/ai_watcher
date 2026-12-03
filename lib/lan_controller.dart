@@ -84,7 +84,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     final value = store.lanSettings;
     for (final key in ['enabled', 'autoSync']) {
       if (value.containsKey(key) && value[key] is! bool)
-        throw const FormatException('设备互联开关无效');
+        throw const FormatException('裝置互聯開關無效');
     }
     if (value.containsKey('name')) lanText(value['name'], 60);
     final pins = lanMap(value['pins'] ?? {});
@@ -95,7 +95,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
               entry.value is! String ||
               !RegExp(r'^[a-f0-9]{64}$').hasMatch(entry.value as String),
         )) {
-      throw const FormatException('已配对设备记录无效');
+      throw const FormatException('已配對裝置記錄無效');
     }
     if (value['preferred'] != null) {
       final peer = LanPeer.fromJson(lanMap(value['preferred']));
@@ -104,7 +104,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           !RegExp(
             r'^[a-f0-9]{32}$',
           ).hasMatch(value['remoteAccount'] as String)) {
-        throw const FormatException('上次连接的设备记录无效');
+        throw const FormatException('上次連線的裝置記錄無效');
       }
     }
     return value;
@@ -114,7 +114,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       return _checkedSettings;
     } catch (_) {
-      error = '设备互联设置损坏，已停止互联；请从原备份恢复配置';
+      error = '裝置互聯設定損毀，已停止互聯；請從原備份還原設定';
       return {};
     }
   }
@@ -134,8 +134,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     final name = settings['name'];
     if (name is String && name.trim().isNotEmpty) return name;
     return switch (kind) {
-      'tv' => '电视',
-      'computer' => '电脑',
+      'tv' => '電視',
+      'computer' => '電腦',
       _ => Platform.isIOS ? 'iPhone' : 'Android 手机',
     };
   }
@@ -147,16 +147,16 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             .fold(0, (count, record) => count + record.conflicts);
   List<LanPeer> get peers => List.unmodifiable(_peers);
   String get connectionLabel => connection != null
-      ? '已连接 · ' + connection!.peer.name
+      ? '已連線 · ' + connection!.peer.name
       : _connecting
-      ? '正在连接'
+      ? '正在連線'
       : receiving
       ? _peers.length > 1
-            ? '请选择设备'
-            : '正在发现设备'
+            ? '請選擇裝置'
+            : '正在尋找裝置'
       : enabled
-      ? '回到前台后自动连接'
-      : '设备互联已关闭';
+      ? '回到前景後自動連線'
+      : '裝置互聯已關閉';
 
   LanPeer? get remembered {
     final value = settings['preferred'];
@@ -170,7 +170,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _checkUser(int epoch) {
     if (_disposed || store.locked || store.profileEpoch != epoch) {
-      throw StateError('当前用户已变更，请重新操作');
+      throw StateError('目前使用者已變更，請重新操作');
     }
   }
 
@@ -265,7 +265,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> rename(String name) async {
     name = name.trim();
-    if (name.isEmpty || name.length > 60) throw StateError('设备名称需为 1–60 个字');
+    if (name.isEmpty || name.length > 60) throw StateError('裝置名稱需為 1–60 個字');
     await store.saveLanSettings({..._checkedSettings, 'name': name});
     await _lifecycle;
   }
@@ -279,7 +279,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     if (!receiving) {
       await _reconcile();
     }
-    if (!receiving) throw StateError(error ?? '请保持应用在前台后重试');
+    if (!receiving) throw StateError(error ?? '請讓應用保持在前景後重試');
   }
 
   @override
@@ -378,7 +378,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       }
       _registration = registration;
     } catch (_) {
-      discoveryMessage = '自动发现暂不可用，可用下方本机地址手动连接';
+      discoveryMessage = '暫時無法自動尋找裝置，可使用下方本機位址手動連線';
     }
     if (_disposed || run != _run) return;
     await rescan();
@@ -409,7 +409,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       discovery.addListener(_discovered);
       _discovered();
     } catch (_) {
-      discoveryMessage = '未能自动发现设备。请检查局域网权限，或输入对方的本机地址';
+      discoveryMessage = '無法自動尋找裝置。請檢查區域網路權限，或輸入對方的本機位址';
       _notify();
     }
     _gather?.cancel();
@@ -472,7 +472,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       'requestId': lanID(),
     });
     final peer = LanPeer.fromJson(response);
-    if (peer.id == local?.id) throw StateError('这是本机地址，请输入另一台设备的地址');
+    if (peer.id == local?.id) throw StateError('這是本機位址，請輸入另一台裝置的位址');
     _checkPin(peer);
     _manualPeers[peer.id] = peer;
     _discovered();
@@ -483,7 +483,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     final pins = lanMap(settings['pins'] ?? {});
     final pin = pins[peer.id];
     if (pin != null && pin != peer.pin) {
-      throw StateError('此设备的身份已改变，请先核对设备，再从设备菜单忘记旧配对');
+      throw StateError('此裝置的身分已變更，請先核對裝置，再從裝置選單移除舊配對');
     }
   }
 
@@ -492,7 +492,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     final pins = lanMap(values['pins'] ?? {});
     _checkPin(peer);
     if (!pins.containsKey(peer.id) && pins.length >= 64) {
-      throw StateError('已记住 64 台设备，请先忘记不再使用的设备');
+      throw StateError('最多可記住 64 台裝置，請先移除不再使用的裝置');
     }
     pins[peer.id] = peer.pin;
     await store.saveLanSettings({
@@ -539,7 +539,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _checkUser(epoch);
     if (connection?.peer.id == peer.id && connection?.peer.pin == peer.pin)
       return;
-    if (_connecting || _pairing != null) throw StateError('正在连接设备，请稍候');
+    if (_connecting || _pairing != null) throw StateError('正在連線裝置，請稍候');
     _checkPin(peer);
     if (connection != null) await disconnect();
     _checkUser(epoch);
@@ -554,7 +554,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         'pin': peer.pin,
       });
       if (_disposed || run != _run || _selected != peer.id || !receiving)
-        throw StateError('连接已取消');
+        throw StateError('連線已取消');
       Object? lastError;
       for (final address in peer.addresses) {
         try {
@@ -574,15 +574,15 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             },
           });
           if (_disposed || run != _run || _selected != peer.id)
-            throw StateError('连接已取消');
+            throw StateError('連線已取消');
           final remote = _connection(peer, address, data);
           await _remember(peer, remote.account);
           if (_disposed || run != _run || _selected != peer.id)
-            throw StateError('连接已取消');
+            throw StateError('連線已取消');
           connection = remote;
           syncMessage = autoSync && remote.autoSync
-              ? '已连接，等待同步'
-              : '已连接，自动同步已暂停';
+              ? '已連線，等待同步'
+              : '已連線，自動同步已暫停';
           _retryAt = DateTime(2000);
           _lastAutomatic = DateTime(2000);
           _notify();
@@ -593,7 +593,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           if (_disposed || run != _run) rethrow;
         }
       }
-      throw lastError ?? StateError('设备尚未解析出可用地址');
+      throw lastError ?? StateError('尚未解析出裝置可用位址');
     } catch (failure) {
       if (run == _run) {
         error = failure.toString();
@@ -621,7 +621,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     final account = lanText(data['account'], 32);
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(token) ||
         !RegExp(r'^[a-f0-9]{32}$').hasMatch(account)) {
-      throw const FormatException('连接会话无效');
+      throw const FormatException('連線工作階段無效');
     }
     return LanConnection(
       peer: peer,
@@ -664,7 +664,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<Map<String, dynamic>> _pair(Map<String, dynamic> event) async {
-    if (_pairing != null) throw StateError('接收设备正在建立连接，请稍后重试');
+    if (_pairing != null) throw StateError('接收裝置正在建立連線，請稍後重試');
     final ticket = Object();
     _pairing = ticket;
     try {
@@ -678,15 +678,15 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     final body = lanMap(event['payload']);
     final peer = LanPeer.fromJson(body);
     if (peer.id != event['peerId'] || peer.pin != event['pin'])
-      throw StateError('设备身份不一致');
+      throw StateError('裝置身分不一致');
     _checkPin(peer);
     if (body['expectedAccount'] != null &&
         body['expectedAccount'] != store.lanDocument.replica) {
-      throw StateError('对方切换了用户，请重新选择设备');
+      throw StateError('對方已切換使用者，請重新選擇裝置');
     }
     if (connection != null && connection!.peer.id != peer.id ||
         _connecting && _selected.isNotEmpty && _selected != peer.id) {
-      throw StateError('接收设备已有其他连接，当前连接不会被抢占');
+      throw StateError('接收裝置已有其他連線，目前連線不會被取代');
     }
     final port = peer.port;
     final host = lanText(event['host'], 128);
@@ -697,20 +697,20 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       'token': body['returnToken'],
     });
     if (connection != null && connection!.account != reverse.account) {
-      throw StateError('此设备已切换用户，请先断开旧连接');
+      throw StateError('此裝置已切換使用者，請先中斷舊連線');
     }
     final run = _run;
     final grant = await _native('allow', {
       'deviceId': peer.id,
       'pin': peer.pin,
     });
-    if (run != _run || !receiving) throw StateError('当前用户已变更，请重新连接');
+    if (run != _run || !receiving) throw StateError('目前使用者已變更，請重新連線');
     await _remember(resolved, reverse.account);
-    if (run != _run || !receiving) throw StateError('当前用户已变更，请重新连接');
+    if (run != _run || !receiving) throw StateError('目前使用者已變更，請重新連線');
     connection = reverse;
     _selected = peer.id;
     _lastAutomatic = DateTime(2000);
-    syncMessage = autoSync && reverse.autoSync ? '已连接，等待同步' : '已连接，自动同步已暂停';
+    syncMessage = autoSync && reverse.autoSync ? '已連線，等待同步' : '已連線，自動同步已暫停';
     _notify();
     _urgent?.cancel();
     _urgent = Timer(const Duration(seconds: 1), flush);
@@ -746,7 +746,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           store.locked ||
           store.profileEpoch != _sessionEpoch ||
           !_foreground) {
-        throw StateError('接收已关闭或当前用户已变更');
+        throw StateError('接收已關閉或目前使用者已變更');
       }
       final path = event['path'];
       if (path == 'pair') {
@@ -756,7 +756,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         if (remote == null ||
             remote.peer.id != event['peerId'] ||
             remote.peer.pin != event['pin']) {
-          throw StateError('请先连接此设备');
+          throw StateError('請先連線此裝置');
         }
         final body = lanMap(event['payload']);
         if (path == 'status') {
@@ -767,8 +767,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             lastSync = DateTime.now();
             final conflicts = conflictCount;
             syncMessage = conflicts == 0
-                ? '双方记录已同步'
-                : '记录已同步 · $conflicts 项冲突待处理';
+                ? '雙方記錄已同步'
+                : '記錄已同步 · $conflicts 項衝突待處理';
             _notify();
           }
           result = {
@@ -785,7 +785,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           ) async {
             try {
               if (run != _run || connection != remote)
-                throw StateError('设备连接已变更');
+                throw StateError('裝置連線已變更');
               completer.complete(await _receiveSync(path, body, remote));
             } catch (error, stack) {
               completer.completeError(error, stack);
@@ -795,7 +795,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         } else if (path is String && path.startsWith('play/')) {
           result = await _receivePlayback(path, body, remote);
         } else {
-          throw StateError('不支持此设备操作');
+          throw StateError('不支援此裝置操作');
         }
       }
     } catch (error) {
@@ -817,7 +817,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     String owner = '',
   }) async {
     final remote = connection;
-    if (remote == null || !receiving) throw StateError('请先连接设备');
+    if (remote == null || !receiving) throw StateError('請先連線裝置');
     final run = _run;
     final request = lanID();
     final requests = owner == 'sync'
@@ -840,7 +840,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           run != _run ||
           connection != remote ||
           store.profileEpoch != _sessionEpoch) {
-        throw StateError('设备或用户已变更，请重新操作');
+        throw StateError('裝置或使用者已變更，請重新操作');
       }
       return result;
     } finally {
@@ -891,7 +891,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         DateTime.now().difference(_incomingSync!.updated) >
             const Duration(minutes: 2)) {
       _incomingSync = null;
-      syncMessage = '上次同步未提交，原记录已保留';
+      syncMessage = '上次同步未提交，原記錄已保留';
       _notify();
     }
     await _expireIncomingPlayback();
@@ -905,7 +905,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final data = await _request('status', {});
       if (data['account'] != remote!.account)
-        throw StateError('对方已切换用户，请重新选择设备');
+        throw StateError('對方已切換使用者，請重新選擇裝置');
       remote.autoSync = data['autoSync'] == true;
       if (data['manual'] != true &&
           DateTime.now().difference(_lastAutomatic) >=
@@ -916,8 +916,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           _lastAutomatic = DateTime.now();
           final conflicts = conflictCount;
           syncMessage = conflicts == 0
-              ? '双方记录已同步'
-              : '记录已同步 · $conflicts 项冲突待处理';
+              ? '雙方記錄已同步'
+              : '記錄已同步 · $conflicts 項衝突待處理';
           lastSync ??= DateTime.now();
           _notify();
         }
@@ -927,7 +927,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         connection = null;
         _syncTicket++;
         error = failure.toString();
-        syncMessage = '连接中断，重连后补齐';
+        syncMessage = '連線中斷，重新連線後補齊';
         _retryAt = DateTime.now().add(const Duration(seconds: 5));
         _notify();
       }

@@ -20,7 +20,7 @@ class CoverDecoder {
   }) async {
     final stat = await File(original).stat();
     if (stat.type != FileSystemEntityType.file || stat.size <= 0) {
-      throw AppFailure('海报缓存已失效，请重试');
+      throw AppFailure('海報快取已失效，請重試');
     }
     final directory = Directory(
       path.join(path.dirname(original), 'compatible-v1'),
@@ -33,7 +33,7 @@ class CoverDecoder {
       return target.path;
     }
     if (_pending.containsKey(key)) return _pending[key]!;
-    if (_pending.length >= 96) throw AppFailure('海报正在处理，请稍后重试');
+    if (_pending.length >= 96) throw AppFailure('海報正在處理，請稍後重試');
     final result = _tail.then((_) => _convert(original, target, prepare));
     _tail = result.then<void>(
       (_) {},
@@ -76,7 +76,7 @@ class CoverDecoder {
       return prepared['path'] as String? ?? original;
     }
     final input = prepared['input'] as String? ?? '';
-    if (input.isEmpty) throw AppFailure('海报格式转换失败，请重试');
+    if (input.isEmpty) throw AppFailure('海報格式轉換失敗，請重試');
     final intermediate = File('${target.path}.part');
     final executor = _createExecutor();
     Future<void>? work;
@@ -117,7 +117,7 @@ class CoverDecoder {
         intermediate.path,
       ]);
       await work.timeout(const Duration(seconds: 12));
-      if (!await _isJPEG(intermediate)) throw AppFailure('海报转换未生成有效图片');
+      if (!await _isJPEG(intermediate)) throw AppFailure('海報轉換未產生有效圖片');
       if (await target.exists()) await target.delete();
       await intermediate.rename(target.path);
       await _prune(target.parent, target.path);
@@ -127,7 +127,7 @@ class CoverDecoder {
       try {
         await work?.timeout(const Duration(seconds: 5));
       } catch (_) {}
-      throw AppFailure('海报转换超时，请重试');
+      throw AppFailure('海報轉換逾時，請重試');
     } finally {
       for (final file in [if (input != original) File(input), intermediate]) {
         try {

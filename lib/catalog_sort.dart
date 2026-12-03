@@ -1,11 +1,11 @@
 import 'models.dart';
 
 enum CatalogSort {
-  source('默认顺序'),
+  source('預設順序'),
   name('名称'),
   season('自然季号'),
-  date('上线日期'),
-  heat('热度'),
+  date('上架日期'),
+  heat('熱度'),
   views('播放量');
 
   const CatalogSort(this.label);

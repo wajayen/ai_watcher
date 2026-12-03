@@ -268,7 +268,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                     ),
                                   IconButton(
                                     key: const ValueKey('player-settings'),
-                                    tooltip: '播放设置',
+                                    tooltip: '播放設定',
                                     onPressed: () => _panel(widget.onSettings),
                                     icon: const Icon(Icons.tune_rounded),
                                   ),
@@ -409,7 +409,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       IconButton(
                                         tooltip: widget.fullscreen
                                             ? '退出全屏'
-                                            : '旋转与全屏',
+                                            : '旋轉與全螢幕',
                                         onPressed: widget.onFullscreen,
                                         icon: Icon(
                                           widget.fullscreen
@@ -449,7 +449,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                               Icons.grid_view_rounded,
                                               size: 18,
                                             ),
-                                            label: const Text('选集'),
+                                            label: const Text('選集'),
                                           ),
                                         ],
                                       ),

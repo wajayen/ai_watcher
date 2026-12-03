@@ -28,7 +28,7 @@ String lanHash(Object? value) =>
     sha256.convert(utf8.encode(lanJSON(value))).toString();
 
 Map<String, dynamic> lanMap(Object? value) {
-  if (value is! Map) throw const FormatException('设备返回的记录格式无效');
+  if (value is! Map) throw const FormatException('裝置回傳的記錄格式無效');
   return Map<String, dynamic>.from(value);
 }
 
@@ -37,7 +37,7 @@ String lanText(Object? value, int limit, {bool empty = false}) {
       (!empty && value.trim().isEmpty) ||
       value.length > limit ||
       value.contains(RegExp(r'[\x00-\x08\x0b\x0c\x0e-\x1f]'))) {
-    throw const FormatException('设备返回的文字字段无效');
+    throw const FormatException('裝置回傳的文字欄位無效');
   }
   return value;
 }
@@ -49,7 +49,7 @@ class LanVersion {
   factory LanVersion.fromJson(Object? value) {
     final map = lanMap(value);
     if (map.isEmpty || map.length > 64) {
-      throw const FormatException('同步版本数量无效');
+      throw const FormatException('同步版本數量無效');
     }
     final result = <String, int>{};
     for (final entry in map.entries) {
@@ -57,7 +57,7 @@ class LanVersion {
           entry.value is! int ||
           (entry.value as int) <= 0 ||
           (entry.value as int) >= 9007199254740000) {
-        throw const FormatException('同步版本无效');
+        throw const FormatException('同步版本無效');
       }
       result[entry.key] = entry.value as int;
     }
@@ -70,7 +70,7 @@ class LanVersion {
 
   LanVersion join(LanVersion other) {
     final keys = {...values.keys, ...other.values.keys};
-    if (keys.length > 64) throw StateError('同步设备数量已达上限');
+    if (keys.length > 64) throw StateError('同步裝置數量已達上限');
     return LanVersion({
       for (final key in keys)
         key: max(values[key] ?? 0, other.values[key] ?? 0),
@@ -105,7 +105,7 @@ class LanCell {
 
   factory LanCell.fromJson(Object? value) {
     if (value is! List || value.isEmpty || value.length > 32) {
-      throw const FormatException('同步字段无效');
+      throw const FormatException('同步欄位無效');
     }
     final candidates = value.map(LanValue.fromJson).toList();
     for (var i = 0; i < candidates.length; i++) {
@@ -113,7 +113,7 @@ class LanCell {
         if (candidates[i].version.includes(candidates[j].version) ||
             candidates[j].version.includes(candidates[i].version) ||
             lanJSON(candidates[i].value) == lanJSON(candidates[j].value)) {
-          throw const FormatException('同步冲突候选重复或包含过期版本');
+          throw const FormatException('同步衝突候選重複或包含過期版本');
         }
       }
     }
@@ -136,7 +136,7 @@ class LanCell {
         if (equalVersion.any(
           (candidate) => lanJSON(candidate.value) != lanJSON(current.value),
         )) {
-          throw const FormatException('相同同步版本的内容不一致');
+          throw const FormatException('相同同步版本的內容不一致');
         }
         continue;
       }
@@ -161,7 +161,7 @@ class LanCell {
       candidates.add(current);
     }
     if (candidates.length > 32) {
-      throw StateError('这条记录的冲突过多，请先处理已有冲突');
+      throw StateError('這筆記錄的衝突過多，請先處理既有衝突');
     }
     return LanCell(candidates);
   }
@@ -169,7 +169,7 @@ class LanCell {
   LanCell edit(String replica, int counter, Object? value) {
     final next = Map.of(version.values);
     next[replica] = max(next[replica] ?? 0, counter);
-    if (next.length > 64) throw StateError('同步设备数量已达上限');
+    if (next.length > 64) throw StateError('同步裝置數量已達上限');
     return LanCell([LanValue(LanVersion(next), value)]);
   }
 
@@ -181,18 +181,18 @@ Drama lanDrama(Object? input) {
   final row = lanMap(input);
   final source = lanText(row['source'], 32);
   if (!SourceSite.knownValues.any((site) => site.id == source)) {
-    throw const FormatException('记录站源无效');
+    throw const FormatException('記錄站源無效');
   }
   final id = lanText(row['id'], 512);
   final sourceId = lanText(row['sourceId'], 450, empty: true);
   if (!id.startsWith('$source:') ||
       id.length <= source.length + 1 ||
       sourceId.isNotEmpty && id != '$source:$sourceId') {
-    throw const FormatException('剧目身份不一致');
+    throw const FormatException('劇目身分不一致');
   }
   final count = row['episodes'];
   if (count is! int || count < 0 || count > 1000000) {
-    throw const FormatException('剧目集数无效');
+    throw const FormatException('劇目集數無效');
   }
   for (final key in [
     'description',
@@ -208,7 +208,7 @@ Drama lanDrama(Object? input) {
   lanText(row['title'], 300);
   final tags = row['tags'] ?? [];
   if (tags is! List || tags.length > 32) {
-    throw const FormatException('剧目标签无效');
+    throw const FormatException('劇目標籤無效');
   }
   for (final tag in tags) {
     lanText(tag, 100);
@@ -219,7 +219,7 @@ Drama lanDrama(Object? input) {
     if (uri == null ||
         !{'http', 'https'}.contains(uri.scheme) ||
         uri.userInfo.isNotEmpty) {
-      throw const FormatException('剧目封面地址无效');
+      throw const FormatException('劇目封面位址無效');
     }
   }
   return Drama.fromJson(row);
@@ -252,14 +252,14 @@ void _validateCell(String field, LanCell cell) {
   for (final candidate in cell.values) {
     final value = candidate.value;
     if (field == 'member') {
-      if (value is! bool) throw const FormatException('追剧成员字段无效');
+      if (value is! bool) throw const FormatException('追劇成員欄位無效');
     } else if (field == 'status') {
       final status = lanMap(value);
       if (status.length != 2 ||
           !FollowStatus.values.any((value) => value.name == status['status']) ||
           status['manual'] is! bool ||
           status['manual'] == true && status['status'] != 'watched') {
-        throw const FormatException('追剧状态无效');
+        throw const FormatException('追劇狀態無效');
       }
     } else if (value != null) {
       final progress = lanMap(value);
@@ -281,7 +281,7 @@ void _validateCell(String field, LanCell cell) {
           progress['updatedAt'] is! String ||
           (progress['updatedAt'] as String).length > 48 ||
           DateTime.tryParse(progress['updatedAt'] as String) == null) {
-        throw const FormatException('续播进度无效');
+        throw const FormatException('續播進度無效');
       }
     }
   }
@@ -334,7 +334,7 @@ class LanRecord {
 
   factory LanRecord.fromJson(Object? value) {
     if (utf8.encode(jsonEncode(value)).length > 512 * 1024) {
-      throw const FormatException('单条同步记录超过保存上限');
+      throw const FormatException('單筆同步記錄超過儲存上限');
     }
     final row = lanMap(value);
     final drama = lanDrama(row['drama']);
@@ -350,7 +350,7 @@ class LanRecord {
         known < 0 ||
         known > 1000000 ||
         read != null && (read is! int || read < 0 || read > known)) {
-      throw const FormatException('新集已读基准无效');
+      throw const FormatException('新集已讀基準無效');
     }
     return LanRecord(
       drama: drama,
@@ -372,7 +372,7 @@ class LanRecord {
   );
 
   LanRecord merge(LanRecord other) {
-    if (id != other.id) throw const FormatException('不能合并不同剧目');
+    if (id != other.id) throw const FormatException('無法合併不同劇目');
     final a = lanJSON(drama.toJson()), b = lanJSON(other.drama.toJson());
     final metadata = a.compareTo(b) <= 0
         ? drama.merge(other.drama)
@@ -425,13 +425,13 @@ class LanDocument {
         counter >= 9007199254740000 ||
         rows is! List ||
         rows.length > limit) {
-      throw const FormatException('局域网同步记录损坏，原记录已保留');
+      throw const FormatException('區域網路同步記錄損毀，原記錄已保留');
     }
     final document = LanDocument(replica: replica, counter: counter);
     for (final raw in rows) {
       final record = LanRecord.fromJson(raw);
       if (document.records.containsKey(record.id))
-        throw const FormatException('同步记录重复');
+        throw const FormatException('同步記錄重複');
       document.records[record.id] = record;
       for (final cell in record.fields.values) {
         document.counter = max(
@@ -521,7 +521,7 @@ class LanDocument {
       }
       records[id] = next;
     }
-    if (records.length > limit) throw StateError('同步记录已达保存上限，请先整理设备记录');
+    if (records.length > limit) throw StateError('同步記錄已達儲存上限，請先整理裝置記錄');
   }
 
   String hashFor(Set<String> sources) {
@@ -544,9 +544,9 @@ class LanDocument {
 }
 
 enum LanSyncMode {
-  merge('双向合并'),
-  push('覆盖对方'),
-  pull('覆盖本机');
+  merge('雙向合併'),
+  push('覆寫對方'),
+  pull('覆寫本機');
 
   const LanSyncMode(this.label);
   final String label;
@@ -583,5 +583,5 @@ class LanChangeCount {
       conflicts: conflicts,
     );
   }
-  String get label => '新增 $added · 更新 $updated · 移除 $removed · 冲突 $conflicts';
+  String get label => '新增 $added · 更新 $updated · 移除 $removed · 衝突 $conflicts';
 }

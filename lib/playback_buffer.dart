@@ -121,9 +121,9 @@ class _PlaybackBufferStatusState extends State<PlaybackBufferStatus> {
     return Text(
       range == null
           ? buffer > position
-                ? '已缓冲至 ${_clock(buffer)}'
-                : '正在等待缓冲'
-          : '连续缓存 ${(range.end - position).floor()} 秒 · ${_clock(range.start)}–${_clock(range.end)}',
+                ? '已緩衝至 ${_clock(buffer)}'
+                : '正在等待緩衝'
+          : '連續快取 ${(range.end - position).floor()} 秒 · ${_clock(range.start)}–${_clock(range.end)}',
       key: const ValueKey('playback-buffer-status'),
       style: const TextStyle(fontSize: 12, color: Colors.white70),
       maxLines: 1,
