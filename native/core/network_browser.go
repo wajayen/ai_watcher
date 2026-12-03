@@ -51,7 +51,7 @@ func newProviderBrowserTransport(base http.RoundTripper, downloader *Downloader,
 func (transport *huangguoBrowserTransport) matches(request *http.Request) bool {
 	return (request.Method == http.MethodGet || request.Method == http.MethodHead) &&
 		(request.URL.Scheme == "http" || request.URL.Scheme == "https") &&
-		(strings.EqualFold(request.URL.Host, transport.host) || strings.EqualFold(request.URL.Hostname(), "huangguo.video"))
+		(strings.EqualFold(request.URL.Host, transport.host) || transport.source == sourceHuangguoVideo && strings.EqualFold(request.URL.Hostname(), "huangguo.video"))
 }
 
 func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHTTPClient, error) {
