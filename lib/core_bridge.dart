@@ -569,7 +569,7 @@ class NativeRepository extends AppRepository {
       if (action == 'resolve' && access != null && !access!.canDownload) {
         input['force'] = true;
       }
-      final body = jsonEncode(input);
+      final body = jsonEncode({'protocolVersion': 1, ...input});
       final encoded = await Isolate.run(() => _nativeRequest(body)).timeout(
         Duration(
           seconds: action == 'moveDownloads'
@@ -582,6 +582,12 @@ class NativeRepository extends AppRepository {
         ),
       );
       final response = jsonDecode(encoded) as Map<String, dynamic>;
+      if (response['protocolVersion'] != 1) {
+        throw AppFailure(
+          '應用與原生核心通訊版本不一致，請使用同一版本的完整安裝包',
+          code: 'protocol_version',
+        );
+      }
       if (response['ok'] != true) {
         throw AppFailure(
           response['error'] as String? ?? '读取失败，请重试',

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -84,6 +85,7 @@ type nativeDrama struct {
 }
 
 type nativeInput struct {
+	ProtocolVersion  int                     `json:"protocolVersion,omitempty"`
 	LAN              json.RawMessage         `json:"lan"`
 	ExpectedVersions map[string]string       `json:"expectedVersions"`
 	SystemProxy      nativeSystemProxy       `json:"systemProxy"`
@@ -110,6 +112,8 @@ type nativeInput struct {
 	Sequence         int64                   `json:"sequence"`
 	Force            bool                    `json:"force"`
 }
+
+const nativeProtocolVersion = 1
 
 type nativeCatalogResult struct {
 	Items       []nativeDrama `json:"items"`
@@ -279,15 +283,24 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 func NativeRequest(raw string) (result string) {
 	defer func() {
 		if recover() != nil {
-			result = `{"ok":false,"error":"本地核心处理失败，请重试"}`
+			result = `{"protocolVersion":1,"ok":false,"error":"本地核心处理失败，请重试","code":"internal_error"}`
 		}
 	}()
 	var input nativeInput
-	if len(raw) > 1<<20 || json.Unmarshal([]byte(raw), &input) != nil {
-		return `{"ok":false,"error":"请求格式无效"}`
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if len(raw) > 1<<20 || decoder.Decode(&input) != nil {
+		return `{"protocolVersion":1,"ok":false,"error":"请求格式无效","code":"invalid_request"}`
+	}
+	var trailing any
+	if decoder.Decode(&trailing) != io.EOF {
+		return `{"protocolVersion":1,"ok":false,"error":"请求格式无效","code":"invalid_request"}`
+	}
+	if input.ProtocolVersion != 0 && input.ProtocolVersion != nativeProtocolVersion {
+		return `{"protocolVersion":1,"ok":false,"error":"應用與原生核心通訊版本不一致，請使用同一版本的完整安裝包","code":"protocol_version"}`
 	}
 	data, err := nativeDispatch(input)
-	envelope := map[string]any{"ok": err == nil}
+	envelope := map[string]any{"protocolVersion": nativeProtocolVersion, "ok": err == nil}
 	if err != nil {
 		envelope["error"] = publicError(err).Error()
 		if errors.Is(err, errNativeLocalFile) {
@@ -323,7 +336,7 @@ func NativeRequest(raw string) (result string) {
 	}
 	body, marshalErr := json.Marshal(envelope)
 	if marshalErr != nil {
-		return `{"ok":false,"error":"无法读取站源返回的数据"}`
+		return `{"protocolVersion":1,"ok":false,"error":"无法读取站源返回的数据","code":"response_encoding"}`
 	}
 	return string(body)
 }
