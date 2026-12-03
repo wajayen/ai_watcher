@@ -218,7 +218,14 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 			}
 			continue
 		}
-		if len(content) == 0 || len(content) > providerMaxBodyBytes {
+		if len(content) == 0 {
+			lastErr = errors.New("红果 App 接口返回空数据")
+			downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.app_empty_response", Level: "warning", Source: sourceHongguo,
+				Host: request.URL.Hostname(), HTTPStatus: response.StatusCode, ResponseType: truncate(response.Header.Get("Content-Type"), 128),
+				Attempt: attempt + 1, Message: "红果 App 接口返回空 response body，正在依据重试设置重试"})
+			continue
+		}
+		if len(content) > providerMaxBodyBytes {
 			return nil, errors.New("红果 App 接口未返回有效数据")
 		}
 		var result map[string]any

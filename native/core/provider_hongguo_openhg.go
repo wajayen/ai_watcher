@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -25,6 +26,7 @@ type openhgPlaybackClient struct {
 
 type openhgHTTPTransport struct {
 	client *http.Client
+	record func(diagnosticEvent)
 }
 
 func guestCookieAllowed(value string) bool {
@@ -70,6 +72,15 @@ func (t openhgHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Res
 	if err != nil {
 		return nil, err
 	}
+	if len(rawBody) == 0 && t.record != nil {
+		host := ""
+		if parsed, parseErr := url.Parse(req.URL); parseErr == nil {
+			host = parsed.Hostname()
+		}
+		t.record(diagnosticEvent{Event: "hongguo.openhg_empty_response", Level: "warning", Source: sourceHongguo,
+			Host: host, HTTPStatus: resp.StatusCode, ResponseType: truncate(resp.Header.Get("Content-Type"), 128),
+			Message: fmt.Sprintf("openhongguo returned an empty response body (content-length=%d, content-encoding=%s)", resp.ContentLength, truncate(resp.Header.Get("Content-Encoding"), 32))})
+	}
 	headers := make(map[string]string, len(resp.Header))
 	for k, vals := range resp.Header {
 		if strings.EqualFold(k, "Set-Cookie") || strings.EqualFold(k, "Cookie") {
@@ -102,7 +113,7 @@ func (d *Downloader) openhgLazy() (*sdk.Client, error) {
 	profile := filepath.Join(d.cfg.dataDir, "openhg-profile.json")
 	opts := sdk.Options{}
 	if d.client != nil {
-		opts.Transport = openhgHTTPTransport{client: d.client}
+		opts.Transport = openhgHTTPTransport{client: d.client, record: d.recordDiagnostic}
 	}
 	client, err := adapters.NewClient(profile, opts)
 	if err != nil {
