@@ -24,7 +24,32 @@ import (
 const hongguoPreloadVersionCode = "74532"
 const hongguoPreloadVersionName = "7.4.5.32"
 
+var errHongguoPreloadEmpty = errors.New("紅果 App 預熱主機全部回傳空資料")
+
 func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, videoID string) (providerMedia, error) {
+	media, err := downloader.resolveHongguoPreloadMediaOnce(ctx, videoID)
+	if err == nil || !errors.Is(err, errHongguoPreloadEmpty) {
+		return media, err
+	}
+	if ctx.Err() != nil {
+		return providerMedia{}, ctx.Err()
+	}
+	client, err := downloader.openhgLazy()
+	if err != nil {
+		return providerMedia{}, err
+	}
+	downloader.openhgMu.Lock()
+	resetErr := client.ResetDevice(ctx)
+	downloader.openhgMu.Unlock()
+	if resetErr != nil {
+		return providerMedia{}, fmt.Errorf("紅果匿名身份更新失敗: %w", resetErr)
+	}
+	downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.preload_identity_retry", Level: "warning", Source: sourceHongguo,
+		Message: "全部預熱主機返回空 body，已重新註冊匿名裝置並重試一次"})
+	return downloader.resolveHongguoPreloadMediaOnce(ctx, videoID)
+}
+
+func (downloader *Downloader) resolveHongguoPreloadMediaOnce(ctx context.Context, videoID string) (providerMedia, error) {
 	if !hongguoNumericID.MatchString(videoID) {
 		return providerMedia{}, errors.New("红果视频 ID 无效")
 	}
@@ -74,6 +99,7 @@ func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, vi
 	}
 	body := compressed.Bytes()
 	var attempts []string
+	emptyResponses := 0
 	for _, host := range hongguoPreloadHosts {
 		now := time.Now()
 		query, headers, err := hongguosign.NewPlaybackV5Signer(now.UnixMilli()).Sign(queryPairs, now.UnixMilli(), body, nil)
@@ -115,6 +141,7 @@ func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, vi
 			continue
 		}
 		if len(content) == 0 {
+			emptyResponses++
 			attempts = append(attempts, request.URL.Hostname()+": HTTP 200 empty body")
 			downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.preload_empty_response", Level: "warning", Source: sourceHongguo,
 				Host: request.URL.Hostname(), HTTPStatus: response.StatusCode, ResponseType: truncate(response.Header.Get("Content-Type"), 128),
@@ -151,6 +178,9 @@ func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, vi
 		}
 		return media, nil
 	}
+	if emptyResponses == len(hongguoPreloadHosts) {
+		return providerMedia{}, fmt.Errorf("%w（%s）", errHongguoPreloadEmpty, strings.Join(attempts, "; "))
+	}
 	return providerMedia{}, fmt.Errorf("红果 App 预热取流失败（%s）", strings.Join(attempts, "; "))
 }
 
@@ -159,7 +189,10 @@ func (downloader *Downloader) hongguoPreloadProfile(ctx context.Context) (*sdk.D
 	if err != nil {
 		return nil, err
 	}
+	downloader.openhgMu.Lock()
+	defer downloader.openhgMu.Unlock()
 	profilePath := filepath.Join(downloader.cfg.dataDir, "openhg-profile.json")
+	profileVersionPath := filepath.Join(downloader.cfg.dataDir, "openhg-profile-playback-version")
 	load := func() (*sdk.DeviceProfile, error) {
 		data, readErr := os.ReadFile(profilePath)
 		if readErr != nil {
@@ -174,7 +207,10 @@ func (downloader *Downloader) hongguoPreloadProfile(ctx context.Context) (*sdk.D
 	profile, err := load()
 	valid := err == nil && profile != nil && hongguoNumericID.MatchString(profile.DeviceID) && hongguoNumericID.MatchString(profile.InstallID) && profile.CDID != ""
 	deviceMatches := profile != nil && profile.Device != nil && profile.Device.Model == "25053RT47C" && profile.Device.Brand == "Redmi" && profile.Device.OSVersion == "16"
-	if !valid || !deviceMatches {
+	registeredVersion, _ := os.ReadFile(profileVersionPath)
+	versionMatches := strings.TrimSpace(string(registeredVersion)) == hongguoPreloadVersionName
+	profileReset := !valid || !deviceMatches || !versionMatches
+	if profileReset {
 		if err := client.ResetDevice(ctx); err != nil {
 			return nil, fmt.Errorf("匿名裝置註冊失敗: %w", err)
 		}
@@ -182,6 +218,11 @@ func (downloader *Downloader) hongguoPreloadProfile(ctx context.Context) (*sdk.D
 	}
 	if err != nil || profile == nil || !hongguoNumericID.MatchString(profile.DeviceID) || !hongguoNumericID.MatchString(profile.InstallID) || profile.CDID == "" {
 		return nil, errors.New("匿名裝置資料不完整")
+	}
+	if profileReset {
+		if err := os.WriteFile(profileVersionPath, []byte(hongguoPreloadVersionName+"\n"), 0o600); err != nil {
+			return nil, fmt.Errorf("匿名裝置版本狀態保存失敗: %w", err)
+		}
 	}
 	return profile, nil
 }
