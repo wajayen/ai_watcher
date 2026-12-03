@@ -132,7 +132,7 @@ class CastController extends ChangeNotifier {
       var mediaHeaders = plan.headers;
       var startPosition = position > Duration.zero ? position : null;
       var knownDuration = duration > Duration.zero ? duration : null;
-      if (plan.decryptionKey.isNotEmpty) {
+      if (plan.decryptionKey.isNotEmpty || !plan.local) {
         prepared = await _CastTransmuxer.start(plan: plan, position: position);
         mediaUrl = prepared.playlistUrl;
         mediaType = CastMediaType.hls;
