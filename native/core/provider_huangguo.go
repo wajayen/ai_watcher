@@ -85,12 +85,8 @@ func splitProviderDramaID(id string) (source, sourceID string, ok bool) {
 }
 
 func isHuangguoProviderSource(source string) bool {
-	switch canonicalProviderSource(source) {
-	case sourceHuangguoAI, sourceHuangguoVideo, sourceHuangdou, sourceHongguo, sourceHuangju, sourceCloudFront:
-		return true
-	default:
-		return false
-	}
+	_, available := nativeProviderForSource(source)
+	return available
 }
 
 func canonicalProviderSource(source string) string {
@@ -198,23 +194,12 @@ func valueEmpty(v any) bool {
 }
 
 func (d *Downloader) GetHuangguoChapters(ctx context.Context, source, sourceID string) (string, []Chapter, error) {
-	switch canonicalProviderSource(source) {
-	case sourceHuangguoAI:
-		return d.fetchHuangguoAIChapters(ctx, sourceID)
-	case sourceHuangguoVideo:
-		return d.fetchHuangguoVideoChapters(ctx, sourceID)
-	case sourceHuangdou:
-		return d.fetchHuangdouChapters(ctx, sourceID)
-	case sourceHongguo:
-		return d.fetchHongguoChapters(ctx, sourceID)
-	case sourceHuangju:
-		drama, chapters, err := d.fetchHuangjuDetail(ctx, sourceID)
-		return drama.DisplayTitle(), chapters, err
-	case sourceCloudFront:
-		return d.fetchLegacyChapters(ctx, sourceID)
-	default:
+	adapter, ok := nativeProviderForSource(source)
+	if !ok {
 		return "", nil, fmt.Errorf("unsupported provider source: %s", source)
 	}
+	title, _, chapters, err := adapter.detailDrama(ctx, d, sourceID)
+	return title, chapters, err
 }
 
 func (d *Downloader) fetchHuangguoAIChapters(ctx context.Context, sourceID string) (string, []Chapter, error) {
