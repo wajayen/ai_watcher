@@ -10,6 +10,8 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app_layout.dart';
 import 'app_theme.dart';
+import 'cast_controller.dart';
+import 'cast_dialog.dart';
 import 'core_bridge.dart';
 import 'danmaku_controller.dart';
 import 'danmaku_overlay.dart';
@@ -424,6 +426,33 @@ class _PlayerScreenState extends State<PlayerScreen>
     } finally {
       if (mounted && !_closed) setState(() => _panelOpen = false);
     }
+  }
+
+  Future<void> _castToDevice() async {
+    final plan = _plan;
+    if (plan == null || _closed || _loading || _error != null) return;
+    final generation = _generation;
+    final index = _index;
+    await showCastDialog(
+      context,
+      controller: CastController.current,
+      onCast: (device) async {
+        if (_closed || generation != _generation || index != _index) {
+          throw StateError('播放內容已變更，請重新開啟投放');
+        }
+        await CastController.current.cast(
+          device,
+          plan,
+          title:
+              '${widget.detail.drama.title} · 第 ${widget.detail.episodes[index].number} 集',
+          position: Duration(milliseconds: (_currentPosition * 1000).round()),
+          duration: _player.state.duration,
+        );
+        _playIntent = false;
+        await _player.pause();
+        if (mounted && !_closed) _notice('已投放到 ${device.name}');
+      },
+    );
   }
 
   void _syncPreload() {
@@ -1287,6 +1316,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             onSettings: () => _televisionSettings(context),
             onBack: _back,
             onPush: widget.mediaId == null ? _pushToDevice : null,
+            onCast: _plan == null ? null : _castToDevice,
           )
         : PlayerControls(
             player: _player,
@@ -1307,6 +1337,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             onQuality: () => _openPanel(PlayerMenuSection.quality),
             onSettings: () => _openPanel(PlayerMenuSection.settings),
             onPush: widget.mediaId == null ? _pushToDevice : null,
+            onCast: _plan == null ? null : _castToDevice,
             onPrevious: _index > 0 ? () => _play(_index - 1) : null,
             onNext: _index + 1 < widget.detail.episodes.length
                 ? () => _play(_index + 1)

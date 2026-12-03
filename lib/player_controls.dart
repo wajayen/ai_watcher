@@ -31,6 +31,7 @@ class PlayerControls extends StatefulWidget {
     this.panelOpen = false,
     this.onSeek,
     this.onPush,
+    this.onCast,
   });
 
   final Player player;
@@ -53,6 +54,7 @@ class PlayerControls extends StatefulWidget {
   final bool panelOpen;
   final Future<void> Function(Duration)? onSeek;
   final Future<void> Function()? onPush;
+  final Future<void> Function()? onCast;
 
   @override
   State<PlayerControls> createState() => _PlayerControlsState();
@@ -256,6 +258,15 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
+                                  if (widget.onCast != null)
+                                    IconButton(
+                                      key: const ValueKey('player-cast'),
+                                      tooltip: '投放到電視',
+                                      onPressed: widget.enabled
+                                          ? () => _panel(widget.onCast!)
+                                          : null,
+                                      icon: const Icon(Icons.cast_rounded),
+                                    ),
                                   if (widget.fullscreen &&
                                       widget.onPush != null)
                                     LanPushButton(

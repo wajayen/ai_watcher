@@ -1,0 +1,217 @@
+import 'package:dart_cast/dart_cast.dart';
+import 'package:flutter/material.dart';
+
+import 'cast_controller.dart';
+
+Future<void> showCastDialog(
+  BuildContext context, {
+  required CastController controller,
+  required Future<void> Function(CastDevice device) onCast,
+}) async {
+  await showDialog<void>(
+    context: context,
+    builder: (context) => _CastDialog(controller: controller, onCast: onCast),
+  );
+}
+
+class _CastDialog extends StatefulWidget {
+  const _CastDialog({required this.controller, required this.onCast});
+
+  final CastController controller;
+  final Future<void> Function(CastDevice device) onCast;
+
+  @override
+  State<_CastDialog> createState() => _CastDialogState();
+}
+
+class _CastDialogState extends State<_CastDialog> {
+  String? _error;
+  String? _connectingDevice;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+    if (!widget.controller.isCasting) widget.controller.discover();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _cast(CastDevice device) async {
+    setState(() {
+      _error = null;
+      _connectingDevice = device.id;
+    });
+    try {
+      await widget.onCast(device);
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) setState(() => _error = '無法投放：$error');
+    } finally {
+      if (mounted) setState(() => _connectingDevice = null);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final activeDevice = controller.device;
+    return AlertDialog(
+      title: const Text('投放到電視'),
+      content: SizedBox(
+        width: (MediaQuery.sizeOf(context).width - 48).clamp(0, 440),
+        child: controller.isCasting && activeDevice != null
+            ? _activeSession(controller, activeDevice)
+            : _deviceList(controller),
+      ),
+      actions: [
+        if (!controller.isCasting)
+          TextButton.icon(
+            onPressed: controller.scanning ? null : controller.discover,
+            icon: controller.scanning
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded),
+            label: Text(controller.scanning ? '正在搜尋' : '重新搜尋'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('關閉'),
+        ),
+      ],
+    );
+  }
+
+  Widget _activeSession(CastController controller, CastDevice device) {
+    final playing =
+        controller.session?.state == SessionState.playing ||
+        controller.session?.state == SessionState.buffering;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.cast_connected_rounded),
+          title: Text(device.name),
+          subtitle: Text(_protocolName(device.protocol)),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: () async {
+                try {
+                  if (playing) {
+                    await controller.pause();
+                  } else {
+                    await controller.play();
+                  }
+                } catch (error) {
+                  if (mounted) setState(() => _error = '控制失敗：$error');
+                }
+              },
+              icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow),
+              label: Text(playing ? '暫停' : '繼續播放'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                try {
+                  await controller.stop();
+                } catch (error) {
+                  if (mounted) setState(() => _error = '停止投放失敗：$error');
+                }
+              },
+              icon: const Icon(Icons.stop_rounded),
+              label: const Text('停止投放'),
+            ),
+          ],
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _deviceList(CastController controller) {
+    final devices = controller.devices;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_error != null || controller.discoveryError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              _error ?? '搜尋裝置失敗：${controller.discoveryError}',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        if (controller.scanning && devices.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(28),
+            child: Column(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('正在搜尋同一個 Wi-Fi 網路中的電視'),
+              ],
+            ),
+          )
+        else if (devices.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Text(
+              '找不到裝置。請確認手機與電視連線至同一個 Wi-Fi 網路，且電視支援 Chromecast 或 DLNA。',
+            ),
+          )
+        else
+          SizedBox(
+            height: 250,
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: devices.length,
+              separatorBuilder: (context, index) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final device = devices[index];
+                final connecting = _connectingDevice == device.id;
+                return ListTile(
+                  leading: const Icon(Icons.tv_rounded),
+                  title: Text(device.name),
+                  subtitle: Text(_protocolName(device.protocol)),
+                  trailing: connecting
+                      ? const SizedBox.square(
+                          dimension: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cast_rounded),
+                  enabled: _connectingDevice == null,
+                  onTap: () => _cast(device),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _protocolName(CastProtocol protocol) => switch (protocol) {
+    CastProtocol.chromecast => 'Chromecast',
+    CastProtocol.dlna => 'DLNA / UPnP',
+    CastProtocol.airplay => 'AirPlay',
+  };
+}

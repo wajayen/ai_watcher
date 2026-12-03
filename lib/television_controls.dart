@@ -24,6 +24,7 @@ class TelevisionControls extends StatefulWidget {
     required this.onSettings,
     required this.onBack,
     this.onPush,
+    this.onCast,
   });
   final Player player;
   final String title;
@@ -36,6 +37,7 @@ class TelevisionControls extends StatefulWidget {
   final Future<void> Function() onSettings;
   final VoidCallback onBack;
   final Future<void> Function()? onPush;
+  final Future<void> Function()? onCast;
 
   @override
   State<TelevisionControls> createState() => _TelevisionControlsState();
@@ -47,6 +49,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
   final _episodes = FocusNode(debugLabel: 'tv-player-episodes');
   final _settings = FocusNode(debugLabel: 'tv-player-settings');
   final _push = FocusNode(debugLabel: 'tv-player-push');
+  final _cast = FocusNode(debugLabel: 'tv-player-cast');
   final _progress = FocusNode(debugLabel: 'tv-player-progress');
   final _subscriptions = <StreamSubscription<dynamic>>[];
   Timer? _hideTimer;
@@ -224,6 +227,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
       _settings,
       _progress,
       _push,
+      _cast,
     ]) {
       node.dispose();
     }
@@ -407,10 +411,19 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                               RemoteButton(
                                 key: const ValueKey('tv-lan-push'),
                                 label: '推送',
-                                icon: Icons.cast_rounded,
+                                icon: Icons.send_to_mobile_rounded,
                                 focusNode: _push,
                                 onPressed: () =>
                                     _openPanel(widget.onPush!, _push),
+                              ),
+                            if (widget.onCast != null)
+                              RemoteButton(
+                                key: const ValueKey('tv-cast'),
+                                label: '投放到電視',
+                                icon: Icons.cast_rounded,
+                                focusNode: _cast,
+                                onPressed: () =>
+                                    _openPanel(widget.onCast!, _cast),
                               ),
                             RemoteButton(
                               key: const ValueKey('tv-settings'),

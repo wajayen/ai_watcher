@@ -13,6 +13,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var castMulticastLock: android.net.wifi.WifiManager.MulticastLock? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -41,9 +43,34 @@ class MainActivity : FlutterActivity() {
                     result.success(mapOf("http" to address, "https" to address,
                         "bypass" to (proxy?.exclusionList?.toList() ?: emptyList<String>()),
                         "pac" to (proxy != null && proxy.pacFileUrl != Uri.EMPTY)))
+                } else if (call.method == "castMulticastLock") {
+                    val enabled = call.argument<Boolean>("enabled") == true
+                    val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                    if (enabled) {
+                        if (castMulticastLock?.isHeld != true) {
+                            castMulticastLock = wifi.createMulticastLock("watcher-cast-discovery").apply {
+                                setReferenceCounted(false)
+                                acquire()
+                            }
+                        }
+                    } else {
+                        castMulticastLock?.let { lock ->
+                            if (lock.isHeld) lock.release()
+                        }
+                        castMulticastLock = null
+                    }
+                    result.success(null)
                 } else {
                     result.notImplemented()
                 }
             }
+    }
+
+    override fun onDestroy() {
+        castMulticastLock?.let { lock ->
+            if (lock.isHeld) lock.release()
+        }
+        castMulticastLock = null
+        super.onDestroy()
     }
 }

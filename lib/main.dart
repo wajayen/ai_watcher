@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 import 'core_bridge.dart';
 import 'app_layout.dart';
 import 'app_theme.dart';
+import 'cast_controller.dart';
 import 'home_screen.dart';
 import 'local_store.dart';
 import 'profiles_screen.dart';
@@ -53,6 +54,7 @@ class _AppBootstrapState extends State<AppBootstrap>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    CastController.current.dispose();
     LanController.current?.dispose();
     LanController.current = null;
     MediaLibrary.current?.dispose();
