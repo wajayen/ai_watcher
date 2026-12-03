@@ -111,7 +111,13 @@ func (d *Downloader) openhgLazy() (*sdk.Client, error) {
 		return d.openhg.client, nil
 	}
 	profile := filepath.Join(d.cfg.dataDir, "openhg-profile.json")
-	opts := sdk.Options{}
+	opts := sdk.Options{
+		Device: model.Device{
+			Brand: "Redmi", Model: "25053RT47C", OSVersion: "16", OSAPI: 36,
+			Build: "BP2A.250605.031.A3", Resolution: "1280*2772", DPI: 520, Channel: "update_64",
+		},
+		DeviceResets: sdk.Int(0),
+	}
 	if d.client != nil {
 		opts.Transport = openhgHTTPTransport{client: d.client, record: d.recordDiagnostic}
 	}

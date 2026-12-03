@@ -69,7 +69,9 @@ class SyncResult:
 
 
 def excluded(relative):
-    if any(part in EXCLUDED_DIRECTORIES for part in relative.parts):
+    embedded_sdk = relative.parts[:3] == ('native', 'third_party', 'openhongguo')
+    if any(part in EXCLUDED_DIRECTORIES and not (embedded_sdk and index == 3 and part == 'sdk')
+           for index, part in enumerate(relative.parts)):
         return True
     name = relative.name
     if name in EXCLUDED_NAMES or relative.as_posix() in EXCLUDED_PATHS:

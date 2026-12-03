@@ -45,10 +45,13 @@ Flutter 原生橋接程式包含 Android、Windows 與 iOS 載入路徑；本輪
 | 6. `nativeEngine` 模組整理 | 將資料與持久化、讀取請求、設定、區網、播放、站源目錄狀態拆成內嵌元件；保留既有欄位提升存取方式 | 第一階段全站源版 ARM64 APK `0.2.16+41` 已建置；後續服務邊界整理與平台驗證尚未完成 |
 | 7. 紅果空回應恢復與診斷 | App 播放接口遇到空 200 時依設定重試；記錄 OpenHG/App 接口狀態碼、主機與回應類型，不記錄播放 ID、Cookie 或回應內容 | 使用者提供 `0.2.16+42` 檢測紀錄，V5/App 仍返回空資料；上游空回應問題尚未解決 |
 | 8. 紅果備援接口 TLS 協商 | 備援 API 專用 HTTP/1.1 傳輸，禁用 H2 並省略 ALPN，避免協定拒絕及 HTTP/3 逾時 | 全站源版 ARM64 APK `0.2.16+46` 已建置；執行期連線與播放尚待使用端確認 |
+| 9. 紅果 App 預熱取流 | 將匿名裝置註冊版本、V5 播放版本與 Medusa 狀態對齊為 7.4.5.32 / 312；+48 的四個預熱主機皆回 HTTP 200 空 body，因此 +49 會在舊身份尚未對齊時重新註冊 | 全站源版 ARM64 APK `0.2.16+49` 已建置；使用者回報四個預熱主機均 HTTP 200 空 body，播放仍失敗 |
+| 10. 紅果網頁播放回退 | 公開播放頁改走 `novelquickapp.com/player/{series_id}/{video_id}`，限制 HTML 解析 2 MiB，支援 JSON-LD `TVEpisode.contentUrl`；使用者實測此頁 HTTP 404，已下調回退順位 | 全站源版 ARM64 APK `0.2.16+50` 已建置；此路線無效，保留為低順位回退 |
+| 11. 紅果 V5 空回應修正 | 補齊 Medusa V5 裝置／程序封包、程序令牌、計數器與旗標；空回應不再盲目重註冊匿名身份；網頁 404 路線移至 App 取流之後 | 全站源版 ARM64 APK `0.2.16+51` 已建置；未執行測試或實機播放驗證 |
 
-最新版本為 `0.2.16+46`。第一項紅果版與全站源版 APK 為 `0.2.16+36`；第二項全站源版 APK 為 `dist/android/watcher-0.2.16+37-arm64-v8a.apk`；第三項全站源版 APK：`dist/android/watcher-0.2.16+38-arm64-v8a.apk`；第四項全站源版 APK：`dist/android/watcher-0.2.16+39-arm64-v8a.apk`；第五項全站源版 APK：`dist/android/watcher-0.2.16+40-arm64-v8a.apk`；`nativeEngine` 拆分第一階段 APK：`dist/android/watcher-0.2.16+41-arm64-v8a.apk`；紅果空回應重試/診斷 APK：`dist/android/watcher-0.2.16+42-arm64-v8a.apk`；備援接口 HTTP/1.1 TLS 嘗試版 APK：`dist/android/watcher-0.2.16+43-arm64-v8a.apk`；Chrome TLS 嘗試版 APK：`dist/android/watcher-0.2.16+44-arm64-v8a.apk`；紅果備援 H3/H2 直連版 APK：`dist/android/watcher-0.2.16+45-arm64-v8a.apk`；紅果備援 HTTP/1.1 無 ALPN 版 APK：`dist/android/watcher-0.2.16+46-arm64-v8a.apk`。建置時 Flutter 提示 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin；此警告未阻止 APK 產生。
+最新全站源版為 `0.2.16+51`：`dist/android/watcher-0.2.16+51-arm64-v8a.apk`。取流協定參考 [hongguoTV PR #114](https://github.com/N3urda/hongguoTV/pull/114)、[hongguoTV PR #122](https://github.com/N3urda/hongguoTV/pull/122) 與 [V5 欄位驗證紀錄](https://github.com/N3urda/hongguoTV/blob/main/kotlin-tv/SIGNING_V5.md)；此第三方匿名接口實測不代表紅果官方 API 或本站實機驗收。舊版本 APK 路徑見本 README 的待辦紀錄與 `dist/android`。
 
-本輪沒有執行 Flutter / Go 自動化測試、靜態分析、裝置安裝或執行期驗收。APK 建置成功只確認該配置可編譯與打包，不代表功能已驗收。
+本輪沒有執行 Flutter / Go 自動化測試、靜態分析、裝置安裝或執行期驗收。APK 建置成功只確認該配置可編譯與打包，不代表功能已驗收。紅果 V5 欄位修正參考 [N3urda/hongguoTV PR #122](https://github.com/N3urda/hongguoTV/pull/122) 與其 [V5 欄位驗證紀錄](https://github.com/N3urda/hongguoTV/blob/main/kotlin-tv/SIGNING_V5.md)；這些是第三方匿名接口實測結果，不代表紅果官方 API 或本站實機驗收。
 
 ## Android 建置
 
@@ -63,4 +66,4 @@ python scripts/build_android.py --all-sources --abi arm64-v8a
 
 ## 源碼修改與提交
 
-修改直接在本 Git 倉庫進行。版本調整後，使用 `python scripts/finish_task.py --message "變更說明"` 建立本機提交與恢復 tag。同步時只推送到公開倉庫 `origin`。
+修改直接在本 Git 倉庫進行。版本調整後，使用 `python scripts/finish_task.py --message "變更說明"` 建立本機提交與恢復 tag。依 `pubspec.yaml` 建置號每十個版本同步一次 GitHub；建置號能被 10 整除時，推送目前分支與 tag 到公開倉庫 `origin`，並將全站源 APK 上傳為該版 Release 附件。其他版本只建立本機提交與 tag，不推送、不發布 APK；使用者另行要求立即同步時除外。

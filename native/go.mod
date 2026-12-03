@@ -8,6 +8,8 @@ require (
 	golang.org/x/text v0.32.0
 )
 
+replace github.com/beilunyang/openhongguo => ./third_party/openhongguo
+
 require (
 	github.com/andybalholm/brotli v1.2.0 // indirect
 	github.com/bdandy/go-errors v1.2.2 // indirect
