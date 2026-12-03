@@ -293,7 +293,11 @@ class _CastTransmuxer {
           '-ss',
           (position.inMilliseconds / 1000).toStringAsFixed(3),
         ],
-        '-cenc_decryption_key',
+        if (plan.headers.isNotEmpty) ...[
+          '-headers',
+          '${plan.headers.entries.map((entry) => '${entry.key}: ${entry.value}').join('\r\n')}\r\n',
+        ],
+        '-decryption_key',
         plan.decryptionKey,
         '-i',
         plan.url,
