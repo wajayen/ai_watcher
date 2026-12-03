@@ -13,13 +13,12 @@ import (
 	"strings"
 	"time"
 
+	"duanjuapp/native/core/hongguosign"
 	"github.com/beilunyang/openhongguo/sdk"
 	"github.com/beilunyang/openhongguo/sdk/model"
 )
 
-const hongguoVideoTabUserAgent = "com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)"
-
-func (downloader *Downloader) resolveHongguoUnsignedVideoTab(ctx context.Context, videoID string) (providerMedia, error) {
+func (downloader *Downloader) resolveHongguoSignedVideoTab(ctx context.Context, videoID string) (providerMedia, error) {
 	if !hongguoNumericID.MatchString(videoID) {
 		return providerMedia{}, errors.New("红果视频 ID 无效")
 	}
@@ -31,35 +30,52 @@ func (downloader *Downloader) resolveHongguoUnsignedVideoTab(ctx context.Context
 	if profile.Device != nil {
 		device = profile.Device.OrDefault()
 	}
-	query := url.Values{
-		"iid": {profile.InstallID}, "device_id": {profile.DeviceID}, "ac": {"wifi"}, "channel": {device.Channel},
-		"aid": {"8662"}, "app_name": {"novelread"}, "cdid": {profile.CDID},
-		"version_code": {"71332"}, "version_name": {"7.1.3.32"}, "device_platform": {"android"}, "os": {"android"}, "ssmix": {"a"},
-		"device_type": {device.Model}, "device_brand": {device.Brand}, "language": {"zh"}, "os_api": {strconv.Itoa(device.OSAPI)},
-		"os_version": {device.OSVersion}, "manifest_version_code": {"71332"}, "resolution": {device.Resolution}, "dpi": {strconv.Itoa(device.DPI)},
-		"update_version_code": {"71332"}, "host_abi": {"arm64-v8a"}, "dragon_device_type": {hongguoVideoTabDeviceType(device)},
-		"pv_player": {"71332"}, "compliance_status": {"0"}, "need_personal_recommend": {"1"}, "player_so_load": {"1"},
-		"is_android_pad_screen": {hongguoVideoTabPadFlag(device)},
-		"video_id":              {videoID}, "video_id_type": {"0"}, "device_level": {"1"}, "need_all_video_definition": {"1"},
-		"need_mp4_align": {"0"}, "use_os_player": {"0"}, "video_platform": {"1024"}, "source": {"0"}, "from_video_id": {""},
+	version := hongguoPreloadVersionCode
+	kind, pad := hongguoVideoTabDeviceType(device), hongguoVideoTabPadFlag(device)
+	pairs := [][2]string{
+		{"device_platform", "android"}, {"os", "android"}, {"ssmix", "a"}, {"_rticket", ""},
+		{"cdid", profile.CDID}, {"channel", device.Channel}, {"aid", "8662"}, {"app_name", "novelread"},
+		{"version_code", version}, {"version_name", hongguoPreloadVersionName}, {"manifest_version_code", version},
+		{"update_version_code", version}, {"resolution", device.Resolution}, {"dpi", strconv.Itoa(device.DPI)},
+		{"device_type", device.Model}, {"device_brand", device.Brand}, {"language", "zh"},
+		{"os_api", strconv.Itoa(device.OSAPI)}, {"os_version", device.OSVersion}, {"ac", "wifi"},
+		{"host_abi", "arm64-v8a"}, {"dragon_device_type", kind}, {"pv_player", version},
+		{"compliance_status", "0"}, {"need_personal_recommend", "1"}, {"player_so_load", "1"},
+		{"is_android_pad_screen", pad}, {"iid", profile.InstallID}, {"device_id", profile.DeviceID},
+		{"video_id", videoID}, {"video_id_type", "0"}, {"device_level", "1"},
+		{"need_all_video_definition", "1"}, {"need_mp4_align", "0"}, {"use_os_player", "0"},
+		{"video_platform", "1024"}, {"source", "0"}, {"from_video_id", ""},
 	}
 	var attempts []string
 	for _, base := range hongguoPreloadHosts {
 		if err := ctx.Err(); err != nil {
 			return providerMedia{}, err
 		}
-		query.Set("_rticket", strconv.FormatInt(time.Now().UnixMilli(), 10))
 		host, parseErr := url.Parse(base)
 		if parseErr != nil {
 			continue
 		}
-		endpoint := strings.TrimRight(base, "/") + "/reading/bookapi/video_tab/multi_video_model/v1/?" + query.Encode()
+		now := time.Now()
+		query, headers, signErr := hongguosign.NewPlaybackV5Signer(now.UnixMilli()).Sign(pairs, now.UnixMilli(), nil, nil)
+		if signErr != nil {
+			return providerMedia{}, fmt.Errorf("紅果 video_tab V5 簽章失敗: %w", signErr)
+		}
+		endpoint := strings.TrimRight(base, "/") + "/reading/bookapi/video_tab/multi_video_model/v1/?" + query
 		request, requestErr := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 		if requestErr != nil {
 			return providerMedia{}, errors.New("紅果 video_tab 請求建立失敗")
 		}
-		request.Header.Set("User-Agent", hongguoVideoTabUserAgent)
+		request.Header.Set("User-Agent", fmt.Sprintf("com.phoenix.read/%s (Linux; U; Android %s; zh_CN; %s; Build/%s; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)", version, device.OSVersion, device.Model, device.Build))
 		request.Header.Set("Accept", "application/json; charset=utf-8")
+		request.Header.Set("X-XS-From-Web", "0")
+		request.Header.Set("Sdk-Version", "2")
+		request.Header.Set("X-SS-DP", "8662")
+		request.Header.Set("LC", "101")
+		request.Header.Set("X-SS-Req-Ticket", strconv.FormatInt(now.UnixMilli(), 10))
+		request.Header.Set("Referer", "https://novel.snssdk.com/")
+		for name, value := range headers {
+			request.Header.Set(name, value)
+		}
 		if cookie := hongguoGuestProfileCookie(profile); cookie != "" {
 			request.Header.Set("Cookie", cookie)
 		}
@@ -79,6 +95,9 @@ func (downloader *Downloader) resolveHongguoUnsignedVideoTab(ctx context.Context
 		}
 		if response.StatusCode != http.StatusOK {
 			attempts = append(attempts, fmt.Sprintf("%s: HTTP %d", host.Host, response.StatusCode))
+			if response.StatusCode == http.StatusTooManyRequests || response.Header.Get("Retry-After") != "" {
+				break
+			}
 			continue
 		}
 		if len(body) == 0 {
@@ -86,7 +105,7 @@ func (downloader *Downloader) resolveHongguoUnsignedVideoTab(ctx context.Context
 			downloader.recordDiagnostic(diagnosticEvent{
 				Event: "hongguo.video_tab_empty_response", Level: "warning", Source: sourceHongguo,
 				Host: host.Hostname(), HTTPStatus: response.StatusCode, ResponseType: truncate(response.Header.Get("Content-Type"), 128),
-				Message: "紅果未簽章 video_tab 接口返回空 response body",
+				Message: "紅果 V5 簽章 video_tab 接口返回空 response body",
 			})
 			continue
 		}
@@ -106,6 +125,9 @@ func (downloader *Downloader) resolveHongguoUnsignedVideoTab(ctx context.Context
 		}
 		data := nestedMap(result, "data")
 		rows := nestedMap(data, "video_model_data")
+		if len(rows) == 0 {
+			rows = nestedMap(data, "1004")
+		}
 		if len(rows) == 0 {
 			rows = data
 		}
