@@ -49,6 +49,8 @@ type Downloader struct {
 	proxyRouter           *proxyRouter
 	hongguoOnce           sync.Once
 	hongguo               *hongguoAppClient
+	openhgMu              sync.Mutex
+	openhg                openhgPlaybackClient
 	huangjuOnce           sync.Once
 	huangju               *huangjuAPIClient
 	diagnostics           *diagnosticLog

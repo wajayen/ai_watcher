@@ -1,0 +1,226 @@
+package core
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/beilunyang/openhongguo/adapters"
+	"github.com/beilunyang/openhongguo/sdk"
+	"github.com/beilunyang/openhongguo/sdk/model"
+)
+
+type openhgPlaybackClient struct {
+	client *sdk.Client
+}
+
+type openhgHTTPTransport struct {
+	client *http.Client
+}
+
+func guestCookieAllowed(value string) bool {
+	lower := strings.ToLower(value)
+	if strings.Contains(lower, "session") || strings.Contains(lower, "odin_tt") {
+		return false
+	}
+	return strings.Contains(value, "passport_csrf_token=;") &&
+		strings.Contains(value, "install_id=") &&
+		strings.Contains(value, "ttreq=")
+}
+
+func (t openhgHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, error) {
+	if req == nil {
+		return nil, errors.New("请求为空")
+	}
+	for k, v := range req.Headers {
+		if strings.EqualFold(k, "Authorization") || (strings.EqualFold(k, "Cookie") && !guestCookieAllowed(v)) {
+			return nil, fmt.Errorf("%w: credential header refused", sdk.ErrAuthenticationRequired)
+		}
+	}
+	var body io.Reader
+	if len(req.Body) > 0 {
+		body = bytes.NewReader(req.Body)
+	}
+	method := req.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, method, req.URL, body)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range req.Headers {
+		httpReq.Header.Set(k, v)
+	}
+	resp, err := t.client.Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	rawBody, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, err
+	}
+	headers := make(map[string]string, len(resp.Header))
+	for k, vals := range resp.Header {
+		if strings.EqualFold(k, "Set-Cookie") || strings.EqualFold(k, "Cookie") {
+			continue
+		}
+		if len(vals) > 0 {
+			headers[k] = vals[0]
+		}
+	}
+	cookies := make(map[string]string, len(resp.Cookies()))
+	for _, c := range resp.Cookies() {
+		if c.Name != "" {
+			cookies[c.Name] = c.Value
+		}
+	}
+	return &sdk.Response{
+		StatusCode: resp.StatusCode,
+		Headers:    headers,
+		Body:       rawBody,
+		Cookies:    cookies,
+	}, nil
+}
+
+func (d *Downloader) openhgLazy() (*sdk.Client, error) {
+	d.openhgMu.Lock()
+	defer d.openhgMu.Unlock()
+	if d.openhg.client != nil {
+		return d.openhg.client, nil
+	}
+	profile := filepath.Join(d.cfg.dataDir, "openhg-profile.json")
+	opts := sdk.Options{}
+	if d.client != nil {
+		opts.Transport = openhgHTTPTransport{client: d.client}
+	}
+	client, err := adapters.NewClient(profile, opts)
+	if err != nil {
+		return nil, err
+	}
+	d.openhg.client = client
+	return client, nil
+}
+
+func (d *Downloader) resolveHongguoOpenHGMedia(ctx context.Context, videoID string) (providerMedia, error) {
+	if !hongguoNumericID.MatchString(videoID) {
+		return providerMedia{}, errors.New("红果视频 ID 无效")
+	}
+	client, err := d.openhgLazy()
+	if err != nil {
+		return providerMedia{}, err
+	}
+	pb, err := client.ResolvePlayback(ctx, videoID, sdk.PlaybackOptions{})
+	if pb == nil {
+		if err == nil {
+			return providerMedia{}, errors.New("红果 V5 未返回播放信息")
+		}
+		return providerMedia{}, err
+	}
+	media := providerMedia{Referer: "https://novel.snssdk.com/", Duration: time.Duration(pb.DurationSeconds) * time.Second}
+	if pb.Protected {
+		key, kerr := sdk.ContentKey(pb)
+		if kerr != nil {
+			return providerMedia{}, fmt.Errorf("红果 V5 密钥还原失败: %w", kerr)
+		}
+		decoded, herr := hex.DecodeString(key.Hex)
+		if herr != nil || len(decoded) != 16 {
+			return providerMedia{}, errors.New("红果 V5 密钥格式异常")
+		}
+		media.CENCKey = decoded
+	}
+	best, serr := pb.Select("best")
+	if serr != nil {
+		return providerMedia{}, fmt.Errorf("红果 V5 无可播放码流: %w", serr)
+	}
+	media.URL = best.URL
+	media.Quality = best.Height
+	for _, s := range pb.Streams {
+		if strings.TrimSpace(s.URL) == "" {
+			continue
+		}
+		v := media
+		v.URL, v.Quality, v.Variants = s.URL, s.Height, nil
+		media.Variants = append(media.Variants, v)
+	}
+	if len(media.Variants) == 0 {
+		return providerMedia{}, errors.New("红果 V5 未返回可用码流")
+	}
+	return media, nil
+}
+
+func (downloader *Downloader) hongguoSDKDetail(ctx context.Context, seriesID string) (hongguoDetailEntry, error) {
+	if !hongguoNumericID.MatchString(seriesID) {
+		return hongguoDetailEntry{}, errors.New("红果剧集 ID 无效")
+	}
+	client, err := downloader.openhgLazy()
+	if err != nil {
+		return hongguoDetailEntry{}, err
+	}
+	details, err := client.GetSeriesBatch(ctx, []string{seriesID})
+	if err != nil {
+		return hongguoDetailEntry{}, err
+	}
+	if len(details) == 0 || details[0].Series == nil {
+		return hongguoDetailEntry{}, errors.New("红果 SDK 未返回剧集详情")
+	}
+	series := details[0].Series
+	detail := map[string]any{
+		"series_id":          series.ID,
+		"series_title":       series.Title,
+		"series_cover":       series.CoverURL,
+		"series_intro":       series.Description,
+		"episode_cnt":        strconv.Itoa(series.EpisodeCount),
+		"episode_right_text": series.RightText,
+		"category_name":      series.Category,
+	}
+	if series.Status == model.SeriesEnd {
+		detail["series_status"] = "1"
+	} else {
+		detail["series_status"] = "0"
+	}
+	if series.PlayCount != 0 {
+		detail["series_play_cnt"] = strconv.FormatInt(series.PlayCount, 10)
+	}
+	if series.Heat != 0 {
+		detail["heat"] = strconv.FormatInt(series.Heat, 10)
+	}
+	entry := hongguoDetailEntry{Drama: hongguoDramaFromAny(detail, "短剧")}
+	seen := make(map[string]bool, len(details[0].Episodes))
+	numbers := make(map[int]bool, len(details[0].Episodes))
+	for _, ep := range details[0].Episodes {
+		if ep.Number < 1 || !hongguoNumericID.MatchString(ep.ID) {
+			return entry, errors.New("红果 SDK 分集编号或视频 ID 无效")
+		}
+		if seen[ep.ID] || numbers[ep.Number] {
+			return entry, errors.New("红果 SDK 返回了重复分集")
+		}
+		seen[ep.ID], numbers[ep.Number] = true, true
+		entry.Chapters = append(entry.Chapters, Chapter{
+			ID:             providerChapterID(sourceHongguo, series.ID, ep.ID),
+			Source:         sourceHongguo,
+			Title:          fmt.Sprintf("第%d集", ep.Number),
+			VideoURL:       "hongguo-cenc://" + ep.ID,
+			CurrentEpisode: rawEpisode(ep.Number),
+		})
+	}
+	if len(entry.Chapters) == 0 {
+		return entry, errors.New("红果 App 未返回完整分集")
+	}
+	sort.Slice(entry.Chapters, func(left, right int) bool {
+		leftIndex, _ := strconv.Atoi(entry.Chapters[left].EpisodeString(left + 1))
+		rightIndex, _ := strconv.Atoi(entry.Chapters[right].EpisodeString(right + 1))
+		return leftIndex < rightIndex
+	})
+	return entry, nil
+}
