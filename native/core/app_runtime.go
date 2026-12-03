@@ -142,18 +142,7 @@ type nativePlan struct {
 	RouteCount      int               `json:"routeCount"`
 }
 
-type nativeEngine struct {
-	lanMu            sync.Mutex
-	lan              *nativeLANServer
-	settingsMu       sync.Mutex
-	settings         nativeResourceSettings
-	readMu           sync.Mutex
-	reads            map[string]nativeReadRequest
-	readCount        int
-	work             map[string]bool
-	downloads        *nativeDownloads
-	downloader       *Downloader
-	directory        string
+type nativeEngineState struct {
 	mu               sync.Mutex
 	catalogs         map[string][]nativeDrama
 	catalogStates    map[string]nativeCatalogState
@@ -162,16 +151,51 @@ type nativeEngine struct {
 	recommendations  map[string]nativeRecommendationState
 	catalogSaveError error
 	sourceSaveError  error
-	covers           *nativeCoverCache
-	stream           *nativeStreamServer
+	sourceTasks      map[string]*nativeSourceTask
+	sourceRecords    map[string]nativeSourceRecord
+}
+
+type nativeEngineRequests struct {
+	readMu    sync.Mutex
+	reads     map[string]nativeReadRequest
+	readCount int
+}
+
+type nativeEngineSettings struct {
+	settingsMu sync.Mutex
+	settings   nativeResourceSettings
+}
+
+type nativeEngineLAN struct {
+	lanMu sync.Mutex
+	lan   *nativeLANServer
+}
+
+type nativeEnginePlayback struct {
 	playbacks        map[string]nativePlaybackChoice
 	playbackMu       sync.Mutex
 	playbackSequence int64
 	playbackCancel   context.CancelFunc
-	sourceTasks      map[string]*nativeSourceTask
-	sourceRecords    map[string]nativeSourceRecord
-	sourceCatalogMu  sync.Mutex
-	sourceCatalogs   map[string]chan struct{}
+}
+
+type nativeEngineSourceCatalog struct {
+	sourceCatalogMu sync.Mutex
+	sourceCatalogs  map[string]chan struct{}
+}
+
+type nativeEngine struct {
+	nativeEngineState
+	nativeEngineRequests
+	nativeEngineSettings
+	nativeEngineLAN
+	nativeEnginePlayback
+	nativeEngineSourceCatalog
+	work       map[string]bool
+	downloads  *nativeDownloads
+	downloader *Downloader
+	directory  string
+	covers     *nativeCoverCache
+	stream     *nativeStreamServer
 }
 
 var nativeState struct {
@@ -272,7 +296,9 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 			}
 			return nil
 		}}
-	engine := &nativeEngine{downloader: d, directory: directory, catalogs: map[string][]nativeDrama{}, catalogStates: map[string]nativeCatalogState{}}
+	engine := &nativeEngine{downloader: d, directory: directory, nativeEngineState: nativeEngineState{
+		catalogs: map[string][]nativeDrama{}, catalogStates: map[string]nativeCatalogState{},
+	}}
 	engine.loadResourceSettings()
 	d.loadRankingCache()
 	engine.loadCatalogCache()

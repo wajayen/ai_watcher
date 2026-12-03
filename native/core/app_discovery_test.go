@@ -31,7 +31,9 @@ func TestNativeCategoryAliasesAndDetailPersistence(t *testing.T) {
 	engine.categoryOptions = map[string][]nativeCategory{sourceHuangguoVideo: {{ID: "2", Name: "合成分类"}}}
 	drama.Title, drama.Category = "新名称", "新分类"
 	engine.saveDetailMetadata(drama)
-	restored := &nativeEngine{directory: engine.directory, catalogs: map[string][]nativeDrama{}, catalogStates: map[string]nativeCatalogState{}}
+	restored := &nativeEngine{directory: engine.directory, nativeEngineState: nativeEngineState{
+		catalogs: map[string][]nativeDrama{}, catalogStates: map[string]nativeCatalogState{},
+	}}
 	restored.loadCatalogCache()
 	for _, key := range []string{sourceHongguo, "hongguo|short_play"} {
 		if restored.catalogs[key][0].Category != "新分类" || restored.catalogs[key][0].Title != "新名称" {

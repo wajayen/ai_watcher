@@ -42,9 +42,9 @@ Flutter 原生橋接程式包含 Android、Windows 與 iOS 載入路徑；本輪
 | 3. 區域網路首次配對 | 雙方首次配對均顯示裝置 ID 與 SHA-256 憑證指紋並明確確認；未配對裝置不自動連線 | 全站源版 ARM64 APK `0.2.16+38` 已建置；雙裝置配對與指紋核對未驗證 |
 | 4. 取消讀取競態 | 先確認併發讀取容量，再取消同工作階段的舊請求，避免容量滿載時新舊請求都失敗 | 全站源版 ARM64 APK `0.2.16+39` 已建置；競態行為未經自動化或裝置驗證 |
 | 5. 站源播放憑證刷新競態 | 同一批等待請求共用憑證刷新結果，避免刷新失敗時併發請求依序重試並放大來源端負載 | 全站源版 ARM64 APK `0.2.16+40` 已建置；併發故障行為未經自動化或裝置驗證 |
-| 6. `nativeEngine` 模組整理 | 前五項完成後才開始拆分責任邊界 | 尚未開始 |
+| 6. `nativeEngine` 模組整理 | 將資料與持久化、讀取請求、設定、區網、播放、站源目錄狀態拆成內嵌元件；保留既有欄位提升存取方式 | 第一階段全站源版 ARM64 APK `0.2.16+41` 已建置；後續服務邊界整理與平台驗證尚未完成 |
 
-最新版本為 `0.2.16+40`。第一項紅果版與全站源版 APK 為 `0.2.16+36`；第二項全站源版 APK 為 `dist/android/watcher-0.2.16+37-arm64-v8a.apk`；第三項全站源版 APK：`dist/android/watcher-0.2.16+38-arm64-v8a.apk`；第四項全站源版 APK：`dist/android/watcher-0.2.16+39-arm64-v8a.apk`；第五項全站源版 APK：`dist/android/watcher-0.2.16+40-arm64-v8a.apk`。建置時 Flutter 提示 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin；此警告未阻止 APK 產生。
+最新版本為 `0.2.16+41`。第一項紅果版與全站源版 APK 為 `0.2.16+36`；第二項全站源版 APK 為 `dist/android/watcher-0.2.16+37-arm64-v8a.apk`；第三項全站源版 APK：`dist/android/watcher-0.2.16+38-arm64-v8a.apk`；第四項全站源版 APK：`dist/android/watcher-0.2.16+39-arm64-v8a.apk`；第五項全站源版 APK：`dist/android/watcher-0.2.16+40-arm64-v8a.apk`；`nativeEngine` 拆分第一階段 APK：`dist/android/watcher-0.2.16+41-arm64-v8a.apk`。建置時 Flutter 提示 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin；此警告未阻止 APK 產生。
 
 本輪沒有執行 Flutter / Go 自動化測試、靜態分析、裝置安裝或執行期驗收。APK 建置成功只確認該配置可編譯與打包，不代表功能已驗收。
 
