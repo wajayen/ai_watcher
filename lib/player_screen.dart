@@ -440,9 +440,22 @@ class _PlayerScreenState extends State<PlayerScreen>
         if (_closed || generation != _generation || index != _index) {
           throw StateError('播放內容已變更，請重新開啟投放');
         }
+        var castPlan = plan;
+        if (!plan.local) {
+          try {
+            final localPlan = await widget.repository.localPlayback(
+              widget.detail.drama,
+              widget.detail.episodes[index],
+            );
+            if (localPlan?.local == true) castPlan = localPlan!;
+          } catch (_) {}
+        }
+        if (_closed || generation != _generation || index != _index) {
+          throw StateError('播放內容已變更，請重新開啟投放');
+        }
         await CastController.current.cast(
           device,
-          plan,
+          castPlan,
           title:
               '${widget.detail.drama.title} · 第 ${widget.detail.episodes[index].number} 集',
           position: Duration(milliseconds: (_currentPosition * 1000).round()),
@@ -450,7 +463,13 @@ class _PlayerScreenState extends State<PlayerScreen>
         );
         _playIntent = false;
         await _player.pause();
-        if (mounted && !_closed) _notice('已投放到 ${device.name}');
+        if (mounted && !_closed) {
+          _notice(
+            castPlan.local
+                ? '已使用本機影片投放到 ${device.name}'
+                : '已投放到 ${device.name}',
+          );
+        }
       },
     );
   }
