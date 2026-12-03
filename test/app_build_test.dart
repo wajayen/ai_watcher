@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:duanju_app/app_build.dart';
-import 'package:duanju_app/core_bridge.dart';
-import 'package:duanju_app/local_profiles.dart';
-import 'package:duanju_app/local_store.dart';
-import 'package:duanju_app/main.dart';
-import 'package:duanju_app/models.dart';
+import 'package:watcher/app_build.dart';
+import 'package:watcher/core_bridge.dart';
+import 'package:watcher/local_profiles.dart';
+import 'package:watcher/local_store.dart';
+import 'package:watcher/main.dart';
+import 'package:watcher/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,8 +25,8 @@ void main() {
       final repository = FixtureRepository();
       await tester.pumpWidget(DuanjuApp(repository: repository, store: store));
       await tester.pumpAndSettle();
-      expect(find.text(allSourcesEnabled ? '真果鉴' : '红果鉴'), findsOneWidget);
-      expect(appSlug, allSourcesEnabled ? 'zhenguojian' : 'hongguojian');
+      expect(find.text('觀影者'), findsOneWidget);
+      expect(appSlug, 'watcher');
       expect(repository.requests, [allSourcesEnabled ? 'huangdou' : 'hongguo']);
       expect(store.sources.length, allSourcesEnabled ? 5 : 1);
       for (final source in SourceSite.knownValues.skip(1)) {

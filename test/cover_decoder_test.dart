@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:duanju_app/cover_decoder.dart';
-import 'package:duanju_app/media_pipeline.dart';
+import 'package:watcher/cover_decoder.dart';
+import 'package:watcher/media_pipeline.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class CoverExecutor implements MediaExecutor {

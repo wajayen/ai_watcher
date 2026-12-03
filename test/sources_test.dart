@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:duanju_app/local_profiles.dart';
-import 'package:duanju_app/local_store.dart';
-import 'package:duanju_app/models.dart';
-import 'package:duanju_app/source_status.dart';
-import 'package:duanju_app/sources_screen.dart';
+import 'package:watcher/local_profiles.dart';
+import 'package:watcher/local_store.dart';
+import 'package:watcher/models.dart';
+import 'package:watcher/source_status.dart';
+import 'package:watcher/sources_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

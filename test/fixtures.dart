@@ -1,5 +1,5 @@
-import 'package:duanju_app/core_bridge.dart';
-import 'package:duanju_app/models.dart';
+import 'package:watcher/core_bridge.dart';
+import 'package:watcher/models.dart';
 
 class FixtureRepository extends AppRepository {
   int detailCalls = 0;

@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:duanju_app/core_bridge.dart';
-import 'package:duanju_app/models.dart';
-import 'package:duanju_app/source_status.dart';
+import 'package:watcher/core_bridge.dart';
+import 'package:watcher/models.dart';
+import 'package:watcher/source_status.dart';
 
 import 'fixtures.dart';
 

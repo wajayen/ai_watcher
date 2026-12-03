@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:duanju_app/app_theme.dart';
-import 'package:duanju_app/app_build.dart';
-import 'package:duanju_app/core_bridge.dart';
-import 'package:duanju_app/downloads_screen.dart';
-import 'package:duanju_app/local_store.dart';
-import 'package:duanju_app/main.dart';
-import 'package:duanju_app/models.dart';
-import 'package:duanju_app/widgets.dart';
+import 'package:watcher/app_theme.dart';
+import 'package:watcher/app_build.dart';
+import 'package:watcher/core_bridge.dart';
+import 'package:watcher/downloads_screen.dart';
+import 'package:watcher/local_store.dart';
+import 'package:watcher/main.dart';
+import 'package:watcher/models.dart';
+import 'package:watcher/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

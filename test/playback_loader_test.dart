@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:duanju_app/core_bridge.dart';
-import 'package:duanju_app/models.dart';
-import 'package:duanju_app/playback_loader.dart';
+import 'package:watcher/core_bridge.dart';
+import 'package:watcher/models.dart';
+import 'package:watcher/playback_loader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fixtures.dart';

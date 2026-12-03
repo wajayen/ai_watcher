@@ -1,6 +1,6 @@
-import 'package:duanju_app/local_store.dart';
-import 'package:duanju_app/models.dart';
-import 'package:duanju_app/player_screen.dart';
+import 'package:watcher/local_store.dart';
+import 'package:watcher/models.dart';
+import 'package:watcher/player_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
