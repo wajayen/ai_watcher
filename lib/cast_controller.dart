@@ -288,7 +288,6 @@ class _CastTransmuxer {
         'file,http,https,tcp,tls,crypto,data',
         '-rw_timeout',
         '20000000',
-        '-re',
         if (position > Duration.zero) ...[
           '-ss',
           (position.inMilliseconds / 1000).toStringAsFixed(3),
@@ -330,7 +329,10 @@ class _CastTransmuxer {
       final deadline = DateTime.now().add(const Duration(seconds: 45));
       while (DateTime.now().isBefore(deadline)) {
         if (worker._disposed) throw StateError('投放前處理已取消');
-        if (worker._hasReadySegment()) return worker;
+        if (worker._hasReadySegments(minimumCount: 3) ||
+            (worker._processFinished && worker._hasReadySegments())) {
+          return worker;
+        }
         if (worker._processFinished) {
           throw StateError('加密影片轉換失敗，電視無法解碼此串流');
         }
@@ -347,16 +349,17 @@ class _CastTransmuxer {
     }
   }
 
-  bool _hasReadySegment() {
+  bool _hasReadySegments({int minimumCount = 1}) {
     final playlist = File(p.join(directory.path, 'index.m3u8'));
     if (!playlist.existsSync() || playlist.lengthSync() == 0) return false;
+    var readySegments = 0;
     for (final line in playlist.readAsLinesSync()) {
       final name = line.trim();
       if (name.isEmpty || name.startsWith('#')) continue;
       final segment = File(p.join(directory.path, name));
-      if (segment.existsSync() && segment.lengthSync() > 0) return true;
+      if (segment.existsSync() && segment.lengthSync() > 0) readySegments++;
     }
-    return false;
+    return readySegments >= minimumCount;
   }
 
   Future<void> _serve(HttpRequest request) async {
