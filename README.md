@@ -23,11 +23,11 @@ Flutter 負責介面與平台整合；Go 原生核心透過 FFI 提供站源、�
 
 ## 平台與發佈狀態
 
-目前 `pubspec.yaml` 版本為 `0.3.0`。已產生 Android ARM64 APK 與 Windows x64 發佈套件；Windows ZIP 包含執行所需檔案，請解壓後啟動 `watcher.exe`。單獨的 EXE 不包含完整執行環境。
+目前 `pubspec.yaml` 版本為 `0.3.1`。已產生 Android ARM64 APK 與 Windows x64 發佈套件；Windows ZIP 包含執行所需檔案，請解壓後啟動 `watcher.exe`。單獨的 EXE 不包含完整執行環境。
 
 原始碼包含 Android、Windows、Android TV 與 iOS 的平台整合。Android TV 與 iOS 的實機行為尚未完成集中驗證；建置成功或程式碼存在不等於平台驗收通過。依目前開發約定，測試與回歸暫停，待安排後集中執行。
 
-Windows 發佈套件曾以明確 CMake 安裝路徑完成封裝；目前 `scripts/build_windows.py` 在本機工具鏈的 CMake 安裝階段仍可能遇到安裝路徑產生式問題，該腳本的完整一鍵建置尚待修正與驗證。
+Windows 建置會將 MSVC 執行階段檔案安裝至對應組態的應用程式目錄；完整一鍵建置狀態以本次建置結果為準。
 
 ## 建置入口
 
