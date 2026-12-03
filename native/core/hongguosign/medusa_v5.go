@@ -28,7 +28,8 @@ type MedusaEnv struct {
 	// Status is message field 21. The playback profile uses status 312 and
 	// 377 under the emulator; since 2026-11-23 the service answers playback
 	// requests that carry 377 with an empty body.
-	Status int64
+	Status      int64
+	DeviceToken string
 	// Device switches the message to a real device's layout; nil keeps the
 	// emulator's.
 	Device *MedusaDevice
@@ -48,6 +49,7 @@ func DefaultMedusaEnv(launchMillis int64) MedusaEnv {
 	return MedusaEnv{
 		PID: 4321, PPID: 1234,
 		LaunchMillis: launchMillis,
+		DeviceToken:  newMedusaDeviceToken(),
 		Clock18:      766353820, Clock19: 16, Clock20: -1072050540,
 		Channel: "xiaomi_8662_64",
 		UnH:     2398682137, Sts: 27, Fkd: 1963693275, Pd: 1442983616,
@@ -105,7 +107,7 @@ func medusaV5Message(in medusaV5Input, deviceID string, env MedusaEnv, rnd Medus
 	counters := concat(protoSInt(1, unset), protoSInt(2, unset), protoSInt(3, unset), protoSInt(5, unset))
 	var appVersion []byte
 	if env.Device != nil {
-		counters = concat(protoSInt(1, nextMedusaCount()), protoSInt(2, 5), protoSInt(3, unset), protoSInt(5, unset))
+		counters = concat(protoSInt(1, 305), protoSInt(2, 4), protoSInt(3, unset), protoSInt(5, 1621072674))
 		appVersion = protoString(7, env.Device.AppVersion)
 	}
 	return concat(
@@ -143,11 +145,14 @@ func medusaV5Env(ts uint32, deviceID string, env MedusaEnv, rnd MedusaRandom) []
 		}
 		return concat(
 			protoSInt(1, uptime),
+			protoSInt(2, 247235599),
+			protoSInt(3, 247235596),
+			protoSInt(5, 7),
 			protoString(6, medusaV5EnvVersion),
 			protoSInt(7, env.PID),
 			protoString(8, env.Channel),
 			protoBytes(12, medusaV5DeviceBlock(deviceID, env, int64(ts)*1000+int64(rnd.Message%1000))),
-			protoEmpty(13),
+			protoBytes(13, concat(protoSInt(1, int64(ts)), protoSInt(2, -2), protoSInt(3, 200))),
 			protoString(14, version),
 			protoSInt(15, env.PPID),
 			protoSInt(18, int64(ts)+env.Clock18),
@@ -194,8 +199,8 @@ func medusaV5Device(deviceID string, env MedusaEnv) []byte {
 }
 
 func medusaV5JSON(env MedusaEnv) string {
-	return fmt.Sprintf(`{"cmr":16777216,"cmr2":16777216,"un_h":%d,"vpn":0,"sts":%d,"kd":0,"fkd":%d,"pd":%d,"lp":%s,"fl":%s,"dyn":"","do":0,"tk":true}`,
-		env.UnH, env.Sts, env.Fkd, env.Pd, strconv.Quote(env.Lp), strconv.Quote(env.Fl))
+	return fmt.Sprintf(`{"cmr":16777216,"cmr2":16777216,"un_h":%d,"vpn":0,"sts":%d,"kd":0,"fkd":%d,"pd":%d,"lp":%s,"fl":%s,"dyn":"","do":0,"tk":true,"f5":%s,"f16":%s}`,
+		env.UnH, env.Sts, env.Fkd, env.Pd, strconv.Quote(env.Lp), strconv.Quote(env.Fl), strconv.Quote(env.DeviceToken), strconv.Quote(env.DeviceToken))
 }
 
 // sealMedusaV5 encrypts a message into the x-medusa wire format.

@@ -27,25 +27,6 @@ const hongguoPreloadVersionName = "7.4.5.32"
 var errHongguoPreloadEmpty = errors.New("紅果 App 預熱主機全部回傳空資料")
 
 func (downloader *Downloader) resolveHongguoPreloadMedia(ctx context.Context, videoID string) (providerMedia, error) {
-	media, err := downloader.resolveHongguoPreloadMediaOnce(ctx, videoID)
-	if err == nil || !errors.Is(err, errHongguoPreloadEmpty) {
-		return media, err
-	}
-	if ctx.Err() != nil {
-		return providerMedia{}, ctx.Err()
-	}
-	client, err := downloader.openhgLazy()
-	if err != nil {
-		return providerMedia{}, err
-	}
-	downloader.openhgMu.Lock()
-	resetErr := client.ResetDevice(ctx)
-	downloader.openhgMu.Unlock()
-	if resetErr != nil {
-		return providerMedia{}, fmt.Errorf("紅果匿名身份更新失敗: %w", resetErr)
-	}
-	downloader.recordDiagnostic(diagnosticEvent{Event: "hongguo.preload_identity_retry", Level: "warning", Source: sourceHongguo,
-		Message: "全部預熱主機返回空 body，已重新註冊匿名裝置並重試一次"})
 	return downloader.resolveHongguoPreloadMediaOnce(ctx, videoID)
 }
 
