@@ -20,6 +20,7 @@ import 'models.dart';
 import 'playback_loader.dart';
 import 'playback_preloader.dart';
 import 'playback_recovery.dart';
+import 'playback_session_controller.dart';
 import 'playback_preferences.dart';
 import 'player_controls.dart';
 import 'player_interactions.dart';
@@ -86,11 +87,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   Timer? _saveTimer;
   Timer? _healthTimer;
   Timer? _errorTimer;
-  Future<void> _operations = Future<void>.value();
+  final _playbackSession = PlaybackSessionController();
   late int _index;
   late final int _profileEpoch;
   int _openedIndex = -1;
-  int _generation = 0;
   int _requestedQuality = 0;
   bool _loading = true;
   bool _forceOnline = false;
@@ -367,10 +367,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Future<void> _stopForLan() async {
-    final generation = _generation;
-    await _serialize(() async {
+    final generation = _playbackSession.generation;
+    await _playbackSession.serialize(() async {
       if (_closed ||
-          generation != _generation ||
+          !_playbackSession.isCurrent(generation) ||
           widget.store.profileEpoch != _profileEpoch)
         return;
       _playIntent = false;
@@ -390,12 +390,12 @@ class _PlayerScreenState extends State<PlayerScreen>
         _error != null ||
         widget.mediaId != null)
       return;
-    final generation = _generation;
+    final generation = _playbackSession.generation;
     final index = _index;
     bool current() =>
         mounted &&
         !_closed &&
-        generation == _generation &&
+        _playbackSession.isCurrent(generation) &&
         index == _index &&
         widget.store.profileEpoch == _profileEpoch;
     _interactions.cancel();
@@ -431,13 +431,15 @@ class _PlayerScreenState extends State<PlayerScreen>
   Future<void> _castToDevice() async {
     final plan = _plan;
     if (plan == null || _closed || _loading || _error != null) return;
-    final generation = _generation;
+    final generation = _playbackSession.generation;
     final index = _index;
     await showCastDialog(
       context,
       controller: CastController.current,
       onCast: (device) async {
-        if (_closed || generation != _generation || index != _index) {
+        if (_closed ||
+            !_playbackSession.isCurrent(generation) ||
+            index != _index) {
           throw StateError('播放內容已變更，請重新開啟投放');
         }
         var castPlan = plan;
@@ -450,7 +452,9 @@ class _PlayerScreenState extends State<PlayerScreen>
             if (localPlan?.local == true) castPlan = localPlan!;
           } catch (_) {}
         }
-        if (_closed || generation != _generation || index != _index) {
+        if (_closed ||
+            !_playbackSession.isCurrent(generation) ||
+            index != _index) {
           throw StateError('播放內容已變更，請重新開啟投放');
         }
         await CastController.current.cast(
@@ -583,10 +587,13 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (!_foreground || (_errorTimer?.isActive ?? false)) {
       return;
     }
-    final ticket = _generation;
+    final ticket = _playbackSession.generation;
     final position = _player.state.position;
     _errorTimer = Timer(const Duration(milliseconds: 900), () {
-      if (_closed || ticket != _generation || !_foreground || !_acceptErrors) {
+      if (_closed ||
+          !_playbackSession.isCurrent(ticket) ||
+          !_foreground ||
+          !_acceptErrors) {
         return;
       }
       _pendingError = false;
@@ -620,10 +627,10 @@ class _PlayerScreenState extends State<PlayerScreen>
         : _recovery.next(current);
     if (action == PlaybackRecoveryAction.stop) {
       _resumePosition = position;
-      final ticket = _generation;
+      final ticket = _playbackSession.generation;
       try {
-        await _serialize(() async {
-          if (_closed || ticket != _generation) {
+        await _playbackSession.serialize(() async {
+          if (_closed || !_playbackSession.isCurrent(ticket)) {
             return;
           }
           try {
@@ -635,7 +642,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           }
         });
       } catch (_) {}
-      if (mounted && !_closed && ticket == _generation) {
+      if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
         setState(() {
           _loading = false;
           _localFailure = current.local;
@@ -710,12 +717,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  Future<void> _serialize(Future<void> Function() operation) {
-    final next = _operations.catchError((Object _) {}).then((_) => operation());
-    _operations = next;
-    return next;
-  }
-
   Future<void> _play(
     int index, {
     double position = 0,
@@ -748,7 +749,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               )
             : null);
     _preloader.clear();
-    final ticket = ++_generation;
+    final ticket = _playbackSession.begin();
     _seekSequence++;
     _danmaku.setPlan(null);
     _acceptErrors = false;
@@ -778,8 +779,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     PlaybackPlan? retained;
     bool installed = false;
     try {
-      await _serialize(() async {
-        if (_closed || ticket != _generation) {
+      await _playbackSession.serialize(() async {
+        if (_closed || !_playbackSession.isCurrent(ticket)) {
           return;
         }
         await _saveProgress(flush: true);
@@ -793,7 +794,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           await widget.repository.release(previous.session);
         }
       });
-      if (_closed || ticket != _generation) {
+      if (_closed || !_playbackSession.isCurrent(ticket)) {
         return;
       }
       prepared = retained != null
@@ -811,8 +812,8 @@ class _PlayerScreenState extends State<PlayerScreen>
         return;
       }
       final plan = prepared;
-      await _serialize(() async {
-        if (_closed || ticket != _generation) {
+      await _playbackSession.serialize(() async {
+        if (_closed || !_playbackSession.isCurrent(ticket)) {
           await widget.repository.release(plan.session);
           return;
         }
@@ -849,14 +850,14 @@ class _PlayerScreenState extends State<PlayerScreen>
           ),
           play: _foreground && _playIntent,
         );
-        if (_closed || ticket != _generation) {
+        if (_closed || !_playbackSession.isCurrent(ticket)) {
           return;
         }
         _openedIndex = index;
         _attachLanPlayback();
         _health.reset();
         await _interactions.applySpeed();
-        if (mounted && !_closed && ticket == _generation) {
+        if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
           setState(() {
             _loading = false;
           });
@@ -867,7 +868,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         }
       });
     } catch (error) {
-      if (!_closed && mounted && ticket == _generation) {
+      if (!_closed && mounted && _playbackSession.isCurrent(ticket)) {
         if (prepared != null && identical(_plan, prepared)) {
           _acceptErrors = true;
           _queueRecovery();
@@ -875,7 +876,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           if (prepared != null) {
             await widget.repository.release(prepared.session);
           }
-          if (mounted && !_closed && ticket == _generation) {
+          if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
             setState(() {
               _loading = false;
               _localFailure =
@@ -1068,7 +1069,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _handoffOwned = false;
     widget.handoff?.fail('接收端已调整播放位置');
     final ticket = ++_seekSequence;
-    final generation = _generation;
+    final generation = _playbackSession.generation;
     _danmaku.beginSeek();
     var succeeded = false;
     try {
@@ -1077,7 +1078,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     } catch (_) {
       _notice('跳轉失敗，請重試');
     } finally {
-      if (!_closed && ticket == _seekSequence && generation == _generation) {
+      if (!_closed &&
+          ticket == _seekSequence &&
+          _playbackSession.isCurrent(generation)) {
         _danmaku.endSeek(succeeded ? target : _player.state.position);
       }
     }
@@ -1174,7 +1177,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     widget.store.removeListener(_accessChanged);
     _danmaku.dispose();
     _preloader.dispose();
-    _generation++;
+    _playbackSession.invalidate();
     WidgetsBinding.instance.removeObserver(this);
     _saveTimer?.cancel();
     _healthTimer?.cancel();
@@ -1189,7 +1192,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     unawaited(widget.repository.release(_session));
     unawaited(_loader.close().catchError((Object _) {}));
     unawaited(
-      _operations.catchError((Object _) {}).then((_) async {
+      _playbackSession.pendingOperations.catchError((Object _) {}).then((
+        _,
+      ) async {
         await _interactions.pendingRates.catchError((Object _) {});
         await _player.dispose();
       }),
