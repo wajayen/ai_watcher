@@ -75,6 +75,8 @@ class CastController extends ChangeNotifier {
   StreamSubscription<Duration>? _positionUpdates;
   StreamSubscription<Duration>? _durationUpdates;
   CastMediaPreparer? _transmuxer;
+  Timer? _orphanedPlaybackCleanup;
+  bool _orphanedPlayback = false;
   bool _scanning = false;
   bool _connecting = false;
   CastPhase _phase = CastPhase.idle;
@@ -262,11 +264,17 @@ class CastController extends ChangeNotifier {
           case SessionState.disconnected:
             final detail = _disconnectDetail;
             _disconnectDetail = null;
+            final playbackHadStarted = {
+              CastPhase.playing,
+              CastPhase.paused,
+              CastPhase.buffering,
+            }.contains(_phase);
             _markSessionUnavailable(
               session,
               detail == null
                   ? '投放連線已中斷，正在重新搜尋電視裝置'
                   : '投放連線已中斷（$detail），正在重新搜尋電視裝置',
+              preservePlaybackDelivery: playbackHadStarted,
             );
             return;
         }
@@ -328,6 +336,9 @@ class CastController extends ChangeNotifier {
         throw StateError('投放裝置未建立有效的播放工作階段');
       }
       await _waitForPlayableState(session);
+      _orphanedPlaybackCleanup?.cancel();
+      _orphanedPlaybackCleanup = null;
+      _orphanedPlayback = false;
       await _transmuxer?.dispose();
       _transmuxer = prepared;
       prepared = null;
@@ -342,8 +353,10 @@ class CastController extends ChangeNotifier {
           _service?.stopDiscovery();
         }
       }
-      await _setWifiLock(false);
-      await _setCpuLock(false);
+      if (!_orphanedPlayback) {
+        await _setWifiLock(false);
+        await _setCpuLock(false);
+      }
       await prepared?.dispose();
       await _sessionUpdates?.cancel();
       _sessionUpdates = null;
@@ -395,7 +408,11 @@ class CastController extends ChangeNotifier {
     }
   }
 
-  void _markSessionUnavailable(CastSession session, String reason) {
+  void _markSessionUnavailable(
+    CastSession session,
+    String reason, {
+    bool preservePlaybackDelivery = false,
+  }) {
     if (!identical(_session, session)) return;
     _phase = CastPhase.idle;
     _session = null;
@@ -410,13 +427,47 @@ class CastController extends ChangeNotifier {
     final durationUpdates = _durationUpdates;
     _durationUpdates = null;
     unawaited(durationUpdates?.cancel());
-    final transmuxer = _transmuxer;
-    _transmuxer = null;
-    unawaited(transmuxer?.dispose());
-    unawaited(_setWifiLock(false));
-    unawaited(_setCpuLock(false));
+    if (preservePlaybackDelivery &&
+        session.device.protocol == CastProtocol.chromecast) {
+      _orphanedPlayback = true;
+      _scheduleOrphanedPlaybackCleanup(session);
+    } else {
+      _orphanedPlayback = false;
+      _orphanedPlaybackCleanup?.cancel();
+      _orphanedPlaybackCleanup = null;
+      final transmuxer = _transmuxer;
+      _transmuxer = null;
+      unawaited(transmuxer?.dispose());
+      unawaited(_setWifiLock(false));
+      unawaited(_setCpuLock(false));
+    }
     notifyListeners();
     unawaited(_restartDiscovery());
+  }
+
+  void _scheduleOrphanedPlaybackCleanup(CastSession session) {
+    _orphanedPlaybackCleanup?.cancel();
+    final remaining = session.duration > session.position
+        ? session.duration - session.position
+        : Duration.zero;
+    final delay = remaining > Duration.zero
+        ? remaining + const Duration(minutes: 2)
+        : const Duration(minutes: 30);
+    _orphanedPlaybackCleanup = Timer(delay, () {
+      if (_session != null || !_orphanedPlayback) return;
+      if (_connecting) {
+        _scheduleOrphanedPlaybackCleanup(session);
+        return;
+      }
+      _orphanedPlayback = false;
+      _orphanedPlaybackCleanup = null;
+      final transmuxer = _transmuxer;
+      _transmuxer = null;
+      unawaited(transmuxer?.dispose());
+      unawaited(session.disconnect());
+      unawaited(_setWifiLock(false));
+      unawaited(_setCpuLock(false));
+    });
   }
 
   Future<CastSession> _activePlaybackSession() async {
@@ -431,7 +482,11 @@ class CastController extends ChangeNotifier {
     }.contains(state);
     if (ready(active.state)) return active;
     if (active.state == SessionState.disconnected) {
-      _markSessionUnavailable(active, '電視端已結束播放工作階段');
+      _markSessionUnavailable(
+        active,
+        '電視端已結束播放工作階段',
+        preservePlaybackDelivery: true,
+      );
       throw StateError('電視端已結束播放，正在重新搜尋裝置');
     }
     if (active.state == SessionState.idle) {
@@ -480,7 +535,10 @@ class CastController extends ChangeNotifier {
   }
 
   Future<void> stop() async {
-    final active = _session;
+    _orphanedPlaybackCleanup?.cancel();
+    _orphanedPlaybackCleanup = null;
+    _orphanedPlayback = false;
+    final active = _session ?? _castService.activeSession;
     await _sessionUpdates?.cancel();
     _sessionUpdates = null;
     await _positionUpdates?.cancel();
@@ -508,6 +566,9 @@ class CastController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _orphanedPlaybackCleanup?.cancel();
+    _orphanedPlaybackCleanup = null;
+    _orphanedPlayback = false;
     _castService.stopDiscovery();
     unawaited(_discovery?.cancel());
     unawaited(_sessionUpdates?.cancel());
