@@ -30,6 +30,8 @@ class CastController extends ChangeNotifier {
   CastDevice? _device;
   StreamSubscription<List<CastDevice>>? _discovery;
   StreamSubscription<SessionState>? _sessionUpdates;
+  StreamSubscription<Duration>? _positionUpdates;
+  StreamSubscription<Duration>? _durationUpdates;
   CastMediaPreparer? _transmuxer;
   bool _scanning = false;
   bool _connecting = false;
@@ -46,6 +48,11 @@ class CastController extends ChangeNotifier {
   Object? get playbackError => _playbackError;
   CastPhase get phase => _phase;
   bool get isCasting => _session != null;
+  Duration get position => _session?.position ?? Duration.zero;
+  Duration get duration => _session?.duration ?? Duration.zero;
+  bool get isPlaying =>
+      _phase == CastPhase.playing || _phase == CastPhase.buffering;
+  bool get isBuffering => _phase == CastPhase.buffering;
 
   CastService get _castService => _service ??= CastService(
     discoveryProviders: [
@@ -171,12 +178,25 @@ class CastController extends ChangeNotifier {
             final updates = _sessionUpdates;
             _sessionUpdates = null;
             unawaited(updates?.cancel());
+            unawaited(_positionUpdates?.cancel());
+            _positionUpdates = null;
+            unawaited(_durationUpdates?.cancel());
+            _durationUpdates = null;
             final transmuxer = _transmuxer;
             _transmuxer = null;
             unawaited(transmuxer?.dispose());
         }
         notifyListeners();
       });
+      await _positionUpdates?.cancel();
+      await _durationUpdates?.cancel();
+      _positionUpdates = session.positionStream.listen((_) {
+        if (identical(_session, session)) notifyListeners();
+      });
+      _durationUpdates = session.durationStream.listen((_) {
+        if (identical(_session, session)) notifyListeners();
+      });
+      notifyListeners();
       final path = Uri.tryParse(plan.url)?.path.toLowerCase() ?? '';
       var mediaUrl = plan.url;
       var mediaType = _mediaType(path);
@@ -282,10 +302,25 @@ class CastController extends ChangeNotifier {
     await _activePlaybackSession().pause();
   }
 
+  Future<void> seek(Duration position) async {
+    final active = _activePlaybackSession();
+    final duration = active.duration;
+    final bounded = duration > Duration.zero && position > duration
+        ? duration
+        : position < Duration.zero
+        ? Duration.zero
+        : position;
+    await active.seek(bounded);
+  }
+
   Future<void> stop() async {
     final active = _session;
     await _sessionUpdates?.cancel();
     _sessionUpdates = null;
+    await _positionUpdates?.cancel();
+    _positionUpdates = null;
+    await _durationUpdates?.cancel();
+    _durationUpdates = null;
     _session = null;
     _device = null;
     _phase = CastPhase.idle;
@@ -308,6 +343,8 @@ class CastController extends ChangeNotifier {
     _castService.stopDiscovery();
     unawaited(_discovery?.cancel());
     unawaited(_sessionUpdates?.cancel());
+    unawaited(_positionUpdates?.cancel());
+    unawaited(_durationUpdates?.cancel());
     unawaited(_releaseMulticastLock());
     unawaited(_service?.dispose());
     unawaited(_transmuxer?.dispose());

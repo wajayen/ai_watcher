@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'cast_controller.dart';
 import 'player_interactions.dart';
 import 'playback_buffer.dart';
 import 'widgets.dart';
@@ -32,6 +33,7 @@ class PlayerControls extends StatefulWidget {
     this.onSeek,
     this.onPush,
     this.onCast,
+    this.castController,
   });
 
   final Player player;
@@ -55,6 +57,7 @@ class PlayerControls extends StatefulWidget {
   final Future<void> Function(Duration)? onSeek;
   final Future<void> Function()? onPush;
   final Future<void> Function()? onCast;
+  final CastController? castController;
 
   @override
   State<PlayerControls> createState() => _PlayerControlsState();
@@ -85,6 +88,7 @@ class _PlayerControlsState extends State<PlayerControls> {
     }
     _subscriptions.add(widget.player.stream.playing.listen((_) => _show()));
     widget.interactions.addListener(_interactionChanged);
+    widget.castController?.addListener(_castChanged);
     _scheduleHide();
   }
 
@@ -104,11 +108,17 @@ class _PlayerControlsState extends State<PlayerControls> {
     if (mounted && widget.interactions.feedback.isNotEmpty) _show();
   }
 
+  void _castChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _scheduleHide() {
     _hideTimer?.cancel();
     if (!widget.enabled ||
         widget.panelOpen ||
-        !widget.player.state.playing ||
+        !(widget.castController?.isCasting == true
+            ? widget.castController!.isPlaying
+            : widget.player.state.playing) ||
         _seekValue != null) {
       return;
     }
@@ -116,8 +126,12 @@ class _PlayerControlsState extends State<PlayerControls> {
       if (mounted &&
           widget.enabled &&
           !widget.panelOpen &&
-          widget.player.state.playing &&
-          !widget.player.state.buffering &&
+          (widget.castController?.isCasting == true
+              ? widget.castController!.isPlaying
+              : widget.player.state.playing) &&
+          !(widget.castController?.isCasting == true
+              ? widget.castController!.isBuffering
+              : widget.player.state.buffering) &&
           !widget.interactions.boosting &&
           _seekValue == null) {
         setState(() => _visible = false);
@@ -156,6 +170,7 @@ class _PlayerControlsState extends State<PlayerControls> {
   void dispose() {
     _hideTimer?.cancel();
     widget.interactions.removeListener(_interactionChanged);
+    widget.castController?.removeListener(_castChanged);
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -165,11 +180,16 @@ class _PlayerControlsState extends State<PlayerControls> {
   @override
   Widget build(BuildContext context) {
     final state = widget.player.state;
-    final duration = state.duration.inMilliseconds / 1000;
-    final position = state.position.inMilliseconds / 1000;
+    final casting = widget.castController?.isCasting == true;
+    final remote = widget.castController;
+    final playing = casting ? remote!.isPlaying : state.playing;
+    final buffering = casting ? remote!.isBuffering : state.buffering;
+    final playbackDuration = casting ? remote!.duration : state.duration;
+    final playbackPosition = casting ? remote!.position : state.position;
+    final duration = playbackDuration.inMilliseconds / 1000;
+    final position = playbackPosition.inMilliseconds / 1000;
     final buffered = state.buffer.inMilliseconds / 1000;
-    final visible =
-        _visible || !state.playing || state.buffering || widget.panelOpen;
+    final visible = _visible || !playing || buffering || widget.panelOpen;
     return MouseRegion(
       onHover: (_) => _show(),
       cursor: visible ? SystemMouseCursors.basic : SystemMouseCursors.none,
@@ -203,7 +223,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                 },
               ),
             ),
-            if (state.buffering && widget.enabled)
+            if (buffering && widget.enabled)
               const IgnorePointer(
                 child: Center(child: CircularProgressIndicator()),
               ),
@@ -286,7 +306,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                 ],
                               ),
                             ),
-                            if (!state.buffering &&
+                            if (!buffering &&
                                 widget.enabled &&
                                 constraints.maxHeight >=
                                     (widget.fullscreen ? 420 : 300))
@@ -303,14 +323,14 @@ class _PlayerControlsState extends State<PlayerControls> {
                                     ),
                                     const SizedBox(width: 12),
                                     IconButton.filledTonal(
-                                      tooltip: state.playing ? '暂停' : '播放',
+                                      tooltip: playing ? '暂停' : '播放',
                                       iconSize: 38,
                                       onPressed: () {
                                         widget.onTogglePlayback();
                                         _show();
                                       },
                                       icon: Icon(
-                                        state.playing
+                                        playing
                                             ? Icons.pause_rounded
                                             : Icons.play_arrow_rounded,
                                       ),
@@ -363,7 +383,10 @@ class _PlayerControlsState extends State<PlayerControls> {
                                             },
                                       onChangeEnd: (value) {
                                         if (widget.enabled && duration > 0) {
-                                          (widget.onSeek ?? widget.player.seek)(
+                                          (widget.onSeek ??
+                                              (casting
+                                                  ? remote!.seek
+                                                  : widget.player.seek))(
                                             Duration(
                                               milliseconds: (value * 1000)
                                                   .round(),
@@ -375,7 +398,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       },
                                     ),
                                   ),
-                                  if (constraints.maxHeight >= 240)
+                                  if (!casting && constraints.maxHeight >= 240)
                                     PlaybackBufferStatus(
                                       player: widget.player,
                                       enabled: widget.enabled,
@@ -385,12 +408,12 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       if (constraints.maxHeight <
                                           (widget.fullscreen ? 420 : 300))
                                         IconButton(
-                                          tooltip: state.playing ? '暂停' : '播放',
+                                          tooltip: playing ? '暂停' : '播放',
                                           onPressed: widget.enabled
                                               ? widget.onTogglePlayback
                                               : null,
                                           icon: Icon(
-                                            state.playing
+                                            playing
                                                 ? Icons.pause_rounded
                                                 : Icons.play_arrow_rounded,
                                           ),

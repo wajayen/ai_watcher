@@ -2,6 +2,7 @@ import 'package:dart_cast/dart_cast.dart';
 import 'package:flutter/material.dart';
 
 import 'cast_controller.dart';
+import 'widgets.dart';
 
 Future<void> showCastDialog(
   BuildContext context, {
@@ -27,6 +28,7 @@ class _CastDialog extends StatefulWidget {
 class _CastDialogState extends State<_CastDialog> {
   String? _error;
   String? _connectingDevice;
+  double? _seekPreview;
 
   @override
   void initState() {
@@ -93,9 +95,9 @@ class _CastDialogState extends State<_CastDialog> {
   }
 
   Widget _activeSession(CastController controller, CastDevice device) {
-    final playing =
-        controller.session?.state == SessionState.playing ||
-        controller.session?.state == SessionState.buffering;
+    final playing = controller.isPlaying;
+    final duration = controller.duration.inMilliseconds / 1000;
+    final position = controller.position.inMilliseconds / 1000;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,6 +108,31 @@ class _CastDialogState extends State<_CastDialog> {
           title: Text(device.name),
           subtitle: Text(_protocolName(device.protocol)),
         ),
+        if (duration > 0) ...[
+          Slider(
+            value: (_seekPreview ?? position).clamp(0, duration),
+            max: duration,
+            onChanged: (value) => setState(() => _seekPreview = value),
+            onChangeEnd: (value) async {
+              try {
+                await controller.seek(
+                  Duration(milliseconds: (value * 1000).round()),
+                );
+              } catch (error) {
+                if (mounted) setState(() => _error = '跳轉失敗：$error');
+              } finally {
+                if (mounted) setState(() => _seekPreview = null);
+              }
+            },
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${formatPosition(position)} / ${formatPosition(duration)}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
         Wrap(
           spacing: 8,
           children: [

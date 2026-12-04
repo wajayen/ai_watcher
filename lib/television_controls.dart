@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'cast_controller.dart';
 import 'models.dart';
 import 'playback_preferences.dart';
 import 'playback_buffer.dart';
@@ -25,6 +26,7 @@ class TelevisionControls extends StatefulWidget {
     required this.onBack,
     this.onPush,
     this.onCast,
+    this.castController,
   });
   final Player player;
   final String title;
@@ -38,6 +40,7 @@ class TelevisionControls extends StatefulWidget {
   final VoidCallback onBack;
   final Future<void> Function()? onPush;
   final Future<void> Function()? onCast;
+  final CastController? castController;
 
   @override
   State<TelevisionControls> createState() => _TelevisionControlsState();
@@ -85,7 +88,12 @@ class _TelevisionControlsState extends State<TelevisionControls> {
         }
       }),
     );
+    widget.castController?.addListener(_castChanged);
     if (widget.enabled) _show();
+  }
+
+  void _castChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -125,7 +133,9 @@ class _TelevisionControlsState extends State<TelevisionControls> {
       if (mounted &&
           widget.enabled &&
           !_panelOpen &&
-          widget.player.state.playing) {
+          (widget.castController?.isCasting == true
+              ? widget.castController!.isPlaying
+              : widget.player.state.playing)) {
         setState(() => _visible = false);
         if (_surface.hasFocus) _focus(_surface);
       }
@@ -182,7 +192,9 @@ class _TelevisionControlsState extends State<TelevisionControls> {
     } else if (key == LogicalKeyboardKey.mediaPlay ||
         key == LogicalKeyboardKey.mediaPause) {
       if (event is KeyDownEvent &&
-          widget.player.state.playing !=
+          (widget.castController?.isCasting == true
+                  ? widget.castController!.isPlaying
+                  : widget.player.state.playing) !=
               (key == LogicalKeyboardKey.mediaPlay)) {
         widget.onTogglePlayback();
         _show();
@@ -217,6 +229,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
   void dispose() {
     _hideTimer?.cancel();
     _seekTimer?.cancel();
+    widget.castController?.removeListener(_castChanged);
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -237,8 +250,14 @@ class _TelevisionControlsState extends State<TelevisionControls> {
   @override
   Widget build(BuildContext context) {
     final state = widget.player.state;
-    final duration = state.duration.inMilliseconds / 1000;
-    final position = state.position.inMilliseconds / 1000;
+    final casting = widget.castController?.isCasting == true;
+    final remote = widget.castController;
+    final playing = casting ? remote!.isPlaying : state.playing;
+    final buffering = casting ? remote!.isBuffering : state.buffering;
+    final duration =
+        (casting ? remote!.duration : state.duration).inMilliseconds / 1000;
+    final position =
+        (casting ? remote!.position : state.position).inMilliseconds / 1000;
     return ExcludeFocus(
       excluding: !widget.enabled,
       child: Focus(
@@ -250,7 +269,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (state.buffering && widget.enabled)
+              if (buffering && widget.enabled)
                 const Center(child: CircularProgressIndicator()),
               if (_seekHint && !_visible)
                 Center(
@@ -346,10 +365,11 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                                 ),
                               ],
                             ),
-                            PlaybackBufferStatus(
-                              player: widget.player,
-                              enabled: widget.enabled,
-                            ),
+                            if (!casting)
+                              PlaybackBufferStatus(
+                                player: widget.player,
+                                enabled: widget.enabled,
+                              ),
                             const SizedBox(height: 10),
                             Row(
                               children: [
@@ -383,8 +403,8 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                             ),
                             RemoteButton(
                               key: const ValueKey('tv-play-pause'),
-                              label: state.playing ? '暂停' : '播放',
-                              icon: state.playing
+                              label: playing ? '暫停' : '播放',
+                              icon: playing
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
                               focusNode: _play,

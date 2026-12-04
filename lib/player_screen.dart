@@ -132,8 +132,9 @@ class _PlayerScreenState extends State<PlayerScreen>
       ? '自动'
       : '${_requestedQuality}P';
   String get _session => _plan?.session ?? '';
-  double get _currentPosition =>
-      _openedIndex == _index && _player.state.position.inMilliseconds > 0
+  double get _currentPosition => CastController.current.isCasting
+      ? CastController.current.position.inMilliseconds / 1000
+      : _openedIndex == _index && _player.state.position.inMilliseconds > 0
       ? _player.state.position.inMilliseconds / 1000
       : _resumePosition;
 
@@ -663,6 +664,16 @@ class _PlayerScreenState extends State<PlayerScreen>
     _handoffOwned = false;
     widget.handoff?.fail('接收端已操作播放');
     _interactions.cancel();
+    if (CastController.current.isCasting) {
+      _playIntent = !CastController.current.isPlaying;
+      unawaited(
+        (_playIntent
+                ? CastController.current.play()
+                : CastController.current.pause())
+            .catchError((Object error) => _notice('投放控制失敗：$error')),
+      );
+      return;
+    }
     _playIntent = !_player.state.playing;
     _health.reset();
     if (_playIntent && _player.state.completed) {
@@ -678,8 +689,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (_openedIndex < 0 || widget.store.profileEpoch != _profileEpoch) {
       return;
     }
-    final position = _player.state.position.inMilliseconds / 1000;
-    final duration = _player.state.duration.inMilliseconds / 1000;
+    final position = CastController.current.isCasting
+        ? CastController.current.position.inMilliseconds / 1000
+        : _player.state.position.inMilliseconds / 1000;
+    final duration = CastController.current.isCasting
+        ? CastController.current.duration.inMilliseconds / 1000
+        : _player.state.duration.inMilliseconds / 1000;
     if (position < .1) {
       return;
     }
@@ -1068,6 +1083,14 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (_closed || _loading || _error != null) return;
     _handoffOwned = false;
     widget.handoff?.fail('接收端已调整播放位置');
+    if (CastController.current.isCasting) {
+      try {
+        await CastController.current.seek(target);
+      } catch (error) {
+        _notice('投放跳轉失敗：$error');
+      }
+      return;
+    }
     final ticket = ++_seekSequence;
     final generation = _playbackSession.generation;
     _danmaku.beginSeek();
@@ -1087,8 +1110,14 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _seek(int seconds) {
-    final desired = _player.state.position + Duration(seconds: seconds);
-    final maxDuration = _player.state.duration;
+    final remote = CastController.current.isCasting;
+    final position = remote
+        ? CastController.current.position
+        : _player.state.position;
+    final maxDuration = remote
+        ? CastController.current.duration
+        : _player.state.duration;
+    final desired = position + Duration(seconds: seconds);
     final target = desired < Duration.zero
         ? Duration.zero
         : maxDuration > Duration.zero && desired > maxDuration
@@ -1341,6 +1370,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             onBack: _back,
             onPush: widget.mediaId == null ? _pushToDevice : null,
             onCast: _plan == null ? null : _castToDevice,
+            castController: CastController.current,
           )
         : PlayerControls(
             player: _player,
