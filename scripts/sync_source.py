@@ -18,7 +18,7 @@ SOURCE_FILES = {
     '.gitattributes', '.gitignore', '.metadata', '.editorconfig',
     'AGENTS.md', 'README.md', 'pubspec.yaml', 'pubspec.lock',
     'analysis_options.yaml', 'l10n.yaml', 'flutter_launcher_icons.yaml',
-    'build_apk.bat', 'build_windows.bat',
+    'build_apk.bat', 'build_windows.bat', 'bump_version.ps1',
 }
 EXCLUDED_DIRECTORIES = {
     '.git', '.dart_tool', '.pub-cache', '.gradle', '.cxx', '.kotlin',

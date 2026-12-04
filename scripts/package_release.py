@@ -17,7 +17,8 @@ variant = BuildVariant(options.all_sources)
 match = re.search(r'^version:\s*([\w.+-]+)\s*$', (root / 'pubspec.yaml').read_text(), re.MULTILINE)
 if not match:
     raise SystemExit('pubspec.yaml 缺少合法版本号。')
-version = match.group(1).split('+', 1)[0]
+full_version = match.group(1)
+version = full_version.split('+', 1)[0]
 output = root / 'dist' / options.platform
 output.mkdir(parents=True, exist_ok=True)
 artifacts = []

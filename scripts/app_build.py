@@ -1,5 +1,24 @@
 import base64
+import re
 from dataclasses import dataclass
+from pathlib import Path
+
+
+def _project_version():
+    manifest = Path(__file__).resolve().parents[1] / 'pubspec.yaml'
+    match = re.search(
+        r'^version:\s*(\d+)\.(\d+)\.(\d+)(?:\+\d+)?\s*$',
+        manifest.read_text(encoding='utf-8'),
+        re.MULTILINE,
+    )
+    if not match:
+        raise ValueError('pubspec.yaml 缺少合法版本号。')
+    major, minor, patch = (int(value) for value in match.groups())
+    build_number = major * 1_000_000 + minor * 10_000 + patch
+    if build_number <= 0 or build_number >= 2_100_000_000:
+        raise ValueError('版本號無法轉換為有效的平台 build number。')
+    version = '.'.join(match.groups())
+    return version, build_number
 
 
 @dataclass(frozen=True)
@@ -20,7 +39,13 @@ class BuildVariant:
 
     @property
     def flutter_arguments(self):
-        return ['--dart-define=ALL_SOURCES=' + str(self.all_sources).lower()]
+        version, build_number = _project_version()
+        return [
+            '--dart-define=ALL_SOURCES=' + str(self.all_sources).lower(),
+            '--dart-define=APP_VERSION=' + version,
+            '--build-name=' + version,
+            '--build-number=' + str(build_number),
+        ]
 
     @property
     def linker_flags(self):
