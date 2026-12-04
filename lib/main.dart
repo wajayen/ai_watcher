@@ -98,9 +98,15 @@ class _AppBootstrapState extends State<AppBootstrap>
       final preferences = await SharedPreferences.getInstance();
       device = await AppDevice.detect();
       await repository.initialize();
+      final localStore = LocalStore(preferences);
+      await localStore.ready;
+      if (!mounted) {
+        localStore.dispose();
+        return;
+      }
       if (mounted) {
         setState(() {
-          store = LocalStore(preferences);
+          store = localStore;
           repository.access = store;
           MediaLibrary.attach(repository, store!);
           LanController.current?.dispose();

@@ -72,11 +72,9 @@ class DownloadTaskHandler extends TaskHandler {
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     await repository.initialize();
-    library = MediaLibrary(
-      repository,
-      LocalStore(await SharedPreferences.getInstance()),
-      automaticWorker: true,
-    );
+    final store = LocalStore(await SharedPreferences.getInstance());
+    await store.ready;
+    library = MediaLibrary(repository, store, automaticWorker: true);
     await _update();
   }
 

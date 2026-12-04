@@ -2,11 +2,18 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'local_database.dart';
+
 class LocalSnapshot {
-  LocalSnapshot(this.preferences) {
+  LocalSnapshot(this.preferences) : database = null {
     reloadValues();
   }
-  LocalSnapshot.empty(this.preferences);
+  LocalSnapshot.fromValues(
+    this.preferences,
+    this.database,
+    Map<String, Object> values,
+  ) : _values = Map.of(values);
+  LocalSnapshot.empty(this.preferences, [this.database]);
 
   static const storageKey = 'localSnapshot.v1';
   static const _manifestKey = 'localSnapshot.manifest.v2';
@@ -37,6 +44,7 @@ class LocalSnapshot {
     'exportPosters',
   };
   final SharedPreferences preferences;
+  final LocalDatabase? database;
   Map<String, Object> _values = {};
 
   static bool owns(String key) =>
@@ -113,6 +121,11 @@ class LocalSnapshot {
 
   Future<void> commit(Map<String, Object> values) async {
     if (values.keys.any((key) => !owns(key))) throw StateError('無效的本機設定欄位');
+    if (database case final database?) {
+      await database.commit(values);
+      _values = Map.of(values);
+      return;
+    }
     final content = jsonEncode({'version': 1, 'values': values});
     final bytes = utf8.encode(content).length;
     if (bytes > _maxSnapshotBytes) {

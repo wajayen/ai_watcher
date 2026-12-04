@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -11,15 +12,19 @@ import 'download_preferences.dart';
 import 'catalog_sort.dart';
 import 'follow_state.dart';
 import 'lan_sync_models.dart';
+import 'local_database.dart';
 
 part 'local_store_sync.dart';
 
 class LocalStore extends ChangeNotifier {
   LocalStore(this.preferences) {
     _initialize();
+    ready = _initializeDatabase();
   }
 
   final SharedPreferences preferences;
+  late final Future<void> ready;
+  LocalDatabase? _database;
   LocalSnapshot? _snapshot;
   LanDocument? _lanDocumentCache;
   int _lanRevision = 0;
@@ -39,9 +44,36 @@ class LocalStore extends ChangeNotifier {
   int _failures = 0;
   DateTime _retryAfter = DateTime(2000);
 
+  Future<void> _initializeDatabase() async {
+    final legacyValues = _snapshot?.values ?? <String, Object>{};
+    try {
+      final database = await LocalDatabase.open();
+      final storedValues = database.readValues();
+      if (storedValues.isEmpty &&
+          legacyValues.isEmpty &&
+          _configurationError != null) {
+        _database = database;
+        return;
+      }
+      if (storedValues.isEmpty && legacyValues.isNotEmpty) {
+        await database.commit(legacyValues);
+      }
+      _database = database;
+      _snapshot = LocalSnapshot.fromValues(
+        preferences,
+        database,
+        storedValues.isEmpty ? legacyValues : storedValues,
+      );
+      _initialize();
+      _notify();
+    } catch (_) {
+      _block('本機資料庫無法讀取，已鎖定資料避免覆寫。請重新啟動或使用備份還原。');
+    }
+  }
+
   void _initialize() {
     try {
-      _snapshot = LocalSnapshot(preferences);
+      _snapshot ??= LocalSnapshot(preferences);
       final raw = _snapshot!.getString('profiles');
       if (raw == null &&
           (_snapshot!.getString('activeProfile') != null ||
@@ -294,6 +326,7 @@ class LocalStore extends ChangeNotifier {
     bool syncUrgent = true,
     Set<String> clearSyncProgress = const {},
   }) async {
+    await ready;
     final snapshot = _snapshot;
     if (snapshot == null) throw StateError('請先還原本機設定');
     final values = replace ? <String, Object>{} : snapshot.values;
@@ -899,10 +932,7 @@ class LocalStore extends ChangeNotifier {
         final data = validateBackup(content);
         LocalProfile? originalAdmin;
         try {
-          final raw = preferences.getString(LocalSnapshot.storageKey);
-          final values = raw == null
-              ? null
-              : (jsonDecode(raw) as Map)['values'] as Map;
+          final values = _snapshot?.values;
           final records =
               jsonDecode(
                     (values?['profiles'] as String?) ??
@@ -926,7 +956,7 @@ class LocalStore extends ChangeNotifier {
             : backupAdmin;
         if (!verifier.protected) throw StateError('無法驗證管理員身分，請使用包含管理員密碼的備份還原');
         await _checkPin(verifier, pin);
-        _snapshot ??= LocalSnapshot.empty(preferences);
+        _snapshot ??= LocalSnapshot.empty(preferences, _database);
         await _installBackup(data);
       });
 
@@ -936,8 +966,9 @@ class LocalStore extends ChangeNotifier {
       'app': 'zhenguojian',
       'recovery': true,
       'values': {
+        if (_snapshot != null) ..._snapshot!.values,
         for (final key in preferences.getKeys())
-          if (LocalSnapshot.owns(key) || key == LocalSnapshot.storageKey)
+          if (LocalSnapshot.owns(key) && !_snapshot!.values.containsKey(key))
             key: preferences.get(key),
       },
     });
@@ -950,6 +981,15 @@ class LocalStore extends ChangeNotifier {
     final previousId = _current;
     final previousLocked = locked;
     await preferences.reload();
+    if (_database case final database?) {
+      _snapshot = LocalSnapshot.fromValues(
+        preferences,
+        database,
+        database.readValues(),
+      );
+    } else {
+      _snapshot = LocalSnapshot(preferences);
+    }
     _initialize();
     if (_configurationError == null &&
         previousProfiles == _string('profiles') &&
@@ -962,13 +1002,19 @@ class LocalStore extends ChangeNotifier {
   });
 
   Future<void> _queue(Future<void> Function() action) {
-    _writes = _writes.catchError((Object _) {}).then((_) => action());
+    _writes = _writes.catchError((Object _) {}).then((_) async {
+      await ready;
+      await action();
+    });
     return _writes;
   }
 
   @override
   void dispose() {
     _disposed = true;
+    unawaited(
+      _writes.catchError((Object _) {}).whenComplete(() => _database?.close()),
+    );
     super.dispose();
   }
 }
