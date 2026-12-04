@@ -4,6 +4,7 @@ import io.flutter.embedding.android.FlutterActivity
 import android.app.UiModeManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -15,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var castMulticastLock: android.net.wifi.WifiManager.MulticastLock? = null
     private var castWifiLock: android.net.wifi.WifiManager.WifiLock? = null
+    private var castCpuLock: PowerManager.WakeLock? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +85,26 @@ class MainActivity : FlutterActivity() {
                         castWifiLock = null
                     }
                     result.success(null)
+                } else if (call.method == "castCpuLock") {
+                    val enabled = call.argument<Boolean>("enabled") == true
+                    val power = applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+                    if (enabled) {
+                        if (castCpuLock?.isHeld != true) {
+                            castCpuLock = power.newWakeLock(
+                                PowerManager.PARTIAL_WAKE_LOCK,
+                                "watcher:active-cast",
+                            ).apply {
+                                setReferenceCounted(false)
+                                acquire()
+                            }
+                        }
+                    } else {
+                        castCpuLock?.let { lock ->
+                            if (lock.isHeld) lock.release()
+                        }
+                        castCpuLock = null
+                    }
+                    result.success(null)
                 } else {
                     result.notImplemented()
                 }
@@ -98,6 +120,10 @@ class MainActivity : FlutterActivity() {
             if (lock.isHeld) lock.release()
         }
         castWifiLock = null
+        castCpuLock?.let { lock ->
+            if (lock.isHeld) lock.release()
+        }
+        castCpuLock = null
         super.onDestroy()
     }
 }

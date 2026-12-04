@@ -189,6 +189,17 @@ class CastController extends ChangeNotifier {
     }
   }
 
+  Future<void> _setCpuLock(bool enabled) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _deviceChannel.invokeMethod<void>('castCpuLock', {
+        'enabled': enabled,
+      });
+    } on PlatformException {
+      return;
+    }
+  }
+
   Future<void> _restartDiscovery() async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     if (_disposed || _session != null || _scanning) return;
@@ -212,6 +223,7 @@ class CastController extends ChangeNotifier {
     CastMediaPreparer? prepared;
     CastSession? connectingSession;
     try {
+      await _setCpuLock(true);
       final session = await _castService.connect(device);
       connectingSession = session;
       _session = session;
@@ -331,6 +343,7 @@ class CastController extends ChangeNotifier {
         }
       }
       await _setWifiLock(false);
+      await _setCpuLock(false);
       await prepared?.dispose();
       await _sessionUpdates?.cancel();
       _sessionUpdates = null;
@@ -401,6 +414,7 @@ class CastController extends ChangeNotifier {
     _transmuxer = null;
     unawaited(transmuxer?.dispose());
     unawaited(_setWifiLock(false));
+    unawaited(_setCpuLock(false));
     notifyListeners();
     unawaited(_restartDiscovery());
   }
@@ -484,6 +498,7 @@ class CastController extends ChangeNotifier {
       }
     } finally {
       await _setWifiLock(false);
+      await _setCpuLock(false);
       await _transmuxer?.dispose();
       _transmuxer = null;
     }
@@ -500,6 +515,7 @@ class CastController extends ChangeNotifier {
     unawaited(_durationUpdates?.cancel());
     unawaited(_releaseMulticastLock());
     unawaited(_setWifiLock(false));
+    unawaited(_setCpuLock(false));
     unawaited(_service?.dispose());
     unawaited(_transmuxer?.dispose());
     _transmuxer = null;
