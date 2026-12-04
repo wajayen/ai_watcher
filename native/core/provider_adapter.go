@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -16,8 +17,9 @@ type nativeProviderCatalogPage struct {
 }
 
 type nativeProviderAdapter struct {
-	catalog func(context.Context, *nativeEngine, int, string) (nativeProviderCatalogPage, error)
-	detail  func(context.Context, *Downloader, string) (string, Drama, []Chapter, error)
+	catalog  func(context.Context, *nativeEngine, int, string) (nativeProviderCatalogPage, error)
+	detail   func(context.Context, *Downloader, string) (string, Drama, []Chapter, error)
+	playback func(context.Context, *Downloader, Task) (providerMedia, error)
 }
 
 var nativeProviderAdapterOnce sync.Once
@@ -54,6 +56,16 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 				title, chapters, err := downloader.fetchHongguoChapters(ctx, sourceID)
 				return title, Drama{}, chapters, err
 			},
+			playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+				if strings.HasPrefix(task.Chapter.VideoURL, "hongguo-cenc://") {
+					return downloader.resolveHongguoMedia(ctx, task)
+				}
+				return providerMedia{
+					URL: task.Chapter.VideoURL,
+					Referer: firstNonEmpty(task.Chapter.Referer,
+						downloader.providerBaseURL(sourceHongguo)+"/"),
+				}, nil
+			},
 		},
 		sourceHuangdou: {
 			catalog: func(ctx context.Context, engine *nativeEngine, page int, _ string) (nativeProviderCatalogPage, error) {
@@ -76,6 +88,23 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 				title, chapters, err := downloader.fetchHuangdouChapters(ctx, sourceID)
 				return title, Drama{}, chapters, err
 			},
+			playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+				_, sourceID, valid := splitProviderDramaID(task.DramaID)
+				if !valid {
+					return providerMedia{}, errors.New("黃豆劇集 ID 無效")
+				}
+				sequence, err := strconv.Atoi(task.Chapter.EpisodeString(task.Index))
+				if err != nil || sequence < 1 {
+					return providerMedia{}, errors.New("黃豆集數無效")
+				}
+				client := newHuangdouAPIClient(downloader)
+				media, err := downloader.resolveHuangdouPlayback(ctx, client, sourceID, sequence)
+				if err != nil {
+					return providerMedia{}, err
+				}
+				media.Referer = client.host + "/"
+				return media, nil
+			},
 		},
 		sourceHuangguoAI: {
 			catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
@@ -89,6 +118,17 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 			detail: func(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {
 				drama, chapters, err := downloader.fetchHuangguoAIDetail(ctx, sourceID)
 				return drama.DisplayTitle(), drama, chapters, err
+			},
+			playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+				_, sourceID, valid := splitProviderDramaID(task.DramaID)
+				if !valid {
+					return providerMedia{}, errors.New("黃果 AI 劇集 ID 無效")
+				}
+				sequence := episodeIndex(task.Chapter.EpisodeString(task.Index), task.Index)
+				if sequence < 1 {
+					return providerMedia{}, errors.New("黃果 AI 集數無效")
+				}
+				return downloader.resolveHuangguoAIPlayback(ctx, sourceID, sequence)
 			},
 		},
 		sourceHuangguoVideo: {
@@ -109,6 +149,13 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 				drama, chapters, err := downloader.fetchHuangguoVideoDetail(ctx, sourceID)
 				return drama.DisplayTitle(), drama, chapters, err
 			},
+			playback: func(_ context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+				return providerMedia{
+					URL: task.Chapter.VideoURL,
+					Referer: firstNonEmpty(task.Chapter.Referer,
+						downloader.providerBaseURL(sourceHuangguoVideo)+"/"),
+				}, nil
+			},
 		},
 		sourceHuangju: {
 			catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
@@ -118,6 +165,9 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 			detail: func(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {
 				drama, chapters, err := downloader.fetchHuangjuDetail(ctx, sourceID)
 				return drama.DisplayTitle(), drama, chapters, err
+			},
+			playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+				return downloader.resolveHuangjuMedia(ctx, task)
 			},
 		},
 		sourceCloudFront: {
@@ -129,8 +179,18 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 				drama, chapters, err := downloader.fetchLegacyDetail(ctx, sourceID)
 				return drama.DisplayTitle(), drama, chapters, err
 			},
+			playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+				return downloader.resolveLegacyMedia(ctx, task)
+			},
 		},
 	}
+}
+
+func (adapter nativeProviderAdapter) resolvePlayback(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+	if adapter.playback == nil {
+		return providerMedia{}, errors.New("站源不支援播放解析")
+	}
+	return adapter.playback(ctx, downloader, task)
 }
 
 func nativeProviderForSource(source string) (nativeProviderAdapter, bool) {

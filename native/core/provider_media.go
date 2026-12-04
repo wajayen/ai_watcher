@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -125,18 +124,7 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 	if chapter.Source == "" {
 		chapter.Source = sourceFromDramaID(task.DramaID)
 	}
-	if chapter.Source == sourceCloudFront {
-		media, err := d.resolveLegacyMedia(ctx, task)
-		return media, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
-	}
-	if chapter.Source == sourceHuangju {
-		media, err := d.resolveHuangjuMedia(ctx, task)
-		return media, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
-	}
-	if strings.HasPrefix(chapter.VideoURL, "hongguo-cenc://") {
-		media, err := d.resolveHongguoMedia(ctx, task)
-		return media, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
-	}
+	adapter, hasAdapter := nativeProviderForSource(chapter.Source)
 	if chapter.PageURL == "" && (chapter.Source == sourceHuangguoAI || chapter.Source == sourceHuangguoVideo) {
 		if source, sourceID, valid := splitProviderDramaID(task.DramaID); valid {
 			_, chapters, err := d.GetHuangguoChapters(ctx, source, sourceID)
@@ -159,32 +147,16 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 	}
 	media := providerMedia{URL: chapter.VideoURL, Referer: firstNonEmpty(chapter.Referer, d.providerBaseURL(chapter.Source)+"/")}
 	var huangguoAPIError error
-	if chapter.Source == sourceHuangguoAI {
-		_, sourceID, valid := splitProviderDramaID(task.DramaID)
-		if valid {
-			sequence := episodeIndex(chapter.EpisodeString(task.Index), task.Index)
-			if sequence > 0 {
-				media, huangguoAPIError = d.resolveHuangguoAIPlayback(ctx, sourceID, sequence)
+	if hasAdapter && adapter.playback != nil {
+		resolved, err := adapter.resolvePlayback(ctx, d, task)
+		if err != nil {
+			if chapter.Source == sourceHuangguoAI {
+				huangguoAPIError = wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
 			} else {
-				huangguoAPIError = fmt.Errorf("黃果 AI 集數無效")
-			}
-		} else {
-			huangguoAPIError = fmt.Errorf("黃果 AI 劇集 ID 無效")
-		}
-	}
-	if chapter.Source == sourceHuangdou {
-		_, sourceID, valid := splitProviderDramaID(task.DramaID)
-		if valid {
-			sequence, err := strconv.Atoi(chapter.EpisodeString(task.Index))
-			if err != nil || sequence < 1 {
-				return providerMedia{}, fmt.Errorf("黄豆集数无效")
-			}
-			client := newHuangdouAPIClient(d)
-			media, err = d.resolveHuangdouPlayback(ctx, client, sourceID, sequence)
-			if err != nil {
 				return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
 			}
-			media.Referer = client.host + "/"
+		} else {
+			media = resolved
 		}
 	}
 	if chapter.PageURL != "" && (chapter.Source == sourceHuangguoAI && huangguoAPIError != nil || chapter.Source == sourceHuangguoVideo) {
