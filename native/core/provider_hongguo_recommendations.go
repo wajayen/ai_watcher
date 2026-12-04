@@ -61,16 +61,13 @@ func (downloader *Downloader) fetchHongguoRecommendations(ctx context.Context, q
 	}
 	payload := map[string]any{
 		"req_scene": scene, "offset": query.Offset, "limit": 18,
-		"req_type": "only_content", "need_selector_panel": false, "client_req_type": 3,
+		"req_type": "only_content", "need_selector_panel": false,
 		"session_id": query.SessionID, "filter_ids": strings.Join(filterIDs, ","),
 		"select_items": map[string]any{
 			"genre": []string{query.Genre}, "sort": []string{}, "gender": []string{},
 			"category_dim_theme": []string{}, "category_dim_role": []string{}, "category_dim_epoch": []string{},
 			"online_time": []string{}, "creation_status": []string{},
 		},
-	}
-	if query.Offset > 0 {
-		payload["client_req_type"] = 2
 	}
 	result, err := downloader.hongguoAppRequest(ctx, http.MethodPost, "/reading/distribution/category/landpage/v/", nil, payload)
 	if err != nil {

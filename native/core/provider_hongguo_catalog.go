@@ -108,16 +108,13 @@ func (downloader *Downloader) fetchHongguoAppCatalogCategory(ctx context.Context
 			}
 			payload := map[string]any{
 				"req_scene": genre.scene, "offset": cursor.Offset, "limit": 18,
-				"req_type": "only_content", "need_selector_panel": false, "client_req_type": 3,
+				"req_type": "only_content", "need_selector_panel": false,
 				"session_id": cursor.SessionID, "filter_ids": "",
 				"select_items": map[string]any{
-					"genre": []string{genre.key}, "sort": []string{"online_time"}, "gender": []string{},
+					"genre": []string{genre.key}, "sort": []string{}, "gender": []string{},
 					"category_dim_theme": []string{}, "category_dim_role": []string{}, "category_dim_epoch": []string{},
 					"online_time": []string{}, "creation_status": []string{},
 				},
-			}
-			if cursor.Offset > 0 {
-				payload["client_req_type"] = 2
 			}
 			var items []Drama
 			var nextCursor hongguoCatalogCursor
