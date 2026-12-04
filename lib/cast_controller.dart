@@ -22,13 +22,35 @@ enum CastPhase {
 class CastController extends ChangeNotifier {
   CastController._() {
     CastLogger.setCallback((level, message) {
+      if (message.startsWith(
+        'Chromecast: RX ns=urn:x-cast:com.google.cast.media type=MEDIA_STATUS',
+      )) {
+        final playerState = RegExp(
+          r'playerState:\s*([A-Z_]+)',
+        ).firstMatch(message)?.group(1);
+        if (playerState == 'IDLE') {
+          final idleReason = RegExp(
+            r'idleReason:\s*([A-Z_]+)',
+          ).firstMatch(message)?.group(1);
+          _mediaEndDetail = idleReason == null
+              ? '接收器回報 IDLE，未提供停止原因'
+              : '接收器回報 IDLE：$idleReason';
+        }
+      }
       if (level != 'WARNING' && level != 'ERROR') return;
       if (message.startsWith('Chromecast: receiver app closed (')) {
         _disconnectDetail = message
             .substring('Chromecast: receiver app closed ('.length)
             .replaceFirst(RegExp(r'\)$'), '');
+      } else if (message.startsWith(
+        'Chromecast: no message from the device for ',
+      )) {
+        final seconds = RegExp(r'for (\d+s)').firstMatch(message)?.group(1);
+        _disconnectDetail = seconds == null
+            ? 'Chromecast 心跳逾時，接收器沒有回覆'
+            : 'Chromecast 心跳逾時（$seconds 沒有接收器回覆）';
       } else if (message.startsWith('Chromecast: socket lost')) {
-        _disconnectDetail = 'Chromecast 控制 socket 已關閉';
+        _disconnectDetail ??= 'Chromecast 控制 socket 已關閉';
       } else if (message.startsWith('Chromecast: message stream error:')) {
         _disconnectDetail = message.replaceFirst(
           'Chromecast: message stream error: ',
@@ -37,7 +59,7 @@ class CastController extends ChangeNotifier {
       } else if (message.startsWith(
         'Chromecast: message stream closed unexpectedly',
       )) {
-        _disconnectDetail = 'Chromecast 訊息串流意外結束';
+        _disconnectDetail ??= 'Chromecast 訊息串流意外結束';
       }
     });
   }
@@ -59,6 +81,7 @@ class CastController extends ChangeNotifier {
   Object? _discoveryError;
   Object? _playbackError;
   String? _disconnectDetail;
+  String? _mediaEndDetail;
   bool _disposed = false;
 
   CastSession? get session => _session;
@@ -184,6 +207,7 @@ class CastController extends ChangeNotifier {
     _phase = CastPhase.connecting;
     _playbackError = null;
     _disconnectDetail = null;
+    _mediaEndDetail = null;
     notifyListeners();
     CastMediaPreparer? prepared;
     CastSession? connectingSession;
@@ -205,6 +229,8 @@ class CastController extends ChangeNotifier {
             _phase = CastPhase.loading;
           case SessionState.playing:
             _phase = CastPhase.playing;
+            _playbackError = null;
+            _mediaEndDetail = null;
           case SessionState.paused:
             _phase = CastPhase.paused;
           case SessionState.buffering:
@@ -215,7 +241,11 @@ class CastController extends ChangeNotifier {
               notifyListeners();
               return;
             }
-            _markSessionUnavailable(session, '電視端已結束播放工作階段，正在重新搜尋裝置');
+            _phase = CastPhase.idle;
+            _playbackError = StateError(
+              _mediaEndDetail ?? '電視端已停止目前影片，投放連線仍有效',
+            );
+            notifyListeners();
             return;
           case SessionState.disconnected:
             final detail = _disconnectDetail;
@@ -386,9 +416,16 @@ class CastController extends ChangeNotifier {
       SessionState.buffering,
     }.contains(state);
     if (ready(active.state)) return active;
-    if ({SessionState.idle, SessionState.disconnected}.contains(active.state)) {
+    if (active.state == SessionState.disconnected) {
       _markSessionUnavailable(active, '電視端已結束播放工作階段');
       throw StateError('電視端已結束播放，正在重新搜尋裝置');
+    }
+    if (active.state == SessionState.idle) {
+      final detail = _mediaEndDetail ?? '電視端目前沒有播放影片';
+      _phase = CastPhase.idle;
+      _playbackError = StateError(detail);
+      notifyListeners();
+      throw StateError('$detail，投放連線仍有效');
     }
     try {
       final state = await active.stateStream
