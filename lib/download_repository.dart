@@ -1,0 +1,45 @@
+import 'app_failure.dart';
+import 'download_collections.dart';
+import 'models.dart';
+
+mixin DownloadRepository {
+  Future<Map<String, dynamic>> storage() async => {};
+  Future<String> downloadDirectory() async =>
+      (await storage())['directory'] as String? ?? '';
+  Future<void> moveDownloads(String directory) async =>
+      throw AppFailure('目前環境不支援移轉');
+  Future<int> workLease(String id, String command) async => 0;
+  bool get supportsDownloads => false;
+  Future<List<DownloadJob>> downloads() async => [];
+  Future<int> enqueueDownloads(
+    DramaDetail detail,
+    List<Episode> episodes, {
+    int quality = 0,
+  }) async => throw AppFailure('目前環境不支援下載');
+  Future<void> controlDownloads(String command, {String id = ''}) async {}
+  Future<DownloadBatchResult> controlDownloadBatch(
+    String command,
+    List<String> ids, {
+    Map<String, String> expectedVersions = const {},
+  }) async {
+    if (expectedVersions.isNotEmpty) {
+      throw AppFailure('目前環境不支援驗證後清理原分集');
+    }
+    final completed = <String>[], failures = <String, String>{};
+    for (final id in ids.toSet()) {
+      try {
+        await controlDownloads(command, id: id);
+        completed.add(id);
+      } catch (error) {
+        failures[id] = error.toString();
+      }
+    }
+    return DownloadBatchResult(completed: completed, failures: failures);
+  }
+
+  Future<int> updateDownloadCollection(
+    DramaDetail detail,
+    List<Episode> episodes, {
+    int quality = 0,
+  }) => enqueueDownloads(detail, episodes, quality: quality);
+}
