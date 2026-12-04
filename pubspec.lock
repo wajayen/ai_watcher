@@ -100,10 +100,9 @@ packages:
   dart_cast:
     dependency: "direct main"
     description:
-      name: dart_cast
-      sha256: ba38e2f80738e6784849779db12efe39bcca0fa88082e697f64a1d49bdbbe01a
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/dart_cast"
+      relative: true
+    source: path
     version: "0.8.1"
   dbus:
     dependency: transitive
