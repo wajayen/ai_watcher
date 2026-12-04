@@ -8,6 +8,7 @@ import 'app_bottom_navigation.dart';
 import 'core_bridge.dart';
 import 'catalog_filters.dart';
 import 'catalog_browser.dart';
+import 'catalog_load_controller.dart';
 import 'catalog_sort.dart';
 import 'catalog_sort_sheet.dart';
 import 'recommendations_screen.dart';
@@ -50,12 +51,12 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loadingMore = false;
   bool _hasMore = true;
   String? _error;
-  int _generation = 0;
   int _tab = 0;
   String _submittedQuery = '';
   bool _failedMore = false;
   final _categorySelections = <String, String>{};
   late final CatalogBrowser _browser;
+  late final CatalogLoadController _catalogLoader;
   bool _searchVisible = false;
   bool _categoriesLoading = false;
   String? _categoriesError;
@@ -409,6 +410,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _source = SourceSite.byId(widget.store.source);
     _allSources = widget.store.catalogView.allSources;
     _browser = CatalogBrowser(widget.repository);
+    _catalogLoader = CatalogLoadController(_browser);
     _updater = LibraryUpdater(
       widget.repository,
       widget.store,
@@ -430,9 +432,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _updater.dispose();
     _cacheRefreshTimer?.cancel();
     widget.repository.catalogUpdates.removeListener(_metadataChanged);
-    _generation++;
     _categoryGeneration++;
-    unawaited(_browser.cancel());
+    unawaited(_catalogLoader.cancel());
     unawaited(widget.repository.cancelSuggestions());
     _debounce?.cancel();
     _search.dispose();
@@ -463,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }) async {
     if (_showRecommendations) return;
     if (more && (_loading || _loadingMore || !_hasMore)) return;
-    final generation = ++_generation;
+    final generation = _catalogLoader.begin();
     final group = _group;
     final query = _onlineSearch ? _search.text.trim() : '';
     setState(() {
@@ -479,7 +480,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     void accept(CatalogPage result, {bool cached = false}) {
-      if (!mounted || generation != _generation) return;
+      if (!mounted || !_catalogLoader.isCurrent(generation)) return;
       setState(() {
         _items = result.items;
         _hasMore = result.hasMore;
@@ -494,7 +495,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     try {
-      final result = await _browser.load(
+      final result = await _catalogLoader.load(
+        generation,
         group,
         category: _category,
         query: query,
@@ -506,7 +508,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       accept(result);
     } catch (error) {
-      if (!mounted || generation != _generation) return;
+      if (!mounted || !_catalogLoader.isCurrent(generation)) return;
       setState(() {
         _loading = false;
         _loadingMore = false;
@@ -552,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _selectionMode = false;
     _selectedDramas.clear();
     if (_onlineSearch && (_loading || _loadingMore)) {
-      _generation++;
+      _catalogLoader.invalidate();
       unawaited(_browser.cancel());
       _loading = _loadingMore = false;
     }
@@ -702,7 +704,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _pauseCatalog() {
     _debounce?.cancel();
-    _generation++;
+    _catalogLoader.invalidate();
     unawaited(_browser.cancel());
     unawaited(widget.repository.cancelSuggestions());
     setState(() {
