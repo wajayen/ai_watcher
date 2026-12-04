@@ -11,6 +11,17 @@ import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
 
+enum CastPhase {
+  idle,
+  discovering,
+  connecting,
+  loading,
+  playing,
+  paused,
+  buffering,
+  failed,
+}
+
 class CastController extends ChangeNotifier {
   CastController._();
 
@@ -25,7 +36,9 @@ class CastController extends ChangeNotifier {
   _CastTransmuxer? _transmuxer;
   bool _scanning = false;
   bool _connecting = false;
+  CastPhase _phase = CastPhase.idle;
   Object? _discoveryError;
+  Object? _playbackError;
   bool _disposed = false;
 
   CastSession? get session => _session;
@@ -33,6 +46,8 @@ class CastController extends ChangeNotifier {
   bool get scanning => _scanning;
   bool get connecting => _connecting;
   Object? get discoveryError => _discoveryError;
+  Object? get playbackError => _playbackError;
+  CastPhase get phase => _phase;
   bool get isCasting => _session != null;
 
   CastService get _castService => _service ??= CastService(
@@ -55,6 +70,7 @@ class CastController extends ChangeNotifier {
     devices = const [];
     _discoveryError = null;
     _scanning = true;
+    _phase = CastPhase.discovering;
     notifyListeners();
     if (Platform.isAndroid) {
       try {
@@ -83,6 +99,7 @@ class CastController extends ChangeNotifier {
           onDone: () {
             _discovery = null;
             _scanning = false;
+            if (_session == null) _phase = CastPhase.idle;
             unawaited(_releaseMulticastLock());
             notifyListeners();
             if (!done.isCompleted) done.complete();
@@ -96,6 +113,7 @@ class CastController extends ChangeNotifier {
       await _discovery?.cancel();
       _discovery = null;
       _scanning = false;
+      if (_session == null) _phase = CastPhase.idle;
       await _releaseMulticastLock();
       notifyListeners();
     }
@@ -119,13 +137,49 @@ class CastController extends ChangeNotifier {
     required Duration position,
     required Duration duration,
   }) async {
+    if (_connecting) throw StateError('投放連線正在進行');
     _connecting = true;
+    _phase = CastPhase.connecting;
+    _playbackError = null;
     notifyListeners();
     _CastTransmuxer? prepared;
+    CastSession? connectingSession;
     try {
       final session = await _castService.connect(device);
+      connectingSession = session;
       _session = session;
       _device = device;
+      _phase = CastPhase.loading;
+      await _sessionUpdates?.cancel();
+      _sessionUpdates = session.stateStream.listen((state) {
+        if (!identical(_session, session)) return;
+        switch (state) {
+          case SessionState.connecting:
+          case SessionState.connected:
+            _phase = CastPhase.connecting;
+          case SessionState.loading:
+            _phase = CastPhase.loading;
+          case SessionState.playing:
+            _phase = CastPhase.playing;
+          case SessionState.paused:
+            _phase = CastPhase.paused;
+          case SessionState.buffering:
+            _phase = CastPhase.buffering;
+          case SessionState.idle:
+            _phase = CastPhase.idle;
+          case SessionState.disconnected:
+            _phase = CastPhase.idle;
+            _session = null;
+            _device = null;
+            final updates = _sessionUpdates;
+            _sessionUpdates = null;
+            unawaited(updates?.cancel());
+            final transmuxer = _transmuxer;
+            _transmuxer = null;
+            unawaited(transmuxer?.dispose());
+        }
+        notifyListeners();
+      });
       final path = Uri.tryParse(plan.url)?.path.toLowerCase() ?? '';
       var mediaUrl = plan.url;
       var mediaType = _mediaType(path);
@@ -165,25 +219,17 @@ class CastController extends ChangeNotifier {
               duration: knownDuration,
             );
       await session.loadMedia(media);
-      await _sessionUpdates?.cancel();
-      _sessionUpdates = session.stateStream.listen((state) {
-        if (state == SessionState.disconnected &&
-            identical(_session, session)) {
-          _session = null;
-          _device = null;
-          final updates = _sessionUpdates;
-          _sessionUpdates = null;
-          unawaited(updates?.cancel());
-          final transmuxer = _transmuxer;
-          _transmuxer = null;
-          unawaited(transmuxer?.dispose());
-        }
-        notifyListeners();
-      });
+      if (!identical(_session, session) ||
+          session.state == SessionState.disconnected ||
+          session.state == SessionState.idle) {
+        throw StateError('投放裝置未建立有效的播放工作階段');
+      }
       await _transmuxer?.dispose();
       _transmuxer = prepared;
       prepared = null;
-    } catch (_) {
+    } catch (error) {
+      _playbackError = error;
+      _phase = CastPhase.failed;
       final active = _castService.activeSession;
       if (active != null) {
         try {
@@ -193,8 +239,12 @@ class CastController extends ChangeNotifier {
         }
       }
       await prepared?.dispose();
-      _session = null;
-      _device = null;
+      await _sessionUpdates?.cancel();
+      _sessionUpdates = null;
+      if (identical(_session, connectingSession)) {
+        _session = null;
+        _device = null;
+      }
       rethrow;
     } finally {
       _connecting = false;
@@ -211,12 +261,25 @@ class CastController extends ChangeNotifier {
     return CastMediaType.hls;
   }
 
+  CastSession _activePlaybackSession() {
+    final active = _session;
+    if (active == null ||
+        !{
+          SessionState.playing,
+          SessionState.paused,
+          SessionState.buffering,
+        }.contains(active.state)) {
+      throw StateError('投放裝置尚未載入有效影片，請等待影片載入完成');
+    }
+    return active;
+  }
+
   Future<void> play() async {
-    await _session?.play();
+    await _activePlaybackSession().play();
   }
 
   Future<void> pause() async {
-    await _session?.pause();
+    await _activePlaybackSession().pause();
   }
 
   Future<void> stop() async {
@@ -225,13 +288,17 @@ class CastController extends ChangeNotifier {
     _sessionUpdates = null;
     _session = null;
     _device = null;
+    _phase = CastPhase.idle;
     notifyListeners();
-    if (active != null) {
-      await active.stop();
-      await active.disconnect();
+    try {
+      if (active != null) {
+        await active.stop();
+        await active.disconnect();
+      }
+    } finally {
+      await _transmuxer?.dispose();
+      _transmuxer = null;
     }
-    await _transmuxer?.dispose();
-    _transmuxer = null;
   }
 
   @override
@@ -248,6 +315,7 @@ class CastController extends ChangeNotifier {
     _service = null;
     _session = null;
     _device = null;
+    _phase = CastPhase.idle;
     super.dispose();
   }
 }
