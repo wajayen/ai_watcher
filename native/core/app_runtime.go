@@ -365,6 +365,12 @@ func NativeRequest(raw string) (result string) {
 	envelope := map[string]any{"protocolVersion": nativeProtocolVersion, "ok": err == nil}
 	if err != nil {
 		envelope["error"] = publicError(err).Error()
+		var providerFailure *nativeProviderError
+		if errors.As(err, &providerFailure) {
+			envelope["code"] = "provider_operation"
+			envelope["source"] = providerFailure.source
+			envelope["operation"] = providerFailure.operation
+		}
 		if errors.Is(err, errNativeLocalFile) {
 			envelope["code"] = "local_media"
 		}

@@ -79,6 +79,10 @@ func (engine *nativeEngine) nativeCategories(ctx context.Context, source string,
 func (engine *nativeEngine) nativeCategoriesUnadapted(ctx context.Context, source string, force bool) ([]nativeCategory, error) {
 	source = canonicalProviderSource(source)
 	all := []nativeCategory{{Name: "全部"}}
+	adapter, ok := nativeProviderForSource(source)
+	if !ok {
+		return nil, errors.New("请选择有效站源")
+	}
 	switch source {
 	case sourceHuangdou:
 		return all, nil
@@ -92,36 +96,11 @@ func (engine *nativeEngine) nativeCategoriesUnadapted(ctx context.Context, sourc
 	if len(cached) > 1 && !force {
 		return cached, nil
 	}
-	d := engine.downloader
-	var err error
-	switch source {
-	case sourceCloudFront:
-		var tabs legacyTabList
-		err = d.fetchAPI(ctx, "/api/app/playlet-tab/all", nil, &tabs)
-		for _, tab := range tabs {
-			if validNativeCategory(source, tab.ID) && tab.ID != "" && tab.Name != "" {
-				all = append(all, nativeCategory{ID: tab.ID, Name: tab.Name})
-			}
-		}
-	case sourceHuangguoVideo:
-		address := d.providerBaseURL(source) + "/videos"
-		var body string
-		body, err = d.fetchProviderText(ctx, address, d.providerBaseURL(source)+"/")
-		if err == nil {
-			all = append(all, parseHuangguoVideoCategories(body)...)
-		}
-	case sourceHuangju:
-		var categories []nativeCategory
-		categories, err = d.fetchHuangjuCategories(ctx)
-		if err == nil {
-			all = append(all, categories...)
-		}
-	default:
-		return nil, errors.New("请选择有效站源")
-	}
+	discovered, err := adapter.categories(ctx, engine, force)
 	if err != nil {
 		return nil, err
 	}
+	all = append(all, discovered...)
 	if len(all) == 1 {
 		return nil, errors.New("站源暂未返回内容分类，请稍后重试")
 	}
@@ -145,16 +124,11 @@ func (engine *nativeEngine) liveCategories(ctx context.Context, source string, f
 	if !force && len(cached) > 0 && time.Since(checkedAt) < nativeCategoryCacheTTL {
 		return cached, nil
 	}
-	var discovered []nativeCategory
-	var err error
-	switch source {
-	case sourceHongguo:
-		discovered, err = engine.downloader.fetchHongguoCategories(ctx)
-	case sourceHuangguoAI:
-		discovered, err = engine.downloader.fetchHuangguoAICategories(ctx)
-	default:
-		err = errors.New("请选择有效站源")
+	adapter, ok := nativeProviderForSource(source)
+	if !ok {
+		return nil, errors.New("请选择有效站源")
 	}
+	discovered, err := adapter.categories(ctx, engine, force)
 	if err != nil || len(discovered) == 0 {
 		if err == nil {
 			err = errors.New("站源暂未返回内容分类，请稍后重试")

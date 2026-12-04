@@ -2,7 +2,6 @@ package core
 
 import (
 	"errors"
-	"fmt"
 )
 
 type nativeProviderError struct {
@@ -27,5 +26,5 @@ func newNativeProviderError(source, operation string, cause error) error {
 	if errors.As(cause, &existing) {
 		return cause
 	}
-	return &nativeProviderError{source: source, operation: operation, cause: fmt.Errorf("%w", cause)}
+	return &nativeProviderError{source: source, operation: operation, cause: cause}
 }

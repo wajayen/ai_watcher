@@ -473,6 +473,8 @@ class NativeRepository extends AppRepository {
         throw AppFailure(
           response.error ?? '讀取失敗，請重試',
           code: response.code ?? '',
+          source: response.source,
+          operation: response.operation,
         );
       }
       final data = response.data;

@@ -189,8 +189,46 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 	for source, adapter := range adapters {
 		providerSource := source
 		adapter.source = source
-		adapter.categories = func(ctx context.Context, engine *nativeEngine, force bool) ([]nativeCategory, error) {
-			return engine.nativeCategoriesUnadapted(ctx, providerSource, force)
+		switch source {
+		case sourceHongguo:
+			adapter.categories = func(ctx context.Context, engine *nativeEngine, _ bool) ([]nativeCategory, error) {
+				return engine.downloader.fetchHongguoCategories(ctx)
+			}
+		case sourceHuangguoAI:
+			adapter.categories = func(ctx context.Context, engine *nativeEngine, _ bool) ([]nativeCategory, error) {
+				return engine.downloader.fetchHuangguoAICategories(ctx)
+			}
+		case sourceCloudFront:
+			adapter.categories = func(ctx context.Context, engine *nativeEngine, _ bool) ([]nativeCategory, error) {
+				var tabs legacyTabList
+				if err := engine.downloader.fetchAPI(ctx, "/api/app/playlet-tab/all", nil, &tabs); err != nil {
+					return nil, err
+				}
+				categories := make([]nativeCategory, 0, len(tabs))
+				for _, tab := range tabs {
+					if validNativeCategory(providerSource, tab.ID) && tab.ID != "" && tab.Name != "" {
+						categories = append(categories, nativeCategory{ID: tab.ID, Name: tab.Name})
+					}
+				}
+				return categories, nil
+			}
+		case sourceHuangguoVideo:
+			adapter.categories = func(ctx context.Context, engine *nativeEngine, _ bool) ([]nativeCategory, error) {
+				address := engine.downloader.providerBaseURL(providerSource) + "/videos"
+				body, err := engine.downloader.fetchProviderText(ctx, address, engine.downloader.providerBaseURL(providerSource)+"/")
+				if err != nil {
+					return nil, err
+				}
+				return parseHuangguoVideoCategories(body), nil
+			}
+		case sourceHuangju:
+			adapter.categories = func(ctx context.Context, engine *nativeEngine, _ bool) ([]nativeCategory, error) {
+				return engine.downloader.fetchHuangjuCategories(ctx)
+			}
+		case sourceHuangdou:
+			adapter.categories = func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
+				return []nativeCategory{}, nil
+			}
 		}
 		adapters[source] = adapter
 	}
@@ -201,7 +239,7 @@ func (adapter nativeProviderAdapter) categoryOptions(ctx context.Context, engine
 	if adapter.categories == nil {
 		return nil, newNativeProviderError(source, "分類", errors.New("站源不支援內容分類"))
 	}
-	categories, err := adapter.categories(ctx, engine, force)
+	categories, err := engine.nativeCategoriesUnadapted(ctx, adapter.source, force)
 	return categories, newNativeProviderError(source, "分類", err)
 }
 

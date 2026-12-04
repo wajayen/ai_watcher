@@ -107,6 +107,8 @@ abstract final class NativeProtocol {
       data: response['data'],
       error: response['error'] as String?,
       code: response['code'] as String?,
+      source: response['source'] as String?,
+      operation: response['operation'] as String?,
     );
   }
 }
@@ -118,6 +120,8 @@ class NativeResponse {
     required this.data,
     required this.error,
     required this.code,
+    required this.source,
+    required this.operation,
   });
 
   final int version;
@@ -125,4 +129,6 @@ class NativeResponse {
   final Object? data;
   final String? error;
   final String? code;
+  final String? source;
+  final String? operation;
 }
