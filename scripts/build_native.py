@@ -10,7 +10,7 @@ from app_build import BuildVariant, add_variant_argument
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--platform', choices=['android', 'windows', 'darwin'], required=True)
-parser.add_argument('--abi', action='append', choices=['arm64-v8a', 'armeabi-v7a', 'x86_64'])
+parser.add_argument('--abi', action='append', choices=['arm64-v8a', 'armeabi-v7a'])
 add_variant_argument(parser)
 options = parser.parse_args()
 variant = BuildVariant(options.all_sources)
@@ -51,9 +51,8 @@ if options.platform == 'android':
     mappings = {
         'arm64-v8a': ('arm64', 'aarch64-linux-android26-clang'),
         'armeabi-v7a': ('arm', 'armv7a-linux-androideabi26-clang'),
-        'x86_64': ('amd64', 'x86_64-linux-android26-clang'),
     }
-    for abi in options.abi or list(mappings):
+    for abi in options.abi or ['armeabi-v7a', 'arm64-v8a']:
         architecture, name = mappings[abi]
         compiler = compilers / (name + ('.cmd' if platform.system() == 'Windows' else ''))
         if not compiler.exists():
