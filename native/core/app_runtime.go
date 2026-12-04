@@ -15,6 +15,51 @@ import (
 	"time"
 )
 
+func recordNativeOperation(input nativeInput, started time.Time, resultErr error) {
+	if input.Action != "catalog" && input.Action != "categories" && input.Action != "detail" && input.Action != "resolve" {
+		return
+	}
+	source := canonicalProviderSource(input.Source)
+	if source == "" {
+		source = sourceFromDramaID(input.Drama.ID)
+	}
+	nativeState.Lock()
+	engine := nativeState.engine
+	nativeState.Unlock()
+	if engine == nil || engine.downloader == nil {
+		return
+	}
+	stage := map[string]string{
+		"catalog":    "目錄",
+		"categories": "分類",
+		"detail":     "詳情",
+		"resolve":    "播放解析",
+	}[input.Action]
+	event := diagnosticEvent{
+		Operation:  input.Action,
+		Stage:      stage,
+		Source:     source,
+		DurationMS: time.Since(started).Milliseconds(),
+		Message:    "操作完成",
+		Level:      "info",
+	}
+	if resultErr != nil {
+		event.Level = "error"
+		event.Message = publicError(resultErr).Error()
+		var backoff *requestBackoff
+		if errors.As(resultErr, &backoff) {
+			event.ErrorCode = "source_blocked"
+		} else if errors.Is(resultErr, context.DeadlineExceeded) {
+			event.ErrorCode = "timeout"
+		} else if errors.Is(resultErr, context.Canceled) {
+			event.ErrorCode = "cancelled"
+		} else {
+			event.ErrorCode = "operation_failed"
+		}
+	}
+	engine.downloader.recordDiagnostic(event)
+}
+
 type Config struct {
 	dataDir          string
 	MaxPagesPerSort  int
@@ -314,7 +359,9 @@ func NativeRequest(raw string) (result string) {
 	if _, ok := nativeProtocolActions[input.Action]; !ok {
 		return `{"protocolVersion":1,"ok":false,"error":"原生核心操作不在通訊協定中","code":"invalid_action"}`
 	}
+	started := time.Now()
 	data, err := nativeDispatch(input)
+	recordNativeOperation(input, started, err)
 	envelope := map[string]any{"protocolVersion": nativeProtocolVersion, "ok": err == nil}
 	if err != nil {
 		envelope["error"] = publicError(err).Error()

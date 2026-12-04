@@ -17,6 +17,7 @@ const diagnosticLogBytes = 5 * 1024 * 1024
 const diagnosticLogBackups = 2
 
 type diagnosticEvent struct {
+	DurationMS         int64     `json:"durationMs,omitempty"`
 	HTTPStatus         int       `json:"httpStatus,omitempty"`
 	Client             string    `json:"client,omitempty"`
 	Protocol           string    `json:"protocol,omitempty"`
@@ -39,6 +40,9 @@ type diagnosticEvent struct {
 	Quality            int       `json:"quality,omitempty"`
 	AvailableQualities []int     `json:"availableQualities,omitempty"`
 	Message            string    `json:"message"`
+	Operation          string    `json:"operation,omitempty"`
+	Stage              string    `json:"stage,omitempty"`
+	ErrorCode          string    `json:"errorCode,omitempty"`
 }
 
 type diagnosticLog struct {
