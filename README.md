@@ -41,3 +41,7 @@ build_windows.bat
 ```
 
 APK 預設輸出至 `dist\android`，Windows 可執行檔位於 `build\windows\x64\runner\Release\watcher.exe`，可攜式套件位於 `dist\windows`。批次檔可接受建置參數，例如 `build_apk.bat --abi arm64-v8a`；發生錯誤時會回傳非零結束碼並顯示失敗狀態。需要直接呼叫 Python 入口時仍可使用 `scripts\build_android.py` 或 `scripts\build_windows.py`。
+
+## 最近建置記錄
+
+2026-12-04 以 `build_apk.bat` 成功完成全站源 Android Release 建置，版本為 `0.3.25`，產生 `armeabi-v7a` 與 `arm64-v8a` APK。這次結果確認 APK 可成功編譯與打包；尚未代表已完成安裝、播放或裝置相容性驗證。建置時 Flutter 提醒 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin，未來 Flutter 版本可能要求遷移至 Built-in Kotlin。
