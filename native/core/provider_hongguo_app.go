@@ -21,6 +21,7 @@ const hongguoAppUserAgent = "com.phoenix.read/73532 (Linux; U; Android 16; zh_CN
 
 type hongguoCatalogCursor struct {
 	Offset        int       `json:"offset"`
+	SDKCursor     string    `json:"sdkCursor,omitempty"`
 	SessionID     string    `json:"sessionId,omitempty"`
 	LastID        string    `json:"lastId,omitempty"`
 	PageSignature string    `json:"pageSignature,omitempty"`
@@ -55,7 +56,7 @@ func (downloader *Downloader) hongguoClient() *hongguoAppClient {
 	downloader.hongguoOnce.Do(func() {
 		downloader.hongguo = &hongguoAppClient{
 			baseURL: hongguoAppBaseURL,
-			state:   hongguoCatalogState{Version: 1, DeviceID: newHongguoDeviceID(), InstallID: newHongguoDeviceID(), Feeds: map[string]hongguoCatalogCursor{}},
+			state:   hongguoCatalogState{Version: 2, DeviceID: newHongguoDeviceID(), InstallID: newHongguoDeviceID(), Feeds: map[string]hongguoCatalogCursor{}},
 			details: map[string]hongguoDetailEntry{}, pending: map[string]*hongguoDetailCall{},
 			searches: map[string]hongguoSearchEntry{}, searchPending: map[string]*hongguoSearchCall{},
 			suggestions: map[string]hongguoSuggestionEntry{}, suggestPending: map[string]*hongguoSuggestionCall{},
@@ -77,7 +78,7 @@ func cloneHongguoCatalogState(state *hongguoCatalogState) *hongguoCatalogState {
 }
 
 func (downloader *Downloader) restoreHongguoCatalog(state *hongguoCatalogState) {
-	if state == nil || state.Version != 1 || !hongguoNumericID.MatchString(state.DeviceID) || !hongguoNumericID.MatchString(state.InstallID) {
+	if state == nil || state.Version != 2 || !hongguoNumericID.MatchString(state.DeviceID) || !hongguoNumericID.MatchString(state.InstallID) {
 		return
 	}
 	cloned := cloneHongguoCatalogState(state)
@@ -86,7 +87,7 @@ func (downloader *Downloader) restoreHongguoCatalog(state *hongguoCatalogState) 
 		for _, genre := range hongguoAppGenres {
 			known = known || name == genre.key || name == "category:"+genre.key
 		}
-		if !known || !cursor.Initialized || cursor.Offset < 0 || cursor.Offset > 1_000_000 || len(cursor.SessionID) > 4096 || len(cursor.LastID) > 256 || len(cursor.PageSignature) > 64 {
+		if !known || !cursor.Initialized || cursor.Offset < 0 || cursor.Offset > 1_000_000 || len(cursor.SDKCursor) > 32768 || len(cursor.SessionID) > 4096 || len(cursor.LastID) > 256 || len(cursor.PageSignature) > 64 {
 			delete(cloned.Feeds, name)
 		}
 	}
@@ -108,7 +109,7 @@ func (downloader *Downloader) hongguoCatalogSnapshot() *hongguoCatalogState {
 }
 
 func hongguoCatalogInitialized(state *hongguoCatalogState) bool {
-	if state != nil && state.Version == 1 {
+	if state != nil && state.Version == 2 {
 		for _, cursor := range state.Feeds {
 			if cursor.Initialized {
 				return true

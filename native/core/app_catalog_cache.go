@@ -53,7 +53,7 @@ func (engine *nativeEngine) loadCatalogCache() {
 		engine.categoryOptions = disk.Categories
 		engine.recommendations = make(map[string]nativeRecommendationState)
 		for genre, state := range disk.Recommendations {
-			if genre == state.Query.Genre && state.Query.validate() == nil && state.Page > 0 {
+			if genre == state.Query.Genre && state.Query.validate() == nil && state.Page > 0 && (state.Query.Offset == 0 || state.Query.Cursor != "") {
 				engine.recommendations[genre] = state
 			}
 		}

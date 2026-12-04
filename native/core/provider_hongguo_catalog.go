@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/beilunyang/openhongguo/sdk"
+	"github.com/beilunyang/openhongguo/sdk/model"
 )
 
 var hongguoAppGenres = []struct {
@@ -54,6 +56,10 @@ func (downloader *Downloader) fetchHongguoAppCatalogCategory(ctx context.Context
 	client := downloader.hongguoClient()
 	client.catalogMu.Lock()
 	defer client.catalogMu.Unlock()
+	openhg, err := downloader.openhgLazy()
+	if err != nil {
+		return nil, err
+	}
 	more, _ := ctx.Value(libraryMoreKey{}).(bool)
 	update, _ := ctx.Value(libraryUpdateKey{}).(bool)
 	known, _ := ctx.Value(libraryKnownKey{}).(map[string]bool)
@@ -104,56 +110,68 @@ func (downloader *Downloader) fetchHongguoAppCatalogCategory(ctx context.Context
 			active = true
 			cursor := scan.cursor
 			if age := time.Since(cursor.UpdatedAt); age < 0 || age > 30*time.Minute {
-				cursor.SessionID = ""
+				cursor = hongguoCatalogCursor{}
 			}
-			payload := map[string]any{
-				"req_scene": genre.scene, "offset": cursor.Offset, "limit": 18,
-				"req_type": "only_content", "need_selector_panel": false,
-				"session_id": cursor.SessionID, "filter_ids": "",
-				"select_items": map[string]any{
-					"genre": []string{genre.key}, "sort": []string{}, "gender": []string{},
-					"category_dim_theme": []string{}, "category_dim_role": []string{}, "category_dim_epoch": []string{},
-					"online_time": []string{}, "creation_status": []string{},
-				},
-			}
+			page, pageErr := openhg.ShortFilter(ctx, sdk.ShortFilterQuery{
+				Selections: map[string][]string{"genre": {genre.key}},
+				Cursor:     cursor.SDKCursor,
+			})
 			var items []Drama
 			var nextCursor hongguoCatalogCursor
-			var pageErr error
 			newItems := 0
-			for attempt := 0; attempt < 2; attempt++ {
-				result, err := downloader.hongguoAppRequest(ctx, http.MethodPost, "/reading/distribution/category/landpage/v/", nil, payload)
-				retryable := err == nil || cursor.SessionID != ""
-				items = nil
-				if err == nil {
-					items, nextCursor, err = parseHongguoCatalogPage(result, cursor, genre.name)
-				}
-				newItems = 0
-				for _, drama := range items {
-					if !known[drama.ID] {
-						newItems++
+			if pageErr == nil {
+				if page == nil || page.HasMore && page.Cursor == "" {
+					pageErr = errors.New("红果分类分页游标无效")
+				} else {
+					for _, summary := range page.Items {
+						drama := hongguoDramaFromSummary(summary, genre.name)
+						if drama.ID == "" {
+							continue
+						}
+						items = append(items, drama)
 					}
-					if position, exists := seen[drama.ID]; exists {
-						dramas[position] = mergeDramaMetadata(drama, dramas[position])
+					if len(page.Items) > 0 && len(items) == 0 {
+						pageErr = errors.New("红果分类未返回可识别的剧集")
+					} else if page.HasMore && len(items) == 0 {
+						pageErr = errors.New("红果分类分页没有新剧集")
 					} else {
-						seen[drama.ID] = len(dramas)
-						dramas = append(dramas, drama)
+						nextCursor = cursor
+						nextCursor.SDKCursor = page.Cursor
+						nextCursor.Offset += len(items)
+						nextCursor.Initialized = true
+						nextCursor.Exhausted = !page.HasMore
+						nextCursor.UpdatedAt = time.Now()
+						if len(items) > 0 {
+							nextCursor.LastID = items[len(items)-1].ID
+							ids := make([]string, 0, len(items))
+							for _, item := range items {
+								ids = append(ids, item.ID)
+							}
+							sort.Strings(ids)
+							nextCursor.PageSignature = fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(ids, "\n"))))
+						}
+						if page.HasMore && nextCursor.PageSignature == cursor.PageSignature {
+							pageErr = errors.New("紅果分類分頁沒有前進，請重新載入")
+						}
 					}
 				}
-				pageErr = err
-				if err == nil {
-					break
+			}
+			for _, drama := range items {
+				if !known[drama.ID] {
+					newItems++
 				}
-				reportLibraryProgress(ctx, sourceHongguo, items, nil, false)
-				var backoff *requestBackoff
-				if attempt > 0 || !retryable || errors.As(err, &backoff) || ctx.Err() != nil {
-					break
+				if position, exists := seen[drama.ID]; exists {
+					dramas[position] = mergeDramaMetadata(drama, dramas[position])
+				} else {
+					seen[drama.ID] = len(dramas)
+					dramas = append(dramas, drama)
 				}
-				payload["session_id"] = ""
 			}
 			if err := ctx.Err(); err != nil {
 				return dramas, err
 			}
 			if pageErr != nil {
+				reportLibraryProgress(ctx, sourceHongguo, items, nil, false)
 				failures = append(failures, fmt.Errorf("%s: %w", genre.name, pageErr))
 				scan.done = true
 				continue
@@ -190,58 +208,31 @@ func (downloader *Downloader) fetchHongguoAppCatalogCategory(ctx context.Context
 	return dramas, errors.Join(failures...)
 }
 
-func parseHongguoCatalogPage(result map[string]any, cursor hongguoCatalogCursor, category string) ([]Drama, hongguoCatalogCursor, error) {
-	data := nestedMap(result, "data")
-	rows, valid := data["video_data"].([]any)
-	if !valid {
-		return nil, cursor, errors.New("App 分类数据格式异常")
+func hongguoDramaFromSummary(summary model.SeriesSummary, category string) Drama {
+	sourceID := strings.TrimSpace(summary.ID)
+	title := strings.TrimSpace(summary.Title)
+	if !hongguoNumericID.MatchString(sourceID) || title == "" {
+		return Drama{}
 	}
-	items := make([]Drama, 0, len(rows))
-	ids := make([]string, 0, len(rows))
-	seen := map[string]bool{}
-	for _, row := range rows {
-		drama := hongguoDramaFromAny(row, category)
-		if drama.ID != "" {
-			items = append(items, drama)
-			if !seen[drama.ID] {
-				seen[drama.ID] = true
-				ids = append(ids, drama.ID)
-			}
-		}
+	episodes := ""
+	if summary.EpisodeCount > 0 {
+		episodes = strconv.Itoa(summary.EpisodeCount)
 	}
-	if len(rows) > 0 && len(items) == 0 {
-		return items, cursor, errors.New("App 分类未返回可识别的剧集")
+	return Drama{
+		ID: providerDramaID(sourceHongguo, sourceID), Source: sourceHongguo, SourceID: sourceID,
+		Title: title, Name: title, Desc: summary.Description, Intro: summary.Description,
+		Cover: summary.CoverURL, CoverURL: summary.CoverURL, TotalEpisode: episodes, EpisodeCount: episodes,
+		CategoryName: firstNonEmpty(category, summary.Category), ChannelName: "紅果",
 	}
-	next, parseErr := strconv.Atoi(mapString(data, "next_offset"))
-	hasMore, paginationOK := data["has_more"].(bool)
-	if !paginationOK || hasMore && parseErr != nil {
-		return items, cursor, errors.New("App 分页标记无效，已保留上次位置")
+}
+
+func (downloader *Downloader) fetchHongguoGenrePage(ctx context.Context, genre string, cursor string) (*model.ShortFilterPage, error) {
+	client, err := downloader.openhgLazy()
+	if err != nil {
+		return nil, err
 	}
-	if parseErr != nil {
-		next = cursor.Offset + len(rows)
-	}
-	lastID, signature := "", ""
-	if len(items) > 0 {
-		lastID = items[len(items)-1].ID
-		sort.Strings(ids)
-		signature = fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(ids, "\n"))))
-	}
-	if hasMore && (len(items) == 0 || next <= cursor.Offset || next > 1_000_000 || signature == cursor.PageSignature) {
-		return items, cursor, errors.New("App 分页未前进，已保留上次位置")
-	}
-	if !hasMore && (next < cursor.Offset || next > 1_000_000) {
-		next = cursor.Offset
-	}
-	session := mapString(data, "session_id")
-	if len(session) > 4096 || strings.ContainsAny(session, "\r\n\x00") {
-		return items, cursor, errors.New("App 分页会话无效，已保留上次位置")
-	}
-	cursor.Exhausted = !hasMore
-	cursor.Initialized = true
-	cursor.Offset = next
-	cursor.SessionID = session
-	cursor.LastID = lastID
-	cursor.PageSignature = signature
-	cursor.UpdatedAt = time.Now()
-	return items, cursor, nil
+	return client.ShortFilter(ctx, sdk.ShortFilterQuery{
+		Selections: map[string][]string{"genre": {genre}},
+		Cursor:     cursor,
+	})
 }

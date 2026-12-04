@@ -44,4 +44,4 @@ APK 預設輸出至 `dist\android`，Windows 可執行檔位於 `build\windows\x
 
 ## 最近建置記錄
 
-2026-12-04 以 `build_apk.bat` 成功完成全站源 Android Release 建置，最新版本為 `0.3.33`，產生 `armeabi-v7a` 與 `arm64-v8a` APK。本版調整紅果分類與推薦請求，使參數符合 openhongguo SDK 的分類目錄請求格式；尚待人工確認紅果各分類實際資料。建置成功只確認 APK 可編譯與打包，不代表已完成安裝、播放或裝置相容性驗證。`ffmpeg_kit_flutter_new_min_gpl` 已更新至 2.6.7，解除該套件的 Kotlin Gradle Plugin 警告；Flutter 目前仍提醒 `nsd_android` 使用 Kotlin Gradle Plugin，需等待上游相容版本或另行遷移。
+2026-12-04 以 `build_apk.bat` 與 `build_windows.bat` 成功完成全站源 Release 建置，最新版本為 `0.3.35`，產生 Android `armeabi-v7a`／`arm64-v8a` APK，以及 Windows x64 EXE 與 ZIP 套件。最近五版調整：`0.3.31` 清理站源探測備份並更新 FFmpeg 套件；`0.3.32` 統一站源播放解析器介面；`0.3.33` 對齊紅果分類與推薦請求欄位；`0.3.34` 修正黃果 AI 分類有效性檢查及失效分類處理；`0.3.35` 改用 openhongguo SDK 的正式 Distribution API 載入紅果分類與推薦列表，並使用 SDK 分頁游標。`nsd_android` 目前仍使用 Kotlin Gradle Plugin。

@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -218,8 +217,7 @@ func (d *Downloader) fetchHuangguoAICategories(ctx context.Context) ([]nativeCat
 		if requestErr != nil {
 			continue
 		}
-		var decoded any
-		if json.Unmarshal([]byte(payload), &decoded) == nil {
+		if len(parseHuangguoAIJSONCards([]byte(payload), endpoint, category.Name)) > 0 {
 			valid = append(valid, category)
 		}
 	}
@@ -279,12 +277,20 @@ func parseHuangguoVideoCategories(body string) []nativeCategory {
 
 func (d *Downloader) fetchHuangguoAICatalogPage(ctx context.Context, page int, category string, categories []nativeCategory) ([]Drama, bool, error) {
 	if category != "" {
+		found := false
 		for _, entry := range categories {
 			if entry.ID == category {
 				categories = []nativeCategory{entry}
+				found = true
 				break
 			}
 		}
+		if !found {
+			return nil, false, errors.New("黃果 AI 分類已不存在，請重新載入分類")
+		}
+	}
+	if len(categories) == 0 {
+		return nil, false, errors.New("黃果 AI 來源未返回可用分類")
 	}
 	type categoryResult struct {
 		items []Drama

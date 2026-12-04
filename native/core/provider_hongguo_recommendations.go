@@ -3,8 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"net/http"
-	"strconv"
 	"strings"
 )
 
@@ -13,12 +11,14 @@ type hongguoRecommendationQuery struct {
 	Offset    int      `json:"offset"`
 	SessionID string   `json:"sessionId"`
 	Seen      []string `json:"seen"`
+	Cursor    string   `json:"cursor,omitempty"`
 }
 
 type hongguoRecommendationPage struct {
 	Dramas     []Drama `json:"data"`
 	NextOffset int     `json:"nextOffset"`
 	SessionID  string  `json:"sessionId"`
+	Cursor     string  `json:"cursor,omitempty"`
 	HasMore    bool    `json:"hasMore"`
 	Saved      bool    `json:"saved"`
 }
@@ -28,8 +28,11 @@ func (query hongguoRecommendationQuery) validate() error {
 	for _, genre := range hongguoAppGenres {
 		known = known || query.Genre == genre.key
 	}
-	if !known || query.Offset < 0 || query.Offset > 1_000_000 || len(query.SessionID) > 4096 || strings.ContainsAny(query.SessionID, "\r\n\x00") || len(query.Seen) > 540 {
+	if !known || query.Offset < 0 || query.Offset > 1_000_000 || len(query.SessionID) > 4096 || strings.ContainsAny(query.SessionID, "\r\n\x00") || len(query.Cursor) > 32768 || strings.ContainsAny(query.Cursor, "\r\n\x00") || len(query.Seen) > 540 {
 		return errors.New("推荐分类或分页参数无效，请重新获取")
+	}
+	if query.Cursor != "" && !strings.HasPrefix(query.Cursor, "s1.") {
+		return errors.New("红果推荐分页游标无效，请重新获取")
 	}
 	for _, id := range query.Seen {
 		if !hongguoNumericID.MatchString(strings.TrimPrefix(id, "hongguo:")) {
@@ -44,48 +47,27 @@ func (downloader *Downloader) fetchHongguoRecommendations(ctx context.Context, q
 	if err := query.validate(); err != nil {
 		return page, err
 	}
-	scene, category := "", ""
-	for _, genre := range hongguoAppGenres {
-		if genre.key == query.Genre {
-			scene, category = genre.scene, genre.name
-		}
-	}
 	seen := make(map[string]bool, len(query.Seen))
-	filterIDs := make([]string, 0, len(query.Seen))
 	for _, id := range query.Seen {
 		id = strings.TrimPrefix(id, "hongguo:")
-		if !seen[id] {
-			filterIDs = append(filterIDs, id)
-			seen[id] = true
-		}
+		seen[id] = true
 	}
-	payload := map[string]any{
-		"req_scene": scene, "offset": query.Offset, "limit": 18,
-		"req_type": "only_content", "need_selector_panel": false,
-		"session_id": query.SessionID, "filter_ids": strings.Join(filterIDs, ","),
-		"select_items": map[string]any{
-			"genre": []string{query.Genre}, "sort": []string{}, "gender": []string{},
-			"category_dim_theme": []string{}, "category_dim_role": []string{}, "category_dim_epoch": []string{},
-			"online_time": []string{}, "creation_status": []string{},
-		},
-	}
-	result, err := downloader.hongguoAppRequest(ctx, http.MethodPost, "/reading/distribution/category/landpage/v/", nil, payload)
+	result, err := downloader.fetchHongguoGenrePage(ctx, query.Genre, query.Cursor)
 	if err != nil {
 		return page, err
 	}
-	data := nestedMap(result, "data")
-	rows, valid := data["video_data"].([]any)
-	hasMore, paginationOK := data["has_more"].(bool)
-	next, parseErr := strconv.Atoi(mapString(data, "next_offset"))
-	if !valid || !paginationOK || hasMore && parseErr != nil {
-		return page, errors.New("红果推荐数据格式异常，已保留上次位置")
+	if result == nil {
+		return page, errors.New("紅果推薦未返回分頁資料")
 	}
-	validRows := 0
-	for _, row := range rows {
-		drama := hongguoDramaFromAny(row, category)
-		if drama.ID != "" {
-			validRows++
+	category := ""
+	for _, genre := range hongguoAppGenres {
+		if genre.key == query.Genre {
+			category = genre.name
+			break
 		}
+	}
+	for _, summary := range result.Items {
+		drama := hongguoDramaFromSummary(summary, category)
 		id := strings.TrimPrefix(drama.ID, "hongguo:")
 		if drama.ID == "" || seen[id] {
 			continue
@@ -93,18 +75,10 @@ func (downloader *Downloader) fetchHongguoRecommendations(ctx context.Context, q
 		seen[id] = true
 		page.Dramas = append(page.Dramas, drama)
 	}
-	if len(rows) > 0 && validRows == 0 {
-		return hongguoRecommendationPage{}, errors.New("红果推荐未返回可识别的剧集")
-	}
-	if hasMore && (next <= query.Offset || next > 1_000_000 || len(page.Dramas) == 0) {
+	if result.HasMore && (result.Cursor == "" || len(page.Dramas) == 0) {
 		return hongguoRecommendationPage{}, errors.New("红果推荐分页未前进，可重试或重新获取")
 	}
-	page.NextOffset, page.HasMore, page.SessionID = next, hasMore, mapString(data, "session_id")
-	if !hasMore && (next < query.Offset || next > 1_000_000) {
-		page.NextOffset = query.Offset
-	}
-	if len(page.SessionID) > 4096 || strings.ContainsAny(page.SessionID, "\r\n\x00") {
-		return hongguoRecommendationPage{}, errors.New("红果推荐分页标记无效")
-	}
+	page.NextOffset = query.Offset + len(page.Dramas)
+	page.HasMore, page.Cursor = result.HasMore, result.Cursor
 	return page, ctx.Err()
 }
