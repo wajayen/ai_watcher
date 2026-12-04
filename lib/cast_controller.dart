@@ -188,24 +188,11 @@ class CastController extends ChangeNotifier {
           case SessionState.buffering:
             _phase = CastPhase.buffering;
           case SessionState.idle:
-            _phase = CastPhase.idle;
+            _markSessionUnavailable(session, '電視端已結束播放工作階段，正在重新搜尋裝置');
+            return;
           case SessionState.disconnected:
-            _phase = CastPhase.idle;
-            _session = null;
-            _device = null;
-            _playbackError = StateError('投放連線已中斷，正在重新搜尋電視裝置');
-            final updates = _sessionUpdates;
-            _sessionUpdates = null;
-            unawaited(updates?.cancel());
-            unawaited(_positionUpdates?.cancel());
-            _positionUpdates = null;
-            unawaited(_durationUpdates?.cancel());
-            _durationUpdates = null;
-            final transmuxer = _transmuxer;
-            _transmuxer = null;
-            unawaited(transmuxer?.dispose());
-            unawaited(_setWifiLock(false));
-            unawaited(_restartDiscovery());
+            _markSessionUnavailable(session, '投放連線已中斷，正在重新搜尋電視裝置');
+            return;
         }
         notifyListeners();
       });
@@ -307,29 +294,73 @@ class CastController extends ChangeNotifier {
     return CastMediaType.hls;
   }
 
-  CastSession _activePlaybackSession() {
+  void _markSessionUnavailable(CastSession session, String reason) {
+    if (!identical(_session, session)) return;
+    _phase = CastPhase.idle;
+    _session = null;
+    _device = null;
+    _playbackError = StateError(reason);
+    final stateUpdates = _sessionUpdates;
+    _sessionUpdates = null;
+    unawaited(stateUpdates?.cancel());
+    final positionUpdates = _positionUpdates;
+    _positionUpdates = null;
+    unawaited(positionUpdates?.cancel());
+    final durationUpdates = _durationUpdates;
+    _durationUpdates = null;
+    unawaited(durationUpdates?.cancel());
+    final transmuxer = _transmuxer;
+    _transmuxer = null;
+    unawaited(transmuxer?.dispose());
+    unawaited(_setWifiLock(false));
+    notifyListeners();
+    unawaited(_restartDiscovery());
+  }
+
+  Future<CastSession> _activePlaybackSession() async {
     final active = _session;
-    if (active == null ||
-        !{
-          SessionState.playing,
-          SessionState.paused,
-          SessionState.buffering,
-        }.contains(active.state)) {
+    if (active == null) {
       throw StateError('投放裝置尚未載入有效影片，請等待影片載入完成');
     }
-    return active;
+    bool ready(SessionState state) => {
+      SessionState.playing,
+      SessionState.paused,
+      SessionState.buffering,
+    }.contains(state);
+    if (ready(active.state)) return active;
+    if ({SessionState.idle, SessionState.disconnected}.contains(active.state)) {
+      _markSessionUnavailable(active, '電視端已結束播放工作階段');
+      throw StateError('電視端已結束播放，正在重新搜尋裝置');
+    }
+    try {
+      final state = await active.stateStream
+          .firstWhere(
+            (state) =>
+                ready(state) ||
+                state == SessionState.idle ||
+                state == SessionState.disconnected,
+          )
+          .timeout(const Duration(seconds: 8));
+      if (ready(state) && identical(_session, active)) return active;
+      _markSessionUnavailable(active, '電視端未能載入影片');
+    } on TimeoutException {
+      if (identical(_session, active)) {
+        _markSessionUnavailable(active, '電視端載入影片逾時');
+      }
+    }
+    throw StateError('電視端未能載入影片，正在重新搜尋裝置');
   }
 
   Future<void> play() async {
-    await _activePlaybackSession().play();
+    await (await _activePlaybackSession()).play();
   }
 
   Future<void> pause() async {
-    await _activePlaybackSession().pause();
+    await (await _activePlaybackSession()).pause();
   }
 
   Future<void> seek(Duration position) async {
-    final active = _activePlaybackSession();
+    final active = await _activePlaybackSession();
     final duration = active.duration;
     final bounded = duration > Duration.zero && position > duration
         ? duration
