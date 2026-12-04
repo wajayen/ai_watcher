@@ -113,6 +113,18 @@ type nativeInput struct {
 
 const nativeProtocolVersion = 1
 
+var nativeProtocolActions = map[string]struct{}{
+	"cached": {}, "cachedRecommendations": {}, "cancelPlayback": {}, "cancelRead": {},
+	"cancelSourceJob": {}, "catalog": {}, "categories": {}, "controlDownloadBatch": {},
+	"controlDownloads": {}, "cover": {}, "danmaku": {}, "detail": {}, "downloadDirectory": {},
+	"downloads": {}, "enqueueDownloads": {}, "fallback": {}, "initialize": {}, "lan": {},
+	"localPlayback": {}, "metadata": {}, "moveDownloads": {}, "preload": {}, "prepareCover": {},
+	"prepareHandoff": {}, "rankingBoards": {}, "rankings": {}, "recommendations": {},
+	"release": {}, "resolve": {}, "resourceSettings": {}, "saveResourceSettings": {},
+	"sourceJob": {}, "sourceStatus": {}, "storage": {}, "suggestions": {},
+	"updateSystemProxy": {}, "workLease": {},
+}
+
 type nativeCatalogResult struct {
 	Items       []nativeDrama `json:"items"`
 	HasMore     bool          `json:"hasMore"`
@@ -298,6 +310,9 @@ func NativeRequest(raw string) (result string) {
 	}
 	if input.ProtocolVersion != 0 && input.ProtocolVersion != nativeProtocolVersion {
 		return `{"protocolVersion":1,"ok":false,"error":"應用與原生核心通訊版本不一致，請使用同一版本的完整安裝包","code":"protocol_version"}`
+	}
+	if _, ok := nativeProtocolActions[input.Action]; !ok {
+		return `{"protocolVersion":1,"ok":false,"error":"原生核心操作不在通訊協定中","code":"invalid_action"}`
 	}
 	data, err := nativeDispatch(input)
 	envelope := map[string]any{"protocolVersion": nativeProtocolVersion, "ok": err == nil}

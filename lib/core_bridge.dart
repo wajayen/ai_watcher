@@ -450,10 +450,7 @@ class NativeRepository extends AppRepository {
       if (action == 'resolve' && access != null && !access!.canDownload) {
         input['force'] = true;
       }
-      final body = jsonEncode({
-        'protocolVersion': NativeProtocol.version,
-        ...input,
-      });
+      final body = NativeProtocol.encodeRequest(input);
       final encoded = await Isolate.run(() => _nativeRequest(body)).timeout(
         Duration(
           seconds: action == 'moveDownloads'

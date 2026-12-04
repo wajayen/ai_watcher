@@ -2,6 +2,7 @@ import 'dart:convert';
 
 abstract final class NativeAction {
   static const cached = 'cached';
+  static const cachedRecommendations = 'cachedRecommendations';
   static const cancelPlayback = 'cancelPlayback';
   static const cancelRead = 'cancelRead';
   static const cancelSourceJob = 'cancelSourceJob';
@@ -41,6 +42,53 @@ abstract final class NativeAction {
 
 abstract final class NativeProtocol {
   static const version = 1;
+  static const actions = <String>{
+    NativeAction.cached,
+    NativeAction.cachedRecommendations,
+    NativeAction.cancelPlayback,
+    NativeAction.cancelRead,
+    NativeAction.cancelSourceJob,
+    NativeAction.catalog,
+    NativeAction.categories,
+    NativeAction.controlDownloadBatch,
+    NativeAction.controlDownloads,
+    NativeAction.cover,
+    NativeAction.danmaku,
+    NativeAction.detail,
+    NativeAction.downloadDirectory,
+    NativeAction.downloads,
+    NativeAction.enqueueDownloads,
+    NativeAction.fallback,
+    NativeAction.initialize,
+    NativeAction.lan,
+    NativeAction.localPlayback,
+    NativeAction.metadata,
+    NativeAction.moveDownloads,
+    NativeAction.preload,
+    NativeAction.prepareCover,
+    NativeAction.prepareHandoff,
+    NativeAction.rankingBoards,
+    NativeAction.rankings,
+    NativeAction.recommendations,
+    NativeAction.release,
+    NativeAction.resolve,
+    NativeAction.resourceSettings,
+    NativeAction.saveResourceSettings,
+    NativeAction.sourceJob,
+    NativeAction.sourceStatus,
+    NativeAction.storage,
+    NativeAction.suggestions,
+    NativeAction.updateSystemProxy,
+    NativeAction.workLease,
+  };
+
+  static String encodeRequest(Map<String, dynamic> request) {
+    final action = request['action'];
+    if (action is! String || !actions.contains(action)) {
+      throw const FormatException('原生核心操作不在通訊協定中');
+    }
+    return jsonEncode({'protocolVersion': version, ...request});
+  }
 
   static NativeResponse decodeResponse(String encoded) {
     final decoded = jsonDecode(encoded);
