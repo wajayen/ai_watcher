@@ -17,6 +17,9 @@
         android:banner="${appBanner}"
         android:usesCleartextTraffic="true"
         android:allowBackup="false">
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.duanju.duanju_app.WatcherCastOptionsProvider"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -75,6 +75,14 @@ kotlin {
 
 flutter { source = "../.." }
 
+dependencies {
+    implementation("com.google.android.gms:play-services-cast-framework:23.0.0")
+}
+
+configurations.configureEach {
+    resolutionStrategy.force("androidx.mediarouter:mediarouter:1.8.1")
+}
+
 tasks.withType<JavaCompile>().configureEach {
     if (name.contains("Release")) {
         doFirst {

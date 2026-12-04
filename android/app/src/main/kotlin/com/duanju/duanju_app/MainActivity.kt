@@ -11,12 +11,103 @@ import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Uri
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import androidx.mediarouter.media.MediaRouteSelector
+import androidx.mediarouter.media.MediaRouter
+import com.google.android.gms.cast.CastDevice
+import com.google.android.gms.cast.CastMediaControlIntent
+import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaLoadRequestData
+import com.google.android.gms.cast.MediaMetadata
+import com.google.android.gms.cast.MediaStatus
+import com.google.android.gms.cast.MediaTrack
+import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastSession
+import com.google.android.gms.cast.framework.SessionManager
+import com.google.android.gms.cast.framework.SessionManagerListener
+import com.google.android.gms.cast.framework.media.RemoteMediaClient
 
 class MainActivity : FlutterActivity() {
     private var castMulticastLock: android.net.wifi.WifiManager.MulticastLock? = null
     private var castWifiLock: android.net.wifi.WifiManager.WifiLock? = null
     private var castCpuLock: PowerManager.WakeLock? = null
+    private var castContext: CastContext? = null
+    private var castSessionManager: SessionManager? = null
+    private var mediaRouter: MediaRouter? = null
+    private var castRouteSelector: MediaRouteSelector? = null
+    private var castEventSink: EventChannel.EventSink? = null
+    private var pendingCastConnect: MethodChannel.Result? = null
+    private var pendingCastHost: String? = null
+    private var activeRemoteMediaClient: RemoteMediaClient? = null
+
+    private val remoteMediaCallback = object : RemoteMediaClient.Callback() {
+        override fun onStatusUpdated() {
+            emitMediaStatus()
+        }
+
+        override fun onMetadataUpdated() {
+            emitMediaStatus()
+        }
+    }
+
+    private val castSessionListener = object : SessionManagerListener<CastSession> {
+        override fun onSessionStarting(session: CastSession) {
+            emitCastEvent("connecting")
+        }
+
+        override fun onSessionStarted(session: CastSession, sessionId: String) {
+            bindRemoteMediaClient(session)
+            completePendingCastConnect(session)
+            emitCastEvent("connected")
+        }
+
+        override fun onSessionStartFailed(session: CastSession, error: Int) {
+            pendingCastConnect?.error("CAST_START_FAILED", "Cast 工作階段啟動失敗：$error", null)
+            pendingCastConnect = null
+            pendingCastHost = null
+            emitCastEvent("disconnected", "Cast 工作階段啟動失敗：$error")
+        }
+
+        override fun onSessionSuspended(session: CastSession, reason: Int) {
+            emitCastEvent("reconnecting", "Cast 網路工作階段暫停：$reason")
+        }
+
+        override fun onSessionResuming(session: CastSession, sessionId: String) {
+            emitCastEvent("reconnecting")
+        }
+
+        override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) {
+            bindRemoteMediaClient(session)
+            completePendingCastConnect(session)
+            emitCastEvent("connected")
+            emitMediaStatus()
+        }
+
+        override fun onSessionResumeFailed(session: CastSession, error: Int) {
+            emitCastEvent("disconnected", "Cast 工作階段恢復失敗：$error")
+        }
+
+        override fun onSessionEnding(session: CastSession) = Unit
+
+        override fun onSessionEnded(session: CastSession, error: Int) {
+            unbindRemoteMediaClient()
+            pendingCastConnect?.error("CAST_SESSION_ENDED", "Cast 工作階段已結束：$error", null)
+            pendingCastConnect = null
+            pendingCastHost = null
+            emitCastEvent("disconnected", "Cast 工作階段已結束：$error")
+        }
+    }
+
+    private val castRouteCallback = object : MediaRouter.Callback() {
+        override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) {
+            selectPendingCastRoute()
+        }
+
+        override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) {
+            selectPendingCastRoute()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +119,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        initializeNativeCast(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "duanju/device")
             .setMethodCallHandler { call, result ->
                 if (call.method == "deviceInfo") {
@@ -111,7 +203,233 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    private fun initializeNativeCast(flutterEngine: FlutterEngine) {
+        try {
+            castContext = CastContext.getSharedInstance(applicationContext)
+            castSessionManager = castContext?.sessionManager
+            castSessionManager?.addSessionManagerListener(castSessionListener, CastSession::class.java)
+            mediaRouter = MediaRouter.getInstance(applicationContext)
+            castRouteSelector = MediaRouteSelector.Builder()
+                .addControlCategory(CastMediaControlIntent.categoryForCast(CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID))
+                .build()
+        } catch (error: Exception) {
+            android.util.Log.e("WatcherCast", "Cast SDK initialization failed", error)
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "duanju/native_cast")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "connect" -> connectCast(call.argument<String>("host").orEmpty(), result)
+                    "loadMedia" -> loadCastMedia(call.arguments as? Map<*, *>, result)
+                    "play" -> withRemoteMediaClient(result) { it.play(); result.success(null) }
+                    "pause" -> withRemoteMediaClient(result) { it.pause(); result.success(null) }
+                    "stopMedia" -> withRemoteMediaClient(result) { it.stop(); result.success(null) }
+                    "seek" -> withRemoteMediaClient(result) {
+                        it.seek(call.argument<Number>("positionMs")?.toLong() ?: 0L)
+                        result.success(null)
+                    }
+                    "setVolume" -> {
+                        val volume = call.argument<Number>("volume")?.toDouble()
+                        val session = castSessionManager?.currentCastSession
+                        if (volume == null || session == null) {
+                            result.error("NO_CAST_SESSION", "沒有可控制的 Cast 工作階段", null)
+                        } else {
+                            session.setVolume(volume)
+                            result.success(null)
+                        }
+                    }
+                    "setSubtitle" -> withRemoteMediaClient(result) {
+                        val trackId = call.argument<Number>("trackId")?.toLong()
+                        it.setActiveMediaTracks(if (trackId == null) longArrayOf() else longArrayOf(trackId))
+                        result.success(null)
+                    }
+                    "disconnect" -> {
+                        castSessionManager?.endCurrentSession(true)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "duanju/native_cast_events")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    castEventSink = events
+                    emitCastEvent(if (castSessionManager?.currentCastSession?.isConnected == true) "connected" else "disconnected")
+                    emitMediaStatus()
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    castEventSink = null
+                }
+            })
+    }
+
+    private fun connectCast(host: String, result: MethodChannel.Result) {
+        if (host.isBlank()) {
+            result.error("INVALID_HOST", "Cast 裝置位址無效", null)
+            return
+        }
+        val manager = castSessionManager
+        if (manager == null || mediaRouter == null) {
+            result.error("CAST_SDK_UNAVAILABLE", "Google Cast SDK 尚未初始化", null)
+            return
+        }
+        val current = manager.currentCastSession
+        if (current?.isConnected == true && current.castDevice?.ipAddress?.hostAddress == host) {
+            bindRemoteMediaClient(current)
+            result.success(null)
+            return
+        }
+        if (pendingCastConnect != null) {
+            result.error("CAST_CONNECTING", "Cast 連線正在進行", null)
+            return
+        }
+        pendingCastHost = host
+        pendingCastConnect = result
+        selectPendingCastRoute()
+        android.os.Handler(mainLooper).postDelayed({
+            if (pendingCastConnect === result) {
+                pendingCastConnect = null
+                pendingCastHost = null
+                result.error("CAST_ROUTE_NOT_FOUND", "Cast SDK 尚未找到所選電視裝置", null)
+            }
+        }, 12000L)
+    }
+
+    private fun selectPendingCastRoute() {
+        val host = pendingCastHost ?: return
+        val router = mediaRouter ?: return
+        val route = router.routes.firstOrNull { candidate ->
+            val device = candidate.extras?.let { CastDevice.getFromBundle(it) }
+            device?.ipAddress?.hostAddress == host
+        } ?: return
+        route.select()
+    }
+
+    private fun completePendingCastConnect(session: CastSession) {
+        val pending = pendingCastConnect ?: return
+        val actualHost = session.castDevice?.ipAddress?.hostAddress
+        if (pendingCastHost != null && pendingCastHost != actualHost) return
+        pendingCastConnect = null
+        pendingCastHost = null
+        pending.success(null)
+    }
+
+    private fun loadCastMedia(arguments: Map<*, *>?, result: MethodChannel.Result) {
+        val client = activeRemoteMediaClient
+        val url = arguments?.get("url") as? String
+        val contentType = arguments?.get("contentType") as? String
+        if (client == null || url == null || contentType == null) {
+            result.error("NO_CAST_SESSION", "Cast 工作階段或影片網址無效", null)
+            return
+        }
+        val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE)
+        (arguments["title"] as? String)?.let { metadata.putString(MediaMetadata.KEY_TITLE, it) }
+        val tracks = (arguments["tracks"] as? List<*>)?.mapNotNull { item ->
+            val track = item as? Map<*, *> ?: return@mapNotNull null
+            val id = (track["id"] as? Number)?.toLong() ?: return@mapNotNull null
+            val trackUrl = track["url"] as? String ?: return@mapNotNull null
+            MediaTrack.Builder(id, MediaTrack.TYPE_TEXT)
+                .setSubtype(MediaTrack.SUBTYPE_SUBTITLES)
+                .setName(track["label"] as? String ?: "字幕")
+                .setLanguage(track["language"] as? String ?: "und")
+                .setContentId(trackUrl)
+                .setContentType("text/vtt")
+                .build()
+        } ?: emptyList()
+        val mediaInfo = MediaInfo.Builder(url)
+            .setContentType(contentType)
+            .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+            .setMetadata(metadata)
+            .setMediaTracks(tracks)
+            .build()
+        val request = MediaLoadRequestData.Builder()
+            .setMediaInfo(mediaInfo)
+            .setAutoplay(true)
+            .apply {
+                (arguments["startPositionMs"] as? Number)?.toLong()?.let { setCurrentTime(it) }
+                (arguments["activeTrackId"] as? Number)?.toLong()?.let { setActiveTrackIds(longArrayOf(it)) }
+            }
+            .build()
+        client.load(request).setResultCallback { loadResult ->
+            if (loadResult.status.isSuccess) {
+                result.success(null)
+            } else {
+                result.error("CAST_LOAD_FAILED", "電視拒絕載入影片：${loadResult.status.statusMessage}", null)
+            }
+        }
+    }
+
+    private fun withRemoteMediaClient(result: MethodChannel.Result, action: (RemoteMediaClient) -> Unit) {
+        val client = activeRemoteMediaClient
+        if (client == null) {
+            result.error("NO_CAST_SESSION", "沒有可控制的 Cast 工作階段", null)
+        } else {
+            action(client)
+        }
+    }
+
+    private fun bindRemoteMediaClient(session: CastSession) {
+        val next = session.remoteMediaClient ?: return
+        if (activeRemoteMediaClient !== next) {
+            unbindRemoteMediaClient()
+            activeRemoteMediaClient = next
+            next.registerCallback(remoteMediaCallback)
+        }
+        emitMediaStatus()
+    }
+
+    private fun unbindRemoteMediaClient() {
+        activeRemoteMediaClient?.unregisterCallback(remoteMediaCallback)
+        activeRemoteMediaClient = null
+    }
+
+    private fun emitMediaStatus() {
+        val client = activeRemoteMediaClient ?: return
+        val status = client.mediaStatus
+        val playerState = when (status?.playerState) {
+            MediaStatus.PLAYER_STATE_PLAYING -> "playing"
+            MediaStatus.PLAYER_STATE_PAUSED -> "paused"
+            MediaStatus.PLAYER_STATE_BUFFERING -> "buffering"
+            MediaStatus.PLAYER_STATE_IDLE -> "idle"
+            else -> "connected"
+        }
+        val idleReason = when (status?.idleReason) {
+            MediaStatus.IDLE_REASON_FINISHED -> "FINISHED"
+            MediaStatus.IDLE_REASON_CANCELED -> "CANCELED"
+            MediaStatus.IDLE_REASON_INTERRUPTED -> "INTERRUPTED"
+            MediaStatus.IDLE_REASON_ERROR -> "ERROR"
+            else -> null
+        }
+        emitCastEvent(playerState, idleReason, mapOf(
+            "positionMs" to client.approximateStreamPosition,
+            "durationMs" to client.streamDuration,
+        ))
+    }
+
+    private fun emitCastEvent(state: String, detail: String? = null, values: Map<String, Any?> = emptyMap()) {
+        val event = mutableMapOf<String, Any?>("state" to state)
+        if (detail != null) event["detail"] = detail
+        event.putAll(values)
+        runOnUiThread { castEventSink?.success(event) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val selector = castRouteSelector ?: return
+        mediaRouter?.addCallback(selector, castRouteCallback, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+    }
+
+    override fun onStop() {
+        mediaRouter?.removeCallback(castRouteCallback)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        castSessionManager?.removeSessionManagerListener(castSessionListener, CastSession::class.java)
+        mediaRouter?.removeCallback(castRouteCallback)
+        unbindRemoteMediaClient()
         castMulticastLock?.let { lock ->
             if (lock.isHeld) lock.release()
         }

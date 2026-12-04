@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'cast_media_preparer.dart';
 import 'models.dart';
+import 'native_chromecast_session.dart';
 
 enum CastPhase {
   idle,
@@ -106,7 +107,9 @@ class CastController extends ChangeNotifier {
       ChromecastDiscoveryProvider(),
     ],
     sessionFactory: (device) => switch (device.protocol) {
-      CastProtocol.chromecast => ChromecastSession(device: device),
+      CastProtocol.chromecast => Platform.isAndroid
+          ? NativeChromecastSession(device: device)
+          : ChromecastSession(device: device),
       CastProtocol.dlna => DlnaSession.fromDevice(device),
       CastProtocol.airplay => throw UnsupportedError('不支援 AirPlay 投放'),
     },

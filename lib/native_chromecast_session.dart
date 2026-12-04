@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:dart_cast/dart_cast.dart';
+import 'package:flutter/services.dart';
+
+class NativeChromecastSession extends CastSession {
+  NativeChromecastSession({required CastDevice device}) : super(device);
+
+  static const _methods = MethodChannel('duanju/native_cast');
+  static const _events = EventChannel('duanju/native_cast_events');
+
+  final TsHlsMediaTransformer _transformer = const TsHlsMediaTransformer(
+    wrapRemoteTs: true,
+  );
+  final Map<String, int> _trackIds = {};
+  MediaProxy? _proxy;
+  StreamSubscription<dynamic>? _eventSubscription;
+  bool _connecting = false;
+  bool _disconnecting = false;
+
+  @override
+  Future<void> connect() async {
+    _connecting = true;
+    _disconnecting = false;
+    stateMachine.transitionTo(SessionState.connecting);
+    _eventSubscription = _events.receiveBroadcastStream().listen(
+      _handleEvent,
+      onError: (Object error) {
+        if (!_disconnecting && state != SessionState.disconnected) {
+          _transition(SessionState.reconnecting);
+        }
+      },
+    );
+    try {
+      await _methods.invokeMethod<void>('connect', {
+        'host': device.address.address,
+      });
+      _transition(SessionState.connected);
+    } catch (_) {
+      _disconnecting = true;
+      await _eventSubscription?.cancel();
+      _eventSubscription = null;
+      _transition(SessionState.disconnected);
+      rethrow;
+    } finally {
+      _connecting = false;
+    }
+  }
+
+  @override
+  Future<void> loadMedia(CastMedia media) async {
+    if (state == SessionState.disconnected) {
+      throw StateError('Google Cast 工作階段尚未連線');
+    }
+    _transition(SessionState.loading);
+    final proxy = _proxy ??= MediaProxy();
+    await proxy.start(targetDeviceIp: device.address.address);
+    final transformed = media.type == CastMediaType.hls &&
+            !media.isLocalFile &&
+            media.source == null
+        ? TransformedMedia(
+            proxyUrl: proxy.registerMedia(
+              media.url,
+              headers: media.httpHeaders,
+              stripDvbTables: false,
+            ),
+            effectiveType: CastMediaType.hls,
+          )
+        : await _transformer.transform(media, proxy);
+    _trackIds.clear();
+    final tracks = <Map<String, Object>>[];
+    for (var index = 0; index < media.subtitles.length; index++) {
+      final subtitle = media.subtitles[index];
+      final id = index + 1;
+      _trackIds[subtitle.url] = id;
+      tracks.add({
+        'id': id,
+        'url': proxy.registerSubtitle(
+          subtitle.url,
+          headers: media.httpHeaders,
+        ),
+        'label': subtitle.label,
+        'language': subtitle.language,
+      });
+    }
+    final activeTrackId = media.defaultSubtitle == null
+        ? null
+        : _trackIds[media.defaultSubtitle!.url];
+    await _methods.invokeMethod<void>('loadMedia', {
+      'url': transformed.proxyUrl,
+      'contentType': _contentType(transformed.effectiveType),
+      'title': media.title,
+      'startPositionMs': media.startPosition?.inMilliseconds,
+      'tracks': tracks,
+      'activeTrackId': activeTrackId,
+    });
+  }
+
+  @override
+  Future<void> play() => _methods.invokeMethod<void>('play');
+
+  @override
+  Future<void> pause() => _methods.invokeMethod<void>('pause');
+
+  @override
+  Future<void> stop() => _methods.invokeMethod<void>('stopMedia');
+
+  @override
+  Future<void> seek(Duration position) => _methods.invokeMethod<void>('seek', {
+    'positionMs': position.inMilliseconds,
+  });
+
+  @override
+  Future<void> setVolume(double volume) => _methods.invokeMethod<void>(
+    'setVolume',
+    {'volume': volume.clamp(0, 1).toDouble()},
+  );
+
+  @override
+  Future<void> setSubtitle(CastSubtitle? subtitle) => _methods.invokeMethod<void>(
+    'setSubtitle',
+    {'trackId': subtitle == null ? null : _trackIds[subtitle.url]},
+  );
+
+  @override
+  Future<void> disconnect() async {
+    _disconnecting = true;
+    try {
+      await _methods.invokeMethod<void>('disconnect');
+    } finally {
+      await _eventSubscription?.cancel();
+      _eventSubscription = null;
+      await _proxy?.stop();
+      _proxy = null;
+      _transition(SessionState.disconnected);
+    }
+  }
+
+  @override
+  void dispose() {
+    _disconnecting = true;
+    unawaited(_eventSubscription?.cancel());
+    unawaited(_proxy?.stop());
+    super.dispose();
+  }
+
+  void _handleEvent(dynamic value) {
+    if (value is! Map || _disconnecting) return;
+    final next = switch (value['state']) {
+      'connecting' => SessionState.connecting,
+      'connected' => SessionState.connected,
+      'reconnecting' => SessionState.reconnecting,
+      'loading' => SessionState.loading,
+      'playing' => SessionState.playing,
+      'paused' => SessionState.paused,
+      'buffering' => SessionState.buffering,
+      'idle' => SessionState.idle,
+      'disconnected' => SessionState.disconnected,
+      _ => null,
+    };
+    if (value['positionMs'] is num) {
+      updatePosition(Duration(milliseconds: (value['positionMs'] as num).round()));
+    }
+    if (value['durationMs'] is num) {
+      updateDuration(Duration(milliseconds: (value['durationMs'] as num).round()));
+    }
+    if (next != null && !(next == SessionState.disconnected && _connecting)) {
+      _transition(next);
+    }
+  }
+
+  void _transition(SessionState next) {
+    if (state == next || state == SessionState.disconnected && next != SessionState.connecting) {
+      return;
+    }
+    if (stateMachine.canTransitionTo(next)) {
+      stateMachine.transitionTo(next);
+    }
+  }
+
+  String _contentType(CastMediaType type) => switch (type) {
+    CastMediaType.hls => 'application/x-mpegURL',
+    CastMediaType.mp4 => 'video/mp4',
+    CastMediaType.mkv => 'video/x-matroska',
+    CastMediaType.mpegTs => 'video/mp2t',
+  };
+}
