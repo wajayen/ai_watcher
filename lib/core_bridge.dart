@@ -20,6 +20,7 @@ import 'ranking_models.dart';
 import 'cover_decoder.dart';
 import 'catalog_updates.dart';
 import 'download_collections.dart';
+import 'native_protocol.dart';
 import 'resource_settings.dart';
 
 typedef _NativeRequest = Pointer<Utf8> Function(Pointer<Utf8>);
@@ -73,7 +74,7 @@ class NativeRepository extends AppRepository {
   Future<Map<String, dynamic>> lan(
     String command,
     Map<String, dynamic> payload,
-  ) => _call({'action': 'lan', 'command': command, 'lan': payload});
+  ) => _call({'action': NativeAction.lan, 'command': command, 'lan': payload});
 
   @override
   Future<PlaybackPlan?> prepareHandoff(
@@ -82,7 +83,7 @@ class NativeRepository extends AppRepository {
     int quality = 0,
   }) async {
     final data = await _read('handoff', {
-      'action': 'prepareHandoff',
+      'action': NativeAction.prepareHandoff,
       'drama': drama.toJson(),
       'chapter': episode.raw,
       'index': episode.number,
@@ -105,7 +106,7 @@ class NativeRepository extends AppRepository {
   Future<ResourceSettings> resourceSettings() async {
     _adminPermission();
     return ResourceSettings.fromJson(
-      await _call({'action': 'resourceSettings'}),
+      await _call({'action': NativeAction.resourceSettings}),
     );
   }
 
@@ -116,7 +117,7 @@ class NativeRepository extends AppRepository {
     _adminPermission();
     return ResourceSettings.fromJson(
       await _call({
-        'action': 'saveResourceSettings',
+        'action': NativeAction.saveResourceSettings,
         'settings': settings.toJson(),
       }),
     );
@@ -147,7 +148,7 @@ class NativeRepository extends AppRepository {
       reads.map((entry) async {
         try {
           await _call({
-            'action': 'cancelRead',
+            'action': NativeAction.cancelRead,
             'session': '$_readOwner:${entry.key}',
             'sequence': entry.value,
           });
@@ -170,7 +171,7 @@ class NativeRepository extends AppRepository {
     bool online = false,
   }) async => PlaybackPlan.fromJson(
     await _read('preload', {
-      'action': 'preload',
+      'action': NativeAction.preload,
       'drama': drama.toJson(),
       'chapter': episode.raw,
       'index': episode.number,
@@ -191,7 +192,7 @@ class NativeRepository extends AppRepository {
     }
     return DanmakuPage.fromJson(
       await _read('danmaku', {
-        'action': 'danmaku',
+        'action': NativeAction.danmaku,
         'playbackSession': plan.session,
         'startMs': startMs,
         'durationMs': durationMs,
@@ -218,7 +219,7 @@ class NativeRepository extends AppRepository {
     _authorize('hongguo');
     return CatalogPage.fromJson(
       await _read('recommendations-$genre', {
-        'action': 'recommendations',
+        'action': NativeAction.recommendations,
         'category': genre,
         'command': more ? 'more' : '',
         'force': force,
@@ -234,7 +235,7 @@ class NativeRepository extends AppRepository {
       return null;
     }
     final result = await _read('metadata', {
-      'action': 'metadata',
+      'action': NativeAction.metadata,
       'drama': drama.toJson(),
     });
     return Drama.fromJson(Map<String, dynamic>.from(result['drama'] as Map));
@@ -245,7 +246,7 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<List<RankingBoard>> rankingBoards() async {
-    final result = await _call({'action': 'rankingBoards'});
+    final result = await _call({'action': NativeAction.rankingBoards});
     return [
           for (final row in result['items'] as List? ?? [])
             RankingBoard.fromJson(Map<String, dynamic>.from(row as Map)),
@@ -265,7 +266,7 @@ class NativeRepository extends AppRepository {
     bool force = false,
   }) async => RankingPage.fromJson(
     await _call({
-      'action': 'rankings',
+      'action': NativeAction.rankings,
       'board': board,
       'page': page,
       'force': force,
@@ -275,7 +276,7 @@ class NativeRepository extends AppRepository {
   @override
   Future<SourceStatus> sourceStatus(String source) async =>
       SourceStatus.fromJson(
-        await _call({'action': 'sourceStatus', 'source': source}),
+        await _call({'action': NativeAction.sourceStatus, 'source': source}),
       );
 
   @override
@@ -291,7 +292,7 @@ class NativeRepository extends AppRepository {
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
     return SourceStatus.fromJson(
       await _call({
-        'action': 'sourceJob',
+        'action': NativeAction.sourceJob,
         'source': source,
         'command': operation,
         if (drama != null) 'drama': drama.toJson(),
@@ -302,7 +303,7 @@ class NativeRepository extends AppRepository {
   @override
   Future<SourceStatus> cancelSourceJob(String source) async =>
       SourceStatus.fromJson(
-        await _call({'action': 'cancelSourceJob', 'source': source}),
+        await _call({'action': NativeAction.cancelSourceJob, 'source': source}),
       );
 
   void _authorize(String source, {bool download = false}) {
@@ -327,7 +328,7 @@ class NativeRepository extends AppRepository {
   Future<List<String>> suggestions(String query) async {
     _authorize('hongguo');
     final result = await _read('suggestions', {
-      'action': 'suggestions',
+      'action': NativeAction.suggestions,
       'query': query,
     });
     return (result['items'] as List? ?? []).whereType<String>().toList();
@@ -336,7 +337,9 @@ class NativeRepository extends AppRepository {
   @override
   Future<String> downloadDirectory() async {
     _downloadPermission();
-    return (await _call({'action': 'downloadDirectory'}))['directory']
+    return (await _call({
+              'action': NativeAction.downloadDirectory,
+            }))['directory']
             as String? ??
         '';
   }
@@ -344,7 +347,7 @@ class NativeRepository extends AppRepository {
   @override
   Future<Map<String, dynamic>> storage() async {
     _downloadPermission();
-    return _call({'action': 'storage'});
+    return _call({'action': NativeAction.storage});
   }
 
   @override
@@ -356,7 +359,10 @@ class NativeRepository extends AppRepository {
     await BackgroundDownloads.ensureStarted();
     await workLease('storage', 'start');
     try {
-      await _call({'action': 'moveDownloads', 'directory': directory});
+      await _call({
+        'action': NativeAction.moveDownloads,
+        'directory': directory,
+      });
     } finally {
       await workLease('storage', 'end');
     }
@@ -365,7 +371,7 @@ class NativeRepository extends AppRepository {
   @override
   Future<int> workLease(String id, String command) async => intValue(
     (await _call({
-      'action': 'workLease',
+      'action': NativeAction.workLease,
       'jobId': id,
       'command': command,
     }))['count'],
@@ -444,7 +450,10 @@ class NativeRepository extends AppRepository {
       if (action == 'resolve' && access != null && !access!.canDownload) {
         input['force'] = true;
       }
-      final body = jsonEncode({'protocolVersion': 1, ...input});
+      final body = jsonEncode({
+        'protocolVersion': NativeProtocol.version,
+        ...input,
+      });
       final encoded = await Isolate.run(() => _nativeRequest(body)).timeout(
         Duration(
           seconds: action == 'moveDownloads'
@@ -456,20 +465,20 @@ class NativeRepository extends AppRepository {
               : 70,
         ),
       );
-      final response = jsonDecode(encoded) as Map<String, dynamic>;
-      if (response['protocolVersion'] != 1) {
+      final response = NativeProtocol.decodeResponse(encoded);
+      if (response.version != NativeProtocol.version) {
         throw AppFailure(
           '應用與原生核心通訊版本不一致，請使用同一版本的完整安裝包',
           code: 'protocol_version',
         );
       }
-      if (response['ok'] != true) {
+      if (!response.success) {
         throw AppFailure(
-          response['error'] as String? ?? '讀取失敗，請重試',
-          code: response['code'] as String? ?? '',
+          response.error ?? '讀取失敗，請重試',
+          code: response.code ?? '',
         );
       }
-      final data = response['data'];
+      final data = response.data;
       if (!unrestricted && epoch != access?.profileEpoch) {
         if (data is Map && data['session'] is String) {
           await release(data['session'] as String);
@@ -497,7 +506,7 @@ class NativeRepository extends AppRepository {
           }.contains(input['action'])) {
         unawaited(
           _call({
-            'action': 'cancelRead',
+            'action': NativeAction.cancelRead,
             'session': input['session'],
             'sequence': input['sequence'],
           }).catchError((Object _) => <String, dynamic>{}),
@@ -532,7 +541,7 @@ class NativeRepository extends AppRepository {
   Future<void> initialize() async {
     final directory = await getApplicationSupportDirectory();
     final build = await _call({
-      'action': 'initialize',
+      'action': NativeAction.initialize,
       'directory': directory.path,
     });
     if (build['allSources'] != allSourcesEnabled) {
@@ -541,7 +550,10 @@ class NativeRepository extends AppRepository {
     if (!background) await BackgroundDownloads.prepare();
     if (!background) {
       SystemProxyMonitor.start((value) async {
-        await _call({'action': 'updateSystemProxy', 'systemProxy': value});
+        await _call({
+          'action': NativeAction.updateSystemProxy,
+          'systemProxy': value,
+        });
       });
     }
   }
@@ -552,7 +564,7 @@ class NativeRepository extends AppRepository {
     bool force = false,
   }) async {
     final result = await _read('categories-$source', {
-      'action': 'categories',
+      'action': NativeAction.categories,
       'source': source,
       'force': force,
     });
@@ -571,7 +583,7 @@ class NativeRepository extends AppRepository {
     bool force = false,
   }) async => CatalogPage.fromJson(
     await _read('catalog-$source', {
-      'action': 'catalog',
+      'action': NativeAction.catalog,
       'source': source,
       'page': page,
       'query': query,
@@ -583,7 +595,7 @@ class NativeRepository extends AppRepository {
   Future<CatalogPage> cached(String source, {String category = ''}) async =>
       CatalogPage.fromJson(
         await _call({
-          'action': 'cached',
+          'action': NativeAction.cached,
           'source': source,
           'category': category,
         }),
@@ -592,7 +604,7 @@ class NativeRepository extends AppRepository {
   Future<String> cover(Drama drama, {bool force = false}) async {
     final epoch = access?.profileEpoch;
     final result = await _call({
-      'action': 'cover',
+      'action': NativeAction.cover,
       'drama': drama.toJson(),
       'force': force,
     });
@@ -601,7 +613,8 @@ class NativeRepository extends AppRepository {
     if (result['heic'] != true) return file;
     final converted = await _coverDecoder.convert(
       file,
-      () => _call({'action': 'prepareCover', 'drama': drama.toJson()}),
+      () =>
+          _call({'action': NativeAction.prepareCover, 'drama': drama.toJson()}),
       force: force,
     );
     _authorize(drama.source);
@@ -611,7 +624,7 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<DramaDetail> detail(Drama drama) async => DramaDetail.fromJson(
-    await _call({'action': 'detail', 'drama': drama.toJson()}),
+    await _call({'action': NativeAction.detail, 'drama': drama.toJson()}),
   );
   @override
   Future<PlaybackPlan> resolve(
@@ -620,7 +633,7 @@ class NativeRepository extends AppRepository {
     int quality = 0,
   }) async => PlaybackPlan.fromJson(
     await _call({
-      'action': 'resolve',
+      'action': NativeAction.resolve,
       'drama': drama.toJson(),
       'chapter': episode.raw,
       'index': episode.number,
@@ -632,14 +645,17 @@ class NativeRepository extends AppRepository {
   Future<PlaybackPlan> fallback(PlaybackPlan current) async =>
       PlaybackPlan.fromJson(
         await _call({
-          'action': 'fallback',
+          'action': NativeAction.fallback,
           'session': current.session,
           'sequence': ++_playbackSequence,
         }),
       );
   @override
   Future<void> cancelPlayback() async {
-    await _call({'action': 'cancelPlayback', 'sequence': ++_playbackSequence});
+    await _call({
+      'action': NativeAction.cancelPlayback,
+      'sequence': ++_playbackSequence,
+    });
   }
 
   @override
@@ -647,7 +663,7 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<List<DownloadJob>> downloads() async {
-    final result = await _call({'action': 'downloads'});
+    final result = await _call({'action': NativeAction.downloads});
     return (result['jobs'] as List? ?? [])
         .whereType<Map>()
         .map((value) => DownloadJob.fromJson(Map<String, dynamic>.from(value)))
@@ -670,7 +686,7 @@ class NativeRepository extends AppRepository {
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
     final result = await _call({
-      'action': 'enqueueDownloads',
+      'action': NativeAction.enqueueDownloads,
       'drama': detail.drama.toJson(),
       'quality': quality,
       'entries': episodes
@@ -691,7 +707,7 @@ class NativeRepository extends AppRepository {
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
     final result = await _call({
-      'action': 'enqueueDownloads',
+      'action': NativeAction.enqueueDownloads,
       'force': true,
       'drama': detail.drama.toJson(),
       'quality': quality,
@@ -719,7 +735,7 @@ class NativeRepository extends AppRepository {
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
     return DownloadBatchResult.fromJson(
       await _call({
-        'action': 'controlDownloadBatch',
+        'action': NativeAction.controlDownloadBatch,
         'command': command,
         'jobIds': ids,
         if (expectedVersions.isNotEmpty) 'expectedVersions': expectedVersions,
@@ -740,7 +756,7 @@ class NativeRepository extends AppRepository {
           (job) => command == 'pauseAll' ? job.active : job.resumable,
         )) {
           await _call({
-            'action': 'controlDownloads',
+            'action': NativeAction.controlDownloads,
             'command': command == 'pauseAll' ? 'pause' : 'resume',
             'jobId': job.id,
           });
@@ -752,7 +768,7 @@ class NativeRepository extends AppRepository {
       }
     }
     await _call({
-      'action': 'controlDownloads',
+      'action': NativeAction.controlDownloads,
       'command': command,
       'jobId': id,
     });
@@ -761,7 +777,7 @@ class NativeRepository extends AppRepository {
   @override
   Future<PlaybackPlan?> localPlayback(Drama drama, Episode episode) async {
     final result = await _call({
-      'action': 'localPlayback',
+      'action': NativeAction.localPlayback,
       'drama': drama.toJson(),
       'index': episode.number,
     });
@@ -776,7 +792,7 @@ class NativeRepository extends AppRepository {
     int quality = 0,
   }) async => PlaybackPlan.fromJson(
     await _call({
-      'action': 'resolve',
+      'action': NativeAction.resolve,
       'drama': drama.toJson(),
       'chapter': episode.raw,
       'index': episode.number,
@@ -792,7 +808,7 @@ class NativeRepository extends AppRepository {
       return;
     }
     try {
-      await _call({'action': 'release', 'session': session});
+      await _call({'action': NativeAction.release, 'session': session});
     } catch (_) {}
   }
 }
