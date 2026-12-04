@@ -171,6 +171,8 @@ class ChromecastSession extends CastSession {
   String? get sessionId => _sessionId;
   Timer? _heartbeatTimer;
   StreamSubscription<dynamic>? _messageSubscription;
+  bool _recoveringSocket = false;
+  bool _disconnectRequested = false;
 
   /// How often a PING goes to receiver-0.
   final Duration _heartbeatInterval;
@@ -257,16 +259,22 @@ class ChromecastSession extends CastSession {
       'Chromecast: connecting to ${device.name} at ${device.address.address}:${device.port}',
     );
     stateMachine.transitionTo(SessionState.connecting);
+    _disconnectRequested = false;
+    try {
+      await _joinReceiver();
+      stateMachine.transitionTo(SessionState.connected);
+      _sendMediaCommand(_mediaChannel.buildGetStatus());
+    } catch (_) {
+      await _abortConnect();
+      rethrow;
+    }
+  }
 
-    // 1. TLS connect
+  Future<void> _joinReceiver() async {
     await _channel.connect(device.address.address, port: device.port);
-
-    // 2. Start listening for messages
     final completer = Completer<void>();
     _messageSubscription = _channel.messageStream.listen(
-      (msg) {
-        _handleMessage(msg, completer);
-      },
+      (msg) => _handleMessage(msg, completer),
       onError: (Object error) {
         CastLogger.error('Chromecast: message stream error: $error');
         _onSocketLost();
@@ -276,49 +284,36 @@ class ChromecastSession extends CastSession {
         _onSocketLost();
       },
     );
-
-    // 3. CONNECT to receiver-0
     _channel.sendMessage(
       namespace: CastReceiverChannel.connectionNamespace,
       sourceId: _senderId,
       destinationId: _receiverId,
       payload: CastReceiverChannel.buildConnect(),
     );
-
-    // 4. Start heartbeat
     _startHeartbeat();
-
-    // 5. LAUNCH Default Media Receiver
     _channel.sendMessage(
       namespace: CastReceiverChannel.receiverNamespace,
       sourceId: _senderId,
       destinationId: _receiverId,
       payload: _receiverChannel.buildLaunchWithId(),
     );
-
-    // 6. Wait for RECEIVER_STATUS with transportId
     try {
       await completer.future.timeout(
         _connectTimeout,
-        onTimeout: () {
-          CastLogger.error(
-            'Chromecast: connect timed out after '
-            '${_connectTimeout.inSeconds}s',
-          );
-          throw TimeoutException(
-            'Chromecast connect timed out after '
-            '${_connectTimeout.inSeconds} seconds',
-          );
-        },
+        onTimeout:
+            () =>
+                throw TimeoutException(
+                  'Chromecast connect timed out after '
+                  '${_connectTimeout.inSeconds} seconds',
+                ),
       );
     } catch (_) {
-      // Without this the heartbeat keeps pinging an orphaned socket, and
-      // a retry on the same session starts a second heartbeat timer.
-      await _abortConnect();
+      CastLogger.error(
+        'Chromecast: connect failed or timed out after '
+        '${_connectTimeout.inSeconds}s',
+      );
       rethrow;
     }
-
-    // 7. CONNECT to app transportId
     _channel.sendMessage(
       namespace: CastReceiverChannel.connectionNamespace,
       sourceId: _senderId,
@@ -333,11 +328,7 @@ class ChromecastSession extends CastSession {
     if (enableReceiverDebugNamespaces) {
       _subscribeReceiverDebugNamespaces();
     }
-
-    CastLogger.info(
-      'Chromecast: connected to ${device.name}, transportId=$_transportId',
-    );
-    stateMachine.transitionTo(SessionState.connected);
+    CastLogger.info('Chromecast: joined receiver transportId=$_transportId');
   }
 
   /// Subscribes (CONNECT) to the Default Media Receiver's auxiliary
@@ -792,6 +783,7 @@ class ChromecastSession extends CastSession {
   @override
   Future<void> disconnect() async {
     CastLogger.info('Chromecast: disconnecting from ${device.name}');
+    _disconnectRequested = true;
     _stopHeartbeat();
     _stopPositionPolling();
     _mediaStatusSubscription?.cancel();
@@ -839,6 +831,7 @@ class ChromecastSession extends CastSession {
 
   @override
   void dispose() {
+    _disconnectRequested = true;
     unawaited(_currentQueueKeyController.close());
     _stopHeartbeat();
     _stopPositionPolling();
@@ -1080,10 +1073,20 @@ class ChromecastSession extends CastSession {
   /// Called when the TLS socket drops unexpectedly (stream error or done).
   /// Cleans up timers and transitions to disconnected so the UI can react.
   void _onSocketLost() {
-    if (stateMachine.state == SessionState.disconnected) return;
-    CastLogger.warning(
-      'Chromecast: socket lost, transitioning to disconnected',
-    );
+    if (_disconnectRequested ||
+        _recoveringSocket ||
+        stateMachine.state == SessionState.disconnected) {
+      return;
+    }
+    if (stateMachine.state == SessionState.connecting) {
+      CastLogger.warning('Chromecast: socket lost during initial connection');
+      _stopHeartbeat();
+      _stopPositionPolling();
+      stateMachine.transitionTo(SessionState.disconnected);
+      return;
+    }
+    CastLogger.warning('Chromecast: socket lost, reconnecting control channel');
+    _recoveringSocket = true;
     _stopHeartbeat();
     _stopPositionPolling();
     _mediaStatusSubscription?.cancel();
@@ -1092,7 +1095,68 @@ class ChromecastSession extends CastSession {
     _sessionId = null;
     _mediaSessionId = null;
     _isLoadingMedia = false;
-    stateMachine.transitionTo(SessionState.disconnected);
+    stateMachine.transitionTo(SessionState.reconnecting);
+    unawaited(_recoverSocket());
+  }
+
+  Future<void> _recoverSocket() async {
+    const retryDelays = [
+      Duration(milliseconds: 400),
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+    ];
+    try {
+      for (var attempt = 0; attempt < retryDelays.length; attempt++) {
+        if (_disconnectRequested) return;
+        await Future<void>.delayed(retryDelays[attempt]);
+        try {
+          await _closeSocketAfterFailedRecovery();
+          await _joinReceiver();
+          if (_disconnectRequested) {
+            await _closeSocketAfterFailedRecovery();
+            return;
+          }
+          if (stateMachine.state == SessionState.reconnecting) {
+            stateMachine.transitionTo(SessionState.connected);
+          }
+          _sendMediaCommand(_mediaChannel.buildGetStatus());
+          CastLogger.info(
+            'Chromecast: control channel recovered '
+            '(attempt=${attempt + 1})',
+          );
+          return;
+        } catch (error) {
+          CastLogger.warning(
+            'Chromecast: control channel recovery '
+            'attempt ${attempt + 1} failed: $error',
+          );
+          await _closeSocketAfterFailedRecovery();
+        }
+      }
+      if (!_disconnectRequested &&
+          stateMachine.state != SessionState.disconnected) {
+        stateMachine.transitionTo(SessionState.disconnected);
+      }
+    } finally {
+      _recoveringSocket = false;
+    }
+  }
+
+  Future<void> _closeSocketAfterFailedRecovery() async {
+    _stopHeartbeat();
+    _stopPositionPolling();
+    final subscription = _messageSubscription;
+    _messageSubscription = null;
+    try {
+      await subscription?.cancel();
+      await _channel.close();
+    } catch (error) {
+      CastLogger.debug('Chromecast: recovery cleanup: $error');
+    }
+    _transportId = null;
+    _sessionId = null;
+    _mediaSessionId = null;
+    _isLoadingMedia = false;
   }
 
   void _sendMediaCommand(String payload) {
@@ -1127,12 +1191,17 @@ class ChromecastSession extends CastSession {
         unawaited(_channel.close().catchError((Object _) {}));
         return;
       }
-      _channel.sendMessage(
-        namespace: CastReceiverChannel.heartbeatNamespace,
-        sourceId: _senderId,
-        destinationId: _receiverId,
-        payload: CastReceiverChannel.buildPing(),
-      );
+      try {
+        _channel.sendMessage(
+          namespace: CastReceiverChannel.heartbeatNamespace,
+          sourceId: _senderId,
+          destinationId: _receiverId,
+          payload: CastReceiverChannel.buildPing(),
+        );
+      } catch (error) {
+        CastLogger.warning('Chromecast: heartbeat send failed: $error');
+        _onSocketLost();
+      }
     });
   }
 
@@ -1151,8 +1220,14 @@ class ChromecastSession extends CastSession {
         return;
       }
       _isPolling = true;
-      _sendMediaCommand(_mediaChannel.buildGetStatus());
-      _isPolling = false;
+      try {
+        _sendMediaCommand(_mediaChannel.buildGetStatus());
+      } catch (error) {
+        CastLogger.warning('Chromecast: status poll failed: $error');
+        _onSocketLost();
+      } finally {
+        _isPolling = false;
+      }
     });
   }
 

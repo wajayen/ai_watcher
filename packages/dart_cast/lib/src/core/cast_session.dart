@@ -8,6 +8,7 @@ enum SessionState {
   connecting,
   connected,
   loading,
+  reconnecting,
   playing,
   paused,
   buffering,
@@ -23,13 +24,22 @@ class SessionStateMachine {
       SessionState.connected,
       SessionState.disconnected,
     },
-    SessionState.connected: {SessionState.loading, SessionState.disconnected},
+    SessionState.connected: {
+      SessionState.loading,
+      SessionState.playing,
+      SessionState.paused,
+      SessionState.buffering,
+      SessionState.idle,
+      SessionState.reconnecting,
+      SessionState.disconnected,
+    },
     SessionState.loading: {
       SessionState.playing,
       SessionState.buffering, // receiver may report BUFFERING before PLAYING
       SessionState.paused, // LOAD with autoplay=false
       SessionState.idle, // LOAD failed (IDLE/ERROR) or content ended
       SessionState.disconnected,
+      SessionState.reconnecting,
     },
     SessionState.playing: {
       SessionState.paused,
@@ -37,18 +47,21 @@ class SessionStateMachine {
       SessionState.idle,
       SessionState.loading, // source switching while playing
       SessionState.disconnected,
+      SessionState.reconnecting,
     },
     SessionState.paused: {
       SessionState.playing,
       SessionState.idle,
       SessionState.loading, // source switching while paused
       SessionState.disconnected,
+      SessionState.reconnecting,
     },
     SessionState.buffering: {
       SessionState.playing,
       SessionState.loading, // source switching while buffering
       SessionState.paused, // user can pause during buffering
       SessionState.disconnected,
+      SessionState.reconnecting,
     },
     SessionState.idle: {
       SessionState.loading,
@@ -60,6 +73,17 @@ class SessionStateMachine {
       SessionState.buffering,
       SessionState.playing,
       SessionState.paused,
+      SessionState.disconnected,
+      SessionState.reconnecting,
+    },
+    SessionState.reconnecting: {
+      SessionState.connecting,
+      SessionState.connected,
+      SessionState.loading,
+      SessionState.playing,
+      SessionState.paused,
+      SessionState.buffering,
+      SessionState.idle,
       SessionState.disconnected,
     },
   };

@@ -239,6 +239,8 @@ class CastController extends ChangeNotifier {
           case SessionState.connecting:
           case SessionState.connected:
             _phase = CastPhase.connecting;
+          case SessionState.reconnecting:
+            _phase = CastPhase.connecting;
           case SessionState.loading:
             _phase = CastPhase.loading;
           case SessionState.playing:
@@ -264,11 +266,14 @@ class CastController extends ChangeNotifier {
           case SessionState.disconnected:
             final detail = _disconnectDetail;
             _disconnectDetail = null;
-            final playbackHadStarted = {
-              CastPhase.playing,
-              CastPhase.paused,
-              CastPhase.buffering,
-            }.contains(_phase);
+            final playbackHadStarted =
+                {
+                  CastPhase.playing,
+                  CastPhase.paused,
+                  CastPhase.buffering,
+                }.contains(_phase) ||
+                session.position > Duration.zero ||
+                session.duration > Duration.zero;
             _markSessionUnavailable(
               session,
               detail == null
