@@ -17,16 +17,18 @@ type nativeProviderCatalogPage struct {
 }
 
 type nativeProviderAdapter struct {
-	catalog  func(context.Context, *nativeEngine, int, string) (nativeProviderCatalogPage, error)
-	detail   func(context.Context, *Downloader, string) (string, Drama, []Chapter, error)
-	playback func(context.Context, *Downloader, Task) (providerMedia, error)
+	source     string
+	categories func(context.Context, *nativeEngine, bool) ([]nativeCategory, error)
+	catalog    func(context.Context, *nativeEngine, int, string) (nativeProviderCatalogPage, error)
+	detail     func(context.Context, *Downloader, string) (string, Drama, []Chapter, error)
+	playback   func(context.Context, *Downloader, Task) (providerMedia, error)
 }
 
 var nativeProviderAdapterOnce sync.Once
 var nativeProviderAdapters map[string]nativeProviderAdapter
 
 func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
-	return map[string]nativeProviderAdapter{
+	adapters := map[string]nativeProviderAdapter{
 		sourceHongguo: {
 			catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
 				engine.mu.Lock()
@@ -184,13 +186,31 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 			},
 		},
 	}
+	for source, adapter := range adapters {
+		providerSource := source
+		adapter.source = source
+		adapter.categories = func(ctx context.Context, engine *nativeEngine, force bool) ([]nativeCategory, error) {
+			return engine.nativeCategoriesUnadapted(ctx, providerSource, force)
+		}
+		adapters[source] = adapter
+	}
+	return adapters
+}
+
+func (adapter nativeProviderAdapter) categoryOptions(ctx context.Context, engine *nativeEngine, source string, force bool) ([]nativeCategory, error) {
+	if adapter.categories == nil {
+		return nil, newNativeProviderError(source, "分類", errors.New("站源不支援內容分類"))
+	}
+	categories, err := adapter.categories(ctx, engine, force)
+	return categories, newNativeProviderError(source, "分類", err)
 }
 
 func (adapter nativeProviderAdapter) resolvePlayback(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
 	if adapter.playback == nil {
 		return providerMedia{}, errors.New("站源不支援播放解析")
 	}
-	return adapter.playback(ctx, downloader, task)
+	media, err := adapter.playback(ctx, downloader, task)
+	return media, newNativeProviderError(adapter.source, "播放", err)
 }
 
 func nativeProviderForSource(source string) (nativeProviderAdapter, bool) {
@@ -205,12 +225,14 @@ func (adapter nativeProviderAdapter) catalogPage(ctx context.Context, engine *na
 	if adapter.catalog == nil {
 		return nativeProviderCatalogPage{}, errors.New("站源不支援目錄")
 	}
-	return adapter.catalog(ctx, engine, page, category)
+	result, err := adapter.catalog(ctx, engine, page, category)
+	return result, newNativeProviderError(adapter.source, "目錄", err)
 }
 
 func (adapter nativeProviderAdapter) detailDrama(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {
 	if adapter.detail == nil {
 		return "", Drama{}, nil, errors.New("站源不支援劇集詳情")
 	}
-	return adapter.detail(ctx, downloader, sourceID)
+	title, drama, chapters, err := adapter.detail(ctx, downloader, sourceID)
+	return title, drama, chapters, newNativeProviderError(adapter.source, "詳情", err)
 }

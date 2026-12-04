@@ -69,6 +69,15 @@ func validNativeCategory(source, category string) bool {
 
 func (engine *nativeEngine) nativeCategories(ctx context.Context, source string, force bool) ([]nativeCategory, error) {
 	source = canonicalProviderSource(source)
+	adapter, ok := nativeProviderForSource(source)
+	if !ok {
+		return nil, errors.New("请选择有效站源")
+	}
+	return adapter.categoryOptions(ctx, engine, source, force)
+}
+
+func (engine *nativeEngine) nativeCategoriesUnadapted(ctx context.Context, source string, force bool) ([]nativeCategory, error) {
+	source = canonicalProviderSource(source)
 	all := []nativeCategory{{Name: "全部"}}
 	switch source {
 	case sourceHuangdou:
