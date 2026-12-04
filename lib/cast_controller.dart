@@ -20,7 +20,27 @@ enum CastPhase {
 }
 
 class CastController extends ChangeNotifier {
-  CastController._();
+  CastController._() {
+    CastLogger.setCallback((level, message) {
+      if (level != 'WARNING' && level != 'ERROR') return;
+      if (message.startsWith('Chromecast: receiver app closed (')) {
+        _disconnectDetail = message
+            .substring('Chromecast: receiver app closed ('.length)
+            .replaceFirst(RegExp(r'\)$'), '');
+      } else if (message.startsWith('Chromecast: socket lost')) {
+        _disconnectDetail = 'Chromecast 控制 socket 已關閉';
+      } else if (message.startsWith('Chromecast: message stream error:')) {
+        _disconnectDetail = message.replaceFirst(
+          'Chromecast: message stream error: ',
+          'Chromecast 訊息串流錯誤：',
+        );
+      } else if (message.startsWith(
+        'Chromecast: message stream closed unexpectedly',
+      )) {
+        _disconnectDetail = 'Chromecast 訊息串流意外結束';
+      }
+    });
+  }
 
   static final CastController current = CastController._();
   static const _deviceChannel = MethodChannel('duanju/device');
@@ -38,6 +58,7 @@ class CastController extends ChangeNotifier {
   CastPhase _phase = CastPhase.idle;
   Object? _discoveryError;
   Object? _playbackError;
+  String? _disconnectDetail;
   bool _disposed = false;
 
   CastSession? get session => _session;
@@ -162,6 +183,7 @@ class CastController extends ChangeNotifier {
     _connecting = true;
     _phase = CastPhase.connecting;
     _playbackError = null;
+    _disconnectDetail = null;
     notifyListeners();
     CastMediaPreparer? prepared;
     CastSession? connectingSession;
@@ -196,7 +218,14 @@ class CastController extends ChangeNotifier {
             _markSessionUnavailable(session, '電視端已結束播放工作階段，正在重新搜尋裝置');
             return;
           case SessionState.disconnected:
-            _markSessionUnavailable(session, '投放連線已中斷，正在重新搜尋電視裝置');
+            final detail = _disconnectDetail;
+            _disconnectDetail = null;
+            _markSessionUnavailable(
+              session,
+              detail == null
+                  ? '投放連線已中斷，正在重新搜尋電視裝置'
+                  : '投放連線已中斷（$detail），正在重新搜尋電視裝置',
+            );
             return;
         }
         notifyListeners();
