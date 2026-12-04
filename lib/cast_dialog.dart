@@ -180,11 +180,16 @@ class _CastDialogState extends State<_CastDialog> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_error != null || controller.discoveryError != null)
+        if (_error != null ||
+            controller.playbackError != null ||
+            controller.discoveryError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              _error ?? '搜尋裝置失敗：${controller.discoveryError}',
+              _error ??
+                  (controller.playbackError != null
+                      ? controller.playbackError.toString()
+                      : '搜尋裝置失敗：${controller.discoveryError}'),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),

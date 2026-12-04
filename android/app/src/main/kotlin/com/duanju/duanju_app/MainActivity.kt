@@ -14,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var castMulticastLock: android.net.wifi.WifiManager.MulticastLock? = null
+    private var castWifiLock: android.net.wifi.WifiManager.WifiLock? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +61,28 @@ class MainActivity : FlutterActivity() {
                         castMulticastLock = null
                     }
                     result.success(null)
+                } else if (call.method == "castWifiLock") {
+                    val enabled = call.argument<Boolean>("enabled") == true
+                    val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                    if (enabled) {
+                        if (castWifiLock?.isHeld != true) {
+                            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                            } else {
+                                android.net.wifi.WifiManager.WIFI_MODE_FULL
+                            }
+                            castWifiLock = wifi.createWifiLock(mode, "watcher-active-cast").apply {
+                                setReferenceCounted(false)
+                                acquire()
+                            }
+                        }
+                    } else {
+                        castWifiLock?.let { lock ->
+                            if (lock.isHeld) lock.release()
+                        }
+                        castWifiLock = null
+                    }
+                    result.success(null)
                 } else {
                     result.notImplemented()
                 }
@@ -71,6 +94,10 @@ class MainActivity : FlutterActivity() {
             if (lock.isHeld) lock.release()
         }
         castMulticastLock = null
+        castWifiLock?.let { lock ->
+            if (lock.isHeld) lock.release()
+        }
+        castWifiLock = null
         super.onDestroy()
     }
 }

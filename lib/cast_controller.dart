@@ -134,6 +134,23 @@ class CastController extends ChangeNotifier {
     }
   }
 
+  Future<void> _setWifiLock(bool enabled) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _deviceChannel.invokeMethod<void>('castWifiLock', {
+        'enabled': enabled,
+      });
+    } on PlatformException {
+      return;
+    }
+  }
+
+  Future<void> _restartDiscovery() async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (_disposed || _session != null || _scanning) return;
+    unawaited(discover());
+  }
+
   Future<void> cast(
     CastDevice device,
     PlaybackPlan plan, {
@@ -154,6 +171,7 @@ class CastController extends ChangeNotifier {
       _session = session;
       _device = device;
       _phase = CastPhase.loading;
+      await _setWifiLock(true);
       await _sessionUpdates?.cancel();
       _sessionUpdates = session.stateStream.listen((state) {
         if (!identical(_session, session)) return;
@@ -175,6 +193,7 @@ class CastController extends ChangeNotifier {
             _phase = CastPhase.idle;
             _session = null;
             _device = null;
+            _playbackError = StateError('投放連線已中斷，正在重新搜尋電視裝置');
             final updates = _sessionUpdates;
             _sessionUpdates = null;
             unawaited(updates?.cancel());
@@ -185,6 +204,8 @@ class CastController extends ChangeNotifier {
             final transmuxer = _transmuxer;
             _transmuxer = null;
             unawaited(transmuxer?.dispose());
+            unawaited(_setWifiLock(false));
+            unawaited(_restartDiscovery());
         }
         notifyListeners();
       });
@@ -258,9 +279,14 @@ class CastController extends ChangeNotifier {
           _service?.stopDiscovery();
         }
       }
+      await _setWifiLock(false);
       await prepared?.dispose();
       await _sessionUpdates?.cancel();
       _sessionUpdates = null;
+      await _positionUpdates?.cancel();
+      _positionUpdates = null;
+      await _durationUpdates?.cancel();
+      _durationUpdates = null;
       if (identical(_session, connectingSession)) {
         _session = null;
         _device = null;
@@ -331,6 +357,7 @@ class CastController extends ChangeNotifier {
         await active.disconnect();
       }
     } finally {
+      await _setWifiLock(false);
       await _transmuxer?.dispose();
       _transmuxer = null;
     }
@@ -346,6 +373,7 @@ class CastController extends ChangeNotifier {
     unawaited(_positionUpdates?.cancel());
     unawaited(_durationUpdates?.cancel());
     unawaited(_releaseMulticastLock());
+    unawaited(_setWifiLock(false));
     unawaited(_service?.dispose());
     unawaited(_transmuxer?.dispose());
     _transmuxer = null;
