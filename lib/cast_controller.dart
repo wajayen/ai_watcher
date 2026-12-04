@@ -188,6 +188,11 @@ class CastController extends ChangeNotifier {
           case SessionState.buffering:
             _phase = CastPhase.buffering;
           case SessionState.idle:
+            if (_connecting || _phase == CastPhase.loading) {
+              _phase = CastPhase.loading;
+              notifyListeners();
+              return;
+            }
             _markSessionUnavailable(session, '電視端已結束播放工作階段，正在重新搜尋裝置');
             return;
           case SessionState.disconnected:
@@ -248,10 +253,10 @@ class CastController extends ChangeNotifier {
             );
       await session.loadMedia(media);
       if (!identical(_session, session) ||
-          session.state == SessionState.disconnected ||
-          session.state == SessionState.idle) {
+          session.state == SessionState.disconnected) {
         throw StateError('投放裝置未建立有效的播放工作階段');
       }
+      await _waitForPlayableState(session);
       await _transmuxer?.dispose();
       _transmuxer = prepared;
       prepared = null;
@@ -292,6 +297,30 @@ class CastController extends ChangeNotifier {
     if (path.endsWith('.mkv')) return CastMediaType.mkv;
     if (path.endsWith('.ts')) return CastMediaType.mpegTs;
     return CastMediaType.hls;
+  }
+
+  Future<void> _waitForPlayableState(CastSession session) async {
+    bool playable(SessionState state) => {
+      SessionState.playing,
+      SessionState.paused,
+      SessionState.buffering,
+    }.contains(state);
+    var state = session.state;
+    if (!playable(state)) {
+      state = await session.stateStream
+          .firstWhere(
+            (next) => playable(next) || next == SessionState.disconnected,
+          )
+          .timeout(
+            const Duration(seconds: 15),
+            onTimeout: () => throw TimeoutException('電視在 15 秒內未進入可播放狀態'),
+          );
+    }
+    if (!identical(_session, session) ||
+        session.state == SessionState.disconnected ||
+        !playable(state)) {
+      throw StateError('電視未進入可播放狀態');
+    }
   }
 
   void _markSessionUnavailable(CastSession session, String reason) {

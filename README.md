@@ -44,4 +44,4 @@ APK 預設輸出至 `dist\android`，Windows 可執行檔位於 `build\windows\x
 
 ## 最近建置記錄
 
-2026-12-04 以 `build_apk.bat` 與 `build_windows.bat` 成功完成全站源 Release 建置，最新版本為 `0.3.35`，產生 Android `armeabi-v7a`／`arm64-v8a` APK，以及 Windows x64 EXE 與 ZIP 套件。最近五版調整：`0.3.31` 清理站源探測備份並更新 FFmpeg 套件；`0.3.32` 統一站源播放解析器介面；`0.3.33` 對齊紅果分類與推薦請求欄位；`0.3.34` 修正黃果 AI 分類有效性檢查及失效分類處理；`0.3.35` 改用 openhongguo SDK 的正式 Distribution API 載入紅果分類與推薦列表，並使用 SDK 分頁游標。`nsd_android` 目前仍使用 Kotlin Gradle Plugin。
+目前版本線以 `0.3.50` 為目標；建置產物及平台驗證狀態以實際建置結果為準。最近五版調整：`0.3.46` 拆分黃果 AI 與一般影片站源實作；`0.3.47` 整合手機及電視投放的播放狀態與進度控制；`0.3.48` 改善 Android 投放期間的 Wi-Fi 維持，並在連線中斷後重新搜尋裝置；`0.3.49` 清理失效 Cast session，改善控制操作等待影片載入的流程；`0.3.50` 修正首次載入期間 Cast 暫態 `idle` 被誤判為播放工作階段失效，改為等待接收器進入播放、暫停或緩衝狀態。這項投放修正仍需實際接收器驗證。
