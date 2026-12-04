@@ -126,19 +126,23 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 		chapter.Source = sourceFromDramaID(task.DramaID)
 	}
 	if chapter.Source == sourceCloudFront {
-		return d.resolveLegacyMedia(ctx, task)
+		media, err := d.resolveLegacyMedia(ctx, task)
+		return media, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
 	}
 	if chapter.Source == sourceHuangju {
-		return d.resolveHuangjuMedia(ctx, task)
+		media, err := d.resolveHuangjuMedia(ctx, task)
+		return media, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
 	}
 	if strings.HasPrefix(chapter.VideoURL, "hongguo-cenc://") {
-		return d.resolveHongguoMedia(ctx, task)
+		media, err := d.resolveHongguoMedia(ctx, task)
+		return media, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
 	}
 	if chapter.PageURL == "" && (chapter.Source == sourceHuangguoAI || chapter.Source == sourceHuangguoVideo) {
 		if source, sourceID, valid := splitProviderDramaID(task.DramaID); valid {
 			_, chapters, err := d.GetHuangguoChapters(ctx, source, sourceID)
 			if err != nil {
-				return providerMedia{}, fmt.Errorf("刷新旧任务播放地址失败: %w", err)
+				return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageRefresh,
+					fmt.Errorf("刷新舊任務播放地址失敗：%w", err))
 			}
 			matched := false
 			for _, fresh := range chapters {
@@ -178,7 +182,7 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 			client := newHuangdouAPIClient(d)
 			media, err = d.resolveHuangdouPlayback(ctx, client, sourceID, sequence)
 			if err != nil {
-				return providerMedia{}, err
+				return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageResolve, err)
 			}
 			media.Referer = client.host + "/"
 		}
@@ -189,9 +193,9 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 		body, err := d.fetchProviderText(pageContext, chapter.PageURL, media.Referer)
 		if err != nil {
 			if chapter.Source == sourceHuangguoAI && huangguoAPIError != nil {
-				return providerMedia{}, fmt.Errorf("黃果 AI 播放 API 失敗：%v；章節頁回退解析失敗：%w", huangguoAPIError, err)
+				err = fmt.Errorf("播放 API 失敗：%v；章節頁回退解析失敗：%w", huangguoAPIError, err)
 			}
-			return providerMedia{}, err
+			return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageEpisode, err)
 		}
 		pageURL := chapter.PageURL
 		if actual, ok := responses.values.Load(chapter.PageURL); ok {
@@ -209,18 +213,22 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 	}
 	if !isProviderHTTPMediaURL(media.URL) {
 		if huangguoAPIError != nil {
-			return providerMedia{}, fmt.Errorf("黃果 AI 未返回有效播放地址：%w", huangguoAPIError)
+			return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageAddress,
+				fmt.Errorf("未返回有效播放地址：%w", huangguoAPIError))
 		}
-		return providerMedia{}, fmt.Errorf("%s 未返回有效播放地址，请刷新章节或确认站点访问权限", chapter.Source)
+		return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStageAddress,
+			fmt.Errorf("未返回有效播放地址，請刷新分集或確認站點存取權限"))
 	}
 	parsed, _ := url.Parse(media.URL)
 	if strings.HasSuffix(strings.ToLower(parsed.Path), ".m3u8") {
 		playlist, finalURL, err := d.fetchMediaPlaylist(ctx, media.URL, media.Referer)
 		if err != nil {
-			return providerMedia{}, fmt.Errorf("获取播放列表失败: %w", err)
+			return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStagePlaylist,
+				fmt.Errorf("取得播放清單失敗：%w", err))
 		}
 		if !strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(playlist, "\ufeff")), "#EXTM3U") {
-			return providerMedia{}, fmt.Errorf("站点未返回有效 M3U8，可能需要登录或链接已失效")
+			return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStagePlaylist,
+				fmt.Errorf("站點未回傳有效 M3U8，可能需要登入或連結已失效"))
 		}
 		if duration := m3u8Duration(playlist); duration > 0 {
 			media.Duration = duration
