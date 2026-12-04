@@ -3,6 +3,7 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from app_build import BuildVariant, add_variant_argument
@@ -14,6 +15,8 @@ parser.add_argument('--abi', action='append', choices=['arm64-v8a', 'armeabi-v7a
 add_variant_argument(parser)
 options = parser.parse_args()
 variant = BuildVariant(options.all_sources)
+subprocess.run([sys.executable, str(root / 'scripts' / 'generate_native_protocol.py')],
+               cwd=root, check=True)
 
 environment = os.environ.copy()
 environment.setdefault('GOPROXY', 'https://goproxy.cn,direct')

@@ -1,11 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
-import 'dart:io';
-import 'dart:isolate';
 
-import 'package:ffi/ffi.dart';
-import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 export 'app_repository.dart';
@@ -22,44 +17,7 @@ import 'catalog_updates.dart';
 import 'download_collections.dart';
 import 'native_protocol.dart';
 import 'resource_settings.dart';
-
-typedef _NativeRequest = Pointer<Utf8> Function(Pointer<Utf8>);
-typedef _DartRequest = Pointer<Utf8> Function(Pointer<Utf8>);
-typedef _NativeFree = Void Function(Pointer<Utf8>);
-typedef _DartFree = void Function(Pointer<Utf8>);
-
-String _nativeRequest(String body) {
-  final DynamicLibrary library;
-  if (Platform.isAndroid) {
-    library = DynamicLibrary.open('libduanju_core.so');
-  } else if (Platform.isWindows) {
-    library = DynamicLibrary.open(
-      path.join(path.dirname(Platform.resolvedExecutable), 'duanju_core.dll'),
-    );
-  } else if (Platform.isIOS) {
-    library = DynamicLibrary.process();
-  } else {
-    throw UnsupportedError('目前首版支援 Android 手機和 Windows 電腦');
-  }
-  final request = library.lookupFunction<_NativeRequest, _DartRequest>(
-    'DuanjuRequest',
-  );
-  final free = library.lookupFunction<_NativeFree, _DartFree>('DuanjuFree');
-  final input = body.toNativeUtf8();
-  Pointer<Utf8> output = nullptr;
-  try {
-    output = request(input);
-    if (output == nullptr) {
-      throw StateError('本機核心沒有傳回結果');
-    }
-    return output.toDartString();
-  } finally {
-    malloc.free(input);
-    if (output != nullptr) {
-      free(output);
-    }
-  }
-}
+import 'native_worker.dart';
 
 class NativeRepository extends AppRepository {
   static final _coverDecoder = CoverDecoder();
@@ -451,7 +409,7 @@ class NativeRepository extends AppRepository {
         input['force'] = true;
       }
       final body = NativeProtocol.encodeRequest(input);
-      final encoded = await Isolate.run(() => _nativeRequest(body)).timeout(
+      final encoded = await NativeRequestPool.current.request(body).timeout(
         Duration(
           seconds: action == 'moveDownloads'
               ? 620
