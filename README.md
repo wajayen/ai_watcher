@@ -33,12 +33,11 @@ Windows 建置會將 MSVC 執行階段檔案安裝至對應組態的應用程式
 
 ## 建置入口
 
-建置環境需包含 Flutter、Go 1.24.1 或相容版本，以及各平台所需的原生 SDK 和編譯工具。專案提供下列建置腳本：
+建置環境需包含 Flutter、Go 1.24.1 或相容版本，以及各平台所需的原生 SDK 和編譯工具。Windows 上建議直接執行根目錄的批次檔；兩者預設都建置全站源版本，不會自動遞增版本號：
 
-```powershell
-python scripts/build_android.py
-python scripts/build_android.py --all-sources
-python scripts/build_windows.py --all-sources
+```bat
+build_apk.bat
+build_windows.bat
 ```
 
-一般 Android 建置使用預設站源範圍；加入 `--all-sources` 可建置全站源版本。Windows 建置目前需留意上方所述的 CMake 安裝階段限制。
+APK 預設輸出至 `dist\android`，Windows 可執行檔位於 `build\windows\x64\runner\Release\watcher.exe`，可攜式套件位於 `dist\windows`。批次檔可接受建置參數，例如 `build_apk.bat --abi arm64-v8a`；發生錯誤時會回傳非零結束碼並顯示失敗狀態。需要直接呼叫 Python 入口時仍可使用 `scripts\build_android.py` 或 `scripts\build_windows.py`。
