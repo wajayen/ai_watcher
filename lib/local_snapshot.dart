@@ -9,6 +9,10 @@ class LocalSnapshot {
   LocalSnapshot.empty(this.preferences);
 
   static const storageKey = 'localSnapshot.v1';
+  static const _manifestKey = 'localSnapshot.manifest.v2';
+  static const _chunkPrefix = 'localSnapshot.data.v2.';
+  static const _chunkSize = 512 * 1024;
+  static const _maxSnapshotBytes = 256 * 1024 * 1024;
   static const libraryKeys = {
     'history',
     'favorites',
@@ -47,7 +51,28 @@ class LocalSnapshot {
   bool? getBool(String key) => _values[key] as bool?;
 
   void reloadValues() {
-    final raw = preferences.getString(storageKey);
+    final manifestRaw = preferences.getString(_manifestKey);
+    final raw = manifestRaw == null ? preferences.getString(storageKey) : null;
+    if (manifestRaw != null) {
+      final manifest = jsonDecode(manifestRaw) as Map;
+      if (manifest['version'] != 2 ||
+          manifest['generation'] is! String ||
+          manifest['chunks'] is! int ||
+          (manifest['chunks'] as int) < 1 ||
+          (manifest['chunks'] as int) > 1024) {
+        throw const FormatException('本機設定快照索引無效');
+      }
+      final generation = manifest['generation'] as String;
+      final chunks = manifest['chunks'] as int;
+      final content = StringBuffer();
+      for (var index = 0; index < chunks; index++) {
+        final chunk = preferences.getString('$_chunkPrefix$generation.$index');
+        if (chunk == null) throw const FormatException('本機設定快照分片遺失');
+        content.write(chunk);
+      }
+      _readContent(content.toString());
+      return;
+    }
     if (raw == null) {
       _values = {
         for (final key in preferences.getKeys().where(owns))
@@ -56,6 +81,10 @@ class LocalSnapshot {
       _validate(_values);
       return;
     }
+    _readContent(raw);
+  }
+
+  void _readContent(String raw) {
     final decoded = jsonDecode(raw) as Map;
     if (decoded['version'] != 1 || decoded['values'] is! Map) {
       throw const FormatException('本機設定快照無效');
@@ -82,44 +111,106 @@ class LocalSnapshot {
     }
   }
 
-  Future<bool> _restore(Object? value) => switch (value) {
-    null => preferences.remove(storageKey),
-    String value => preferences.setString(storageKey, value),
-    bool value => preferences.setBool(storageKey, value),
-    int value => preferences.setInt(storageKey, value),
-    double value => preferences.setDouble(storageKey, value),
-    List<String> value => preferences.setStringList(storageKey, value),
-    _ => Future.value(false),
-  };
-
   Future<void> commit(Map<String, Object> values) async {
     if (values.keys.any((key) => !owns(key))) throw StateError('無效的本機設定欄位');
     final content = jsonEncode({'version': 1, 'values': values});
-    if (utf8.encode(content).length > 16 * 1024 * 1024) {
-      throw StateError('本機記錄超過儲存上限，請先匯出備份並清理記錄');
+    final bytes = utf8.encode(content).length;
+    if (bytes > _maxSnapshotBytes) {
+      throw StateError('本機記錄超過安全儲存上限，請先匯出備份並清理記錄');
     }
-    final previous = preferences.get(storageKey);
+    final previousManifest = preferences.getString(_manifestKey);
+    final previousGeneration = _generationFrom(previousManifest);
+    final previousChunks = _chunkCountFrom(previousManifest);
+    final generation = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final chunks = _split(content);
     try {
-      if (!await preferences.setString(storageKey, content)) {
-        throw StateError('本機設定無法儲存');
+      for (var index = 0; index < chunks.length; index++) {
+        final stored = await preferences.setString(
+          '$_chunkPrefix$generation.$index',
+          chunks[index],
+        );
+        if (!stored) throw StateError('本機設定分片無法儲存');
+      }
+      final manifest = jsonEncode({
+        'version': 2,
+        'generation': generation,
+        'chunks': chunks.length,
+      });
+      if (!await preferences.setString(_manifestKey, manifest)) {
+        throw StateError('本機設定索引無法儲存');
       }
     } catch (_) {
       try {
         await preferences.reload();
-        if (preferences.get(storageKey) != previous) {
-          final restored = await _restore(previous);
-          if (!restored) throw StateError('無法還原原始設定');
+        if (preferences.getString(_manifestKey) != previousManifest) {
+          if (previousManifest == null) {
+            await preferences.remove(_manifestKey);
+          } else if (!await preferences.setString(
+            _manifestKey,
+            previousManifest,
+          )) {
+            throw StateError('無法還原原始設定索引');
+          }
           await preferences.reload();
-          if (preferences.get(storageKey) != previous) {
-            throw StateError('無法還原原始設定');
+          if (preferences.getString(_manifestKey) != previousManifest) {
+            throw StateError('無法還原原始設定索引');
           }
         }
       } catch (_) {
         throw const SnapshotRecoveryRequired();
       }
+      try {
+        await _removeGeneration(generation, chunks.length);
+      } catch (_) {}
       throw StateError('無法儲存，原有記錄已保留；請檢查儲存空間與權限後重試');
     }
     _values = Map.of(values);
+    try {
+      await _removeGeneration(previousGeneration, previousChunks);
+      await preferences.remove(storageKey);
+    } catch (_) {}
+  }
+
+  List<String> _split(String content) {
+    final chunks = <String>[];
+    var start = 0;
+    while (start < content.length) {
+      var end = (start + _chunkSize).clamp(0, content.length);
+      if (end < content.length) {
+        final codeUnit = content.codeUnitAt(end - 1);
+        if (codeUnit >= 0xD800 && codeUnit <= 0xDBFF) end--;
+      }
+      chunks.add(content.substring(start, end));
+      start = end;
+    }
+    return chunks;
+  }
+
+  String? _generationFrom(String? manifest) {
+    if (manifest == null) return null;
+    try {
+      final decoded = jsonDecode(manifest) as Map;
+      return decoded['generation'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _removeGeneration(String? generation, int? chunkCount) async {
+    if (generation == null) return;
+    final count = chunkCount ?? 0;
+    for (var index = 0; index < count; index++) {
+      await preferences.remove('$_chunkPrefix$generation.$index');
+    }
+  }
+
+  int _chunkCountFrom(String? manifest) {
+    if (manifest == null) return 0;
+    try {
+      final decoded = jsonDecode(manifest) as Map;
+      return decoded['chunks'] as int;
+    } catch (_) {}
+    return 0;
   }
 }
 
