@@ -504,8 +504,27 @@ class NativeRepository extends AppRepository {
         );
       }
       throw AppFailure('站源回應逾時，請重試');
-    } catch (_) {
-      throw AppFailure('本機核心載入失敗，請使用完整安裝套件重新安裝');
+    } on FormatException catch (error, stackTrace) {
+      throw AppFailure(
+        '本機核心回傳的資料格式無效',
+        code: 'invalid_response',
+        cause: error,
+        stackTrace: stackTrace,
+      );
+    } on TypeError catch (error, stackTrace) {
+      throw AppFailure(
+        '本機核心回傳的資料欄位無效',
+        code: 'invalid_response',
+        cause: error,
+        stackTrace: stackTrace,
+      );
+    } catch (error, stackTrace) {
+      throw AppFailure(
+        '本機核心載入失敗，請使用完整安裝套件重新安裝',
+        code: 'native_core_error',
+        cause: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
