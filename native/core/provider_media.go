@@ -154,6 +154,20 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 		}
 	}
 	media := providerMedia{URL: chapter.VideoURL, Referer: firstNonEmpty(chapter.Referer, d.providerBaseURL(chapter.Source)+"/")}
+	var huangguoAPIError error
+	if chapter.Source == sourceHuangguoAI {
+		_, sourceID, valid := splitProviderDramaID(task.DramaID)
+		if valid {
+			sequence := episodeIndex(chapter.EpisodeString(task.Index), task.Index)
+			if sequence > 0 {
+				media, huangguoAPIError = d.resolveHuangguoAIPlayback(ctx, sourceID, sequence)
+			} else {
+				huangguoAPIError = fmt.Errorf("黃果 AI 集數無效")
+			}
+		} else {
+			huangguoAPIError = fmt.Errorf("黃果 AI 劇集 ID 無效")
+		}
+	}
 	if chapter.Source == sourceHuangdou {
 		_, sourceID, valid := splitProviderDramaID(task.DramaID)
 		if valid {
@@ -169,11 +183,14 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 			media.Referer = client.host + "/"
 		}
 	}
-	if chapter.PageURL != "" && (chapter.Source == sourceHuangguoAI || chapter.Source == sourceHuangguoVideo) {
+	if chapter.PageURL != "" && (chapter.Source == sourceHuangguoAI && huangguoAPIError != nil || chapter.Source == sourceHuangguoVideo) {
 		responses := &playbackResponseURLs{}
 		pageContext := context.WithValue(ctx, playbackResponseURLsKey{}, responses)
 		body, err := d.fetchProviderText(pageContext, chapter.PageURL, media.Referer)
 		if err != nil {
+			if chapter.Source == sourceHuangguoAI && huangguoAPIError != nil {
+				return providerMedia{}, fmt.Errorf("黃果 AI 播放 API 失敗：%v；章節頁回退解析失敗：%w", huangguoAPIError, err)
+			}
 			return providerMedia{}, err
 		}
 		pageURL := chapter.PageURL
@@ -181,13 +198,19 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 			pageURL = actual.(string)
 		}
 		if chapter.Source == sourceHuangguoAI {
-			media.URL = parseAIVideoURL(body, pageURL)
+			if pageMedia := parseAIVideoURL(body, pageURL); pageMedia != "" {
+				media.URL = pageMedia
+				huangguoAPIError = nil
+			}
 		} else {
 			media.URL = parseDataHLS(body, pageURL)
 		}
 		media.Referer = pageURL
 	}
 	if !isProviderHTTPMediaURL(media.URL) {
+		if huangguoAPIError != nil {
+			return providerMedia{}, fmt.Errorf("黃果 AI 未返回有效播放地址：%w", huangguoAPIError)
+		}
 		return providerMedia{}, fmt.Errorf("%s 未返回有效播放地址，请刷新章节或确认站点访问权限", chapter.Source)
 	}
 	parsed, _ := url.Parse(media.URL)
