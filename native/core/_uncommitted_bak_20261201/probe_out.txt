@@ -1,9 +1,0 @@
-=== RUN   TestProbeSampleMultiDetail
-== [樣本參數] video_detail/v1/ series_id ==
-  status=200 bodyLen=0 code="" err=empty body
-
-== [樣本參數] multi_video_detail/preload/v1 series_id ==
-  status=200 bodyLen=0 code="" err=empty body
---- PASS: TestProbeSampleMultiDetail (0.41s)
-PASS
-ok  	duanjuapp/native/core	(cached)

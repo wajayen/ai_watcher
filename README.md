@@ -44,4 +44,4 @@ APK 預設輸出至 `dist\android`，Windows 可執行檔位於 `build\windows\x
 
 ## 最近建置記錄
 
-2026-12-04 以 `build_apk.bat` 成功完成全站源 Android Release 建置，版本為 `0.3.25`，產生 `armeabi-v7a` 與 `arm64-v8a` APK。這次結果確認 APK 可成功編譯與打包；尚未代表已完成安裝、播放或裝置相容性驗證。建置時 Flutter 提醒 `ffmpeg_kit_flutter_new_min_gpl` 與 `nsd_android` 使用 Kotlin Gradle Plugin，未來 Flutter 版本可能要求遷移至 Built-in Kotlin。
+2026-12-04 以 `build_apk.bat` 成功完成全站源 Android Release 建置，最新版本為 `0.3.31`，產生 `armeabi-v7a` 與 `arm64-v8a` APK。這次結果確認 APK 可成功編譯與打包；尚未代表已完成安裝、播放或裝置相容性驗證。`ffmpeg_kit_flutter_new_min_gpl` 已更新至 2.6.7，解除該套件的 Kotlin Gradle Plugin 警告；Flutter 目前仍提醒 `nsd_android` 使用 Kotlin Gradle Plugin，需等待上游相容版本或另行遷移。
