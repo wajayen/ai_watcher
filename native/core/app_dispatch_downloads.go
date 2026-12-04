@@ -1,0 +1,37 @@
+package core
+
+import "context"
+
+func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nativeInput) (any, bool, error) {
+	switch input.Action {
+	case "controlDownloadBatch":
+		value, err := engine.downloads.controlBatchExpected(ctx, input.JobIDs, input.Command, input.ExpectedVersions)
+		return value, true, err
+	case "downloadDirectory":
+		engine.downloads.mu.Lock()
+		root := engine.downloads.root
+		engine.downloads.mu.Unlock()
+		return map[string]string{"directory": root}, true, nil
+	case "storage":
+		value, err := engine.storage()
+		return value, true, err
+	case "moveDownloads":
+		return true, true, engine.moveDownloads(ctx, input.Directory)
+	case "workLease":
+		count, err := engine.workLease(input.JobID, input.Command)
+		return map[string]int{"count": count}, true, err
+	case "downloads":
+		jobs, err := engine.downloads.snapshot()
+		return map[string]any{"jobs": jobs}, true, err
+	case "enqueueDownloads":
+		added, err := engine.downloads.enqueueContext(ctx, input)
+		return map[string]int{"added": added}, true, err
+	case "controlDownloads":
+		return true, true, engine.downloads.control(input.JobID, input.Command)
+	case "localPlayback":
+		plan, _, err := engine.downloads.localPlan(input.Drama.ID, input.Index)
+		return plan, true, err
+	default:
+		return nil, false, nil
+	}
+}
