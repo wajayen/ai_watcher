@@ -182,10 +182,18 @@ class NativeChromecastSession extends CastSession {
       _ => null,
     };
     if (value['positionMs'] is num) {
-      updatePosition(Duration(milliseconds: (value['positionMs'] as num).round()));
+      final position = Duration(
+        milliseconds: (value['positionMs'] as num).round(),
+      );
+      if (position > Duration.zero || value['state'] != 'idle') {
+        updatePosition(position);
+      }
     }
     if (value['durationMs'] is num) {
-      updateDuration(Duration(milliseconds: (value['durationMs'] as num).round()));
+      final duration = Duration(
+        milliseconds: (value['durationMs'] as num).round(),
+      );
+      if (duration > Duration.zero) updateDuration(duration);
     }
     if (next != null && !(next == SessionState.disconnected && _connecting)) {
       _transition(next);

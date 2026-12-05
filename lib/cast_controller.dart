@@ -89,6 +89,9 @@ class CastController extends ChangeNotifier {
   String? _mediaEndDetail;
   bool _disposed = false;
   bool _completionNotified = false;
+  Duration _lastKnownMediaPosition = Duration.zero;
+  Duration _lastKnownMediaDuration = Duration.zero;
+  Duration _expectedMediaDuration = Duration.zero;
 
   CastSession? get session => _session;
   Stream<void> get mediaCompleted => _mediaCompleted.stream;
@@ -232,18 +235,24 @@ class CastController extends ChangeNotifier {
     _playbackError = null;
     _disconnectDetail = null;
     _mediaEndDetail = null;
+    final existingSession = _session;
+    final continuingSession = existingSession != null &&
+        _device?.id == device.id &&
+        existingSession.state != SessionState.disconnected;
+    _lastKnownMediaPosition = Duration.zero;
+    _lastKnownMediaDuration = Duration.zero;
+    _expectedMediaDuration = plan.decryptionKey.isNotEmpty &&
+            duration > position
+        ? duration - position
+        : duration;
     notifyListeners();
     CastMediaPreparer? prepared;
     CastSession? connectingSession;
     try {
       await BackgroundDownloads.setCastActive(true, deviceName: device.name);
       await _setCpuLock(true);
-      final activeSession = _session;
-      final reuseSession = activeSession != null &&
-          _device?.id == device.id &&
-          activeSession.state != SessionState.disconnected;
-      final session = reuseSession
-          ? activeSession
+      final session = continuingSession
+          ? existingSession
           : await _castService.connect(device);
       connectingSession = session;
       _session = session;
@@ -261,6 +270,8 @@ class CastController extends ChangeNotifier {
             _phase = CastPhase.connecting;
           case SessionState.loading:
             _completionNotified = false;
+            _lastKnownMediaPosition = Duration.zero;
+            _lastKnownMediaDuration = Duration.zero;
             _phase = CastPhase.loading;
           case SessionState.playing:
             _completionNotified = false;
@@ -289,7 +300,8 @@ class CastController extends ChangeNotifier {
             }
             _phase = CastPhase.idle;
             _playbackError = StateError(
-              _mediaEndDetail ??
+              _prematureFinishDetail(session) ??
+                  _mediaEndDetail ??
                   (session is NativeChromecastSession
                       ? session.receiverStatusDetail
                       : null) ??
@@ -325,10 +337,16 @@ class CastController extends ChangeNotifier {
       await _positionUpdates?.cancel();
       await _durationUpdates?.cancel();
       _positionUpdates = session.positionStream.listen((_) {
-        if (identical(_session, session)) notifyListeners();
+        if (identical(_session, session)) {
+          _rememberMediaProgress(session);
+          notifyListeners();
+        }
       });
       _durationUpdates = session.durationStream.listen((_) {
-        if (identical(_session, session)) notifyListeners();
+        if (identical(_session, session)) {
+          _rememberMediaProgress(session);
+          notifyListeners();
+        }
       });
       notifyListeners();
       final path = Uri.tryParse(plan.url)?.path.toLowerCase() ?? '';
@@ -419,11 +437,67 @@ class CastController extends ChangeNotifier {
   }
 
   bool _isNaturalCompletion(CastSession session) {
-    if (session is NativeChromecastSession &&
-        session.receiverIdleReason?.toUpperCase() == 'FINISHED') {
-      return true;
+    final finished =
+        (session is NativeChromecastSession &&
+            session.receiverIdleReason?.toUpperCase() == 'FINISHED') ||
+        (_mediaEndDetail?.toUpperCase().contains('FINISHED') ?? false);
+    if (!finished) return false;
+    _rememberMediaProgress(session);
+    final duration = _maxDuration(
+      session.duration,
+      _lastKnownMediaDuration,
+      _expectedMediaDuration,
+    );
+    if (duration <= Duration.zero) return false;
+    final position = session.position > _lastKnownMediaPosition
+        ? session.position
+        : _lastKnownMediaPosition;
+    return position >= duration - _completionTolerance(duration);
+  }
+
+  Duration _maxDuration(Duration first, Duration second, Duration third) {
+    var result = first;
+    if (second > result) result = second;
+    if (third > result) result = third;
+    return result;
+  }
+
+  Duration _completionTolerance(Duration duration) => Duration(
+    milliseconds: (duration.inMilliseconds * 0.02)
+        .round()
+        .clamp(5000, 10000)
+        .toInt(),
+  );
+
+  void _rememberMediaProgress(CastSession session) {
+    if (session.position > _lastKnownMediaPosition) {
+      _lastKnownMediaPosition = session.position;
     }
-    return _mediaEndDetail?.toUpperCase().contains('FINISHED') ?? false;
+    if (session.duration > _lastKnownMediaDuration) {
+      _lastKnownMediaDuration = session.duration;
+    }
+  }
+
+  String? _prematureFinishDetail(CastSession session) {
+    final finished =
+        (session is NativeChromecastSession &&
+            session.receiverIdleReason?.toUpperCase() == 'FINISHED') ||
+        (_mediaEndDetail?.toUpperCase().contains('FINISHED') ?? false);
+    if (!finished) return null;
+    _rememberMediaProgress(session);
+    final duration = _maxDuration(
+      session.duration,
+      _lastKnownMediaDuration,
+      _expectedMediaDuration,
+    );
+    final position = session.position > _lastKnownMediaPosition
+        ? session.position
+        : _lastKnownMediaPosition;
+    if (duration <= Duration.zero ||
+        position >= duration - _completionTolerance(duration)) {
+      return null;
+    }
+    return '電視端提早結束影片（${position.inMinutes} 分 ${position.inSeconds % 60} 秒／${duration.inMinutes} 分 ${duration.inSeconds % 60} 秒），已停止自動切換下一集';
   }
 
   CastMediaType _mediaType(String path) {
