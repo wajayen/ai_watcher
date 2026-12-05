@@ -16,7 +16,7 @@ class CastMediaTimeline {
     final currentTime = now ?? DateTime.now();
     final estimated = _playingSince == null
         ? _estimatedPosition
-        : _estimatedPosition.add(currentTime.difference(_playingSince!));
+        : _estimatedPosition + currentTime.difference(_playingSince!);
     if (receiverPositionIsStale(receiverPosition, now: currentTime)) {
       return estimated;
     }

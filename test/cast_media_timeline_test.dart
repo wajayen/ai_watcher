@@ -58,7 +58,10 @@ void main() {
       );
 
       expect(
-        timeline.position(Duration.zero, now: start.add(const Duration(seconds: 8))),
+        timeline.position(
+          Duration.zero,
+          now: start.add(const Duration(seconds: 8)),
+        ),
         const Duration(seconds: 13),
       );
     });

@@ -114,9 +114,8 @@ class CastController extends ChangeNotifier {
     return _timeline.position(_session?.position ?? Duration.zero);
   }
 
-  Duration get duration => _timeline.duration(
-    _session?.duration ?? Duration.zero,
-  );
+  Duration get duration =>
+      _timeline.duration(_session?.duration ?? Duration.zero);
   bool get isPlaying =>
       _phase == CastPhase.playing || _phase == CastPhase.buffering;
   bool get isBuffering => _phase == CastPhase.buffering;
@@ -791,10 +790,7 @@ class CastController extends ChangeNotifier {
         : position < Duration.zero
         ? Duration.zero
         : position;
-    _timeline.seek(
-      bounded,
-      playing: active.state == SessionState.playing,
-    );
+    _timeline.seek(bounded, playing: active.state == SessionState.playing);
     notifyListeners();
     try {
       await active.seek(bounded);
