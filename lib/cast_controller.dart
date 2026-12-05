@@ -127,8 +127,7 @@ class CastController extends ChangeNotifier {
   }
 
   Duration get duration => _maxDuration(
-    _session?.duration ?? Duration.zero,
-    _lastKnownMediaDuration,
+    _maxDuration(_session?.duration ?? Duration.zero, _lastKnownMediaDuration),
     _expectedMediaDuration,
   );
   bool get isPlaying =>
@@ -620,17 +619,15 @@ class CastController extends ChangeNotifier {
     if (!finished) return false;
     _updateEstimatedMediaPosition(session, playing: false);
     _rememberMediaProgress(session);
-    final duration = _maxDuration(
-      session.duration,
-      _lastKnownMediaDuration,
-      _expectedMediaDuration,
-    );
-    if (duration <= Duration.zero) return false;
+    final duration = _completionDuration(session);
     final position = _maxPosition(
       session.position,
       _lastKnownMediaPosition,
       _estimatedMediaPosition,
     );
+    if (duration <= Duration.zero) {
+      return position >= const Duration(seconds: 60);
+    }
     return position >= duration - _completionTolerance(duration);
   }
 
@@ -641,11 +638,15 @@ class CastController extends ChangeNotifier {
     return result;
   }
 
-  Duration _maxDuration(Duration first, Duration second, Duration third) {
+  Duration _maxDuration(Duration first, Duration second) {
     var result = first;
     if (second > result) result = second;
-    if (third > result) result = third;
     return result;
+  }
+
+  Duration _completionDuration(CastSession session) {
+    final reported = _maxDuration(session.duration, _lastKnownMediaDuration);
+    return reported > Duration.zero ? reported : _expectedMediaDuration;
   }
 
   Duration _completionTolerance(Duration duration) => Duration(
@@ -706,11 +707,7 @@ class CastController extends ChangeNotifier {
     if (!finished) return null;
     _updateEstimatedMediaPosition(session, playing: false);
     _rememberMediaProgress(session);
-    final duration = _maxDuration(
-      session.duration,
-      _lastKnownMediaDuration,
-      _expectedMediaDuration,
-    );
+    final duration = _completionDuration(session);
     final position = _maxPosition(
       session.position,
       _lastKnownMediaPosition,
