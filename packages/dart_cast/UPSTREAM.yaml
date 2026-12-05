@@ -1,0 +1,9 @@
+repository: https://github.com/abdelaziz-mahdy/dart_cast
+declared_base_version: 0.8.1
+local_package: packages/dart_cast
+compatibility_tests:
+  - test/chromecast_media_channel_test.dart
+  - test/hls_cast_rewrite_test.dart
+upgrade_review:
+  - compare upstream release notes and protocol test coverage
+  - review local playback and proxy changes before merging upstream updates
