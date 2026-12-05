@@ -104,6 +104,8 @@ class CastController extends ChangeNotifier {
   Duration _estimatedMediaPosition = Duration.zero;
   Duration _mediaStartPosition = Duration.zero;
   DateTime? _mediaPlayingSince;
+  Duration? _pendingSeekPosition;
+  DateTime? _pendingSeekDeadline;
 
   CastSession? get session => _session;
   Stream<void> get mediaCompleted => _mediaCompleted.stream;
@@ -120,6 +122,7 @@ class CastController extends ChangeNotifier {
         ? _estimatedMediaPosition
         : _estimatedMediaPosition +
               DateTime.now().difference(_mediaPlayingSince!);
+    if (_receiverPositionIsStale(sessionPosition)) return estimated;
     return _maxPosition(sessionPosition, _lastKnownMediaPosition, estimated);
   }
 
@@ -333,6 +336,8 @@ class CastController extends ChangeNotifier {
         : position;
     _estimatedMediaPosition = _mediaStartPosition;
     _mediaPlayingSince = null;
+    _pendingSeekPosition = null;
+    _pendingSeekDeadline = null;
     final mediaDuration = plan.duration > Duration.zero
         ? plan.duration
         : duration;
@@ -620,6 +625,7 @@ class CastController extends ChangeNotifier {
   );
 
   void _rememberMediaProgress(CastSession session) {
+    if (_receiverPositionIsStale(session.position)) return;
     if (session.position > _lastKnownMediaPosition) {
       _lastKnownMediaPosition = session.position;
     }
@@ -636,9 +642,29 @@ class CastController extends ChangeNotifier {
     final started = _mediaPlayingSince;
     var estimated = _estimatedMediaPosition;
     if (started != null) estimated += now.difference(started);
-    if (session.position > estimated) estimated = session.position;
+    if (!_receiverPositionIsStale(session.position) &&
+        session.position > estimated) {
+      estimated = session.position;
+    }
     _estimatedMediaPosition = estimated;
     _mediaPlayingSince = playing ? now : null;
+  }
+
+  bool _receiverPositionIsStale(Duration position) {
+    final target = _pendingSeekPosition;
+    final deadline = _pendingSeekDeadline;
+    if (target == null || deadline == null) return false;
+    if (DateTime.now().isAfter(deadline)) {
+      _pendingSeekPosition = null;
+      _pendingSeekDeadline = null;
+      return false;
+    }
+    if ((position - target).abs() <= const Duration(seconds: 2)) {
+      _pendingSeekPosition = null;
+      _pendingSeekDeadline = null;
+      return false;
+    }
+    return true;
   }
 
   String? _prematureFinishDetail(CastSession session) {
@@ -833,7 +859,23 @@ class CastController extends ChangeNotifier {
         : position < Duration.zero
         ? Duration.zero
         : position;
-    await active.seek(bounded);
+    _pendingSeekPosition = bounded;
+    _pendingSeekDeadline = DateTime.now().add(const Duration(seconds: 5));
+    _lastKnownMediaPosition = bounded;
+    _estimatedMediaPosition = bounded;
+    _mediaStartPosition = bounded;
+    _mediaPlayingSince = active.state == SessionState.playing
+        ? DateTime.now()
+        : null;
+    notifyListeners();
+    try {
+      await active.seek(bounded);
+    } catch (_) {
+      _pendingSeekPosition = null;
+      _pendingSeekDeadline = null;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> setVolume(double volume) async {
@@ -847,6 +889,8 @@ class CastController extends ChangeNotifier {
     _orphanedPlaybackCleanup?.cancel();
     _orphanedPlaybackCleanup = null;
     _orphanedPlayback = false;
+    _pendingSeekPosition = null;
+    _pendingSeekDeadline = null;
     final active = _session ?? _castService.activeSession;
     await _sessionUpdates?.cancel();
     _sessionUpdates = null;
