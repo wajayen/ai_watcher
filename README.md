@@ -44,4 +44,4 @@ APK 預設輸出至 `dist\android`，Windows 可執行檔位於 `build\windows\x
 
 ## 最近建置記錄
 
-目前版本線為 `0.3.60`。最近五個版本調整：`0.3.56` 更新建置版本號；`0.3.57` 加入 Chromecast 控制通道中斷後的重連與媒體狀態恢復；`0.3.58` Android Chromecast 改用 Google Cast SDK 管理工作階段及官方重連服務；`0.3.59` 傳遞接收器 `IDLE` 停止原因與媒體格式；`0.3.60` 補上 Android Wi-Fi 保持鎖所需的 `CHANGE_WIFI_STATE` 權限，並在 Wi-Fi 鎖啟用失敗時回報錯誤。Android 與 Windows 建置成功；休眠期間的投放行為仍待實機驗證。
+目前版本線為 `0.3.70`。`0.3.66` 至 `0.3.69` 改善投放自動連播預載、完整 HLS 轉換檢查、集長與播放進度回報，以及 Android 手機音量鍵控制 Cast 接收端音量。`0.3.70` 將播放器的投放來源選擇與投放呼叫移入 `CastPlaybackCoordinator`，播放器畫面保留播放狀態與 UI 更新責任。Android APK 已編譯；Windows 套件與 GitHub 發布依本次同步結果更新。實機投放仍待使用者驗證。

@@ -12,6 +12,7 @@ import 'app_layout.dart';
 import 'app_theme.dart';
 import 'cast_controller.dart';
 import 'cast_dialog.dart';
+import 'cast_playback_coordinator.dart';
 import 'core_bridge.dart';
 import 'danmaku_controller.dart';
 import 'danmaku_overlay.dart';
@@ -68,6 +69,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final Player _player;
   late final VideoController? _video;
   late final PlaybackLoader _loader;
+  late final CastPlaybackCoordinator _castPlayback;
   late final PlaybackPreloader _preloader;
   bool _preloadEnabled = true;
   late final DanmakuController _danmaku;
@@ -151,6 +153,10 @@ class _PlayerScreenState extends State<PlayerScreen>
     _danmakuEnabled = preferences.danmaku;
     _preloadEnabled = preferences.preload;
     _loader = PlaybackLoader(widget.repository);
+    _castPlayback = CastPlaybackCoordinator(
+      widget.repository,
+      CastController.current,
+    );
     _preloader = PlaybackPreloader(
       widget.repository,
       onPlanReady: _preloadedEpisodeReady,
@@ -916,30 +922,18 @@ class _PlayerScreenState extends State<PlayerScreen>
         final cast = CastController.current;
         final castDevice = cast.device;
         if (cast.isCasting && castDevice != null) {
-          var castPlan = plan;
-          if (!plan.local) {
-            try {
-              final localPlan = await widget.repository.localPlayback(
-                widget.detail.drama,
-                widget.detail.episodes[index],
-              );
-              if (localPlan?.local == true) castPlan = localPlan!;
-            } catch (_) {}
-          }
+          _acceptErrors = true;
+          final castPlan = await _castPlayback.play(
+            device: castDevice,
+            plan: plan,
+            drama: widget.detail.drama,
+            episode: widget.detail.episodes[index],
+            position: Duration(milliseconds: (position * 1000).round()),
+            fallbackDuration: _player.state.duration,
+          );
           _plan = castPlan;
           castInstalledPlan = castPlan;
           installed = true;
-          _acceptErrors = true;
-          await cast.cast(
-            castDevice,
-            castPlan,
-            title:
-                '${widget.detail.drama.title} · 第 ${widget.detail.episodes[index].number} 集',
-            position: Duration(milliseconds: (position * 1000).round()),
-            duration: plan.duration > Duration.zero
-                ? plan.duration
-                : _player.state.duration,
-          );
           _openedIndex = index;
           _playIntent = false;
           if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
