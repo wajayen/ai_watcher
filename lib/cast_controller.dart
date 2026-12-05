@@ -358,6 +358,8 @@ class CastController extends ChangeNotifier {
       _session = session;
       _device = device;
       _phase = CastPhase.loading;
+      session.updatePosition(_mediaStartPosition);
+      session.updateDuration(Duration.zero);
       _startPositionTicker(session);
       await _setWifiLock(true);
       await _sessionUpdates?.cancel();

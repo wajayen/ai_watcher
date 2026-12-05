@@ -57,6 +57,10 @@ class NativeChromecastSession extends CastSession {
     if (state == SessionState.disconnected) {
       throw StateError('Google Cast 工作階段尚未連線');
     }
+    _receiverStatusDetail = null;
+    _receiverIdleReason = null;
+    updatePosition(media.startPosition ?? Duration.zero);
+    updateDuration(Duration.zero);
     _transition(SessionState.loading);
     final proxy = _proxy ??= MediaProxy();
     await proxy.start(targetDeviceIp: device.address.address);
@@ -193,6 +197,9 @@ class NativeChromecastSession extends CastSession {
         milliseconds: (value['durationMs'] as num).round(),
       );
       if (duration > Duration.zero) updateDuration(duration);
+    }
+    if (value['volume'] is num) {
+      updateVolume((value['volume'] as num).toDouble().clamp(0.0, 1.0));
     }
     if (next != null && !(next == SessionState.disconnected && _connecting)) {
       _transition(next);

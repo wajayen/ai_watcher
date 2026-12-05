@@ -41,6 +41,7 @@ class MainActivity : FlutterActivity() {
     private var pendingCastConnect: MethodChannel.Result? = null
     private var pendingCastHost: String? = null
     private var activeRemoteMediaClient: RemoteMediaClient? = null
+    private var requestedCastContentId: String? = null
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val session = castSessionManager?.currentCastSession
@@ -49,7 +50,13 @@ class MainActivity : FlutterActivity() {
         ) {
             if (event.action == KeyEvent.ACTION_DOWN) {
                 val change = if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) 0.05 else -0.05
-                runCatching { session.setVolume((session.volume + change).coerceIn(0.0, 1.0)) }
+                runCatching {
+                    val currentVolume = activeRemoteMediaClient?.mediaStatus?.streamVolume
+                        ?: session.volume
+                    val volume = (currentVolume + change).coerceIn(0.0, 1.0)
+                    activeRemoteMediaClient?.setStreamVolume(volume)
+                        ?: session.setVolume(volume)
+                }
             }
             return true
         }
@@ -248,8 +255,21 @@ class MainActivity : FlutterActivity() {
                         val session = castSessionManager?.currentCastSession
                         if (volume == null || session == null) {
                             result.error("NO_CAST_SESSION", "沒有可控制的 Cast 工作階段", null)
+                        } else if (activeRemoteMediaClient != null) {
+                            activeRemoteMediaClient?.setStreamVolume(volume.coerceIn(0.0, 1.0))
+                                ?.setResultCallback { volumeResult ->
+                                    if (volumeResult.status.isSuccess) {
+                                        result.success(null)
+                                    } else {
+                                        result.error(
+                                            "CAST_VOLUME_FAILED",
+                                            "電視端無法調整播放音量：${volumeResult.status.statusMessage}",
+                                            null,
+                                        )
+                                    }
+                                }
                         } else {
-                            session.setVolume(volume)
+                            session.setVolume(volume.coerceIn(0.0, 1.0))
                             result.success(null)
                         }
                     }
@@ -339,6 +359,7 @@ class MainActivity : FlutterActivity() {
             result.error("NO_CAST_SESSION", "Cast 工作階段或影片網址無效", null)
             return
         }
+        requestedCastContentId = url
         val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE)
         (arguments["title"] as? String)?.let { metadata.putString(MediaMetadata.KEY_TITLE, it) }
         val tracks = (arguments["tracks"] as? List<*>)?.mapNotNull { item ->
@@ -408,6 +429,11 @@ class MainActivity : FlutterActivity() {
     private fun emitMediaStatus() {
         val client = activeRemoteMediaClient ?: return
         val status = client.mediaStatus
+        val expectedContentId = requestedCastContentId
+        if (expectedContentId != null) {
+            if (status?.mediaInfo?.contentId != expectedContentId) return
+            requestedCastContentId = null
+        }
         val playerState = when (status?.playerState) {
             MediaStatus.PLAYER_STATE_PLAYING -> "playing"
             MediaStatus.PLAYER_STATE_PAUSED -> "paused"
@@ -426,6 +452,7 @@ class MainActivity : FlutterActivity() {
         emitCastEvent(playerState, idleReason, mapOf(
             "positionMs" to client.approximateStreamPosition,
             "durationMs" to client.streamDuration,
+            "volume" to status?.streamVolume,
             "playerStateCode" to status?.playerState,
             "idleReasonCode" to status?.idleReason,
             "contentType" to status?.mediaInfo?.contentType,
