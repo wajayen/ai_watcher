@@ -19,6 +19,22 @@ String categoryName(String name) {
   };
 }
 
+String categoryKey(String name) {
+  final compact = name.trim().replaceAll(RegExp(r'\s+'), '').toLowerCase();
+  return switch (compact) {
+    'ai成人短剧' || 'ai短剧' || 'ai短劇' => 'ai-short-drama',
+    'ai成人漫剧' || 'ai漫剧' || 'ai漫劇' => 'ai-comic-drama',
+    'ai换脸' || 'ai換臉' => 'ai-face-swap',
+    'ai魔改' => 'ai-remix',
+    'ai剧' || 'ai劇' => 'ai-drama',
+    '真人剧' || '真人劇' => 'live-action-drama',
+    '漫剧' || '漫劇' => 'comic-drama',
+    '短剧' || '短劇' => 'short-drama',
+    '' => 'uncategorized',
+    _ => compact,
+  };
+}
+
 class _CatalogChoice {
   _CatalogChoice(this.category);
   final CatalogCategory category;
@@ -134,10 +150,11 @@ class CatalogBrowser {
     for (final source in group.sources) {
       for (final category in _menus[source.id] ?? const <CatalogCategory>[]) {
         if (category.id.isEmpty) continue;
+        final key = categoryKey(category.name);
         final name = categoryName(category.name);
         final choice = choices.putIfAbsent(
-          name,
-          () => _CatalogChoice(CatalogCategory('category:$name', name)),
+          key,
+          () => _CatalogChoice(CatalogCategory('category:$key', name)),
         );
         choice.requests[source.id] = category.id;
       }
@@ -145,15 +162,24 @@ class CatalogBrowser {
     final localSources = group.sources.where(
       (source) => source.id != 'hongguo' && source.id != 'huangguoai',
     );
-    final names = {
-      for (final source in localSources)
-        for (final item in _library[source.id]?.values ?? const <Drama>[])
-          categoryName(item.category),
-    }.toList()..sort();
-    for (final name in names) {
+    final names = <String, String>{};
+    for (final source in localSources) {
+      for (final item in _library[source.id]?.values ?? const <Drama>[]) {
+        names.putIfAbsent(
+          categoryKey(item.category),
+          () => categoryName(item.category),
+        );
+      }
+    }
+    final sortedNames = names.entries.toList()
+      ..sort((first, second) => first.key.compareTo(second.key));
+    for (final entry in sortedNames) {
+      final key = entry.key;
       choices.putIfAbsent(
-        name,
-        () => _CatalogChoice(CatalogCategory('local:$name', name, local: true)),
+        key,
+        () => _CatalogChoice(
+          CatalogCategory('local:$key', entry.value, local: true),
+        ),
       );
     }
     return choices.values.toList();

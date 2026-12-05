@@ -723,7 +723,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _items.where((drama) {
         if (!widget.store.allowsSource(drama.source)) return false;
         if (_category.startsWith('local:') &&
-            categoryName(drama.category) != _category.substring(6)) {
+            categoryKey(drama.category) != _category.substring(6)) {
           return false;
         }
         if (_hideVip && drama.source == 'huangdou' && drama.vip) {

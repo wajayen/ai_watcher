@@ -15,13 +15,12 @@ import (
 )
 
 var hongguoAppGenres = []struct {
-	key   string
-	scene string
-	name  string
+	key  string
+	name string
 }{
-	{key: "short_play", scene: "default", name: "真人剧"},
-	{key: "comic_series", scene: "comic_series", name: "漫剧"},
-	{key: "ai_series", scene: "ai_series", name: "AI剧"},
+	{key: "short_play", name: "真人剧"},
+	{key: "comic_series", name: "漫剧"},
+	{key: "ai_series", name: "AI剧"},
 }
 
 type libraryMoreKey struct{}

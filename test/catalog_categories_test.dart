@@ -109,6 +109,12 @@ class CategoryRepository extends FixtureRepository {
 }
 
 void main() {
+  test('category aliases have stable keys independent of display text', () {
+    expect(categoryKey('漫剧'), categoryKey('漫劇'));
+    expect(categoryKey('AI成人短剧'), categoryKey('AI短劇'));
+    expect(categoryName('AI换脸'), 'AI 換臉');
+  });
+
   Future<LocalStore> mount(
     WidgetTester tester,
     CategoryRepository repository, {
@@ -226,7 +232,7 @@ void main() {
       final browser = CatalogBrowser(repository);
       const group = SourceGroup('hongguo', '红果', [SourceSite.hongguo]);
       await browser.loadCategories(group);
-      await browser.load(group, category: 'category:漫剧');
+      await browser.load(group, category: 'category:comic-drama');
       expect(
         browser.categories(group).map((category) => category.name),
         containsAll(['真人剧', '漫剧', 'AI 剧', '都市', '成长', '异能']),

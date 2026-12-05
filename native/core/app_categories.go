@@ -67,6 +67,21 @@ func validNativeCategory(source, category string) bool {
 	return false
 }
 
+func normalizeNativeCategories(source string, categories []nativeCategory) []nativeCategory {
+	normalized := make([]nativeCategory, 0, len(categories))
+	seen := make(map[string]bool, len(categories))
+	for _, category := range categories {
+		category.ID = strings.TrimSpace(category.ID)
+		category.Name = strings.TrimSpace(category.Name)
+		if category.ID == "" || category.ID == "all" || category.Name == "" || seen[category.ID] || !validNativeCategory(source, category.ID) {
+			continue
+		}
+		seen[category.ID] = true
+		normalized = append(normalized, category)
+	}
+	return normalized
+}
+
 func (engine *nativeEngine) nativeCategories(ctx context.Context, source string, force bool) ([]nativeCategory, error) {
 	source = canonicalProviderSource(source)
 	adapter, ok := nativeProviderForSource(source)
@@ -94,16 +109,19 @@ func (engine *nativeEngine) nativeCategoriesUnadapted(ctx context.Context, sourc
 	cached := append([]nativeCategory{}, engine.categoryOptions[source]...)
 	engine.mu.Unlock()
 	if len(cached) > 1 && !force {
-		return cached, nil
+		if normalized := normalizeNativeCategories(source, cached); len(normalized) > 0 {
+			return append([]nativeCategory{{Name: "全部"}}, normalized...), nil
+		}
 	}
 	discovered, err := adapter.categories(ctx, engine, force)
 	if err != nil {
 		return nil, err
 	}
-	all = append(all, discovered...)
-	if len(all) == 1 {
-		return nil, errors.New("站源暂未返回内容分类，请稍后重试")
+	discovered = normalizeNativeCategories(source, discovered)
+	if len(discovered) == 0 {
+		return nil, errors.New("站源暂未返回有效内容分类，请稍后重试")
 	}
+	all = append(all, discovered...)
 	engine.mu.Lock()
 	if engine.categoryOptions == nil {
 		engine.categoryOptions = map[string][]nativeCategory{}
@@ -122,13 +140,16 @@ func (engine *nativeEngine) liveCategories(ctx context.Context, source string, f
 	checkedAt := engine.categoryCheckedAt[source]
 	engine.mu.Unlock()
 	if !force && len(cached) > 0 && time.Since(checkedAt) < nativeCategoryCacheTTL {
-		return cached, nil
+		if normalized := normalizeNativeCategories(source, cached); len(normalized) > 0 {
+			return append([]nativeCategory{{Name: "全部"}}, normalized...), nil
+		}
 	}
 	adapter, ok := nativeProviderForSource(source)
 	if !ok {
 		return nil, errors.New("请选择有效站源")
 	}
 	discovered, err := adapter.categories(ctx, engine, force)
+	discovered = normalizeNativeCategories(source, discovered)
 	if err != nil || len(discovered) == 0 {
 		if err == nil {
 			err = errors.New("站源暂未返回内容分类，请稍后重试")
@@ -139,17 +160,6 @@ func (engine *nativeEngine) liveCategories(ctx context.Context, source string, f
 		engine.writeCatalogDiskLocked()
 		engine.mu.Unlock()
 		return nil, err
-	}
-	if source == sourceHongguo {
-		for _, fallback := range hongguoAppGenres {
-			found := false
-			for _, category := range discovered {
-				found = found || category.ID == fallback.key
-			}
-			if !found {
-				discovered = append(discovered, nativeCategory{ID: fallback.key, Name: fallback.name})
-			}
-		}
 	}
 	all := append([]nativeCategory{{Name: "全部"}}, discovered...)
 	engine.mu.Lock()

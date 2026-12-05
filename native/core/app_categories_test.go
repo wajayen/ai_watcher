@@ -57,6 +57,21 @@ func TestNativeCategoryPaginationStaysIndependent(t *testing.T) {
 	}
 }
 
+func TestNativeCategoryNormalizationRejectsInvalidAndDuplicateOptions(t *testing.T) {
+	categories := normalizeNativeCategories(sourceHongguo, []nativeCategory{
+		{ID: " short_play ", Name: " 真人剧 "},
+		{ID: "short_play", Name: "重复分类"},
+		{ID: "removed-category", Name: "已移除分类"},
+		{ID: "comic_series", Name: "漫剧"},
+		{ID: "ai_series", Name: "AI剧"},
+		{ID: "all", Name: "全部"},
+		{ID: "ai_series", Name: ""},
+	})
+	if len(categories) != 3 || categories[0].Name != "真人剧" || categories[0].ID != "short_play" || categories[1].ID != "comic_series" || categories[2].ID != "ai_series" {
+		t.Fatal("category discovery retained invalid or duplicate options", categories)
+	}
+}
+
 func TestNativeCategoryDiscoveryUsesSourceLinks(t *testing.T) {
 	categories := parseHuangguoVideoCategories(`<a href="/videos">全部</a><a href="/videos?category=2&amp;sort=hot"><span>合成分类甲</span></a><a href="/videos?category=5">合成分类乙</a><a href="/videos?category=2">重复</a><a href="/other?category=8">无关</a><a href="/videos?category=../bad">无效</a>`)
 	if len(categories) != 2 || categories[0].ID != "2" || categories[0].Name != "合成分类甲" || categories[1].ID != "5" {
