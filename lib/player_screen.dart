@@ -21,6 +21,7 @@ import 'models.dart';
 import 'playback_loader.dart';
 import 'playback_preloader.dart';
 import 'playback_recovery.dart';
+import 'playback_event_coordinator.dart';
 import 'playback_session_controller.dart';
 import 'playback_preferences.dart';
 import 'player_controls.dart';
@@ -79,7 +80,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   final _playerFocus = FocusNode(debugLabel: 'player-surface');
   final _videoPaneKey = GlobalKey();
   final _menuRevision = ValueNotifier<int>(0);
-  final List<StreamSubscription<dynamic>> _subscriptions = [];
+  late final PlaybackEventCoordinator _events;
   final _recovery = PlaybackRecovery();
   Object _lanIdentity = Object();
   bool _handoffOwned = true;
@@ -199,94 +200,15 @@ class _PlayerScreenState extends State<PlayerScreen>
     _playerFocus.addListener(() {
       if (!_playerFocus.hasPrimaryFocus && !_closed) _interactions.cancel();
     });
-    _subscriptions.add(
-      _player.stream.error.listen((error) {
-        if (!_closed && _acceptErrors && mounted && error.trim().isNotEmpty) {
-          _queueRecovery();
-        }
-      }),
-    );
-    _subscriptions.add(
-      _player.stream.completed.listen((completed) {
-        if (completed &&
-            !_loading &&
-            !_closed &&
-            _acceptErrors &&
-            _error == null) {
-          final duration = _player.state.duration;
-          final savedPosition = Duration(
-            milliseconds: (_resumePosition * 1000).round(),
-          );
-          final position = _player.state.position > savedPosition
-              ? _player.state.position
-              : savedPosition;
-          if (duration > Duration.zero &&
-              position < duration - const Duration(seconds: 2)) {
-            _queueRecovery();
-          } else if (_autoAdvance &&
-              _foreground &&
-              !_panelOpen &&
-              _index + 1 < widget.detail.episodes.length) {
-            _play(_index + 1);
-          } else {
-            _playIntent = false;
-            _interactions.cancel();
-            unawaited(_player.pause());
-            unawaited(_saveProgress(flush: true));
-          }
-        }
-      }),
-    );
-    _subscriptions.add(
-      CastController.current.mediaCompleted.listen((_) {
-        if (_closed ||
-            !mounted ||
-            !_autoAdvance ||
-            _panelOpen ||
-            _index + 1 >= widget.detail.episodes.length) {
-          unawaited(_saveProgress(flush: true));
-          return;
-        }
-        unawaited(_play(_index + 1));
-      }),
-    );
-    _subscriptions.add(
-      _player.stream.position.listen((position) {
-        if (!_closed && _openedIndex == _index && position > Duration.zero) {
-          _resumePosition = position.inMilliseconds / 1000;
-        }
-        _syncDanmaku();
-        _syncPreload();
-        _acknowledgeHandoff();
-      }),
-    );
-    for (final stream in [
-      _player.stream.duration,
-      _player.stream.buffer,
-      _player.stream.playing,
-      _player.stream.buffering,
-      _player.stream.rate,
-      _player.stream.completed,
-    ]) {
-      _subscriptions.add(
-        stream.listen((_) {
-          _syncDanmaku();
-          _syncPreload();
-          _acknowledgeHandoff();
-        }),
-      );
-    }
-    _subscriptions.add(
-      _player.stream.videoParams.listen((parameters) {
-        final width = parameters.dw ?? parameters.w ?? 0;
-        final height = parameters.dh ?? parameters.h ?? 0;
-        if (width > 0 && height > 0 && mounted && !_closed) {
-          setState(() {
-            _aspectRatio = width / height;
-          });
-          _scheduleSystemUi();
-        }
-      }),
+    _events = PlaybackEventCoordinator(
+      player: _player,
+      castCompleted: CastController.current.mediaCompleted,
+      onError: _onPlayerError,
+      onCompleted: _onPlayerCompleted,
+      onCastCompleted: _onCastCompleted,
+      onPosition: _onPlayerPosition,
+      onStateChanged: _onPlayerStateChanged,
+      onVideoDimensions: _onVideoDimensions,
     );
     _saveTimer = Timer.periodic(
       const Duration(seconds: 5),
@@ -351,6 +273,73 @@ class _PlayerScreenState extends State<PlayerScreen>
             widget.store.locked ||
             !widget.store.allowsSource('hongguo'))) {
       _danmaku.setPlan(null);
+    }
+  }
+
+  void _onPlayerError(String error) {
+    if (!_closed && _acceptErrors && mounted && error.trim().isNotEmpty) {
+      _queueRecovery();
+    }
+  }
+
+  void _onPlayerCompleted(bool completed) {
+    if (!completed || _loading || _closed || !_acceptErrors || _error != null) {
+      return;
+    }
+    final duration = _player.state.duration;
+    final savedPosition = Duration(
+      milliseconds: (_resumePosition * 1000).round(),
+    );
+    final position = _player.state.position > savedPosition
+        ? _player.state.position
+        : savedPosition;
+    if (duration > Duration.zero &&
+        position < duration - const Duration(seconds: 2)) {
+      _queueRecovery();
+    } else if (_autoAdvance &&
+        _foreground &&
+        !_panelOpen &&
+        _index + 1 < widget.detail.episodes.length) {
+      _play(_index + 1);
+    } else {
+      _playIntent = false;
+      _interactions.cancel();
+      unawaited(_player.pause());
+      unawaited(_saveProgress(flush: true));
+    }
+  }
+
+  void _onCastCompleted() {
+    if (_closed ||
+        !mounted ||
+        !_autoAdvance ||
+        _panelOpen ||
+        _index + 1 >= widget.detail.episodes.length) {
+      unawaited(_saveProgress(flush: true));
+      return;
+    }
+    unawaited(_play(_index + 1));
+  }
+
+  void _onPlayerPosition(Duration position) {
+    if (!_closed && _openedIndex == _index && position > Duration.zero) {
+      _resumePosition = position.inMilliseconds / 1000;
+    }
+    _syncDanmaku();
+    _syncPreload();
+    _acknowledgeHandoff();
+  }
+
+  void _onPlayerStateChanged() {
+    _syncDanmaku();
+    _syncPreload();
+    _acknowledgeHandoff();
+  }
+
+  void _onVideoDimensions(int width, int height) {
+    if (mounted && !_closed) {
+      setState(() => _aspectRatio = width / height);
+      _scheduleSystemUi();
     }
   }
 
@@ -1321,9 +1310,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _playerFocus.dispose();
     _menuRevision.dispose();
     unawaited(_saveProgress(flush: true));
-    for (final subscription in _subscriptions) {
-      subscription.cancel();
-    }
+    _events.dispose();
     unawaited(widget.repository.release(_session));
     unawaited(_loader.close().catchError((Object _) {}));
     unawaited(
