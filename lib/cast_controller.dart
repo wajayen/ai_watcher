@@ -189,8 +189,12 @@ class CastController extends ChangeNotifier {
       await _deviceChannel.invokeMethod<void>('castWifiLock', {
         'enabled': enabled,
       });
-    } on PlatformException {
-      return;
+    } on PlatformException catch (error) {
+      if (enabled) {
+        throw StateError(
+          '無法保持 Wi-Fi 休眠連線：${error.message ?? error.code}',
+        );
+      }
     }
   }
 
