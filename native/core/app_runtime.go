@@ -469,34 +469,25 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 			return cached, nil
 		}
 	}
-	d := engine.downloader
 	result := nativeCatalogResult{Items: []nativeDrama{}, Page: page}
-	if query != "" && source == sourceHongguo {
-		entry, err := d.searchHongguoDramas(ctx, query)
-		if err != nil {
-			return result, err
-		}
-		for _, drama := range entry.Dramas {
-			result.Items = append(result.Items, nativeNormalize(drama))
-		}
-		result.Warning, result.Page = entry.Warning, 1
-		if entry.Limited && result.Warning == "" {
-			result.Warning = "已显示当前可获取的匹配结果，使用更完整的剧名可继续查找"
-		}
-		return result, nil
-	}
-	if query != "" && source == sourceHuangju {
-		items, more, err := d.fetchHuangjuCatalogPage(ctx, page, "", query)
-		if err != nil {
-			return result, err
-		}
-		for _, drama := range items {
-			result.Items = append(result.Items, nativeNormalize(drama))
-		}
-		result.HasMore = more
-		return result, nil
-	}
 	if query != "" {
+		if adapter, ok := nativeProviderForSource(source); ok && adapter.search != nil {
+			searchPage, err := adapter.search(ctx, engine, query, page)
+			if err != nil {
+				return result, newNativeProviderError(source, "搜尋", err)
+			}
+			for _, drama := range searchPage.Items {
+				result.Items = append(result.Items, nativeNormalize(drama))
+			}
+			result.HasMore, result.Warning = searchPage.HasMore, searchPage.Warning
+			if searchPage.Limited && result.Warning == "" {
+				result.Warning = "已显示当前可获取的匹配结果，使用更完整的剧名可继续查找"
+			}
+			if source == sourceHongguo {
+				result.Page = 1
+			}
+			return result, nil
+		}
 		engine.mu.Lock()
 		items := append([]nativeDrama{}, engine.catalogs[source]...)
 		engine.mu.Unlock()

@@ -16,10 +16,18 @@ type nativeProviderCatalogPage struct {
 	Hongguo *hongguoCatalogState
 }
 
+type nativeProviderSearchPage struct {
+	Items   []Drama
+	HasMore bool
+	Warning string
+	Limited bool
+}
+
 type nativeProviderAdapter struct {
 	source     string
 	categories func(context.Context, *nativeEngine, bool) ([]nativeCategory, error)
 	catalog    func(context.Context, *nativeEngine, int, string) (nativeProviderCatalogPage, error)
+	search     func(context.Context, *nativeEngine, string, int) (nativeProviderSearchPage, error)
 	detail     func(context.Context, *Downloader, string) (string, Drama, []Chapter, error)
 	playback   func(context.Context, *Downloader, Task) (providerMedia, error)
 }
@@ -57,6 +65,10 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 			detail: func(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {
 				title, chapters, err := downloader.fetchHongguoChapters(ctx, sourceID)
 				return title, Drama{}, chapters, err
+			},
+			search: func(ctx context.Context, engine *nativeEngine, query string, _ int) (nativeProviderSearchPage, error) {
+				entry, err := engine.downloader.searchHongguoDramas(ctx, query)
+				return nativeProviderSearchPage{Items: entry.Dramas, Warning: entry.Warning, Limited: entry.Limited}, err
 			},
 			playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
 				if strings.HasPrefix(task.Chapter.VideoURL, "hongguo-cenc://") {
@@ -167,6 +179,10 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 			detail: func(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {
 				drama, chapters, err := downloader.fetchHuangjuDetail(ctx, sourceID)
 				return drama.DisplayTitle(), drama, chapters, err
+			},
+			search: func(ctx context.Context, engine *nativeEngine, query string, page int) (nativeProviderSearchPage, error) {
+				items, more, err := engine.downloader.fetchHuangjuCatalogPage(ctx, page, "", query)
+				return nativeProviderSearchPage{Items: items, HasMore: more}, err
 			},
 			playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
 				return downloader.resolveHuangjuMedia(ctx, task)
