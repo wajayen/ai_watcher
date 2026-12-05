@@ -202,8 +202,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             _acceptErrors &&
             _error == null) {
           final duration = _player.state.duration;
-          if (duration <= Duration.zero ||
-              _player.state.position < duration - const Duration(seconds: 2)) {
+          final savedPosition = Duration(
+            milliseconds: (_resumePosition * 1000).round(),
+          );
+          final position = _player.state.position > savedPosition
+              ? _player.state.position
+              : savedPosition;
+          if (duration > Duration.zero &&
+              position < duration - const Duration(seconds: 2)) {
             _queueRecovery();
           } else if (_autoAdvance &&
               _foreground &&

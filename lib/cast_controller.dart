@@ -92,6 +92,9 @@ class CastController extends ChangeNotifier {
   Duration _lastKnownMediaPosition = Duration.zero;
   Duration _lastKnownMediaDuration = Duration.zero;
   Duration _expectedMediaDuration = Duration.zero;
+  Duration _estimatedMediaPosition = Duration.zero;
+  Duration _mediaStartPosition = Duration.zero;
+  DateTime? _mediaPlayingSince;
 
   CastSession? get session => _session;
   Stream<void> get mediaCompleted => _mediaCompleted.stream;
@@ -241,6 +244,11 @@ class CastController extends ChangeNotifier {
         existingSession.state != SessionState.disconnected;
     _lastKnownMediaPosition = Duration.zero;
     _lastKnownMediaDuration = Duration.zero;
+    _mediaStartPosition = plan.decryptionKey.isNotEmpty
+        ? Duration.zero
+        : position;
+    _estimatedMediaPosition = _mediaStartPosition;
+    _mediaPlayingSince = null;
     _expectedMediaDuration = plan.decryptionKey.isNotEmpty &&
             duration > position
         ? duration - position
@@ -272,17 +280,23 @@ class CastController extends ChangeNotifier {
             _completionNotified = false;
             _lastKnownMediaPosition = Duration.zero;
             _lastKnownMediaDuration = Duration.zero;
+            _estimatedMediaPosition = _mediaStartPosition;
+            _mediaPlayingSince = null;
             _phase = CastPhase.loading;
           case SessionState.playing:
             _completionNotified = false;
+            _updateEstimatedMediaPosition(session, playing: true);
             _phase = CastPhase.playing;
             _playbackError = null;
             _mediaEndDetail = null;
           case SessionState.paused:
+            _updateEstimatedMediaPosition(session, playing: false);
             _phase = CastPhase.paused;
           case SessionState.buffering:
+            _updateEstimatedMediaPosition(session, playing: false);
             _phase = CastPhase.buffering;
           case SessionState.idle:
+            _updateEstimatedMediaPosition(session, playing: false);
             if (_isNaturalCompletion(session)) {
               _phase = CastPhase.idle;
               _playbackError = null;
@@ -313,6 +327,7 @@ class CastController extends ChangeNotifier {
             notifyListeners();
             return;
           case SessionState.disconnected:
+            _updateEstimatedMediaPosition(session, playing: false);
             final detail = _disconnectDetail;
             _disconnectDetail = null;
             final playbackHadStarted =
@@ -338,12 +353,20 @@ class CastController extends ChangeNotifier {
       await _durationUpdates?.cancel();
       _positionUpdates = session.positionStream.listen((_) {
         if (identical(_session, session)) {
+          _updateEstimatedMediaPosition(
+            session,
+            playing: session.state == SessionState.playing,
+          );
           _rememberMediaProgress(session);
           notifyListeners();
         }
       });
       _durationUpdates = session.durationStream.listen((_) {
         if (identical(_session, session)) {
+          _updateEstimatedMediaPosition(
+            session,
+            playing: session.state == SessionState.playing,
+          );
           _rememberMediaProgress(session);
           notifyListeners();
         }
@@ -442,6 +465,7 @@ class CastController extends ChangeNotifier {
             session.receiverIdleReason?.toUpperCase() == 'FINISHED') ||
         (_mediaEndDetail?.toUpperCase().contains('FINISHED') ?? false);
     if (!finished) return false;
+    _updateEstimatedMediaPosition(session, playing: false);
     _rememberMediaProgress(session);
     final duration = _maxDuration(
       session.duration,
@@ -449,10 +473,19 @@ class CastController extends ChangeNotifier {
       _expectedMediaDuration,
     );
     if (duration <= Duration.zero) return false;
-    final position = session.position > _lastKnownMediaPosition
-        ? session.position
-        : _lastKnownMediaPosition;
+    final position = _maxPosition(
+      session.position,
+      _lastKnownMediaPosition,
+      _estimatedMediaPosition,
+    );
     return position >= duration - _completionTolerance(duration);
+  }
+
+  Duration _maxPosition(Duration first, Duration second, Duration third) {
+    var result = first;
+    if (second > result) result = second;
+    if (third > result) result = third;
+    return result;
   }
 
   Duration _maxDuration(Duration first, Duration second, Duration third) {
@@ -478,21 +511,37 @@ class CastController extends ChangeNotifier {
     }
   }
 
+  void _updateEstimatedMediaPosition(
+    CastSession session, {
+    required bool playing,
+  }) {
+    final now = DateTime.now();
+    final started = _mediaPlayingSince;
+    var estimated = _estimatedMediaPosition;
+    if (started != null) estimated += now.difference(started);
+    if (session.position > estimated) estimated = session.position;
+    _estimatedMediaPosition = estimated;
+    _mediaPlayingSince = playing ? now : null;
+  }
+
   String? _prematureFinishDetail(CastSession session) {
     final finished =
         (session is NativeChromecastSession &&
             session.receiverIdleReason?.toUpperCase() == 'FINISHED') ||
         (_mediaEndDetail?.toUpperCase().contains('FINISHED') ?? false);
     if (!finished) return null;
+    _updateEstimatedMediaPosition(session, playing: false);
     _rememberMediaProgress(session);
     final duration = _maxDuration(
       session.duration,
       _lastKnownMediaDuration,
       _expectedMediaDuration,
     );
-    final position = session.position > _lastKnownMediaPosition
-        ? session.position
-        : _lastKnownMediaPosition;
+    final position = _maxPosition(
+      session.position,
+      _lastKnownMediaPosition,
+      _estimatedMediaPosition,
+    );
     if (duration <= Duration.zero ||
         position >= duration - _completionTolerance(duration)) {
       return null;
