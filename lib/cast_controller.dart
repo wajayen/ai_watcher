@@ -518,12 +518,41 @@ class CastController extends ChangeNotifier {
               startPosition: startPosition,
               duration: knownDuration,
             );
-      await session.loadMedia(media);
-      if (!identical(_session, session) ||
-          session.state == SessionState.disconnected) {
-        throw StateError('投放裝置未建立有效的播放工作階段');
+      try {
+        await session.loadMedia(media);
+        if (!identical(_session, session) ||
+            session.state == SessionState.disconnected) {
+          throw StateError('投放裝置未建立有效的播放工作階段');
+        }
+        await _waitForPlayableState(session);
+      } catch (initialError) {
+        if (device.protocol != CastProtocol.chromecast ||
+            mediaType != CastMediaType.hls ||
+            session.state == SessionState.disconnected) {
+          rethrow;
+        }
+        await prepared?.dispose();
+        prepared = await CastMediaPreparer.start(
+          plan: plan,
+          position: position,
+          forceCompatibleCodecs: true,
+        );
+        final compatibleMedia = CastMedia(
+          url: prepared!.playlistUrl,
+          type: CastMediaType.hls,
+          title: title,
+          startPosition: Duration.zero,
+          duration: knownDuration,
+        );
+        try {
+          await session.loadMedia(compatibleMedia);
+          await _waitForPlayableState(session);
+        } catch (fallbackError) {
+          throw StateError(
+            'Chromecast 原始 HLS 載入失敗（$initialError）；H.264 相容轉碼重試失敗（$fallbackError）',
+          );
+        }
       }
-      await _waitForPlayableState(session);
       _orphanedPlaybackCleanup?.cancel();
       _orphanedPlaybackCleanup = null;
       _orphanedPlayback = false;
@@ -708,10 +737,19 @@ class CastController extends ChangeNotifier {
       SessionState.buffering,
     }.contains(state);
     var state = session.state;
+    if (state == SessionState.idle) {
+      final detail = session is NativeChromecastSession
+          ? session.receiverStatusDetail
+          : null;
+      throw StateError(detail ?? '電視接收器拒絕載入影片');
+    }
     if (!playable(state)) {
       state = await session.stateStream
           .firstWhere(
-            (next) => playable(next) || next == SessionState.disconnected,
+            (next) =>
+                playable(next) ||
+                next == SessionState.disconnected ||
+                next == SessionState.idle,
           )
           .timeout(
             const Duration(seconds: 15),
@@ -721,6 +759,12 @@ class CastController extends ChangeNotifier {
     if (!identical(_session, session) ||
         session.state == SessionState.disconnected ||
         !playable(state)) {
+      if (session.state == SessionState.idle) {
+        final detail = session is NativeChromecastSession
+            ? session.receiverStatusDetail
+            : null;
+        throw StateError(detail ?? '電視接收器拒絕載入影片');
+      }
       throw StateError('電視未進入可播放狀態');
     }
   }
