@@ -613,9 +613,9 @@ class CastController extends ChangeNotifier {
   }
 
   Duration _completionTolerance(Duration duration) => Duration(
-    milliseconds: (duration.inMilliseconds * 0.02)
+    milliseconds: (duration.inMilliseconds * 0.01)
         .round()
-        .clamp(5000, 10000)
+        .clamp(2000, 4000)
         .toInt(),
   );
 
