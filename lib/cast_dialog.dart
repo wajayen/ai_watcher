@@ -29,6 +29,7 @@ class _CastDialogState extends State<_CastDialog> {
   String? _error;
   String? _connectingDevice;
   double? _seekPreview;
+  double? _volumePreview;
 
   @override
   void initState() {
@@ -133,6 +134,52 @@ class _CastDialogState extends State<_CastDialog> {
             ),
           ),
         ],
+        const SizedBox(height: 8),
+        StreamBuilder<double>(
+          stream: controller.session?.volumeStream,
+          initialData: controller.session?.volume ?? 0.5,
+          builder: (context, snapshot) {
+            final volume = (_volumePreview ?? snapshot.data ?? 0.5)
+                .clamp(0.0, 1.0)
+                .toDouble();
+            return Row(
+              children: [
+                Icon(
+                  volume == 0
+                      ? Icons.volume_off_rounded
+                      : Icons.volume_up_rounded,
+                  size: 20,
+                ),
+                Expanded(
+                  child: Slider(
+                    value: volume,
+                    onChanged: (value) =>
+                        setState(() => _volumePreview = value),
+                    onChangeEnd: (value) async {
+                      try {
+                        await controller.setVolume(value);
+                      } catch (error) {
+                        if (mounted) {
+                          setState(() => _error = '調整電視音量失敗：$error');
+                        }
+                      } finally {
+                        if (mounted) setState(() => _volumePreview = null);
+                      }
+                    },
+                  ),
+                ),
+                SizedBox(
+                  width: 38,
+                  child: Text(
+                    '${(volume * 100).round()}%',
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
         Wrap(
           spacing: 8,
           children: [

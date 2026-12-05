@@ -836,6 +836,11 @@ class CastController extends ChangeNotifier {
     await active.seek(bounded);
   }
 
+  Future<void> setVolume(double volume) async {
+    final active = await _activePlaybackSession();
+    await active.setVolume(volume.clamp(0.0, 1.0).toDouble());
+  }
+
   Future<void> stop() async {
     _positionTicker?.cancel();
     _positionTicker = null;
