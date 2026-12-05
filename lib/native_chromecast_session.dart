@@ -60,7 +60,8 @@ class NativeChromecastSession extends CastSession {
     _transition(SessionState.loading);
     final proxy = _proxy ??= MediaProxy();
     await proxy.start(targetDeviceIp: device.address.address);
-    final transformed = media.type == CastMediaType.hls &&
+    final transformed =
+        media.type == CastMediaType.hls &&
             !media.isLocalFile &&
             media.source == null
         ? TransformedMedia(
@@ -80,10 +81,7 @@ class NativeChromecastSession extends CastSession {
       _trackIds[subtitle.url] = id;
       tracks.add({
         'id': id,
-        'url': proxy.registerSubtitle(
-          subtitle.url,
-          headers: media.httpHeaders,
-        ),
+        'url': proxy.registerSubtitle(subtitle.url, headers: media.httpHeaders),
         'label': subtitle.label,
         'language': subtitle.language,
       });
@@ -95,6 +93,7 @@ class NativeChromecastSession extends CastSession {
       'url': transformed.proxyUrl,
       'contentType': _contentType(transformed.effectiveType),
       'title': media.title,
+      'durationMs': media.duration?.inMilliseconds,
       'startPositionMs': media.startPosition?.inMilliseconds,
       'tracks': tracks,
       'activeTrackId': activeTrackId,
@@ -122,10 +121,10 @@ class NativeChromecastSession extends CastSession {
   );
 
   @override
-  Future<void> setSubtitle(CastSubtitle? subtitle) => _methods.invokeMethod<void>(
-    'setSubtitle',
-    {'trackId': subtitle == null ? null : _trackIds[subtitle.url]},
-  );
+  Future<void> setSubtitle(CastSubtitle? subtitle) =>
+      _methods.invokeMethod<void>('setSubtitle', {
+        'trackId': subtitle == null ? null : _trackIds[subtitle.url],
+      });
 
   @override
   Future<void> disconnect() async {
@@ -201,7 +200,8 @@ class NativeChromecastSession extends CastSession {
   }
 
   void _transition(SessionState next) {
-    if (state == next || state == SessionState.disconnected && next != SessionState.connecting) {
+    if (state == next ||
+        state == SessionState.disconnected && next != SessionState.connecting) {
       return;
     }
     if (stateMachine.canTransitionTo(next)) {

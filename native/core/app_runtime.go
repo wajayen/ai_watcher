@@ -170,6 +170,7 @@ type nativeCatalogResult struct {
 }
 
 type nativePlan struct {
+	DurationMS      int64             `json:"durationMs,omitempty"`
 	ExpiresAt       int64             `json:"expiresAt,omitempty"`
 	PrefetchedBytes int64             `json:"prefetchedBytes,omitempty"`
 	DanmakuID       string            `json:"danmakuId,omitempty"`

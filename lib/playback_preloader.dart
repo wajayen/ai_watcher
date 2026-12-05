@@ -6,11 +6,19 @@ import 'core_bridge.dart';
 import 'models.dart';
 
 class PlaybackPreloader extends ChangeNotifier {
-  PlaybackPreloader(this.repository, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  PlaybackPreloader(
+    this.repository, {
+    DateTime Function()? now,
+    void Function(Episode episode, PlaybackPlan plan)? onPlanReady,
+    bool Function(PlaybackPlan plan)? isPlanInUse,
+  }) : _now = now ?? DateTime.now,
+       _onPlanReady = onPlanReady,
+       _isPlanInUse = isPlanInUse;
 
   final AppRepository repository;
   final DateTime Function() _now;
+  final void Function(Episode episode, PlaybackPlan plan)? _onPlanReady;
+  final bool Function(PlaybackPlan plan)? _isPlanInUse;
   final Map<String, PlaybackPlan> _ready = {};
   final Map<String, DateTime> _expiries = {};
   Timer? _delay;
@@ -59,20 +67,29 @@ class PlaybackPreloader extends ChangeNotifier {
     Duration refreshBefore = Duration.zero,
   }) {
     if (_closed) return;
-    final keys = episodes.map((episode) => _key(drama, episode, quality, online)).toSet();
+    final keys = episodes
+        .map((episode) => _key(drama, episode, quality, online))
+        .toSet();
     for (final key in _ready.keys.toList()) {
       final expiry = _expiries[key] ?? DateTime(2000);
+      final plan = _ready[key]!;
+      final inUse = _isPlanInUse?.call(plan) ?? false;
       if (!keys.contains(key) ||
-          !expiry.isAfter(_now().add(refreshBefore))) {
+          (!inUse && !expiry.isAfter(_now().add(refreshBefore)))) {
         _release(_ready.remove(key)!);
         _expiries.remove(key);
       }
     }
     final missing = episodes
-        .where((episode) =>
-            !_ready.containsKey(_key(drama, episode, quality, online)))
+        .where(
+          (episode) =>
+              !_ready.containsKey(_key(drama, episode, quality, online)),
+        )
         .toList();
-    if (missing.isEmpty || loading || _delay != null || _now().isBefore(_retryAt)) {
+    if (missing.isEmpty ||
+        loading ||
+        _delay != null ||
+        _now().isBefore(_retryAt)) {
       return;
     }
     final ticket = _generation;
@@ -117,6 +134,7 @@ class PlaybackPreloader extends ChangeNotifier {
               _ready[key] = plan;
               _expiries[key] = expires;
               error = '';
+              _onPlanReady?.call(episode, plan);
             } catch (failure) {
               if (_closed || ticket != _generation) return;
               error = failure.toString();
@@ -144,12 +162,25 @@ class PlaybackPreloader extends ChangeNotifier {
   }) {
     final key = _key(drama, episode, quality, online);
     final plan = _ready.remove(key);
-    final valid = _now().isBefore(_expiries[key] ?? DateTime(2000));
+    final valid =
+        _now().isBefore(_expiries[key] ?? DateTime(2000)) ||
+        (plan != null && (_isPlanInUse?.call(plan) ?? false));
     _expiries.remove(key);
     final result = valid ? plan : null;
     if (!valid && plan != null) _release(plan);
     if (!preserveOthers) clear();
     return result;
+  }
+
+  PlaybackPlan? peek(
+    Drama drama,
+    Episode episode, {
+    int quality = 0,
+    bool online = false,
+  }) {
+    final key = _key(drama, episode, quality, online);
+    if (!_now().isBefore(_expiries[key] ?? DateTime(2000))) return null;
+    return _ready[key];
   }
 
   void pause() {

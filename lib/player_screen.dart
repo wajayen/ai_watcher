@@ -151,7 +151,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     _danmakuEnabled = preferences.danmaku;
     _preloadEnabled = preferences.preload;
     _loader = PlaybackLoader(widget.repository);
-    _preloader = PlaybackPreloader(widget.repository);
+    _preloader = PlaybackPreloader(
+      widget.repository,
+      onPlanReady: _preloadedEpisodeReady,
+      isPlanInUse: (plan) =>
+          CastController.current.isTransmuxPreparedFor(plan.session),
+    );
     CastController.current.addListener(_castPlaybackChanged);
     _danmaku = DanmakuController(widget.repository)
       ..setEnabled(_danmakuEnabled);
@@ -228,7 +233,10 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
     _subscriptions.add(
       CastController.current.mediaCompleted.listen((_) {
-        if (_closed || !mounted || !_autoAdvance || _panelOpen ||
+        if (_closed ||
+            !mounted ||
+            !_autoAdvance ||
+            _panelOpen ||
             _index + 1 >= widget.detail.episodes.length) {
           unawaited(_saveProgress(flush: true));
           return;
@@ -524,8 +532,16 @@ class _PlayerScreenState extends State<PlayerScreen>
         quality: _requestedQuality,
         online: _forceOnline,
         immediate: true,
-        refreshBefore: const Duration(seconds: 90),
+        refreshBefore: const Duration(seconds: 30),
       );
+      final nextEpisode = widget.detail.episodes[_index + 1];
+      final nextPlan = _preloader.peek(
+        widget.detail.drama,
+        nextEpisode,
+        quality: _requestedQuality,
+        online: _forceOnline,
+      );
+      if (nextPlan != null) unawaited(cast.prepareNext(nextPlan));
       return;
     }
     if (!_preloadEnabled ||
@@ -562,6 +578,17 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _castPlaybackChanged() => _syncPreload();
+
+  void _preloadedEpisodeReady(Episode episode, PlaybackPlan plan) {
+    final cast = CastController.current;
+    if (_closed ||
+        !cast.isCasting ||
+        _index + 1 >= widget.detail.episodes.length ||
+        widget.detail.episodes[_index + 1].number != episode.number) {
+      return;
+    }
+    unawaited(cast.prepareNext(plan));
+  }
 
   void _syncDanmaku({bool discontinuity = false}) {
     if (_closed) return;
@@ -906,9 +933,12 @@ class _PlayerScreenState extends State<PlayerScreen>
           await cast.cast(
             castDevice,
             castPlan,
-            title: '${widget.detail.drama.title} · 第 ${widget.detail.episodes[index].number} 集',
+            title:
+                '${widget.detail.drama.title} · 第 ${widget.detail.episodes[index].number} 集',
             position: Duration(milliseconds: (position * 1000).round()),
-            duration: _player.state.duration,
+            duration: plan.duration > Duration.zero
+                ? plan.duration
+                : _player.state.duration,
           );
           _openedIndex = index;
           _playIntent = false;

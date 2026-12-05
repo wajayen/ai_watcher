@@ -22,11 +22,13 @@ class CastMediaPreparer {
   final String playlistUrl;
   int? _sessionId;
   bool _processFinished = false;
+  bool _processSucceeded = false;
   bool _disposed = false;
 
   static Future<CastMediaPreparer> start({
     required PlaybackPlan plan,
     required Duration position,
+    bool waitForCompletion = false,
   }) async {
     final temporaryRoot = await getTemporaryDirectory();
     final directory = await temporaryRoot.createTemp('watcher-cast-');
@@ -84,22 +86,47 @@ class CastMediaPreparer {
         '-hls_list_size',
         '0',
         '-hls_playlist_type',
-        'event',
+        waitForCompletion ? 'vod' : 'event',
         '-hls_flags',
         'independent_segments+temp_file',
         '-hls_segment_filename',
         segmentPattern,
         output,
       ];
-      final run = await FFmpegKit.executeWithArgumentsAsync(args, (session) {
-        worker?._processFinished = true;
+      final run = await FFmpegKit.executeWithArgumentsAsync(args, (
+        session,
+      ) async {
+        try {
+          worker?._processSucceeded =
+              (await session.getReturnCode())?.isValueSuccess() ?? false;
+        } catch (_) {
+          worker?._processSucceeded = false;
+        } finally {
+          worker?._processFinished = true;
+        }
       });
       worker._sessionId = run.getSessionId();
-      final deadline = DateTime.now().add(const Duration(seconds: 45));
+      final deadline = DateTime.now().add(
+        waitForCompletion
+            ? const Duration(minutes: 3)
+            : const Duration(seconds: 45),
+      );
       while (DateTime.now().isBefore(deadline)) {
         if (worker._disposed) throw StateError('投放前處理已取消');
+        if (worker._processFinished && waitForCompletion) {
+          if (!worker._processSucceeded) {
+            throw StateError('加密影片轉換未完整，電視無法播放完整劇集');
+          }
+          if (!worker._hasCompletePlaylist(plan.duration)) {
+            throw StateError('加密影片播放清單不完整，已避免播放缺漏片段');
+          }
+          return worker;
+        }
         if (worker._hasReadySegments(minimumCount: 3) ||
             (worker._processFinished && worker._hasReadySegments())) {
+          if (worker._processFinished && !worker._processSucceeded) {
+            throw StateError('加密影片轉換未完整，電視無法播放完整劇集');
+          }
           return worker;
         }
         if (worker._processFinished) {
@@ -116,6 +143,30 @@ class CastMediaPreparer {
       await directory.delete(recursive: true).catchError((_) => directory);
       rethrow;
     }
+  }
+
+  bool _hasCompletePlaylist(Duration expectedDuration) {
+    final playlist = File(p.join(directory.path, 'index.m3u8'));
+    if (!playlist.existsSync() || playlist.lengthSync() == 0) return false;
+    final lines = playlist.readAsLinesSync();
+    if (!lines.any((line) => line.trim() == '#EXT-X-ENDLIST')) return false;
+    var segmentCount = 0;
+    var totalSeconds = 0.0;
+    for (final line in lines) {
+      final value = line.trim();
+      if (value.startsWith('#EXTINF:')) {
+        totalSeconds +=
+            double.tryParse(value.substring(8).split(',').first) ?? 0;
+        continue;
+      }
+      if (value.isEmpty || value.startsWith('#')) continue;
+      final segment = File(p.join(directory.path, value));
+      if (!segment.existsSync() || segment.lengthSync() == 0) return false;
+      segmentCount++;
+    }
+    if (segmentCount == 0) return false;
+    return expectedDuration <= Duration.zero ||
+        totalSeconds >= expectedDuration.inSeconds * 0.8;
   }
 
   bool _hasReadySegments({int minimumCount = 1}) {

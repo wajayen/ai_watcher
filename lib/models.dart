@@ -258,6 +258,7 @@ class PlaybackPlan {
     this.session = '',
     this.danmakuId = '',
     this.prefetchedBytes = 0,
+    this.durationMs = 0,
     this.expiresAt = 0,
     this.routeIndex = 0,
     this.routeCount = 1,
@@ -271,6 +272,8 @@ class PlaybackPlan {
   final String session;
   final String danmakuId;
   final int prefetchedBytes;
+  final int durationMs;
+  Duration get duration => Duration(milliseconds: durationMs);
   final int expiresAt;
   final int routeIndex;
   final int routeCount;
@@ -289,6 +292,7 @@ class PlaybackPlan {
     session: json['session'] as String? ?? '',
     danmakuId: json['danmakuId'] as String? ?? '',
     prefetchedBytes: intValue(json['prefetchedBytes']),
+    durationMs: intValue(json['durationMs']),
     expiresAt: intValue(json['expiresAt']),
     routeIndex: intValue(json['routeIndex']),
     routeCount: intValue(json['routeCount']) > 0

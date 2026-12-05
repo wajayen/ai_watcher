@@ -67,7 +67,8 @@ class CastController extends ChangeNotifier {
   }
 
   static final CastController current = CastController._();
-  final StreamController<void> _mediaCompleted = StreamController<void>.broadcast();
+  final StreamController<void> _mediaCompleted =
+      StreamController<void>.broadcast();
   static const _deviceChannel = MethodChannel('duanju/device');
 
   CastService? _service;
@@ -78,7 +79,15 @@ class CastController extends ChangeNotifier {
   StreamSubscription<Duration>? _positionUpdates;
   StreamSubscription<Duration>? _durationUpdates;
   CastMediaPreparer? _transmuxer;
+  CastMediaPreparer? _nextTransmuxer;
+  Future<CastMediaPreparer?>? _nextTransmuxReady;
+  String? _nextTransmuxSession;
+  String? _activeTransmuxSession;
+  String? _failedNextTransmuxSession;
+  DateTime _nextTransmuxRetryAt = DateTime(2000);
+  int _nextTransmuxGeneration = 0;
   Timer? _orphanedPlaybackCleanup;
+  Timer? _positionTicker;
   bool _orphanedPlayback = false;
   bool _scanning = false;
   bool _connecting = false;
@@ -122,6 +131,69 @@ class CastController extends ChangeNotifier {
   bool get isPlaying =>
       _phase == CastPhase.playing || _phase == CastPhase.buffering;
   bool get isBuffering => _phase == CastPhase.buffering;
+  bool isTransmuxPreparedFor(String session) =>
+      _nextTransmuxSession == session || _activeTransmuxSession == session;
+
+  Future<void> prepareNext(PlaybackPlan plan) async {
+    if (_disposed ||
+        _connecting ||
+        plan.decryptionKey.isEmpty ||
+        plan.session == _activeTransmuxSession ||
+        plan.session == _nextTransmuxSession ||
+        (plan.session == _failedNextTransmuxSession &&
+            DateTime.now().isBefore(_nextTransmuxRetryAt))) {
+      return;
+    }
+    final nextGeneration = ++_nextTransmuxGeneration;
+    _nextTransmuxSession = plan.session;
+    await _discardNextTransmuxer(invalidate: false);
+    if (_disposed || nextGeneration != _nextTransmuxGeneration) return;
+    final ready =
+        CastMediaPreparer.start(
+          plan: plan,
+          position: Duration.zero,
+          waitForCompletion: true,
+        ).then<CastMediaPreparer?>((prepared) {
+          if (_disposed || nextGeneration != _nextTransmuxGeneration) {
+            unawaited(prepared.dispose());
+            return null;
+          }
+          _nextTransmuxer = prepared;
+          return prepared;
+        }, onError: (Object _) => null);
+    _nextTransmuxReady = ready;
+    final prepared = await ready;
+    if (nextGeneration == _nextTransmuxGeneration && prepared == null) {
+      _failedNextTransmuxSession = plan.session;
+      _nextTransmuxRetryAt = DateTime.now().add(const Duration(seconds: 30));
+      _nextTransmuxSession = null;
+      _nextTransmuxReady = null;
+    } else if (prepared != null) {
+      _failedNextTransmuxSession = null;
+      _nextTransmuxRetryAt = DateTime(2000);
+    }
+  }
+
+  Future<void> _discardNextTransmuxer({bool invalidate = true}) async {
+    if (invalidate) {
+      _nextTransmuxGeneration++;
+      _nextTransmuxSession = null;
+    }
+    final pending = _nextTransmuxReady;
+    _nextTransmuxReady = null;
+    final prepared = _nextTransmuxer;
+    _nextTransmuxer = null;
+    if (pending != null) {
+      unawaited(
+        pending.then((worker) async {
+          if (worker != null && !identical(worker, prepared)) {
+            await worker.dispose();
+          }
+        }),
+      );
+    }
+    await prepared?.dispose();
+  }
 
   CastService get _castService => _service ??= CastService(
     discoveryProviders: [
@@ -129,9 +201,10 @@ class CastController extends ChangeNotifier {
       ChromecastDiscoveryProvider(),
     ],
     sessionFactory: (device) => switch (device.protocol) {
-      CastProtocol.chromecast => Platform.isAndroid
-          ? NativeChromecastSession(device: device)
-          : ChromecastSession(device: device),
+      CastProtocol.chromecast =>
+        Platform.isAndroid
+            ? NativeChromecastSession(device: device)
+            : ChromecastSession(device: device),
       CastProtocol.dlna => DlnaSession.fromDevice(device),
       CastProtocol.airplay => throw UnsupportedError('不支援 AirPlay 投放'),
     },
@@ -213,9 +286,7 @@ class CastController extends ChangeNotifier {
       });
     } on PlatformException catch (error) {
       if (enabled) {
-        throw StateError(
-          '無法保持 Wi-Fi 休眠連線：${error.message ?? error.code}',
-        );
+        throw StateError('無法保持 Wi-Fi 休眠連線：${error.message ?? error.code}');
       }
     }
   }
@@ -251,7 +322,8 @@ class CastController extends ChangeNotifier {
     _disconnectDetail = null;
     _mediaEndDetail = null;
     final existingSession = _session;
-    final continuingSession = existingSession != null &&
+    final continuingSession =
+        existingSession != null &&
         _device?.id == device.id &&
         existingSession.state != SessionState.disconnected;
     _lastKnownMediaPosition = Duration.zero;
@@ -261,10 +333,13 @@ class CastController extends ChangeNotifier {
         : position;
     _estimatedMediaPosition = _mediaStartPosition;
     _mediaPlayingSince = null;
-    _expectedMediaDuration = plan.decryptionKey.isNotEmpty &&
-            duration > position
-        ? duration - position
+    final mediaDuration = plan.duration > Duration.zero
+        ? plan.duration
         : duration;
+    _expectedMediaDuration =
+        plan.decryptionKey.isNotEmpty && mediaDuration > position
+        ? mediaDuration - position
+        : mediaDuration;
     notifyListeners();
     CastMediaPreparer? prepared;
     CastSession? connectingSession;
@@ -278,6 +353,7 @@ class CastController extends ChangeNotifier {
       _session = session;
       _device = device;
       _phase = CastPhase.loading;
+      _startPositionTicker(session);
       await _setWifiLock(true);
       await _sessionUpdates?.cancel();
       _sessionUpdates = session.stateStream.listen((state) {
@@ -389,9 +465,19 @@ class CastController extends ChangeNotifier {
       var mediaType = _mediaType(path);
       var mediaHeaders = plan.headers;
       var startPosition = position > Duration.zero ? position : null;
-      var knownDuration = duration > Duration.zero ? duration : null;
+      final mediaDuration = plan.duration > Duration.zero
+          ? plan.duration
+          : duration;
+      var knownDuration = mediaDuration > Duration.zero ? mediaDuration : null;
       if (plan.decryptionKey.isNotEmpty) {
-        prepared = await CastMediaPreparer.start(
+        if (_nextTransmuxSession == plan.session) {
+          final pending = _nextTransmuxReady;
+          prepared = pending == null ? _nextTransmuxer : await pending;
+          _nextTransmuxer = null;
+          _nextTransmuxSession = null;
+          _nextTransmuxReady = null;
+        }
+        prepared ??= await CastMediaPreparer.start(
           plan: plan,
           position: position,
         );
@@ -399,7 +485,9 @@ class CastController extends ChangeNotifier {
         mediaType = CastMediaType.hls;
         mediaHeaders = const {};
         startPosition = null;
-        knownDuration = duration > position ? duration - position : null;
+        knownDuration = mediaDuration > position
+            ? mediaDuration - position
+            : null;
       }
       final uri = Uri.tryParse(mediaUrl);
       final localFile =
@@ -436,6 +524,7 @@ class CastController extends ChangeNotifier {
       _orphanedPlayback = false;
       await _transmuxer?.dispose();
       _transmuxer = prepared;
+      _activeTransmuxSession = plan.decryptionKey.isEmpty ? null : plan.session;
       prepared = null;
     } catch (error) {
       _playbackError = error;
@@ -469,6 +558,22 @@ class CastController extends ChangeNotifier {
       _connecting = false;
       notifyListeners();
     }
+  }
+
+  void _startPositionTicker(CastSession session) {
+    _positionTicker?.cancel();
+    _positionTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!identical(_session, session)) {
+        _positionTicker?.cancel();
+        _positionTicker = null;
+        return;
+      }
+      if (_phase == CastPhase.playing) {
+        _updateEstimatedMediaPosition(session, playing: true);
+        _rememberMediaProgress(session);
+        notifyListeners();
+      }
+    });
   }
 
   bool _isNaturalCompletion(CastSession session) {
@@ -600,6 +705,8 @@ class CastController extends ChangeNotifier {
     bool preservePlaybackDelivery = false,
   }) {
     if (!identical(_session, session)) return;
+    _positionTicker?.cancel();
+    _positionTicker = null;
     _phase = CastPhase.idle;
     _session = null;
     _device = null;
@@ -615,9 +722,11 @@ class CastController extends ChangeNotifier {
     unawaited(durationUpdates?.cancel());
     if (preservePlaybackDelivery &&
         session.device.protocol == CastProtocol.chromecast) {
+      unawaited(_discardNextTransmuxer());
       _orphanedPlayback = true;
       _scheduleOrphanedPlaybackCleanup(session);
     } else {
+      unawaited(_discardNextTransmuxer());
       _orphanedPlayback = false;
       _orphanedPlaybackCleanup?.cancel();
       _orphanedPlaybackCleanup = null;
@@ -728,6 +837,8 @@ class CastController extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    _positionTicker?.cancel();
+    _positionTicker = null;
     _orphanedPlaybackCleanup?.cancel();
     _orphanedPlaybackCleanup = null;
     _orphanedPlayback = false;
@@ -753,6 +864,8 @@ class CastController extends ChangeNotifier {
       await _setCpuLock(false);
       await _transmuxer?.dispose();
       _transmuxer = null;
+      _activeTransmuxSession = null;
+      await _discardNextTransmuxer();
     }
   }
 
@@ -760,6 +873,8 @@ class CastController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _positionTicker?.cancel();
+    _positionTicker = null;
     _orphanedPlaybackCleanup?.cancel();
     _orphanedPlaybackCleanup = null;
     _orphanedPlayback = false;
@@ -775,6 +890,8 @@ class CastController extends ChangeNotifier {
     unawaited(_service?.dispose());
     unawaited(_transmuxer?.dispose());
     _transmuxer = null;
+    _activeTransmuxSession = null;
+    unawaited(_discardNextTransmuxer());
     _service = null;
     unawaited(_mediaCompleted.close());
     _session = null;

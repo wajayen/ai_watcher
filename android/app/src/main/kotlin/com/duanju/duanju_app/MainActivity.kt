@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.view.KeyEvent
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -40,6 +41,20 @@ class MainActivity : FlutterActivity() {
     private var pendingCastConnect: MethodChannel.Result? = null
     private var pendingCastHost: String? = null
     private var activeRemoteMediaClient: RemoteMediaClient? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val session = castSessionManager?.currentCastSession
+        if (session?.isConnected == true &&
+            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                val change = if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) 0.05 else -0.05
+                runCatching { session.setVolume((session.volume + change).coerceIn(0.0, 1.0)) }
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     private val remoteMediaCallback = object : RemoteMediaClient.Callback() {
         override fun onStatusUpdated() {
@@ -343,6 +358,11 @@ class MainActivity : FlutterActivity() {
             .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
             .setMetadata(metadata)
             .setMediaTracks(tracks)
+            .apply {
+                (arguments["durationMs"] as? Number)?.toLong()?.takeIf { it > 0 }?.let {
+                    setStreamDuration(it)
+                }
+            }
             .build()
         val request = MediaLoadRequestData.Builder()
             .setMediaInfo(mediaInfo)
