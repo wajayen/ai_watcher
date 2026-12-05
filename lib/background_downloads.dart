@@ -17,6 +17,9 @@ void downloadServiceEntry() {
 }
 
 class BackgroundDownloads {
+  static const _castActiveKey = 'watcher.cast.active';
+  static const _castDeviceKey = 'watcher.cast.device';
+
   static Future<void> prepare() async {
     if (!Platform.isAndroid) return;
     FlutterForegroundTask.init(
@@ -61,6 +64,51 @@ class BackgroundDownloads {
       throw AppFailure('背景下載服務啟動失敗，請讓應用保持在前景後重試。');
     }
   }
+
+  static Future<void> setCastActive(
+    bool active, {
+    String deviceName = '',
+  }) async {
+    if (!Platform.isAndroid) return;
+    await prepare();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(_castActiveKey, active);
+    await preferences.setString(_castDeviceKey, active ? deviceName : '');
+    if (!active) {
+      if (await FlutterForegroundTask.isRunningService) {
+        await FlutterForegroundTask.updateService(
+          notificationTitle: appName,
+          notificationText: '投放已結束，正在檢查背景工作',
+        );
+      }
+      return;
+    }
+    if (await FlutterForegroundTask.isRunningService) {
+      final result = await FlutterForegroundTask.updateService(
+        notificationTitle: appName,
+        notificationText: '正在投放至 $deviceName，保持背景連線',
+      );
+      if (result is ServiceRequestFailure) {
+        await preferences.setBool(_castActiveKey, false);
+        await preferences.setString(_castDeviceKey, '');
+        throw AppFailure('無法更新投放背景服務：${result.error}');
+      }
+      return;
+    }
+    await FlutterForegroundTask.requestNotificationPermission();
+    final result = await FlutterForegroundTask.startService(
+      serviceId: 2407,
+      serviceTypes: [ForegroundServiceTypes.mediaPlayback],
+      notificationTitle: appName,
+      notificationText: '正在投放至 $deviceName，保持背景連線',
+      callback: downloadServiceEntry,
+    );
+    if (result is ServiceRequestFailure) {
+      await preferences.setBool(_castActiveKey, false);
+      await preferences.setString(_castDeviceKey, '');
+      throw AppFailure('投放背景服務啟動失敗：${result.error}');
+    }
+  }
 }
 
 class DownloadTaskHandler extends TaskHandler {
@@ -91,7 +139,9 @@ class DownloadTaskHandler extends TaskHandler {
       final jobs = await repository.downloads();
       final active = jobs.where((job) => job.active).toList();
       final work = await repository.workLease('', '');
-      if (active.isEmpty && work == 0) {
+      final preferences = await SharedPreferences.getInstance();
+      final casting = preferences.getBool(BackgroundDownloads._castActiveKey) ?? false;
+      if (active.isEmpty && work == 0 && !casting) {
         _idle++;
         if (_idle >= 5) {
           await FlutterForegroundTask.stopService();
@@ -101,9 +151,12 @@ class DownloadTaskHandler extends TaskHandler {
         _idle = 0;
       }
       final bytes = active.fold<int>(0, (total, job) => total + job.bytes);
+      final deviceName = preferences.getString(BackgroundDownloads._castDeviceKey) ?? '';
       await FlutterForegroundTask.updateService(
         notificationTitle: appName,
-        notificationText: work > 0
+        notificationText: casting
+            ? '正在投放至 $deviceName，保持背景連線'
+            : work > 0
             ? '正在更新站源或處理本機媒體'
             : active.isEmpty
             ? '下載已完成或暫停'

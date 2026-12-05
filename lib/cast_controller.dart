@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'cast_media_preparer.dart';
+import 'background_downloads.dart';
 import 'models.dart';
 import 'native_chromecast_session.dart';
 
@@ -232,6 +233,7 @@ class CastController extends ChangeNotifier {
     CastMediaPreparer? prepared;
     CastSession? connectingSession;
     try {
+      await BackgroundDownloads.setCastActive(true, deviceName: device.name);
       await _setCpuLock(true);
       final session = await _castService.connect(device);
       connectingSession = session;
@@ -272,6 +274,9 @@ class CastController extends ChangeNotifier {
                       : null) ??
                   '電視端已停止目前影片，投放連線仍有效',
             );
+            unawaited(BackgroundDownloads.setCastActive(false));
+            unawaited(_setWifiLock(false));
+            unawaited(_setCpuLock(false));
             notifyListeners();
             return;
           case SessionState.disconnected:
@@ -370,6 +375,7 @@ class CastController extends ChangeNotifier {
         }
       }
       if (!_orphanedPlayback) {
+        await BackgroundDownloads.setCastActive(false);
         await _setWifiLock(false);
         await _setCpuLock(false);
       }
@@ -454,6 +460,7 @@ class CastController extends ChangeNotifier {
       final transmuxer = _transmuxer;
       _transmuxer = null;
       unawaited(transmuxer?.dispose());
+      unawaited(BackgroundDownloads.setCastActive(false));
       unawaited(_setWifiLock(false));
       unawaited(_setCpuLock(false));
     }
@@ -481,6 +488,7 @@ class CastController extends ChangeNotifier {
       _transmuxer = null;
       unawaited(transmuxer?.dispose());
       unawaited(session.disconnect());
+      unawaited(BackgroundDownloads.setCastActive(false));
       unawaited(_setWifiLock(false));
       unawaited(_setCpuLock(false));
     });
@@ -576,6 +584,7 @@ class CastController extends ChangeNotifier {
         await active.disconnect();
       }
     } finally {
+      await BackgroundDownloads.setCastActive(false);
       await _setWifiLock(false);
       await _setCpuLock(false);
       await _transmuxer?.dispose();
@@ -596,6 +605,7 @@ class CastController extends ChangeNotifier {
     unawaited(_positionUpdates?.cancel());
     unawaited(_durationUpdates?.cancel());
     unawaited(_releaseMulticastLock());
+    unawaited(BackgroundDownloads.setCastActive(false));
     unawaited(_setWifiLock(false));
     unawaited(_setCpuLock(false));
     unawaited(_service?.dispose());
