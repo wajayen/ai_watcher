@@ -67,6 +67,7 @@ class CastController extends ChangeNotifier {
   }
 
   static final CastController current = CastController._();
+  final StreamController<void> _mediaCompleted = StreamController<void>.broadcast();
   static const _deviceChannel = MethodChannel('duanju/device');
 
   CastService? _service;
@@ -87,8 +88,10 @@ class CastController extends ChangeNotifier {
   String? _disconnectDetail;
   String? _mediaEndDetail;
   bool _disposed = false;
+  bool _completionNotified = false;
 
   CastSession? get session => _session;
+  Stream<void> get mediaCompleted => _mediaCompleted.stream;
   CastDevice? get device => _device;
   bool get scanning => _scanning;
   bool get connecting => _connecting;
@@ -235,7 +238,13 @@ class CastController extends ChangeNotifier {
     try {
       await BackgroundDownloads.setCastActive(true, deviceName: device.name);
       await _setCpuLock(true);
-      final session = await _castService.connect(device);
+      final activeSession = _session;
+      final reuseSession = activeSession != null &&
+          _device?.id == device.id &&
+          activeSession.state != SessionState.disconnected;
+      final session = reuseSession
+          ? activeSession
+          : await _castService.connect(device);
       connectingSession = session;
       _session = session;
       _device = device;
@@ -251,8 +260,10 @@ class CastController extends ChangeNotifier {
           case SessionState.reconnecting:
             _phase = CastPhase.connecting;
           case SessionState.loading:
+            _completionNotified = false;
             _phase = CastPhase.loading;
           case SessionState.playing:
+            _completionNotified = false;
             _phase = CastPhase.playing;
             _playbackError = null;
             _mediaEndDetail = null;
@@ -261,6 +272,16 @@ class CastController extends ChangeNotifier {
           case SessionState.buffering:
             _phase = CastPhase.buffering;
           case SessionState.idle:
+            if (_isNaturalCompletion(session)) {
+              _phase = CastPhase.idle;
+              _playbackError = null;
+              if (!_completionNotified) {
+                _completionNotified = true;
+                _mediaCompleted.add(null);
+              }
+              notifyListeners();
+              return;
+            }
             if (_connecting || _phase == CastPhase.loading) {
               _phase = CastPhase.loading;
               notifyListeners();
@@ -395,6 +416,14 @@ class CastController extends ChangeNotifier {
       _connecting = false;
       notifyListeners();
     }
+  }
+
+  bool _isNaturalCompletion(CastSession session) {
+    if (session is NativeChromecastSession &&
+        session.receiverIdleReason?.toUpperCase() == 'FINISHED') {
+      return true;
+    }
+    return _mediaEndDetail?.toUpperCase().contains('FINISHED') ?? false;
   }
 
   CastMediaType _mediaType(String path) {
@@ -612,6 +641,7 @@ class CastController extends ChangeNotifier {
     unawaited(_transmuxer?.dispose());
     _transmuxer = null;
     _service = null;
+    unawaited(_mediaCompleted.close());
     _session = null;
     _device = null;
     _phase = CastPhase.idle;

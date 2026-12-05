@@ -18,8 +18,10 @@ class NativeChromecastSession extends CastSession {
   bool _connecting = false;
   bool _disconnecting = false;
   String? _receiverStatusDetail;
+  String? _receiverIdleReason;
 
   String? get receiverStatusDetail => _receiverStatusDetail;
+  String? get receiverIdleReason => _receiverIdleReason;
 
   @override
   Future<void> connect() async {
@@ -151,6 +153,7 @@ class NativeChromecastSession extends CastSession {
     if (value is! Map || _disconnecting) return;
     if (value['state'] == 'idle') {
       final reason = value['detail'] as String? ?? '原因未提供';
+      _receiverIdleReason = reason;
       final playerStateCode = value['playerStateCode'];
       final idleReasonCode = value['idleReasonCode'];
       final contentType = value['contentType'];
@@ -164,6 +167,7 @@ class NativeChromecastSession extends CastSession {
         value['state'] == 'playing' ||
         value['state'] == 'buffering') {
       _receiverStatusDetail = null;
+      _receiverIdleReason = null;
     }
     final next = switch (value['state']) {
       'connecting' => SessionState.connecting,

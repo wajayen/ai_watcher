@@ -220,6 +220,16 @@ class _PlayerScreenState extends State<PlayerScreen>
       }),
     );
     _subscriptions.add(
+      CastController.current.mediaCompleted.listen((_) {
+        if (_closed || !mounted || !_autoAdvance || _panelOpen ||
+            _index + 1 >= widget.detail.episodes.length) {
+          unawaited(_saveProgress(flush: true));
+          return;
+        }
+        unawaited(_play(_index + 1));
+      }),
+    );
+    _subscriptions.add(
       _player.stream.position.listen((position) {
         if (!_closed && _openedIndex == _index && position > Duration.zero) {
           _resumePosition = position.inMilliseconds / 1000;
@@ -792,6 +802,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _attachLanPlayback();
     PlaybackPlan? prepared;
     PlaybackPlan? retained;
+    PlaybackPlan? castInstalledPlan;
     bool installed = false;
     try {
       await _playbackSession.serialize(() async {
@@ -834,6 +845,39 @@ class _PlayerScreenState extends State<PlayerScreen>
         }
         if (plan.url.isEmpty) {
           throw AppFailure('站源未回傳播放位址，請重試');
+        }
+        final cast = CastController.current;
+        final castDevice = cast.device;
+        if (cast.isCasting && castDevice != null) {
+          var castPlan = plan;
+          if (!plan.local) {
+            try {
+              final localPlan = await widget.repository.localPlayback(
+                widget.detail.drama,
+                widget.detail.episodes[index],
+              );
+              if (localPlan?.local == true) castPlan = localPlan!;
+            } catch (_) {}
+          }
+          _plan = castPlan;
+          castInstalledPlan = castPlan;
+          installed = true;
+          _acceptErrors = true;
+          await cast.cast(
+            castDevice,
+            castPlan,
+            title: '${widget.detail.drama.title} · 第 ${widget.detail.episodes[index].number} 集',
+            position: Duration(milliseconds: (position * 1000).round()),
+            duration: _player.state.duration,
+          );
+          _openedIndex = index;
+          _playIntent = false;
+          if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
+            setState(() => _loading = false);
+            _danmaku.setPlan(null);
+            _menuRevision.value++;
+          }
+          return;
         }
         final platform = _player.platform;
         if (platform is NativePlayer) {
@@ -884,10 +928,17 @@ class _PlayerScreenState extends State<PlayerScreen>
       });
     } catch (error) {
       if (!_closed && mounted && _playbackSession.isCurrent(ticket)) {
-        if (prepared != null && identical(_plan, prepared)) {
+        if (prepared != null &&
+            castInstalledPlan == null &&
+            identical(_plan, prepared)) {
           _acceptErrors = true;
           _queueRecovery();
         } else {
+          if (identical(_plan, castInstalledPlan)) _plan = null;
+          if (castInstalledPlan != null &&
+              !identical(castInstalledPlan, prepared)) {
+            await widget.repository.release(castInstalledPlan!.session);
+          }
           if (prepared != null) {
             await widget.repository.release(prepared.session);
           }
