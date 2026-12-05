@@ -77,6 +77,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private val remoteProgressListener = object : RemoteMediaClient.ProgressListener {
+        override fun onProgressUpdated(progressMs: Long, durationMs: Long) {
+            emitMediaStatus(progressMs, durationMs)
+        }
+    }
+
     private val castSessionListener = object : SessionManagerListener<CastSession> {
         override fun onSessionStarting(session: CastSession) {
             emitCastEvent("connecting")
@@ -396,6 +402,8 @@ class MainActivity : FlutterActivity() {
             .build()
         client.load(request).setResultCallback { loadResult ->
             if (loadResult.status.isSuccess) {
+                client.requestStatus()
+                emitMediaStatus()
                 result.success(null)
             } else {
                 result.error("CAST_LOAD_FAILED", "電視拒絕載入影片：${loadResult.status.statusMessage}", null)
@@ -416,8 +424,10 @@ class MainActivity : FlutterActivity() {
         val next = session.remoteMediaClient ?: return
         if (activeRemoteMediaClient !== next) {
             activeRemoteMediaClient?.unregisterCallback(remoteMediaCallback)
+            activeRemoteMediaClient?.removeProgressListener(remoteProgressListener)
             activeRemoteMediaClient = next
             next.registerCallback(remoteMediaCallback)
+            next.addProgressListener(remoteProgressListener, 1000L)
         }
         if (observedCastSession !== session) {
             observedCastSession?.removeCastListener(castListener)
@@ -425,11 +435,13 @@ class MainActivity : FlutterActivity() {
             session.addCastListener(castListener)
         }
         emitCastVolume()
+        next.requestStatus()
         emitMediaStatus()
     }
 
     private fun unbindRemoteMediaClient() {
         activeRemoteMediaClient?.unregisterCallback(remoteMediaCallback)
+        activeRemoteMediaClient?.removeProgressListener(remoteProgressListener)
         activeRemoteMediaClient = null
         observedCastSession?.removeCastListener(castListener)
         observedCastSession = null
@@ -442,7 +454,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun emitMediaStatus() {
+    private fun emitMediaStatus(progressMs: Long? = null, durationMs: Long? = null) {
         val client = activeRemoteMediaClient ?: return
         val status = client.mediaStatus
         val expectedContentId = requestedCastContentId
@@ -466,8 +478,8 @@ class MainActivity : FlutterActivity() {
             else -> null
         }
         emitCastEvent(playerState, idleReason, mapOf(
-            "positionMs" to client.approximateStreamPosition,
-            "durationMs" to client.streamDuration,
+            "positionMs" to (progressMs?.takeIf { it >= 0 } ?: client.approximateStreamPosition),
+            "durationMs" to (durationMs?.takeIf { it > 0 } ?: client.streamDuration),
             "volume" to castSessionManager?.currentCastSession?.volume,
             "playerStateCode" to status?.playerState,
             "idleReasonCode" to status?.idleReason,
