@@ -105,8 +105,20 @@ class CastController extends ChangeNotifier {
   Object? get playbackError => _playbackError;
   CastPhase get phase => _phase;
   bool get isCasting => _session != null;
-  Duration get position => _session?.position ?? Duration.zero;
-  Duration get duration => _session?.duration ?? Duration.zero;
+  Duration get position {
+    final sessionPosition = _session?.position ?? Duration.zero;
+    final estimated = _mediaPlayingSince == null
+        ? _estimatedMediaPosition
+        : _estimatedMediaPosition +
+              DateTime.now().difference(_mediaPlayingSince!);
+    return _maxPosition(sessionPosition, _lastKnownMediaPosition, estimated);
+  }
+
+  Duration get duration => _maxDuration(
+    _session?.duration ?? Duration.zero,
+    _lastKnownMediaDuration,
+    _expectedMediaDuration,
+  );
   bool get isPlaying =>
       _phase == CastPhase.playing || _phase == CastPhase.buffering;
   bool get isBuffering => _phase == CastPhase.buffering;

@@ -152,6 +152,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _preloadEnabled = preferences.preload;
     _loader = PlaybackLoader(widget.repository);
     _preloader = PlaybackPreloader(widget.repository);
+    CastController.current.addListener(_castPlaybackChanged);
     _danmaku = DanmakuController(widget.repository)
       ..setEnabled(_danmakuEnabled);
     widget.store.addListener(_accessChanged);
@@ -497,6 +498,36 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _syncPreload() {
     if (_closed) return;
+    final cast = CastController.current;
+    if (cast.isCasting && cast.device != null) {
+      if (!_preloadEnabled ||
+          widget.localOnly ||
+          _error != null ||
+          widget.store.profileEpoch != _profileEpoch ||
+          widget.store.locked ||
+          _index + 1 >= widget.detail.episodes.length) {
+        _preloader.clear();
+        return;
+      }
+      if (_loading || _openedIndex != _index) return;
+      if (!cast.isPlaying) return;
+      final remaining = cast.duration - cast.position;
+      if ((cast.duration > Duration.zero &&
+              remaining > const Duration(seconds: 90)) ||
+          (cast.duration <= Duration.zero &&
+              cast.position < const Duration(seconds: 30))) {
+        return;
+      }
+      _preloader.prepareEpisodes(
+        widget.detail.drama,
+        widget.detail.episodes.skip(_index + 1).take(3).toList(),
+        quality: _requestedQuality,
+        online: _forceOnline,
+        immediate: true,
+        refreshBefore: const Duration(seconds: 90),
+      );
+      return;
+    }
     if (!_preloadEnabled ||
         !_foreground ||
         widget.localOnly ||
@@ -529,6 +560,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       quality: _requestedQuality,
     );
   }
+
+  void _castPlaybackChanged() => _syncPreload();
 
   void _syncDanmaku({bool discontinuity = false}) {
     if (_closed) return;
@@ -777,9 +810,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                 widget.detail.episodes[index],
                 quality: _requestedQuality,
                 online: _forceOnline,
+                preserveOthers: CastController.current.isCasting,
               )
             : null);
-    _preloader.clear();
+    if (!CastController.current.isCasting) _preloader.clear();
     final ticket = _playbackSession.begin();
     _seekSequence++;
     _danmaku.setPlan(null);
@@ -1261,6 +1295,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     LanController.current?.detachPlayback(_lanIdentity);
     widget.handoff?.fail('接收端已退出播放');
     widget.store.removeListener(_accessChanged);
+    CastController.current.removeListener(_castPlaybackChanged);
     _danmaku.dispose();
     _preloader.dispose();
     _playbackSession.invalidate();

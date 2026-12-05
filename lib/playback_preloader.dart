@@ -11,10 +11,10 @@ class PlaybackPreloader extends ChangeNotifier {
 
   final AppRepository repository;
   final DateTime Function() _now;
-  PlaybackPlan? _ready;
-  String? _identity;
+  final Map<String, PlaybackPlan> _ready = {};
+  final Map<String, DateTime> _expiries = {};
   Timer? _delay;
-  DateTime _expires = DateTime(2000), _retryAt = DateTime(2000);
+  DateTime _retryAt = DateTime(2000);
   int _generation = 0;
   bool _closed = false, loading = false;
   String error = '';
@@ -22,13 +22,12 @@ class PlaybackPreloader extends ChangeNotifier {
       unawaited(repository.release(plan.session).catchError((Object _) {}));
 
   String get status {
-    if (_ready != null && _now().isBefore(_expires)) {
-      final bytes = _ready!.prefetchedBytes;
-      return _ready!.local
-          ? '下一集已下載'
-          : bytes > 0
-          ? '下一集已準備 · 預先取得 ${(bytes / 1024).ceil()} KB'
-          : '下一集播放位址已準備';
+    if (_ready.isNotEmpty) {
+      final bytes = _ready.values.fold<int>(
+        0,
+        (total, plan) => total + plan.prefetchedBytes.toInt(),
+      );
+      return '已準備 ${_ready.length} 集${bytes > 0 ? ' · 預先取得 ${(bytes / 1024).ceil()} KB' : ''}';
     }
     if (loading || _delay != null) return '正在準備下一集';
     return error.isNotEmpty ? '下一集預先載入暫不可用，切換時會重新取得' : '播放後段提前準備下一集';
@@ -42,68 +41,97 @@ class PlaybackPreloader extends ChangeNotifier {
     Episode episode, {
     int quality = 0,
     bool online = false,
+    bool immediate = false,
+  }) => prepareEpisodes(
+    drama,
+    [episode],
+    quality: quality,
+    online: online,
+    immediate: immediate,
+  );
+
+  void prepareEpisodes(
+    Drama drama,
+    List<Episode> episodes, {
+    int quality = 0,
+    bool online = false,
+    bool immediate = false,
+    Duration refreshBefore = Duration.zero,
   }) {
     if (_closed) return;
-    final identity = _key(drama, episode, quality, online);
-    if (_identity != identity) {
-      clear();
-      _identity = identity;
+    final keys = episodes.map((episode) => _key(drama, episode, quality, online)).toSet();
+    for (final key in _ready.keys.toList()) {
+      final expiry = _expiries[key] ?? DateTime(2000);
+      if (!keys.contains(key) ||
+          !expiry.isAfter(_now().add(refreshBefore))) {
+        _release(_ready.remove(key)!);
+        _expiries.remove(key);
+      }
     }
-    if (_ready != null && !_now().isBefore(_expires)) {
-      final expired = _ready!;
-      _ready = null;
-      _release(expired);
-    }
-    if (_ready != null ||
-        loading ||
-        _delay != null ||
-        _now().isBefore(_retryAt)) {
+    final missing = episodes
+        .where((episode) =>
+            !_ready.containsKey(_key(drama, episode, quality, online)))
+        .toList();
+    if (missing.isEmpty || loading || _delay != null || _now().isBefore(_retryAt)) {
       return;
     }
     final ticket = _generation;
-    _delay = Timer(const Duration(milliseconds: 600), () async {
-      _delay = null;
-      loading = true;
-      notifyListeners();
-      try {
-        final plan = await repository.preload(
-          drama,
-          episode,
-          quality: quality,
-          online: online,
-        );
-        if (_closed || ticket != _generation) {
-          if (plan != null) await repository.release(plan.session);
-          return;
-        }
-        if (plan == null || plan.url.isEmpty) throw AppFailure('未取得預先載入結果');
-        var expires = _now().add(const Duration(minutes: 2));
-        if (plan.expiresAt > 0) {
-          final authorizationExpiry = DateTime.fromMillisecondsSinceEpoch(
-            plan.expiresAt,
-          ).subtract(const Duration(seconds: 5));
-          if (authorizationExpiry.isBefore(expires)) {
-            expires = authorizationExpiry;
+    _delay = Timer(
+      immediate ? Duration.zero : const Duration(milliseconds: 600),
+      () async {
+        _delay = null;
+        loading = true;
+        notifyListeners();
+        try {
+          for (final episode in missing) {
+            if (_closed || ticket != _generation) return;
+            PlaybackPlan? plan;
+            try {
+              plan = await repository.preload(
+                drama,
+                episode,
+                quality: quality,
+                online: online,
+              );
+              if (_closed || ticket != _generation) {
+                if (plan != null) await repository.release(plan.session);
+                return;
+              }
+              if (plan == null || plan.url.isEmpty) {
+                throw AppFailure('未取得預先載入結果');
+              }
+              var expires = _now().add(const Duration(minutes: 2));
+              if (plan.expiresAt > 0) {
+                final authorizationExpiry = DateTime.fromMillisecondsSinceEpoch(
+                  plan.expiresAt,
+                ).subtract(const Duration(seconds: 5));
+                if (authorizationExpiry.isBefore(expires)) {
+                  expires = authorizationExpiry;
+                }
+              }
+              if (!expires.isAfter(_now())) {
+                _release(plan);
+                throw AppFailure('下一集播放憑證即將過期');
+              }
+              final key = _key(drama, episode, quality, online);
+              _ready[key] = plan;
+              _expiries[key] = expires;
+              error = '';
+            } catch (failure) {
+              if (_closed || ticket != _generation) return;
+              error = failure.toString();
+              _retryAt = _now().add(const Duration(seconds: 30));
+              break;
+            }
+          }
+        } finally {
+          if (!_closed && ticket == _generation) {
+            loading = false;
+            notifyListeners();
           }
         }
-        if (!expires.isAfter(_now())) {
-          _release(plan);
-          throw AppFailure('下一集播放憑證即將過期');
-        }
-        _ready = plan;
-        _expires = expires;
-        error = '';
-      } catch (failure) {
-        if (_closed || ticket != _generation) return;
-        error = failure.toString();
-        _retryAt = _now().add(const Duration(seconds: 30));
-      } finally {
-        if (!_closed && ticket == _generation) {
-          loading = false;
-          notifyListeners();
-        }
-      }
-    });
+      },
+    );
     notifyListeners();
   }
 
@@ -112,14 +140,15 @@ class PlaybackPreloader extends ChangeNotifier {
     Episode episode, {
     int quality = 0,
     bool online = false,
+    bool preserveOthers = false,
   }) {
-    final result =
-        _identity == _key(drama, episode, quality, online) &&
-            _now().isBefore(_expires)
-        ? _ready
-        : null;
-    if (result != null) _ready = null;
-    clear();
+    final key = _key(drama, episode, quality, online);
+    final plan = _ready.remove(key);
+    final valid = _now().isBefore(_expiries[key] ?? DateTime(2000));
+    _expiries.remove(key);
+    final result = valid ? plan : null;
+    if (!valid && plan != null) _release(plan);
+    if (!preserveOthers) clear();
     return result;
   }
 
@@ -137,12 +166,14 @@ class PlaybackPreloader extends ChangeNotifier {
 
   void clear() {
     pause();
-    final old = _ready;
-    _ready = null;
-    _identity = null;
+    final old = _ready.values.toList();
+    _ready.clear();
+    _expiries.clear();
     _retryAt = DateTime(2000);
     error = '';
-    if (old != null) _release(old);
+    for (final plan in old) {
+      _release(plan);
+    }
     if (!_closed) notifyListeners();
   }
 
