@@ -469,7 +469,7 @@ class CastController extends ChangeNotifier {
       var mediaUrl = plan.url;
       var mediaType = _mediaType(path);
       var mediaHeaders = plan.headers;
-      var startPosition = position > Duration.zero ? position : null;
+      var startPosition = position;
       final mediaDuration = plan.duration > Duration.zero
           ? plan.duration
           : duration;
@@ -489,7 +489,7 @@ class CastController extends ChangeNotifier {
         mediaUrl = prepared.playlistUrl;
         mediaType = CastMediaType.hls;
         mediaHeaders = const {};
-        startPosition = null;
+        startPosition = Duration.zero;
         knownDuration = mediaDuration > position
             ? mediaDuration - position
             : null;
