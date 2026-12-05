@@ -381,9 +381,8 @@ class MainActivity : FlutterActivity() {
             .setMetadata(metadata)
             .setMediaTracks(tracks)
             .apply {
-                val isHls = contentType.contains("mpegurl", ignoreCase = true)
                 (arguments["durationMs"] as? Number)?.toLong()?.takeIf { it > 0 }?.let {
-                    if (!isHls) setStreamDuration(it)
+                    setStreamDuration(it)
                 }
             }
             .build()
