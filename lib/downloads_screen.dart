@@ -31,7 +31,8 @@ class DownloadsScreen extends StatefulWidget {
   State<DownloadsScreen> createState() => _DownloadsScreenState();
 }
 
-class _DownloadsScreenState extends State<DownloadsScreen> {
+class _DownloadsScreenState extends State<DownloadsScreen>
+    with WidgetsBindingObserver {
   Timer? _timer;
   final _search = TextEditingController();
   final _selected = <String>{};
@@ -45,6 +46,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       _selecting = false,
       _busy = false,
       _stopBatch = false;
+  bool _foreground = true;
   String? _error, _retryCommand;
   String _filter = 'all', _release = '', _operation = '';
   bool get _allowed =>
@@ -59,12 +61,37 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _epoch = widget.store.profileEpoch;
     _updater = DownloadCollectionUpdater(widget.repository, widget.store)
       ..addListener(_changed);
     widget.store.addListener(_changed);
     _refresh();
-    _timer = Timer.periodic(const Duration(seconds: 2), (_) => _refresh());
+    _scheduleRefresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) {
+      unawaited(_refresh());
+      _scheduleRefresh();
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  void _scheduleRefresh() {
+    _timer?.cancel();
+    if (!mounted || !_foreground) return;
+    final interval = _jobs.any((job) => job.active)
+        ? const Duration(seconds: 4)
+        : const Duration(seconds: 15);
+    _timer = Timer(interval, () async {
+      await _refresh();
+      _scheduleRefresh();
+    });
   }
 
   void _changed() {
@@ -75,6 +102,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   void dispose() {
     _stopBatch = true;
     _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
     widget.store.removeListener(_changed);
     _updater.removeListener(_changed);

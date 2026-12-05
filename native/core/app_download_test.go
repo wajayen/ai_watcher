@@ -118,6 +118,25 @@ func TestNativeDownloadsOriginalBytesPersistenceAndLocalPriority(t *testing.T) {
 	}
 }
 
+func TestNativeDownloadProgressUpdatesMemoryBeforeCheckpoint(t *testing.T) {
+	manager := downloadTestManager(t)
+	job := &nativeDownloadRecord{nativeDownloadJob: nativeDownloadJob{
+		ID: "progress-checkpoint", State: "downloading",
+	}}
+	manager.jobs[job.ID] = job
+	manager.lastSaved = time.Now()
+	checkpoint := manager.lastSaved
+
+	manager.progress(job.ID, 4096, 8192, 0.5)
+
+	if job.Bytes != 4096 || job.Total != 8192 || job.Progress != 0.5 {
+		t.Fatalf("progress was not updated in memory: %+v", job.nativeDownloadJob)
+	}
+	if !manager.lastSaved.Equal(checkpoint) {
+		t.Fatalf("progress checkpoint was written too early: %v", manager.lastSaved)
+	}
+}
+
 func TestNativeDownloadRangeResumeAndAddressIsolation(t *testing.T) {
 	data := bytes.Repeat([]byte("0123456789abcdef"), 65536)
 	var mu sync.Mutex

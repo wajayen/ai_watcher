@@ -17,6 +17,8 @@ import (
 
 var errNativeLocalFile = errors.New("本地文件缺失或不完整，请重新下载或选择在线播放")
 
+const nativeDownloadProgressCheckpoint = 5 * time.Second
+
 type nativeDownloadEpisode struct {
 	Chapter Chapter `json:"chapter"`
 	Index   int     `json:"index"`
@@ -469,7 +471,7 @@ func (manager *nativeDownloads) progress(id string, downloaded, total int64, pro
 		return
 	}
 	job.Bytes, job.Total, job.Progress = downloaded, total, max(0, min(progress, 1))
-	if time.Since(manager.lastSaved) >= time.Second {
+	if time.Since(manager.lastSaved) >= nativeDownloadProgressCheckpoint {
 		_ = manager.saveLocked()
 	}
 }
