@@ -396,6 +396,7 @@ class MainActivity : FlutterActivity() {
             else -> "connected"
         }
         val idleReason = when (status?.idleReason) {
+            MediaStatus.IDLE_REASON_NONE -> "NONE"
             MediaStatus.IDLE_REASON_FINISHED -> "FINISHED"
             MediaStatus.IDLE_REASON_CANCELED -> "CANCELED"
             MediaStatus.IDLE_REASON_INTERRUPTED -> "INTERRUPTED"
@@ -405,6 +406,9 @@ class MainActivity : FlutterActivity() {
         emitCastEvent(playerState, idleReason, mapOf(
             "positionMs" to client.approximateStreamPosition,
             "durationMs" to client.streamDuration,
+            "playerStateCode" to status?.playerState,
+            "idleReasonCode" to status?.idleReason,
+            "contentType" to status?.mediaInfo?.contentType,
         ))
     }
 

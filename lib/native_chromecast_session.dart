@@ -17,6 +17,9 @@ class NativeChromecastSession extends CastSession {
   StreamSubscription<dynamic>? _eventSubscription;
   bool _connecting = false;
   bool _disconnecting = false;
+  String? _receiverStatusDetail;
+
+  String? get receiverStatusDetail => _receiverStatusDetail;
 
   @override
   Future<void> connect() async {
@@ -146,6 +149,22 @@ class NativeChromecastSession extends CastSession {
 
   void _handleEvent(dynamic value) {
     if (value is! Map || _disconnecting) return;
+    if (value['state'] == 'idle') {
+      final reason = value['detail'] as String? ?? '原因未提供';
+      final playerStateCode = value['playerStateCode'];
+      final idleReasonCode = value['idleReasonCode'];
+      final contentType = value['contentType'];
+      _receiverStatusDetail = [
+        '接收器回報 IDLE：$reason',
+        if (playerStateCode is num || idleReasonCode is num)
+          '狀態碼 ${playerStateCode ?? "?"}／停止原因碼 ${idleReasonCode ?? "?"}',
+        if (contentType is String && contentType.isNotEmpty) '格式 $contentType',
+      ].join('；');
+    } else if (value['state'] == 'loading' ||
+        value['state'] == 'playing' ||
+        value['state'] == 'buffering') {
+      _receiverStatusDetail = null;
+    }
     final next = switch (value['state']) {
       'connecting' => SessionState.connecting,
       'connected' => SessionState.connected,

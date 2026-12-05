@@ -262,7 +262,11 @@ class CastController extends ChangeNotifier {
             }
             _phase = CastPhase.idle;
             _playbackError = StateError(
-              _mediaEndDetail ?? '電視端已停止目前影片，投放連線仍有效',
+              _mediaEndDetail ??
+                  (session is NativeChromecastSession
+                      ? session.receiverStatusDetail
+                      : null) ??
+                  '電視端已停止目前影片，投放連線仍有效',
             );
             notifyListeners();
             return;
@@ -498,7 +502,12 @@ class CastController extends ChangeNotifier {
       throw StateError('電視端已結束播放，正在重新搜尋裝置');
     }
     if (active.state == SessionState.idle) {
-      final detail = _mediaEndDetail ?? '電視端目前沒有播放影片';
+      final detail =
+          _mediaEndDetail ??
+          (active is NativeChromecastSession
+              ? active.receiverStatusDetail
+              : null) ??
+          '電視端目前沒有播放影片';
       _phase = CastPhase.idle;
       _playbackError = StateError(detail);
       notifyListeners();
