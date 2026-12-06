@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const (
@@ -80,7 +81,7 @@ func (site directVideoSite) adapter() nativeProviderAdapter {
 				ID: providerDramaID(site.id, sourceID), Source: site.id, SourceID: sourceID,
 				Title: title, Name: title, ChannelName: site.name,
 			}
-			if site.mediaAddress(body, page) == "" {
+			if len(site.mediaCandidates(body, page)) == 0 {
 				return title, drama, nil, nil
 			}
 			return title, drama, []Chapter{{
@@ -95,22 +96,7 @@ func (site directVideoSite) adapter() nativeProviderAdapter {
 			if err != nil {
 				return providerMedia{}, err
 			}
-			address := site.mediaAddress(body, page)
-			if address == "" {
-				return providerMedia{}, errors.New("影片頁未提供可直接播放的媒體")
-			}
-			if site.directMP4 {
-				return providerMedia{URL: address, Referer: page}, nil
-			}
-			playlist, finalURL, err := d.fetchMediaPlaylist(ctx, address, page)
-			if err != nil {
-				return providerMedia{}, err
-			}
-			duration := m3u8Duration(playlist)
-			if duration <= 0 && !strings.Contains(playlist, "#EXT-X-STREAM-INF:") {
-				return providerMedia{}, errors.New("播放清單未提供媒體片段")
-			}
-			return providerMedia{URL: finalURL, Referer: page, Playlist: playlist, Duration: duration}, nil
+			return site.resolveMedia(ctx, d, site.mediaCandidates(body, page))
 		},
 	}
 }
@@ -162,7 +148,56 @@ func (site directVideoSite) fetchPage(ctx context.Context, d *Downloader, source
 	return page, body, err
 }
 
-func (site directVideoSite) mediaAddress(body, page string) string {
+func (site directVideoSite) mediaCandidates(body, page string) []providerMedia {
 	body = html.UnescapeString(strings.ReplaceAll(body, `\/`, "/"))
-	return resolveProviderURL(page, site.mediaURL.FindString(body))
+	const limit = 8
+	candidates := make([]providerMedia, 0, limit)
+	seen := make(map[string]bool)
+	for _, match := range site.mediaURL.FindAllString(body, -1) {
+		address := resolveProviderURL(page, match)
+		if !isProviderHTTPMediaURL(address) || seen[address] {
+			continue
+		}
+		seen[address] = true
+		candidates = append(candidates, providerMedia{URL: address, Referer: page})
+		if len(candidates) == limit {
+			break
+		}
+	}
+	return candidates
+}
+
+func (site directVideoSite) resolveMedia(ctx context.Context, d *Downloader, candidates []providerMedia) (providerMedia, error) {
+	if len(candidates) == 0 {
+		return providerMedia{}, errors.New("影片頁未提供可直接播放的媒體")
+	}
+	if site.directMP4 {
+		first := candidates[0]
+		first.Variants = candidates[1:]
+		return first, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	var lastErr error
+	for index, candidate := range candidates {
+		if err := ctx.Err(); err != nil {
+			return providerMedia{}, err
+		}
+		probe, stop := context.WithTimeout(ctx, 3*time.Second)
+		playlist, finalURL, err := d.fetchMediaPlaylist(probe, candidate.URL, candidate.Referer)
+		stop()
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		duration := m3u8Duration(playlist)
+		if duration <= 0 && !strings.Contains(playlist, "#EXT-X-STREAM-INF:") {
+			lastErr = errors.New("播放清單未提供媒體片段")
+			continue
+		}
+		candidate.URL, candidate.Playlist, candidate.Duration = finalURL, playlist, duration
+		candidate.Variants = candidates[index+1:]
+		return candidate, nil
+	}
+	return providerMedia{}, lastErr
 }

@@ -44,13 +44,9 @@ func nativePlaybackChoices(media providerMedia, quality int) nativePlaybackChoic
 	}
 	sort.Sort(sort.Reverse(sort.IntSlice(choice.qualities)))
 	if quality > 0 && qualities[quality] {
-		filtered := make([]providerMedia, 0, len(choice.media))
-		for _, option := range choice.media {
-			if option.Quality == quality {
-				filtered = append(filtered, option)
-			}
-		}
-		choice.media = filtered
+		sort.SliceStable(choice.media, func(i, j int) bool {
+			return choice.media[i].Quality == quality && choice.media[j].Quality != quality
+		})
 	}
 	return choice
 }

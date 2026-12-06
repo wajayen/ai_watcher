@@ -38,10 +38,10 @@ func TestHongguoBackupAddressesAndCodecAlternatives(t *testing.T) {
 	if !reflect.DeepEqual(addresses, want) || !reflect.DeepEqual(choices.qualities, []int{1080, 720}) {
 		t.Fatalf("wrong fallback order: %+v; qualities=%v", addresses, choices.qualities)
 	}
-	if selected := nativePlaybackChoices(media, 1080); len(selected.media) != 4 {
-		t.Fatal("manual quality must preserve its backup codecs and exclude lower quality")
+	if selected := nativePlaybackChoices(media, 1080); len(selected.media) != len(want) || selected.media[0].Quality != 1080 || selected.media[4].Quality != 720 {
+		t.Fatal("manual quality must prioritize itself and keep other qualities as fallback")
 	}
-	if selected := nativePlaybackChoices(media, 720); len(selected.media) != 1 || selected.media[0].Quality != 720 {
+	if selected := nativePlaybackChoices(media, 720); len(selected.media) != len(want) || selected.media[0].Quality != 720 || selected.media[1].Quality != 1080 {
 		t.Fatal("manual 720p selection changed")
 	}
 	if selected := nativePlaybackChoices(media, 2160); len(selected.media) != len(want) {
