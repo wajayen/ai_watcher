@@ -16,12 +16,14 @@
 
 ## 支援平台與驗證狀態
 
-- Android：全站源 APK 目標為 `armeabi-v7a` 與 `arm64-v8a`。
-- Windows：提供 x64 執行檔與相依檔案套件。
-- Android TV：可使用 Android 版；遙控器操作與版面仍需以實機驗證。
-- iOS：目前不是主要交付平台。
-- `0.4.19` 的 Android v7a／v8a APK 已成功建置並核對版號與 ABI。
-- `0.4.19` 的四個成人站源各抽測三個影片，皆透過原生播放代理與 Windows libmpv 起播。Android 手機與 TV 的實機播放、投放及背景下載仍待驗證。
+| 平台 | 建置與交付 | 播放驗證 |
+|---|---|---|
+| Android 手機 | 全站源 APK 提供 `armeabi-v7a`、`arm64-v8a`，本輪已核對 `0.4.22` 的內部版號與 ABI | 實機播放、投放及背景下載待驗證 |
+| Windows x64 | `0.4.20` 發行 EXE 和包含執行相依的 ZIP，`0.4.21` 另有本機驗證套件 | `0.4.21` 的打包播放器已通過合成 HLS 起播、MP4 起播與跳轉 |
+| Android TV | 使用 Android APK | 實機播放、遙控焦點與電視版面待驗證 |
+| iOS | 目前未列入主要交付 | 本輪未執行 iOS 驗證 |
+
+`0.4.19` 的 AVBebe、18JAV、TinyAVideo 和 AVJoy 各抽測三個實站影片。12 個樣本皆透過原生播放代理與 Windows libmpv 起播。此紀錄涵蓋起播階段。
 
 ## 建置
 
@@ -35,6 +37,8 @@ build_windows.bat
 兩個批次檔使用 `pubspec.yaml` 的現有版本。準備下一個功能版時，先在 PowerShell 執行一次 `.\bump_version.ps1`。發行時從同一個 Git tag 建置兩個平台。
 
 Android APK 輸出至 `dist/android`。Windows 執行檔及 ZIP 套件輸出至 `dist/windows`。
+
+Windows 已安裝 Go 與 FFmpeg 時，可執行 `py -3 scripts/smoke_windows.py --all-sources`，用合成影片檢查目前版本的 Windows ZIP。結果寫入 `build/windows-package-smoke.json`。
 
 ## 專案原始參考
 
