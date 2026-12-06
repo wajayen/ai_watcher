@@ -41,6 +41,7 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 		sourceCloudFront:    newCloudFrontProviderAdapter(),
 		sourceGimyai:        newGimyaiProviderAdapter(),
 		sourceMvffm:         newMvffmProviderAdapter(),
+		sourceAVBebe:        newAVBebeProviderAdapter(),
 	}
 	for source, adapter := range adapters {
 		adapter.source = source

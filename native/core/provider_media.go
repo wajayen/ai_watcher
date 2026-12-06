@@ -38,6 +38,8 @@ func (d *Downloader) providerBaseURL(source string) string {
 		configured, fallback = d.cfg.GimyaiURL, gimyaiBaseURL
 	case sourceMvffm:
 		configured, fallback = d.cfg.MvffmURL, mvffmBaseURL
+	case sourceAVBebe:
+		fallback = avbebeBaseURL
 	default:
 		fallback = "https://d2pypzndaqisk.cloudfront.net"
 	}

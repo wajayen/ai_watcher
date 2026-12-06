@@ -94,6 +94,8 @@ func canonicalProviderSource(source string) string {
 		return sourceGimyai
 	case "mvffm", "mvffm.net", "www.mvffm.net":
 		return sourceMvffm
+	case "avbebe", "avbebe.com", "www.avbebe.com":
+		return sourceAVBebe
 	default:
 		if isHuangdouHost(strings.ToLower(strings.TrimSpace(source))) {
 			return sourceHuangdou
