@@ -163,14 +163,17 @@ type nativeInput struct {
 const nativeProtocolVersion = 1
 
 type nativeCatalogResult struct {
-	Items       []nativeDrama `json:"items"`
-	HasMore     bool          `json:"hasMore"`
-	Page        int           `json:"page"`
-	Warning     string        `json:"warning,omitempty"`
-	LocalSearch bool          `json:"localSearch"`
-	Fresh       bool          `json:"fresh"`
-	hongguo     *hongguoCatalogState
-	saveError   error
+	Items              []nativeDrama `json:"items"`
+	HasMore            bool          `json:"hasMore"`
+	Page               int           `json:"page"`
+	Warning            string        `json:"warning,omitempty"`
+	LocalSearch        bool          `json:"localSearch"`
+	Fresh              bool          `json:"fresh"`
+	filteredMovieIDs   []string
+	movieFilterVersion int
+	replaceCache       bool
+	hongguo            *hongguoCatalogState
+	saveError          error
 }
 
 type nativePlan struct {
@@ -466,13 +469,34 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 	if query == "" {
 		if retried, err := engine.retryCatalogSave(); retried {
 			cached := engine.nativeCached(cacheKey)
-			if err != nil || len(cached.Items) > 0 {
+			if !isMovieCatalogSource(source) && (err != nil || len(cached.Items) > 0) {
 				return cached, nil
 			}
 		}
 	}
 	if query == "" && page == 1 && !input.Force {
 		if cached := engine.nativeCached(cacheKey); cached.Fresh {
+			if !isMovieCatalogSource(source) || engine.movieCatalogFilterVersion(cacheKey) >= nativeMoviePlayableFilterVersion {
+				return cached, nil
+			}
+			filtered, rejected, complete, err := engine.filterPlayableMovieItems(ctx, source, cached.Items)
+			if err != nil {
+				return nativeCatalogResult{}, err
+			}
+			cached.Items = filtered
+			cached.filteredMovieIDs = rejected
+			cached.movieFilterVersion = 0
+			cached.replaceCache = true
+			if complete {
+				cached.movieFilterVersion = nativeMoviePlayableFilterVersion
+			} else {
+				cached.Warning = joinNativeWarnings(cached.Warning, "部分電影的播放來源無法確認，已先隱藏")
+				cached.Fresh = false
+			}
+			if err := engine.saveCatalogCache(cacheKey, &cached); err != nil {
+				cached.Warning = joinNativeWarnings(cached.Warning, err.Error())
+				cached.Fresh = false
+			}
 			return cached, nil
 		}
 	}
@@ -483,10 +507,27 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 			if err != nil {
 				return result, newNativeProviderError(source, "搜尋", err)
 			}
+			searchItems := make([]nativeDrama, 0, len(searchPage.Items))
 			for _, drama := range searchPage.Items {
-				result.Items = append(result.Items, nativeNormalize(drama))
+				searchItems = append(searchItems, nativeNormalize(drama))
 			}
-			result.HasMore, result.Warning = searchPage.HasMore, searchPage.Warning
+			if isMovieCatalogSource(source) {
+				var rejected []string
+				var complete bool
+				searchItems, rejected, complete, err = engine.filterPlayableMovieItems(ctx, source, searchItems)
+				result.filteredMovieIDs = rejected
+				if err != nil {
+					return result, err
+				}
+				if !complete {
+					result.Warning = "部分電影的播放來源無法確認，已先隱藏"
+				}
+			}
+			for _, drama := range searchItems {
+				result.Items = append(result.Items, drama)
+			}
+			result.HasMore = searchPage.HasMore
+			result.Warning = joinNativeWarnings(result.Warning, searchPage.Warning)
 			if searchPage.Limited && result.Warning == "" {
 				result.Warning = "已显示当前可获取的匹配结果，使用更完整的剧名可继续查找"
 			}
@@ -506,6 +547,19 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 			}
 			if matches {
 				result.Items = append(result.Items, item)
+			}
+		}
+		if isMovieCatalogSource(source) {
+			var rejected []string
+			var complete bool
+			var filterErr error
+			result.Items, rejected, complete, filterErr = engine.filterPlayableMovieItems(ctx, source, result.Items)
+			result.filteredMovieIDs = rejected
+			if filterErr != nil {
+				return nativeCatalogResult{}, filterErr
+			}
+			if !complete {
+				result.Warning = "部分電影的播放來源無法確認，已先隱藏"
 			}
 		}
 		result.LocalSearch = true
@@ -530,19 +584,42 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 	if err != nil && len(items) == 0 {
 		return result, err
 	}
-	if len(items) == 0 && page == 1 && source != sourceHuangju {
+	if len(items) == 0 && page == 1 && source != sourceHuangju && !isMovieCatalogSource(source) {
 		return result, errors.New("站源暂未返回剧集，请稍后刷新")
 	}
 	if err != nil {
 		result.Warning = publicError(err).Error()
 	}
-	seen := map[string]bool{}
+	nativeItems := make([]nativeDrama, 0, len(items))
 	for _, drama := range items {
+		nativeItems = append(nativeItems, nativeNormalize(drama))
+	}
+	if isMovieCatalogSource(source) && len(nativeItems) > 0 {
+		oldFilterVersion := engine.movieCatalogFilterVersion(cacheKey)
+		var rejected []string
+		var complete bool
+		nativeItems, rejected, complete, err = engine.filterPlayableMovieItems(ctx, source, nativeItems)
+		if err != nil {
+			return nativeCatalogResult{}, err
+		}
+		result.filteredMovieIDs = rejected
+		if complete {
+			result.movieFilterVersion = nativeMoviePlayableFilterVersion
+		} else {
+			result.Warning = joinNativeWarnings(result.Warning, "部分電影的播放來源無法確認，已先隱藏")
+		}
+		result.replaceCache = page == 1 && oldFilterVersion < nativeMoviePlayableFilterVersion
+	}
+	if len(nativeItems) == 0 && len(pageResult.Items) == 0 && page == 1 && source != sourceHuangju {
+		return result, errors.New("站源暂未返回剧集，请稍后刷新")
+	}
+	seen := map[string]bool{}
+	for _, drama := range nativeItems {
 		if drama.ID == "" || seen[drama.ID] {
 			continue
 		}
 		seen[drama.ID] = true
-		result.Items = append(result.Items, nativeNormalize(drama))
+		result.Items = append(result.Items, drama)
 	}
 	engine.saveCatalogCache(cacheKey, &result)
 	return result, nil

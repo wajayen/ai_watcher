@@ -246,7 +246,7 @@ func (d *Downloader) fetchMvffmDetail(ctx context.Context, sourceID string) (Dra
 
 	chapters := parseMvffmVideoChapters(body, slug, detailURL)
 	if len(chapters) == 0 {
-		return drama, nil, errors.New("未找到可播放線路")
+		return drama, nil, errMovieNoPlaybackRoute
 	}
 	drama.EpisodeCount = len(chapters)
 	return drama, chapters, nil

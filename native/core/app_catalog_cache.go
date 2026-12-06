@@ -12,10 +12,11 @@ import (
 const nativeCatalogTTL = 15 * time.Minute
 
 type nativeCatalogState struct {
-	UpdatedAt time.Time `json:"updatedAt"`
-	Page      int       `json:"page"`
-	HasMore   bool      `json:"hasMore"`
-	Warning   string    `json:"warning,omitempty"`
+	UpdatedAt          time.Time `json:"updatedAt"`
+	Page               int       `json:"page"`
+	HasMore            bool      `json:"hasMore"`
+	Warning            string    `json:"warning,omitempty"`
+	MovieFilterVersion int       `json:"movieFilterVersion,omitempty"`
 }
 
 type nativeCatalogDisk struct {
@@ -186,7 +187,9 @@ func (engine *nativeEngine) saveCatalogCache(source string, result *nativeCatalo
 	previous := engine.catalogs[source]
 	state := engine.catalogStates[source]
 	var items []nativeDrama
-	if result.Page == 1 {
+	if result.replaceCache {
+		items = append([]nativeDrama{}, result.Items...)
+	} else if result.Page == 1 {
 		items = result.Items
 		if len(previous) > 0 {
 			old := make(map[string]nativeDrama, len(previous))
@@ -201,7 +204,7 @@ func (engine *nativeEngine) saveCatalogCache(source string, result *nativeCatalo
 				fresh[item.ID] = true
 			}
 			for _, item := range previous {
-				if !fresh[item.ID] {
+				if !fresh[item.ID] && !result.rejectsMovie(item.ID) {
 					items = append(items, item)
 				}
 			}
@@ -213,15 +216,19 @@ func (engine *nativeEngine) saveCatalogCache(source string, result *nativeCatalo
 		}
 	} else {
 		items = mergeNativeCatalog(previous, result.Items)
+		items = result.withoutRejectedMovies(items)
 		if result.Page < state.Page {
 			result.Page, result.HasMore = state.Page, state.HasMore
 		}
 	}
 	engine.catalogs[source] = items
+	if isMovieCatalogSource(source) {
+		state.MovieFilterVersion = result.movieFilterVersion
+	}
 	if result.hongguo != nil {
 		engine.hongguoCatalog = cloneHongguoCatalogState(result.hongguo)
 	}
-	if result.Warning != "" {
+	if result.Warning != "" && !result.replaceCache {
 		result.Page = max(1, state.Page)
 		result.HasMore = true
 	}
@@ -233,7 +240,7 @@ func (engine *nativeEngine) saveCatalogCache(source string, result *nativeCatalo
 	}
 	engine.catalogStates[source] = state
 	if base, _, categorized := strings.Cut(source, "|"); categorized {
-		engine.catalogs[base] = mergeNativeCatalog(engine.catalogs[base], items)
+		engine.catalogs[base] = result.withoutRejectedMovies(mergeNativeCatalog(engine.catalogs[base], items))
 	}
 	err := engine.writeCatalogDiskLocked()
 	result.saveError = err

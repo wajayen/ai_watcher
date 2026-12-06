@@ -227,7 +227,7 @@ func (d *Downloader) fetchGimyaiDetail(ctx context.Context, sourceID string) (Dr
 		}
 	}
 	if len(chapters) == 0 {
-		return drama, nil, errors.New("未找到可播放線路")
+		return drama, nil, errMovieNoPlaybackRoute
 	}
 	drama.EpisodeCount = len(chapters)
 	return drama, chapters, nil
@@ -251,7 +251,7 @@ func (d *Downloader) resolveGimyaiMedia(ctx context.Context, task Task) (provide
 	}
 	streamURL := parseGimyaiPlayerURL(body, pageURL)
 	if !isProviderHTTPMediaURL(streamURL) {
-		return providerMedia{}, errors.New("未從播放頁解析到有效串流地址")
+		return providerMedia{}, errMovieInvalidPlaybackAddress
 	}
 	return providerMedia{URL: streamURL, Referer: base + "/"}, nil
 }
