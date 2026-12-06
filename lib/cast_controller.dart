@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'cast_media_preparer.dart';
 import 'cast_media_timeline.dart';
+import 'cast_playback_format.dart';
 import 'cast_receiver_diagnostics.dart';
 import 'background_downloads.dart';
 import 'models.dart';
@@ -416,9 +417,8 @@ class CastController extends ChangeNotifier {
         }
       });
       notifyListeners();
-      final path = Uri.tryParse(plan.url)?.path.toLowerCase() ?? '';
       var mediaUrl = plan.url;
-      var mediaType = _mediaType(path);
+      var mediaType = CastPlaybackFormat.fromUrl(plan.url);
       var mediaHeaders = plan.headers;
       var startPosition = position;
       final mediaDuration = plan.duration > Duration.zero
@@ -477,9 +477,11 @@ class CastController extends ChangeNotifier {
         }
         await _waitForPlayableState(session);
       } catch (initialError) {
-        if (device.protocol != CastProtocol.chromecast ||
-            mediaType != CastMediaType.hls ||
-            session.state == SessionState.disconnected) {
+        if (!CastPlaybackFormat.shouldRetryWithH264(
+          protocol: device.protocol,
+          mediaType: mediaType,
+          state: session.state,
+        )) {
           rethrow;
         }
         await prepared?.dispose();
@@ -578,15 +580,6 @@ class CastController extends ChangeNotifier {
       duration: session.duration,
       playing: playing,
     );
-  }
-
-  CastMediaType _mediaType(String path) {
-    if (path.endsWith('.mp4') || path.endsWith('.m4v')) {
-      return CastMediaType.mp4;
-    }
-    if (path.endsWith('.mkv')) return CastMediaType.mkv;
-    if (path.endsWith('.ts')) return CastMediaType.mpegTs;
-    return CastMediaType.hls;
   }
 
   Future<void> _waitForPlayableState(CastSession session) async {
