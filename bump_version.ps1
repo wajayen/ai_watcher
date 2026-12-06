@@ -8,13 +8,14 @@ if (-not $m.Success) {
     exit 1
 }
 $major = $m.Groups[1].Value
-$minor = $m.Groups[2].Value
+$minor = [long]$m.Groups[2].Value
 $patch = [long]$m.Groups[3].Value
-if ($patch -ge 9999) {
-    Write-Output 'BUMP_FAIL patch version limit reached'
-    exit 1
+if ($patch -ge 99) {
+    $minor++
+    $patch = 0
+} else {
+    $patch++
 }
-$patch++
 $old = $m.Value
 $new = "version: $major.$minor.$patch"
 $t = $t.Substring(0, $m.Index) + $new + $t.Substring($m.Index + $m.Length)
