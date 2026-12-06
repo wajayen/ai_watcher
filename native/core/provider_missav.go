@@ -7,6 +7,7 @@ import (
 	"html"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -26,6 +27,7 @@ var (
 	reMissavSurritUUID   = regexp.MustCompile(`(?i)surrit\.com[\\/]+([a-f0-9-]{36})[\\/]+`)
 	reMissavDuration     = regexp.MustCompile(`^\d{1,3}:\d{2}(?::\d{2})?$`)
 	reMissavDurationLead = regexp.MustCompile(`^\d{1,3}:\d{2}(?::\d{2})?\s+`)
+	reMissavQuality      = regexp.MustCompile(`(?i)/(?:([0-9]{3,4})p|[0-9]{3,4}x([0-9]{3,4}))/`)
 )
 
 func newMissavProviderAdapter() nativeProviderAdapter {
@@ -240,29 +242,102 @@ func (d *Downloader) resolveMissavMedia(ctx context.Context, task Task) (provide
 	probeCount := 0
 probeLoop:
 	for _, id := range uuids {
-		for _, host := range []string{"surrit.com", "c.surrit.com"} {
-			candidates := []string{
-				fmt.Sprintf("https://%s/%s/playlist.m3u8", host, id),
-				fmt.Sprintf("https://%s/%s/720p/video.m3u8", host, id),
-				fmt.Sprintf("https://%s/%s/480p/video.m3u8", host, id),
-				fmt.Sprintf("https://%s/%s/360p/video.m3u8", host, id),
+		candidates := missavPlaylistCandidates(id)
+		for _, candidate := range candidates {
+			if err := ctx.Err(); err != nil {
+				return providerMedia{}, err
 			}
-			for _, candidate := range candidates {
-				if err := ctx.Err(); err != nil {
-					return providerMedia{}, err
+			if probeCount >= missavProbeLimit {
+				break probeLoop
+			}
+			probeCount++
+			probeCtx, probeCancel := context.WithTimeout(ctx, missavProbeTimeout)
+			playlist, requestErr := d.fetchProviderText(probeCtx, candidate, pageURL)
+			probeCancel()
+			if requestErr == nil && strings.Contains(playlist, "#EXTM3U") {
+				media := providerMedia{URL: candidate, Referer: pageURL}
+				media.Variants = parseMissavPlaylistVariants(playlist, candidate, pageURL)
+				if len(media.Variants) == 0 {
+					media.Quality = missavQualityFromURL(candidate)
 				}
-				if probeCount >= missavProbeLimit {
-					break probeLoop
-				}
-				probeCount++
-				probeCtx, probeCancel := context.WithTimeout(ctx, missavProbeTimeout)
-				playlist, requestErr := d.fetchProviderText(probeCtx, candidate, pageURL)
-				probeCancel()
-				if requestErr == nil && strings.Contains(playlist, "#EXTM3U") {
-					return providerMedia{URL: candidate, Referer: pageURL}, nil
-				}
+				return media, nil
 			}
 		}
 	}
 	return providerMedia{}, errors.New("MissAV 播放頁未找到有效的 HLS 播放清單")
+}
+
+func missavPlaylistCandidates(id string) []string {
+	hosts := []string{"surrit.com", "c.surrit.com"}
+	candidates := make([]string, 0, 16)
+	for _, host := range hosts {
+		candidates = append(candidates, fmt.Sprintf("https://%s/%s/playlist.m3u8", host, id))
+	}
+	for _, quality := range []string{"720p", "480p", "1080p", "360p", "854x480", "1280x720", "1920x1080"} {
+		for _, host := range hosts {
+			candidates = append(candidates, fmt.Sprintf("https://%s/%s/%s/video.m3u8", host, id, quality))
+		}
+	}
+	return candidates
+}
+
+func parseMissavPlaylistVariants(playlist, playlistURL, referer string) []providerMedia {
+	lines := strings.Split(strings.ReplaceAll(playlist, "\r\n", "\n"), "\n")
+	seen := map[string]bool{}
+	var variants []providerMedia
+	for index, line := range lines {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "#EXT-X-STREAM-INF:") {
+			continue
+		}
+		attributes := nativeHLSAttributes(line)
+		resolution := strings.Split(attributes["RESOLUTION"], "x")
+		quality := 0
+		if len(resolution) == 2 {
+			quality, _ = strconv.Atoi(resolution[1])
+		}
+		if quality <= 0 {
+			quality = missavQualityFromName(attributes["NAME"])
+		}
+		for next := index + 1; next < len(lines); next++ {
+			uri := strings.TrimSpace(lines[next])
+			if uri == "" || strings.HasPrefix(uri, "#") {
+				continue
+			}
+			address := resolveProviderURL(playlistURL, uri)
+			if !isProviderHTTPMediaURL(address) || seen[address] {
+				break
+			}
+			seen[address] = true
+			if quality <= 0 {
+				quality = missavQualityFromURL(address)
+			}
+			variants = append(variants, providerMedia{URL: address, Referer: referer, Quality: quality})
+			break
+		}
+	}
+	return variants
+}
+
+func missavQualityFromURL(raw string) int {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return 0
+	}
+	match := reMissavQuality.FindStringSubmatch(parsed.Path)
+	if len(match) < 3 {
+		return 0
+	}
+	value := match[1]
+	if value == "" {
+		value = match[2]
+	}
+	quality, _ := strconv.Atoi(value)
+	return quality
+}
+
+func missavQualityFromName(name string) int {
+	value := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), "p")
+	quality, _ := strconv.Atoi(value)
+	return quality
 }
