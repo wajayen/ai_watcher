@@ -94,7 +94,10 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   ResourceSettings? _settings;
   String _mode = 'auto';
   int _catalog = 3, _interval = 250, _downloads = 2;
-  bool _folders = false, _busy = false, _showProxy = false;
+  bool _folders = false,
+      _hongguoFallback = true,
+      _busy = false,
+      _showProxy = false;
   String? _error;
   bool get _allowed =>
       widget.store.profileEpoch == _epoch &&
@@ -125,6 +128,7 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
         _interval = settings.catalogIntervalMs;
         _downloads = settings.downloadConcurrency;
         _folders = settings.downloadBySource;
+        _hongguoFallback = settings.allowHongguoFallback;
         _error = null;
       });
     } catch (error) {
@@ -147,6 +151,7 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
           catalogIntervalMs: _interval,
           downloadConcurrency: _downloads,
           downloadBySource: _folders,
+          allowHongguoFallback: _hongguoFallback,
         ),
       );
       if (!mounted || !_allowed) return;
@@ -277,6 +282,17 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                     onChanged: _busy
                         ? null
                         : (value) => setState(() => _folders = value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _hongguoFallback,
+                    title: const Text('允許紅果第三方備援取流'),
+                    subtitle: const Text(
+                      '主要取流方式都失敗時，才會向 djapi.999888456.xyz 傳送劇集與影片 ID；關閉後不會呼叫此服務。',
+                    ),
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() => _hongguoFallback = value),
                   ),
                   if (_error != null)
                     Padding(

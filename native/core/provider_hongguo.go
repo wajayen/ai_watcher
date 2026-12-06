@@ -219,6 +219,12 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 	if err := ctx.Err(); err != nil {
 		return providerMedia{}, err
 	}
+	if d.allowHongguoFallback != nil && !d.allowHongguoFallback.Load() {
+		return providerMedia{}, fmt.Errorf(
+			"紅果第三方備援取流已停用；V5：%v；App：%v；網頁：%w",
+			publicError(openHGErr), publicError(nativeErr), pageErr,
+		)
+	}
 	media, apiErr := d.resolveHongguoPlaybackAPI(ctx, seriesID, videoID)
 	if apiErr == nil {
 		return media, nil

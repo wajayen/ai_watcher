@@ -14,18 +14,22 @@ import (
 )
 
 type nativeResourceSettings struct {
-	ProxyMode           string `json:"proxyMode"`
-	ProxyURL            string `json:"proxyUrl"`
-	CatalogConcurrency  int    `json:"catalogConcurrency"`
-	CatalogIntervalMS   int    `json:"catalogIntervalMs"`
-	DownloadConcurrency int    `json:"downloadConcurrency"`
-	DownloadBySource    bool   `json:"downloadBySource"`
-	Warning             string `json:"warning,omitempty"`
-	SystemProxyStatus   string `json:"systemProxyStatus,omitempty"`
+	ProxyMode            string `json:"proxyMode"`
+	ProxyURL             string `json:"proxyUrl"`
+	CatalogConcurrency   int    `json:"catalogConcurrency"`
+	CatalogIntervalMS    int    `json:"catalogIntervalMs"`
+	DownloadConcurrency  int    `json:"downloadConcurrency"`
+	DownloadBySource     bool   `json:"downloadBySource"`
+	AllowHongguoFallback bool   `json:"allowHongguoFallback"`
+	Warning              string `json:"warning,omitempty"`
+	SystemProxyStatus    string `json:"systemProxyStatus,omitempty"`
 }
 
 func defaultResourceSettings() nativeResourceSettings {
-	return nativeResourceSettings{ProxyMode: "auto", CatalogConcurrency: 3, CatalogIntervalMS: 250, DownloadConcurrency: 2}
+	return nativeResourceSettings{
+		ProxyMode: "auto", CatalogConcurrency: 3, CatalogIntervalMS: 250,
+		DownloadConcurrency: 2, AllowHongguoFallback: true,
+	}
 }
 
 func (settings nativeResourceSettings) validate() error {
@@ -87,7 +91,7 @@ func (engine *nativeEngine) loadResourceSettings() {
 	file := filepath.Join(engine.directory, "resource-settings.json")
 	info, err := os.Stat(file)
 	if err == nil {
-		var stored nativeResourceSettings
+		stored := defaultResourceSettings()
 		if info.Mode().IsRegular() && info.Size() <= 16384 {
 			if data, readErr := os.ReadFile(file); readErr == nil && json.Unmarshal(data, &stored) == nil && stored.validate() == nil {
 				settings = stored
@@ -139,6 +143,9 @@ func (engine *nativeEngine) applyResourceSettings(settings nativeResourceSetting
 		engine.downloads.bySource = settings.DownloadBySource
 		engine.downloads.scheduleLocked()
 		engine.downloads.mu.Unlock()
+	}
+	if engine.downloader.allowHongguoFallback != nil {
+		engine.downloader.allowHongguoFallback.Store(settings.AllowHongguoFallback)
 	}
 }
 
