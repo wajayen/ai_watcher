@@ -38,18 +38,8 @@ if errorlevel 1 (
   echo ERROR: Python launcher was not found.
   exit /b 2
 )
-if not exist "%ROOT%bump_version.ps1" (
-  echo ERROR: bump_version.ps1 was not found.
-  exit /b 2
-)
-
 cd /d "%ROOT%"
-if /I "%WATCHER_SKIP_VERSION_BUMP%"=="1" goto :bump_complete
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%bump_version.ps1"
-set "BUMP_EXIT=%ERRORLEVEL%"
-if not "%BUMP_EXIT%"=="0" goto :bump_failed
 
-:bump_complete
 echo Building the all-sources Windows release.
 py -3 "%ROOT%scripts\build_windows.py" --all-sources %*
 set "BUILD_EXIT=%ERRORLEVEL%"
@@ -65,8 +55,3 @@ exit /b 0
 echo.
 echo Windows build failed with exit code %BUILD_EXIT%.
 exit /b %BUILD_EXIT%
-
-:bump_failed
-echo.
-echo Windows build stopped because the build number could not be incremented.
-exit /b %BUMP_EXIT%

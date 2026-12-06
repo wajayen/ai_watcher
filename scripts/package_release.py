@@ -56,7 +56,9 @@ else:
                 if relative == 'watcher.exe':
                     relative = variant.slug + '.exe'
                 archive.write(source, relative)
-    artifacts.append(target)
+    executable = output / f'{variant.slug}-{version}-windows-x64.exe'
+    shutil.copy2(bundle / 'watcher.exe', executable)
+    artifacts.extend([executable, target])
 
 checksums = []
 for artifact in sorted(artifacts):

@@ -23,14 +23,16 @@
 
 ## 建置
 
-在已安裝專案所需 Flutter、Go、Android SDK／NDK、Java 與 Windows 編譯工具的開發環境中，於專案根目錄執行：
+在已安裝 Flutter、Go、Android SDK／NDK、Java 與 Windows 編譯工具的環境中，於專案根目錄執行建置。
 
 ```bat
 build_apk.bat
 build_windows.bat
 ```
 
-批次檔會遞增 patch 版號。Android 建置輸出位於 `dist/android`；Windows 建置輸出位於 `dist/windows`。
+兩個批次檔使用 `pubspec.yaml` 的現有版本。準備下一個功能版時，先在 PowerShell 執行一次 `.\bump_version.ps1`。發行時從同一個 Git tag 建置兩個平台。
+
+Android APK 輸出至 `dist/android`。Windows 執行檔及 ZIP 套件輸出至 `dist/windows`。
 
 ## 專案原始參考
 
