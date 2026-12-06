@@ -67,6 +67,8 @@ func validNativeCategory(source, category string) bool {
 		return validGimyaiCategory(category)
 	case sourceMvffm:
 		return validMvffmCategory(category)
+	case sourceMissav:
+		return category == "release" || category == "new" || category == "uncensored-leak"
 	}
 	return false
 }

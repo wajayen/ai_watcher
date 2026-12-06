@@ -38,6 +38,8 @@ func (d *Downloader) providerBaseURL(source string) string {
 		configured, fallback = d.cfg.GimyaiURL, gimyaiBaseURL
 	case sourceMvffm:
 		configured, fallback = d.cfg.MvffmURL, mvffmBaseURL
+	case sourceMissav:
+		fallback = missavBaseURL
 	default:
 		fallback = "https://d2pypzndaqisk.cloudfront.net"
 	}
@@ -73,6 +75,8 @@ func providerSourceForURL(raw string) string {
 		return sourceGimyai
 	case host == "mvffm.net" || host == "www.mvffm.net":
 		return sourceMvffm
+	case host == "missav.ws" || host == "www.missav.ws":
+		return sourceMissav
 	default:
 		return ""
 	}
@@ -80,7 +84,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceMissav {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)

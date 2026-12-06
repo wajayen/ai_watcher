@@ -1,0 +1,241 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"net/url"
+	"regexp"
+	"strings"
+)
+
+const missavBaseURL = "https://missav.ws"
+
+var (
+	reMissavAnchor     = regexp.MustCompile(`(?is)<a\b([^>]*)>(.*?)</a>`)
+	reMissavSlug       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,119}$`)
+	reMissavUUID       = regexp.MustCompile(`(?i)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}`)
+	reMissavSurritUUID = regexp.MustCompile(`(?i)surrit\.com[\\/]+([a-f0-9-]{36})[\\/]+`)
+)
+
+func newMissavProviderAdapter() nativeProviderAdapter {
+	return nativeProviderAdapter{
+		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
+			return []nativeCategory{
+				{ID: "release", Name: "最新上架"},
+				{ID: "new", Name: "最近更新"},
+				{ID: "uncensored-leak", Name: "無碼"},
+			}, nil
+		},
+		catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
+			return engine.downloader.fetchMissavCatalogPage(ctx, page, category)
+		},
+		detail: func(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {
+			drama, chapters, err := downloader.fetchMissavDetail(ctx, sourceID)
+			return drama.DisplayTitle(), drama, chapters, err
+		},
+		playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+			return downloader.resolveMissavMedia(ctx, task)
+		},
+	}
+}
+
+func (d *Downloader) fetchMissavCatalogPage(ctx context.Context, page int, category string) (nativeProviderCatalogPage, error) {
+	if page < 1 {
+		page = 1
+	}
+	if category == "" {
+		category = "release"
+	}
+	if !validNativeCategory(sourceMissav, category) {
+		return nativeProviderCatalogPage{}, errors.New("站源分類無效")
+	}
+	pageURL := d.providerBaseURL(sourceMissav) + "/en/" + category
+	if page > 1 {
+		pageURL += fmt.Sprintf("?page=%d", page)
+	}
+	body, err := d.fetchProviderText(ctx, pageURL, d.providerBaseURL(sourceMissav)+"/")
+	if err != nil {
+		return nativeProviderCatalogPage{}, err
+	}
+	items := parseMissavCards(body, pageURL)
+	return nativeProviderCatalogPage{Items: items, HasMore: missavPageHasMore(body, page+1)}, nil
+}
+
+func parseMissavCards(rawHTML, pageURL string) []Drama {
+	seen := map[string]bool{}
+	var out []Drama
+	for _, match := range reMissavAnchor.FindAllStringSubmatch(rawHTML, -1) {
+		href := extractAttr("<a "+match[1]+">", "href")
+		slug, valid := missavVideoSlug(href, pageURL)
+		if !valid || seen[slug] {
+			continue
+		}
+		seen[slug] = true
+		block := match[1] + ">" + match[2]
+		title := cleanText(match[2])
+		if title == "" {
+			title = cleanText(extractAttr(block, "title", "aria-label", "alt"))
+		}
+		if title == "" {
+			continue
+		}
+		cover := resolveProviderURL(pageURL, extractClosestAttr(block, 0, len(block), "data-src", "data-original", "src"))
+		if strings.HasPrefix(cover, "data:") {
+			cover = ""
+		}
+		out = append(out, Drama{
+			ID:           providerDramaID(sourceMissav, slug),
+			Source:       sourceMissav,
+			SourceID:     slug,
+			Title:        title,
+			Name:         title,
+			Cover:        cover,
+			CoverURL:     cover,
+			CategoryName: "成人",
+			ChannelName:  "MissAV",
+		})
+	}
+	return out
+}
+
+func missavPageHasMore(rawHTML string, nextPage int) bool {
+	for _, match := range reMissavAnchor.FindAllStringSubmatch(rawHTML, -1) {
+		href := extractAttr("<a "+match[1]+">", "href")
+		text := strings.ToLower(cleanText(match[2]))
+		if strings.Contains(strings.ToLower(href), fmt.Sprintf("page=%d", nextPage)) || text == "next" || text == "下一頁" {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *Downloader) fetchMissavDetail(ctx context.Context, sourceID string) (Drama, []Chapter, error) {
+	slug := strings.ToLower(cleanID(sourceID))
+	if !reMissavSlug.MatchString(slug) {
+		return Drama{}, nil, errors.New("無效的影片編號")
+	}
+	base := d.providerBaseURL(sourceMissav)
+	detailURL := base + "/en/" + url.PathEscape(slug)
+	body, err := d.fetchProviderText(ctx, detailURL, base+"/")
+	if err != nil {
+		return Drama{}, nil, err
+	}
+	drama := huangguoDetailMetadata(body, detailURL, sourceMissav, slug)
+	drama.ChannelName = "MissAV"
+	drama.CategoryName = "成人"
+	if title := extractPageTitle(body); title != "" {
+		drama.Title, drama.Name = title, title
+	}
+	chapters := []Chapter{{
+		ID:             providerChapterID(sourceMissav, slug, "video"),
+		Source:         sourceMissav,
+		Title:          "正片",
+		VideoURL:       "missav-play://" + slug,
+		PageURL:        detailURL,
+		Referer:        detailURL,
+		CurrentEpisode: rawEpisode(1),
+	}}
+	drama.EpisodeCount = 1
+	return drama, chapters, nil
+}
+
+func missavVideoSlug(raw, base string) (string, bool) {
+	address, err := url.Parse(strings.TrimSpace(html.UnescapeString(raw)))
+	if err != nil {
+		return "", false
+	}
+	baseURL, err := url.Parse(base)
+	if err != nil || baseURL.Hostname() == "" {
+		return "", false
+	}
+	address = baseURL.ResolveReference(address)
+	if !strings.EqualFold(address.Hostname(), baseURL.Hostname()) || address.Scheme != "https" && address.Scheme != "http" {
+		return "", false
+	}
+	parts := strings.Split(strings.Trim(address.Path, "/"), "/")
+	languageIndex := -1
+	for index, part := range parts {
+		if part == "en" || part == "zh" || part == "ja" || part == "zh-TW" || part == "zh-CN" {
+			languageIndex = index
+			break
+		}
+	}
+	if languageIndex < 0 || languageIndex != len(parts)-2 {
+		return "", false
+	}
+	slug := strings.ToLower(parts[languageIndex+1])
+	if !reMissavSlug.MatchString(slug) || slug == "release" || slug == "new" || slug == "uncensored-leak" || slug == "genres" || slug == "makers" || slug == "actresses" || slug == "search" {
+		return "", false
+	}
+	return slug, true
+}
+
+func parseMissavPlayerUUIDs(rawHTML string) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(value string) {
+		value = strings.ToLower(value)
+		if !reMissavUUID.MatchString(value) || seen[value] {
+			return
+		}
+		seen[value] = true
+		out = append(out, value)
+	}
+	for _, match := range reMissavSurritUUID.FindAllStringSubmatch(rawHTML, -1) {
+		if len(match) > 1 {
+			add(match[1])
+		}
+	}
+	for _, match := range reMissavUUID.FindAllString(rawHTML, -1) {
+		add(match)
+	}
+	return out
+}
+
+func (d *Downloader) resolveMissavMedia(ctx context.Context, task Task) (providerMedia, error) {
+	base := d.providerBaseURL(sourceMissav)
+	pageURL := strings.TrimSpace(task.Chapter.PageURL)
+	if pageURL == "" {
+		_, slug, valid := splitProviderDramaID(task.DramaID)
+		if !valid {
+			slug = strings.TrimPrefix(task.Chapter.VideoURL, "missav-play://")
+		}
+		if !reMissavSlug.MatchString(strings.ToLower(slug)) {
+			return providerMedia{}, errors.New("缺少影片頁面連結")
+		}
+		pageURL = base + "/en/" + strings.ToLower(slug)
+	}
+	body, err := d.fetchProviderText(ctx, pageURL, pageURL)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	uuids := parseMissavPlayerUUIDs(body)
+	if len(uuids) > 8 {
+		uuids = uuids[:8]
+	}
+	if len(uuids) == 0 {
+		return providerMedia{}, errors.New("MissAV 頁面未提供可辨識的播放識別碼")
+	}
+	for _, id := range uuids {
+		for _, host := range []string{"surrit.com", "c.surrit.com"} {
+			candidates := []string{
+				fmt.Sprintf("https://%s/%s/playlist.m3u8", host, id),
+				fmt.Sprintf("https://%s/%s/720p/video.m3u8", host, id),
+				fmt.Sprintf("https://%s/%s/480p/video.m3u8", host, id),
+				fmt.Sprintf("https://%s/%s/360p/video.m3u8", host, id),
+			}
+			for _, candidate := range candidates {
+				if err := ctx.Err(); err != nil {
+					return providerMedia{}, err
+				}
+				playlist, requestErr := d.fetchProviderText(ctx, candidate, pageURL)
+				if requestErr == nil && strings.Contains(playlist, "#EXTM3U") {
+					return providerMedia{URL: candidate, Referer: pageURL}, nil
+				}
+			}
+		}
+	}
+	return providerMedia{}, errors.New("MissAV 播放頁未找到有效的 HLS 播放清單")
+}
