@@ -1,0 +1,57 @@
+package core
+
+import (
+	"context"
+	"strconv"
+	"strings"
+)
+
+func newHongguoProviderAdapter() nativeProviderAdapter {
+	return nativeProviderAdapter{
+		categories: func(ctx context.Context, engine *nativeEngine, _ bool) ([]nativeCategory, error) {
+			return engine.downloader.fetchHongguoCategories(ctx)
+		},
+		catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
+			engine.mu.Lock()
+			known := make(map[string]bool, len(engine.catalogs[nativeCatalogKey(sourceHongguo, category)]))
+			for _, drama := range engine.catalogs[nativeCatalogKey(sourceHongguo, category)] {
+				known[drama.ID] = true
+			}
+			engine.mu.Unlock()
+			ctx = context.WithValue(ctx, libraryKnownKey{}, known)
+			if page > 1 {
+				ctx = context.WithValue(ctx, libraryMoreKey{}, true)
+			}
+			items, err := engine.downloader.fetchHongguoAppCatalogCategory(ctx, category)
+			state := engine.downloader.hongguoCatalogSnapshot()
+			hasMore := hongguoCatalogHasMore(state)
+			if category != "" && state != nil {
+				hasMore = !state.Feeds["category:"+category].Exhausted
+			}
+			if len(items) == 0 && err != nil && ctx.Err() == nil && (category == "" || category == "short_play") {
+				var totalPages int
+				items, totalPages, err = engine.downloader.fetchHongguoCategoryPage(ctx, "real-drama?page="+strconv.Itoa(page), "真人剧")
+				hasMore = page < totalPages
+			}
+			return nativeProviderCatalogPage{Items: items, HasMore: hasMore, Hongguo: state}, err
+		},
+		detail: func(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {
+			title, chapters, err := downloader.fetchHongguoChapters(ctx, sourceID)
+			return title, Drama{}, chapters, err
+		},
+		search: func(ctx context.Context, engine *nativeEngine, query string, _ int) (nativeProviderSearchPage, error) {
+			entry, err := engine.downloader.searchHongguoDramas(ctx, query)
+			return nativeProviderSearchPage{Items: entry.Dramas, Warning: entry.Warning, Limited: entry.Limited}, err
+		},
+		playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
+			if strings.HasPrefix(task.Chapter.VideoURL, "hongguo-cenc://") {
+				return downloader.resolveHongguoMedia(ctx, task)
+			}
+			return providerMedia{
+				URL: task.Chapter.VideoURL,
+				Referer: firstNonEmpty(task.Chapter.Referer,
+					downloader.providerBaseURL(sourceHongguo)+"/"),
+			}, nil
+		},
+	}
+}
