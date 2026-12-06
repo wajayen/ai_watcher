@@ -19,6 +19,7 @@ import 'danmaku_overlay.dart';
 import 'local_store.dart';
 import 'models.dart';
 import 'playback_loader.dart';
+import 'playback_completion_policy.dart';
 import 'playback_preloader.dart';
 import 'playback_recovery.dart';
 import 'playback_event_coordinator.dart';
@@ -284,42 +285,61 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _onPlayerCompleted(bool completed) {
-    if (!completed || _loading || _closed || !_acceptErrors || _error != null) {
-      return;
-    }
     final duration = _player.state.duration;
     final savedPosition = Duration(
       milliseconds: (_resumePosition * 1000).round(),
     );
-    final position = _player.state.position > savedPosition
-        ? _player.state.position
-        : savedPosition;
-    if (duration > Duration.zero &&
-        position < duration - const Duration(seconds: 2)) {
-      _queueRecovery();
-    } else if (_autoAdvance &&
-        _foreground &&
-        !_panelOpen &&
-        _index + 1 < widget.detail.episodes.length) {
-      _play(_index + 1);
-    } else {
-      _playIntent = false;
-      _interactions.cancel();
-      unawaited(_player.pause());
-      unawaited(_saveProgress(flush: true));
+    final action = const PlaybackCompletionPolicy().local(
+      completed: completed,
+      loading: _loading,
+      closed: _closed,
+      acceptsErrors: _acceptErrors,
+      hasError: _error != null,
+      autoAdvance: _autoAdvance,
+      foreground: _foreground,
+      panelOpen: _panelOpen,
+      episodeIndex: _index,
+      episodeCount: widget.detail.episodes.length,
+      position: _player.state.position,
+      savedPosition: savedPosition,
+      duration: duration,
+    );
+    switch (action) {
+      case PlaybackCompletionAction.ignore:
+        return;
+      case PlaybackCompletionAction.recover:
+        _queueRecovery();
+        return;
+      case PlaybackCompletionAction.advance:
+        unawaited(_play(_index + 1));
+        return;
+      case PlaybackCompletionAction.finish:
+        _playIntent = false;
+        _interactions.cancel();
+        unawaited(_player.pause());
+        unawaited(_saveProgress(flush: true));
     }
   }
 
   void _onCastCompleted() {
-    if (_closed ||
-        !mounted ||
-        !_autoAdvance ||
-        _panelOpen ||
-        _index + 1 >= widget.detail.episodes.length) {
-      unawaited(_saveProgress(flush: true));
-      return;
+    final action = const PlaybackCompletionPolicy().cast(
+      closed: _closed || !mounted,
+      autoAdvance: _autoAdvance,
+      panelOpen: _panelOpen,
+      episodeIndex: _index,
+      episodeCount: widget.detail.episodes.length,
+    );
+    switch (action) {
+      case PlaybackCompletionAction.ignore:
+        return;
+      case PlaybackCompletionAction.advance:
+        unawaited(_play(_index + 1));
+        return;
+      case PlaybackCompletionAction.recover:
+        return;
+      case PlaybackCompletionAction.finish:
+        unawaited(_saveProgress(flush: true));
     }
-    unawaited(_play(_index + 1));
   }
 
   void _onPlayerPosition(Duration position) {
