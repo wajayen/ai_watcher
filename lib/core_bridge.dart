@@ -1,6 +1,3 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:path_provider/path_provider.dart';
 
 export 'app_repository.dart';
@@ -16,13 +13,14 @@ import 'cover_decoder.dart';
 import 'catalog_updates.dart';
 import 'download_collections.dart';
 import 'native_protocol.dart';
+import 'native_core_transport.dart';
 import 'resource_settings.dart';
-import 'native_worker.dart';
 
 class NativeRepository extends AppRepository {
   static final _coverDecoder = CoverDecoder();
   NativeRepository({this.background = false});
   final bool background;
+  final _transport = NativeCoreTransport();
   LocalStore? access;
   final _readOwner = DateTime.now().microsecondsSinceEpoch.toString();
   int _readSequence = 0;
@@ -408,34 +406,7 @@ class NativeRepository extends AppRepository {
       if (action == 'resolve' && access != null && !access!.canDownload) {
         input['force'] = true;
       }
-      final body = NativeProtocol.encodeRequest(input);
-      final encoded = await NativeRequestPool.current.request(body).timeout(
-        Duration(
-          seconds: action == 'moveDownloads'
-              ? 620
-              : action == 'danmaku'
-              ? 15
-              : action == 'preload'
-              ? 20
-              : 70,
-        ),
-      );
-      final response = NativeProtocol.decodeResponse(encoded);
-      if (response.version != NativeProtocol.version) {
-        throw AppFailure(
-          '應用與原生核心通訊版本不一致，請使用同一版本的完整安裝包',
-          code: 'protocol_version',
-        );
-      }
-      if (!response.success) {
-        throw AppFailure(
-          response.error ?? '讀取失敗，請重試',
-          code: response.code ?? '',
-          source: response.source,
-          operation: response.operation,
-        );
-      }
-      final data = response.data;
+      final data = await _transport.request(input);
       if (!unrestricted && epoch != access?.profileEpoch) {
         if (data is Map && data['session'] is String) {
           await release(data['session'] as String);
@@ -448,28 +419,6 @@ class NativeRepository extends AppRepository {
       return data is Map ? Map<String, dynamic>.from(data) : {};
     } on AppFailure {
       rethrow;
-    } on TimeoutException {
-      if (input['session'] is String &&
-          input['sequence'] is int &&
-          {
-            'catalog',
-            'categories',
-            'suggestions',
-            'recommendations',
-            'metadata',
-            'danmaku',
-            'preload',
-            'prepareHandoff',
-          }.contains(input['action'])) {
-        unawaited(
-          _call({
-            'action': NativeAction.cancelRead,
-            'session': input['session'],
-            'sequence': input['sequence'],
-          }).catchError((Object _) => <String, dynamic>{}),
-        );
-      }
-      throw AppFailure('站源回應逾時，請重試');
     } on FormatException catch (error, stackTrace) {
       throw AppFailure(
         '本機核心回傳的資料格式無效',
