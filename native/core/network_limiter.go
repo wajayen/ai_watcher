@@ -23,6 +23,19 @@ type requestBackoff struct {
 	reason string
 }
 
+type catalogHTTPError struct {
+	host   string
+	status int
+	reason string
+}
+
+func (failure *catalogHTTPError) Error() string {
+	if failure.reason != "" {
+		return fmt.Sprintf("%s HTTP %d：%s", failure.host, failure.status, failure.reason)
+	}
+	return fmt.Sprintf("%s HTTP %d", failure.host, failure.status)
+}
+
 func (backoff *requestBackoff) Error() string {
 	reason := ""
 	if backoff.reason != "" {
@@ -70,10 +83,7 @@ func (d *Downloader) catalogResponseError(request *http.Request, response *http.
 		}
 		d.limiter.mu.Unlock()
 	}
-	if reason != "" {
-		return fmt.Errorf("%s HTTP %d：%s", host, response.StatusCode, reason)
-	}
-	return fmt.Errorf("%s HTTP %d", host, response.StatusCode)
+	return &catalogHTTPError{host: host, status: response.StatusCode, reason: reason}
 }
 
 type requestLimiter struct {

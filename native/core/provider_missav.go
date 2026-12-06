@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -28,6 +29,7 @@ var (
 	reMissavDuration     = regexp.MustCompile(`^\d{1,3}:\d{2}(?::\d{2})?$`)
 	reMissavDurationLead = regexp.MustCompile(`^\d{1,3}:\d{2}(?::\d{2})?\s+`)
 	reMissavQuality      = regexp.MustCompile(`(?i)/(?:([0-9]{3,4})p|[0-9]{3,4}x([0-9]{3,4}))/`)
+	reMissavPlaylistURL  = regexp.MustCompile(`(?i)(?:https?:)?//[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`)
 )
 
 func newMissavProviderAdapter() nativeProviderAdapter {
@@ -101,7 +103,7 @@ func (d *Downloader) fetchMissavCatalogPage(ctx context.Context, page int, categ
 	}
 	body, err := d.fetchProviderText(ctx, pageURL, d.providerBaseURL(sourceMissav)+"/")
 	if err != nil {
-		return nativeProviderCatalogPage{}, err
+		return nativeProviderCatalogPage{}, missavRequestError("目錄", err)
 	}
 	items := parseMissavCards(body, pageURL)
 	return nativeProviderCatalogPage{Items: items, HasMore: missavPageHasMore(body, page+1)}, nil
@@ -122,7 +124,7 @@ func (d *Downloader) searchMissav(ctx context.Context, query string, page int) (
 	}
 	body, err := d.fetchProviderText(ctx, pageURL, base+"/")
 	if err != nil {
-		return nil, false, err
+		return nil, false, missavRequestError("搜尋", err)
 	}
 	return parseMissavCards(body, pageURL), missavPageHasMore(body, page+1), nil
 }
@@ -192,7 +194,7 @@ func (d *Downloader) fetchMissavDetail(ctx context.Context, sourceID string) (Dr
 	detailURL := base + "/en/" + url.PathEscape(slug)
 	body, err := d.fetchProviderText(ctx, detailURL, base+"/")
 	if err != nil {
-		return Drama{}, nil, err
+		return Drama{}, nil, missavRequestError("影片詳情", err)
 	}
 	drama := huangguoDetailMetadata(body, detailURL, sourceMissav, slug)
 	drama.ChannelName = "MissAV"
@@ -314,52 +316,101 @@ func (d *Downloader) resolveMissavMedia(ctx context.Context, task Task) (provide
 	}
 	body, err := d.fetchProviderText(ctx, pageURL, pageURL)
 	if err != nil {
-		return providerMedia{}, err
+		return providerMedia{}, missavRequestError("影片頁", err)
 	}
 	uuids := parseMissavPlayerUUIDs(body)
 	if len(uuids) > 2 {
 		uuids = uuids[:2]
 	}
-	if len(uuids) == 0 {
-		return providerMedia{}, errors.New("MissAV 頁面未提供可辨識的播放識別碼")
+	candidates := missavPlaylistCandidates(body, pageURL, uuids)
+	if len(candidates) == 0 {
+		return providerMedia{}, errors.New("MissAV 頁面未提供可辨識的播放清單或播放識別碼")
 	}
-	probeCount := 0
-probeLoop:
-	for _, id := range uuids {
-		candidates := missavPlaylistCandidates(id)
-		for _, candidate := range candidates {
-			if err := ctx.Err(); err != nil {
-				return providerMedia{}, err
-			}
-			if probeCount >= missavProbeLimit {
-				break probeLoop
-			}
-			probeCount++
-			probeCtx, probeCancel := context.WithTimeout(ctx, missavProbeTimeout)
-			playlist, requestErr := d.fetchProviderText(probeCtx, candidate, pageURL)
-			probeCancel()
-			if requestErr == nil && strings.Contains(playlist, "#EXTM3U") {
-				media := providerMedia{URL: candidate, Referer: pageURL}
-				media.Variants = parseMissavPlaylistVariants(playlist, candidate, pageURL)
-				if len(media.Variants) == 0 {
-					media.Quality = missavQualityFromURL(candidate)
-				}
-				return media, nil
-			}
+	var rejected error
+	for _, candidate := range candidates {
+		if err := ctx.Err(); err != nil {
+			return providerMedia{}, err
 		}
+		probeCtx, probeCancel := context.WithTimeout(ctx, missavProbeTimeout)
+		playlist, finalURL, requestErr := d.fetchMediaPlaylist(probeCtx, candidate, pageURL)
+		probeCancel()
+		if requestErr != nil {
+			if rejected == nil && missavAccessRejected(requestErr) {
+				rejected = requestErr
+			}
+			continue
+		}
+		header, _, _ := strings.Cut(strings.TrimSpace(playlist), "\n")
+		if strings.TrimSpace(header) != "#EXTM3U" {
+			continue
+		}
+		media := providerMedia{URL: finalURL, Referer: pageURL, Playlist: playlist}
+		media.Variants = parseMissavPlaylistVariants(playlist, finalURL, pageURL)
+		if len(media.Variants) == 0 {
+			if !strings.Contains(playlist, "\n#EXTINF:") {
+				continue
+			}
+			media.Quality = missavQualityFromURL(candidate)
+		}
+		return media, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return providerMedia{}, err
+	}
+	if rejected != nil {
+		return providerMedia{}, missavRequestError("播放清單", rejected)
 	}
 	return providerMedia{}, errors.New("MissAV 播放頁未找到有效的 HLS 播放清單")
 }
 
-func missavPlaylistCandidates(id string) []string {
-	hosts := []string{"surrit.com", "c.surrit.com"}
-	candidates := make([]string, 0, 16)
-	for _, host := range hosts {
-		candidates = append(candidates, fmt.Sprintf("https://%s/%s/playlist.m3u8", host, id))
+func missavAccessRejected(err error) bool {
+	var backoff *requestBackoff
+	if errors.As(err, &backoff) {
+		return backoff.status == http.StatusForbidden || backoff.reason != ""
 	}
-	for _, quality := range []string{"720p", "480p", "1080p", "360p", "854x480", "1280x720", "1920x1080"} {
+	var failure *catalogHTTPError
+	return errors.As(err, &failure) && (failure.status == http.StatusForbidden || failure.reason != "")
+}
+
+func missavRequestError(stage string, err error) error {
+	if !missavAccessRejected(err) {
+		return err
+	}
+	return fmt.Errorf("MissAV %s存取受限：%w。您可在瀏覽器開啟站源並依網站提示操作", stage, err)
+}
+
+func missavPlaylistCandidates(page, pageURL string, ids []string) []string {
+	hosts := []string{"surrit.com", "c.surrit.com"}
+	paths := []string{
+		"playlist.m3u8", "720p/video.m3u8", "1280x720/video.m3u8",
+		"480p/video.m3u8", "854x480/video.m3u8", "1080p/video.m3u8",
+		"1920x1080/video.m3u8", "360p/video.m3u8",
+	}
+	candidates := make([]string, 0, missavProbeLimit)
+	seen := make(map[string]bool)
+	add := func(address string) {
+		if len(candidates) < missavProbeLimit && !seen[address] {
+			candidates = append(candidates, address)
+			seen[address] = true
+		}
+	}
+	page = html.UnescapeString(strings.ReplaceAll(page, `\/`, "/"))
+	for _, match := range reMissavPlaylistURL.FindAllString(page, -1) {
+		address := resolveProviderURL(pageURL, match)
+		parsed, err := url.Parse(address)
+		if err == nil && parsed.Scheme == "https" && parsed.User == nil &&
+			(strings.EqualFold(parsed.Host, "surrit.com") || strings.EqualFold(parsed.Host, "c.surrit.com")) {
+			add(address)
+		}
+	}
+	for _, path := range paths {
 		for _, host := range hosts {
-			candidates = append(candidates, fmt.Sprintf("https://%s/%s/%s/video.m3u8", host, id, quality))
+			for _, id := range ids {
+				if len(candidates) == missavProbeLimit {
+					return candidates
+				}
+				add(fmt.Sprintf("https://%s/%s/%s", host, id, path))
+			}
 		}
 	}
 	return candidates
