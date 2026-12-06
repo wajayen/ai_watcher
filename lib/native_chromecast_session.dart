@@ -3,7 +3,13 @@ import 'dart:async';
 import 'package:dart_cast/dart_cast.dart';
 import 'package:flutter/services.dart';
 
-class NativeChromecastSession extends CastSession {
+abstract interface class CastSessionDiagnostics {
+  String? get receiverStatusDetail;
+  String? get receiverIdleReason;
+}
+
+class NativeChromecastSession extends CastSession
+    implements CastSessionDiagnostics {
   NativeChromecastSession({required CastDevice device}) : super(device);
 
   static const _methods = MethodChannel('duanju/native_cast');

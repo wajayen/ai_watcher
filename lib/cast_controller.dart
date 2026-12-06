@@ -377,9 +377,7 @@ class CastController extends ChangeNotifier {
                         )
                       : null) ??
                   _mediaEndDetail ??
-                  (session is NativeChromecastSession
-                      ? session.receiverStatusDetail
-                      : null) ??
+                  _receiverStatusDetail(session) ??
                   '電視端已停止目前影片，投放連線仍有效',
             );
             unawaited(BackgroundDownloads.setCastActive(false));
@@ -578,8 +576,7 @@ class CastController extends ChangeNotifier {
 
   CastFinishAssessment _assessFinished(CastSession session) {
     final finished =
-        (session is NativeChromecastSession &&
-            session.receiverIdleReason?.toUpperCase() == 'FINISHED') ||
+        _receiverIdleReason(session)?.toUpperCase() == 'FINISHED' ||
         (_mediaEndDetail?.toUpperCase().contains('FINISHED') ?? false);
     return _timeline.assessFinished(
       finished: finished,
@@ -587,6 +584,16 @@ class CastController extends ChangeNotifier {
       duration: session.duration,
     );
   }
+
+  String? _receiverStatusDetail(CastSession session) =>
+      session is CastSessionDiagnostics
+      ? (session as CastSessionDiagnostics).receiverStatusDetail
+      : null;
+
+  String? _receiverIdleReason(CastSession session) =>
+      session is CastSessionDiagnostics
+      ? (session as CastSessionDiagnostics).receiverIdleReason
+      : null;
 
   void _rememberMediaProgress(CastSession session, {required bool playing}) {
     _timeline.observe(
@@ -604,9 +611,7 @@ class CastController extends ChangeNotifier {
     }.contains(state);
     var state = session.state;
     if (state == SessionState.idle) {
-      final detail = session is NativeChromecastSession
-          ? session.receiverStatusDetail
-          : null;
+      final detail = _receiverStatusDetail(session);
       throw StateError(detail ?? '電視接收器拒絕載入影片');
     }
     if (!playable(state)) {
@@ -626,9 +631,7 @@ class CastController extends ChangeNotifier {
         session.state == SessionState.disconnected ||
         !playable(state)) {
       if (session.state == SessionState.idle) {
-        final detail = session is NativeChromecastSession
-            ? session.receiverStatusDetail
-            : null;
+        final detail = _receiverStatusDetail(session);
         throw StateError(detail ?? '電視接收器拒絕載入影片');
       }
       throw StateError('電視未進入可播放狀態');
@@ -725,9 +728,7 @@ class CastController extends ChangeNotifier {
     if (active.state == SessionState.idle) {
       final detail =
           _mediaEndDetail ??
-          (active is NativeChromecastSession
-              ? active.receiverStatusDetail
-              : null) ??
+          _receiverStatusDetail(active) ??
           '電視端目前沒有播放影片';
       _phase = CastPhase.idle;
       _playbackError = StateError(detail);
