@@ -39,6 +39,7 @@ func newHongguoProviderAdapter() nativeProviderAdapter {
 			title, chapters, err := downloader.fetchHongguoChapters(ctx, sourceID)
 			return title, Drama{}, chapters, err
 		},
+		searchSuggestions: true,
 		search: func(ctx context.Context, engine *nativeEngine, query string, _ int) (nativeProviderSearchPage, error) {
 			entry, err := engine.downloader.searchHongguoDramas(ctx, query)
 			return nativeProviderSearchPage{Items: entry.Dramas, Warning: entry.Warning, Limited: entry.Limited}, err

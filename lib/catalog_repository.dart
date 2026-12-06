@@ -6,6 +6,13 @@ import 'app_failure.dart';
 mixin CatalogRepository {
   final catalogUpdates = CatalogUpdates();
 
+  SourceSearch sourceSearch(String id) => switch (id) {
+    'hongguo' => const SourceSearch(online: true, suggestions: true),
+    'huangju' => const SourceSearch(online: true, paged: true),
+    'mvffm' => const SourceSearch(online: true),
+    _ => const SourceSearch(),
+  };
+
   Future<void> cancelCatalog() async {}
   Future<void> cancelSuggestions() async {}
   Future<void> cancelRecommendations() async {}

@@ -20,16 +20,41 @@ type nativeProviderSearchPage struct {
 }
 
 type nativeProviderAdapter struct {
-	source     string
-	categories func(context.Context, *nativeEngine, bool) ([]nativeCategory, error)
-	catalog    func(context.Context, *nativeEngine, int, string) (nativeProviderCatalogPage, error)
-	search     func(context.Context, *nativeEngine, string, int) (nativeProviderSearchPage, error)
-	detail     func(context.Context, *Downloader, string) (string, Drama, []Chapter, error)
-	playback   func(context.Context, *Downloader, Task) (providerMedia, error)
+	source            string
+	pagedSearch       bool
+	searchSuggestions bool
+	categories        func(context.Context, *nativeEngine, bool) ([]nativeCategory, error)
+	catalog           func(context.Context, *nativeEngine, int, string) (nativeProviderCatalogPage, error)
+	search            func(context.Context, *nativeEngine, string, int) (nativeProviderSearchPage, error)
+	detail            func(context.Context, *Downloader, string) (string, Drama, []Chapter, error)
+	playback          func(context.Context, *Downloader, Task) (providerMedia, error)
 }
 
 var nativeProviderAdapterOnce sync.Once
 var nativeProviderAdapters map[string]nativeProviderAdapter
+
+type nativeSourceSearch struct {
+	Online      bool `json:"online"`
+	Paged       bool `json:"paged"`
+	Suggestions bool `json:"suggestions"`
+}
+
+func nativeSourceSearchCapabilities() map[string]nativeSourceSearch {
+	nativeProviderAdapterOnce.Do(func() {
+		nativeProviderAdapters = buildNativeProviderAdapters()
+	})
+	result := make(map[string]nativeSourceSearch, len(nativeProviderAdapters))
+	for id, adapter := range nativeProviderAdapters {
+		if nativeSourceAvailable(id) {
+			result[id] = nativeSourceSearch{
+				Online:      adapter.search != nil,
+				Paged:       adapter.search != nil && adapter.pagedSearch,
+				Suggestions: adapter.search != nil && adapter.searchSuggestions,
+			}
+		}
+	}
+	return result
+}
 
 func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 	adapters := map[string]nativeProviderAdapter{

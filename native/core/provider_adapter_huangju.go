@@ -15,6 +15,7 @@ func newHuangjuProviderAdapter() nativeProviderAdapter {
 			drama, chapters, err := downloader.fetchHuangjuDetail(ctx, sourceID)
 			return drama.DisplayTitle(), drama, chapters, err
 		},
+		pagedSearch: true,
 		search: func(ctx context.Context, engine *nativeEngine, query string, page int) (nativeProviderSearchPage, error) {
 			items, more, err := engine.downloader.fetchHuangjuCatalogPage(ctx, page, "", query)
 			return nativeProviderSearchPage{Items: items, HasMore: more}, err

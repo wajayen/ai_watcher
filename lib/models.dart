@@ -2,14 +2,29 @@ import 'dart:convert';
 
 import 'app_build.dart';
 
+class SourceSearch {
+  const SourceSearch({
+    this.online = false,
+    this.paged = false,
+    this.suggestions = false,
+  });
+
+  factory SourceSearch.fromJson(Map<dynamic, dynamic> json) => SourceSearch(
+    online: json['online'] == true,
+    paged: json['paged'] == true,
+    suggestions: json['suggestions'] == true,
+  );
+
+  final bool online;
+  final bool paged;
+  final bool suggestions;
+}
+
 class SourceSite {
   const SourceSite(this.id, this.name, this.description);
   final String id;
   final String name;
   final String description;
-  bool get onlineSearch => id == 'hongguo' || id == 'huangju' || id == 'mvffm';
-  bool get pagedSearch => id == 'huangju';
-  bool get searchSuggestions => id == 'hongguo';
   String get groupId => switch (id) {
     'huangguo-video' || 'huangguoai' || 'cloudfront' => 'huangguo',
     'gimyai' || 'mvffm' => 'movie',

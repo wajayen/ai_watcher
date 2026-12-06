@@ -89,20 +89,23 @@ class _HomeScreenState extends State<HomeScreen> {
           .firstOrNull ??
       _sourceGroups.where((group) => group.id != 'all').firstOrNull ??
       const SourceGroup('empty', '沒有已勾選的站源', []);
-  bool get _onlineSearch => _group.sources.any((source) => source.onlineSearch);
-  bool get _searchSuggestions =>
-      _group.sources.any((source) => source.searchSuggestions);
+  bool get _onlineSearch => _group.sources.any(
+    (source) => widget.repository.sourceSearch(source.id).online,
+  );
+  bool get _searchSuggestions => _group.sources.any(
+    (source) => widget.repository.sourceSearch(source.id).suggestions,
+  );
   String get _searchHint {
     final online = _group.sources
-        .where((source) => source.onlineSearch)
+        .where((source) => widget.repository.sourceSearch(source.id).online)
         .toList();
     if (online.isEmpty) {
-      return '篩選本機已更新劇庫';
+      return '篩選已載入目錄';
     }
     final names = online.map((source) => source.name).join('、');
     return online.length == _group.sources.length
-        ? '搜尋${names}短劇'
-        : '搜尋${names}及本機劇庫';
+        ? '搜尋 ${names} 站內內容'
+        : '搜尋 ${names} 站內及其他站源快取';
   }
 
   String get _category => _categorySelections[_group.id] ?? '';

@@ -11,6 +11,26 @@ import (
 	"time"
 )
 
+func TestNativeSourceSearchCapabilities(t *testing.T) {
+	capabilities := nativeSourceSearchCapabilities()
+	if capabilities[sourceHongguo] != (nativeSourceSearch{Online: true, Suggestions: true}) {
+		t.Fatalf("unexpected Hongguo search: %#v", capabilities[sourceHongguo])
+	}
+	if buildAllSources != "true" {
+		if len(capabilities) != 1 {
+			t.Fatalf("single-source build advertised sources: %#v", capabilities)
+		}
+		return
+	}
+	if capabilities[sourceHuangju] != (nativeSourceSearch{Online: true, Paged: true}) ||
+		capabilities[sourceMvffm] != (nativeSourceSearch{Online: true}) {
+		t.Fatalf("unexpected online search capabilities: %#v", capabilities)
+	}
+	if fallback, ok := capabilities[sourceAVBebe]; !ok || fallback != (nativeSourceSearch{}) {
+		t.Fatalf("direct video source should use catalog filtering: %#v", fallback)
+	}
+}
+
 func TestNativeBuildAuthorization(t *testing.T) {
 	for _, source := range []string{sourceHongguo, sourceHuangdou, sourceHuangguoVideo, sourceHuangguoAI, sourceCloudFront, "unknown"} {
 		allowed := source == sourceHongguo || buildAllSources == "true" && source != "unknown"

@@ -177,7 +177,9 @@ extension _HomeCatalogView on _HomeScreenState {
                               (!_onlineSearch ||
                                   _search.text.isEmpty ||
                                   _group.sources.any(
-                                    (source) => source.pagedSearch,
+                                    (source) => widget.repository
+                                        .sourceSearch(source.id)
+                                        .paged,
                                   ))
                           ? () => _load(more: true)
                           : null,

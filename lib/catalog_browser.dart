@@ -309,7 +309,7 @@ class CatalogBrowser {
         entry.page = result.page;
         entry.nextPage = result.warning.isEmpty ? result.page + 1 : page;
         entry.hasMore =
-            (query.isEmpty || SourceSite.byId(source).pagedSearch) &&
+            (query.isEmpty || repository.sourceSearch(source).paged) &&
             (result.hasMore || result.warning.isNotEmpty);
         entry.fresh = result.fresh && result.warning.isEmpty;
         if (query.isEmpty) _remember(source, result.items);
@@ -321,7 +321,7 @@ class CatalogBrowser {
       } catch (error) {
         if (generation != session.generation) return;
         entry.nextPage = page;
-        entry.hasMore = query.isEmpty || SourceSite.byId(source).pagedSearch;
+        entry.hasMore = query.isEmpty || repository.sourceSearch(source).paged;
         entry.fresh = false;
         failures[source] = error.toString();
       }

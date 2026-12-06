@@ -108,7 +108,34 @@ class CategoryRepository extends FixtureRepository {
   }
 }
 
+class PagedSearchRepository extends CategoryRepository {
+  @override
+  SourceSearch sourceSearch(String id) => id == 'huangguo-video'
+      ? const SourceSearch(online: true, paged: true)
+      : super.sourceSearch(id);
+}
+
 void main() {
+  test(
+    'mixed catalog search only paginates sources that advertise it',
+    () async {
+      final repository = PagedSearchRepository()..paginate = true;
+      final browser = CatalogBrowser(repository);
+      final group = SourceGroup('mixed', '混合', [
+        SourceSite.hongguo,
+        SourceSite.byId('huangguo-video'),
+        SourceSite.byId('huangguoai'),
+      ]);
+      final first = await browser.load(group, query: 'sample');
+      expect(first.items, hasLength(3));
+      expect(first.hasMore, isTrue);
+      repository.categoryRequests.clear();
+      final next = await browser.load(group, query: 'sample', more: true);
+      expect(repository.categoryRequests, ['huangguo-video||2']);
+      expect(next.items, hasLength(4));
+      expect(next.hasMore, isFalse);
+    },
+  );
   test('category aliases have stable keys independent of display text', () {
     expect(categoryKey('漫剧'), categoryKey('漫劇'));
     expect(categoryKey('AI成人短剧'), categoryKey('AI短劇'));

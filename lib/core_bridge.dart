@@ -25,6 +25,12 @@ class NativeRepository extends AppRepository {
   final _readOwner = DateTime.now().microsecondsSinceEpoch.toString();
   int _readSequence = 0;
   final _activeReads = <String, int>{};
+  Map<String, SourceSearch>? _sourceSearch;
+
+  @override
+  SourceSearch sourceSearch(String id) => _sourceSearch == null
+      ? super.sourceSearch(id)
+      : _sourceSearch![id] ?? const SourceSearch();
 
   @override
   Future<Map<String, dynamic>> lan(
@@ -452,6 +458,14 @@ class NativeRepository extends AppRepository {
     });
     if (build['allSources'] != allSourcesEnabled) {
       throw AppFailure('應用程式與原生核心的站源版本不一致，請使用完整安裝套件重新安裝');
+    }
+    final capabilities = build['sourceSearch'];
+    if (capabilities is Map) {
+      _sourceSearch = {
+        for (final entry in capabilities.entries)
+          if (entry.key is String && entry.value is Map)
+            entry.key as String: SourceSearch.fromJson(entry.value as Map),
+      };
     }
     if (!background) await BackgroundDownloads.prepare();
     if (!background) {
