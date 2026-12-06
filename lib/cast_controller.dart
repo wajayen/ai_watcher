@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'cast_media_preparer.dart';
 import 'cast_media_timeline.dart';
+import 'cast_receiver_diagnostics.dart';
 import 'background_downloads.dart';
 import 'models.dart';
 import 'native_chromecast_session.dart';
@@ -25,44 +26,15 @@ enum CastPhase {
 class CastController extends ChangeNotifier {
   CastController._() {
     CastLogger.setCallback((level, message) {
-      if (message.startsWith(
-        'Chromecast: RX ns=urn:x-cast:com.google.cast.media type=MEDIA_STATUS',
-      )) {
-        final playerState = RegExp(
-          r'playerState:\s*([A-Z_]+)',
-        ).firstMatch(message)?.group(1);
-        if (playerState == 'IDLE') {
-          final idleReason = RegExp(
-            r'idleReason:\s*([A-Z_]+)',
-          ).firstMatch(message)?.group(1);
-          _mediaEndDetail = idleReason == null
-              ? '接收器回報 IDLE，未提供停止原因'
-              : '接收器回報 IDLE：$idleReason';
-        }
-      }
-      if (level != 'WARNING' && level != 'ERROR') return;
-      if (message.startsWith('Chromecast: receiver app closed (')) {
-        _disconnectDetail = message
-            .substring('Chromecast: receiver app closed ('.length)
-            .replaceFirst(RegExp(r'\)$'), '');
-      } else if (message.startsWith(
-        'Chromecast: no message from the device for ',
-      )) {
-        final seconds = RegExp(r'for (\d+s)').firstMatch(message)?.group(1);
-        _disconnectDetail = seconds == null
-            ? 'Chromecast 心跳逾時，接收器沒有回覆'
-            : 'Chromecast 心跳逾時（$seconds 沒有接收器回覆）';
-      } else if (message.startsWith('Chromecast: socket lost')) {
-        _disconnectDetail ??= 'Chromecast 控制 socket 已關閉';
-      } else if (message.startsWith('Chromecast: message stream error:')) {
-        _disconnectDetail = message.replaceFirst(
-          'Chromecast: message stream error: ',
-          'Chromecast 訊息串流錯誤：',
-        );
-      } else if (message.startsWith(
-        'Chromecast: message stream closed unexpectedly',
-      )) {
-        _disconnectDetail ??= 'Chromecast 訊息串流意外結束';
+      final update = CastReceiverDiagnostics.parse(level, message);
+      if (update == null) return;
+      _mediaEndDetail = update.mediaEndDetail ?? _mediaEndDetail;
+      final disconnectDetail = update.disconnectDetail;
+      if (disconnectDetail == null) return;
+      if (update.keepExistingDisconnectDetail) {
+        _disconnectDetail ??= disconnectDetail;
+      } else {
+        _disconnectDetail = disconnectDetail;
       }
     });
   }
