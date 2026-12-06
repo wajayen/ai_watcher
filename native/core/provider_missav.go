@@ -8,9 +8,16 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const missavBaseURL = "https://missav.ws"
+
+const (
+	missavResolveTimeout = 25 * time.Second
+	missavProbeTimeout   = 5 * time.Second
+	missavProbeLimit     = 10
+)
 
 var (
 	reMissavAnchor       = regexp.MustCompile(`(?is)<a\b([^>]*)>(.*?)</a>`)
@@ -205,6 +212,8 @@ func parseMissavPlayerUUIDs(rawHTML string) []string {
 }
 
 func (d *Downloader) resolveMissavMedia(ctx context.Context, task Task) (providerMedia, error) {
+	ctx, cancel := context.WithTimeout(ctx, missavResolveTimeout)
+	defer cancel()
 	base := d.providerBaseURL(sourceMissav)
 	pageURL := strings.TrimSpace(task.Chapter.PageURL)
 	if pageURL == "" {
@@ -222,12 +231,14 @@ func (d *Downloader) resolveMissavMedia(ctx context.Context, task Task) (provide
 		return providerMedia{}, err
 	}
 	uuids := parseMissavPlayerUUIDs(body)
-	if len(uuids) > 8 {
-		uuids = uuids[:8]
+	if len(uuids) > 2 {
+		uuids = uuids[:2]
 	}
 	if len(uuids) == 0 {
 		return providerMedia{}, errors.New("MissAV 頁面未提供可辨識的播放識別碼")
 	}
+	probeCount := 0
+probeLoop:
 	for _, id := range uuids {
 		for _, host := range []string{"surrit.com", "c.surrit.com"} {
 			candidates := []string{
@@ -240,7 +251,13 @@ func (d *Downloader) resolveMissavMedia(ctx context.Context, task Task) (provide
 				if err := ctx.Err(); err != nil {
 					return providerMedia{}, err
 				}
-				playlist, requestErr := d.fetchProviderText(ctx, candidate, pageURL)
+				if probeCount >= missavProbeLimit {
+					break probeLoop
+				}
+				probeCount++
+				probeCtx, probeCancel := context.WithTimeout(ctx, missavProbeTimeout)
+				playlist, requestErr := d.fetchProviderText(probeCtx, candidate, pageURL)
+				probeCancel()
 				if requestErr == nil && strings.Contains(playlist, "#EXTM3U") {
 					return providerMedia{URL: candidate, Referer: pageURL}, nil
 				}
