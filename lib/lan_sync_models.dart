@@ -180,7 +180,8 @@ class LanCell {
 Drama lanDrama(Object? input) {
   final row = lanMap(input);
   final source = lanText(row['source'], 32);
-  if (!SourceSite.knownValues.any((site) => site.id == source)) {
+  if (!SourceSite.retiredIDs.contains(source) &&
+      !SourceSite.knownValues.any((site) => site.id == source)) {
     throw const FormatException('記錄站源無效');
   }
   final id = lanText(row['id'], 512);

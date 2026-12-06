@@ -26,7 +26,6 @@ const (
 	sourceCloudFront    = "cloudfront"
 	sourceGimyai        = "gimyai"
 	sourceMvffm         = "mvffm"
-	sourceMissav        = "missav"
 
 	providerMaxBodyBytes = 20 * 1024 * 1024
 	providerTimeout      = 12 * time.Second
@@ -95,8 +94,6 @@ func canonicalProviderSource(source string) string {
 		return sourceGimyai
 	case "mvffm", "mvffm.net", "www.mvffm.net":
 		return sourceMvffm
-	case "missav", "missav.ws", "www.missav.ws":
-		return sourceMissav
 	default:
 		if isHuangdouHost(strings.ToLower(strings.TrimSpace(source))) {
 			return sourceHuangdou

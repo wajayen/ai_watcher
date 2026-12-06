@@ -38,8 +38,6 @@ func (d *Downloader) providerBaseURL(source string) string {
 		configured, fallback = d.cfg.GimyaiURL, gimyaiBaseURL
 	case sourceMvffm:
 		configured, fallback = d.cfg.MvffmURL, mvffmBaseURL
-	case sourceMissav:
-		fallback = missavBaseURL
 	default:
 		fallback = "https://d2pypzndaqisk.cloudfront.net"
 	}
@@ -75,8 +73,6 @@ func providerSourceForURL(raw string) string {
 		return sourceGimyai
 	case host == "mvffm.net" || host == "www.mvffm.net":
 		return sourceMvffm
-	case host == "missav.ws" || host == "www.missav.ws":
-		return sourceMissav
 	default:
 		return ""
 	}
@@ -84,7 +80,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceMissav {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)
@@ -143,6 +139,9 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 	chapter.Source = canonicalProviderSource(chapter.Source)
 	if chapter.Source == "" {
 		chapter.Source = sourceFromDramaID(task.DramaID)
+	}
+	if chapter.Source == "missav" || strings.HasPrefix(task.DramaID, "missav:") {
+		return providerMedia{}, fmt.Errorf("該站源已移除")
 	}
 	adapter, hasAdapter := nativeProviderForSource(chapter.Source)
 	if chapter.PageURL == "" && (chapter.Source == sourceHuangguoAI || chapter.Source == sourceHuangguoVideo) {

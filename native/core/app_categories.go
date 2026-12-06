@@ -67,13 +67,6 @@ func validNativeCategory(source, category string) bool {
 		return validGimyaiCategory(category)
 	case sourceMvffm:
 		return validMvffmCategory(category)
-	case sourceMissav:
-		if category == "release" || category == "new" || category == "uncensored-leak" {
-			return true
-		}
-		if strings.HasPrefix(category, "genre:") {
-			return reMissavSlug.MatchString(strings.ToLower(strings.TrimPrefix(category, "genre:")))
-		}
 	}
 	return false
 }

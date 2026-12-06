@@ -162,10 +162,11 @@ class LocalStore extends ChangeNotifier {
         .toSet();
     if (selected == null) return allowed;
     try {
-      return (jsonDecode(selected) as List)
-          .whereType<String>()
-          .where(allowed.contains)
-          .toSet();
+      final saved = (jsonDecode(selected) as List).whereType<String>();
+      final visible = saved.where(allowed.contains).toSet();
+      return visible.isEmpty && saved.any(SourceSite.retiredIDs.contains)
+          ? allowed
+          : visible;
     } catch (_) {
       return allowed;
     }
@@ -904,8 +905,9 @@ class LocalStore extends ChangeNotifier {
               visibleSources.any(
                 (id) =>
                     id is! String ||
-                    !SourceSite.knownValues.any((site) => site.id == id) ||
-                    !profile.allows(id),
+                    !SourceSite.retiredIDs.contains(id) &&
+                        (!SourceSite.knownValues.any((site) => site.id == id) ||
+                            !profile.allows(id)),
               ))) {
         throw const FormatException('備份站源顯示設定無效');
       }
