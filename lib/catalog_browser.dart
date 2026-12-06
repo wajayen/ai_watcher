@@ -61,6 +61,7 @@ class CatalogBrowser {
   final _library = <String, Map<String, Drama>>{};
   final _sessions = <String, _CatalogSession>{};
   int _generation = 0;
+  int _categoryGeneration = 0;
 
   Future<void> cancel() {
     _generation++;
@@ -117,29 +118,27 @@ class CatalogBrowser {
     SourceGroup group, {
     bool force = false,
     bool cacheOnly = false,
-    void Function()? onChanged,
   }) async {
+    final generation = ++_categoryGeneration;
+    final cachedItems = <String, List<Drama>>{};
+    final menus = <String, List<CatalogCategory>>{};
     final failures = <String>[];
     await _each(group.sources, (source) async {
+      if (generation != _categoryGeneration) return;
       try {
         final cached = await repository.cached(source.id);
-        _remember(source.id, cached.items);
+        cachedItems[source.id] = cached.items;
       } catch (_) {}
-      if (cacheOnly) return;
-      _menus.remove(source.id);
-      onChanged?.call();
+      if (cacheOnly || generation != _categoryGeneration) return;
       try {
-        _menus[source.id] = await repository.categories(
-          source.id,
-          force: force,
-        );
+        menus[source.id] = await repository.categories(source.id, force: force);
       } catch (_) {
-        _menus.remove(source.id);
         failures.add(source.groupName);
-      } finally {
-        onChanged?.call();
       }
     });
+    if (generation != _categoryGeneration) return null;
+    cachedItems.forEach(_remember);
+    _menus.addAll(menus);
     return failures.isEmpty ? null : '部分分類暫未載入，點選重試';
   }
 

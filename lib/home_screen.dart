@@ -118,40 +118,31 @@ class _HomeScreenState extends State<HomeScreen> {
     bool force = false,
     bool cacheOnly = false,
   }) async {
+    if (cacheOnly && _categoriesLoading) return;
     final generation = ++_categoryGeneration;
     final group = _group;
-    setState(() {
-      _categoriesLoading = true;
-      _categoriesError = null;
-    });
+    if (!cacheOnly) {
+      setState(() {
+        _categoriesLoading = true;
+        _categoriesError = null;
+      });
+    }
     final error = await _browser.loadCategories(
       group,
       force: force,
       cacheOnly: cacheOnly,
-      onChanged: () {
-        if (!mounted ||
-            generation != _categoryGeneration ||
-            group.id != _group.id) {
-          return;
-        }
-        setState(() {
-          if (_category.isNotEmpty &&
-              !_categories.any((entry) => entry.id == _category)) {
-            _categorySelections[group.id] = '';
-          }
-        });
-      },
     );
-    if (!mounted ||
-        generation != _categoryGeneration ||
-        group.id != _group.id) {
+    if (!mounted || generation != _categoryGeneration) {
       return;
     }
     setState(() {
       _categoriesLoading = false;
-      _categoriesError = error;
+      if (!cacheOnly && group.id == _group.id) _categoriesError = error;
     });
-    if (!_showRecommendations &&
+    if (!cacheOnly &&
+        error == null &&
+        group.id == _group.id &&
+        !_showRecommendations &&
         _category.isNotEmpty &&
         !_categories.any((entry) => entry.id == _category)) {
       _changeCategory('');
