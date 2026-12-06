@@ -32,15 +32,15 @@ var (
 
 func newMissavProviderAdapter() nativeProviderAdapter {
 	return nativeProviderAdapter{
-		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
-			return []nativeCategory{
-				{ID: "release", Name: "最新上架"},
-				{ID: "new", Name: "最近更新"},
-				{ID: "uncensored-leak", Name: "無碼"},
-			}, nil
+		categories: func(ctx context.Context, engine *nativeEngine, _ bool) ([]nativeCategory, error) {
+			return engine.downloader.fetchMissavCategories(ctx)
 		},
 		catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
 			return engine.downloader.fetchMissavCatalogPage(ctx, page, category)
+		},
+		search: func(ctx context.Context, engine *nativeEngine, query string, page int) (nativeProviderSearchPage, error) {
+			items, more, err := engine.downloader.searchMissav(ctx, query, page)
+			return nativeProviderSearchPage{Items: items, HasMore: more}, err
 		},
 		detail: func(ctx context.Context, downloader *Downloader, sourceID string) (string, Drama, []Chapter, error) {
 			drama, chapters, err := downloader.fetchMissavDetail(ctx, sourceID)
@@ -50,6 +50,35 @@ func newMissavProviderAdapter() nativeProviderAdapter {
 			return downloader.resolveMissavMedia(ctx, task)
 		},
 	}
+}
+
+func (d *Downloader) fetchMissavCategories(ctx context.Context) ([]nativeCategory, error) {
+	base := d.providerBaseURL(sourceMissav)
+	categories := []nativeCategory{
+		{ID: "release", Name: "最新上架"},
+		{ID: "new", Name: "最近更新"},
+		{ID: "uncensored-leak", Name: "無碼"},
+	}
+	body, err := d.fetchProviderText(ctx, base+"/en/genres", base+"/")
+	if err != nil {
+		return categories, nil
+	}
+	seen := map[string]bool{}
+	for _, category := range categories {
+		seen[category.ID] = true
+	}
+	for _, match := range reMissavAnchor.FindAllStringSubmatch(body, -1) {
+		href := extractAttr("<a "+match[1]+">", "href")
+		slug, valid := missavGenreSlug(href, base)
+		name := cleanText(match[2])
+		id := "genre:" + slug
+		if !valid || name == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		categories = append(categories, nativeCategory{ID: id, Name: name})
+	}
+	return categories, nil
 }
 
 func (d *Downloader) fetchMissavCatalogPage(ctx context.Context, page int, category string) (nativeProviderCatalogPage, error) {
@@ -62,7 +91,11 @@ func (d *Downloader) fetchMissavCatalogPage(ctx context.Context, page int, categ
 	if !validNativeCategory(sourceMissav, category) {
 		return nativeProviderCatalogPage{}, errors.New("站源分類無效")
 	}
-	pageURL := d.providerBaseURL(sourceMissav) + "/en/" + category
+	base := d.providerBaseURL(sourceMissav)
+	pageURL := base + "/en/" + category
+	if strings.HasPrefix(category, "genre:") {
+		pageURL = base + "/en/genres/" + url.PathEscape(strings.TrimPrefix(category, "genre:"))
+	}
 	if page > 1 {
 		pageURL += fmt.Sprintf("?page=%d", page)
 	}
@@ -72,6 +105,26 @@ func (d *Downloader) fetchMissavCatalogPage(ctx context.Context, page int, categ
 	}
 	items := parseMissavCards(body, pageURL)
 	return nativeProviderCatalogPage{Items: items, HasMore: missavPageHasMore(body, page+1)}, nil
+}
+
+func (d *Downloader) searchMissav(ctx context.Context, query string, page int) ([]Drama, bool, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil, false, nil
+	}
+	if page < 1 {
+		page = 1
+	}
+	base := d.providerBaseURL(sourceMissav)
+	pageURL := base + "/cn/search/" + url.PathEscape(query)
+	if page > 1 {
+		pageURL += fmt.Sprintf("?page=%d", page)
+	}
+	body, err := d.fetchProviderText(ctx, pageURL, base+"/")
+	if err != nil {
+		return nil, false, err
+	}
+	return parseMissavCards(body, pageURL), missavPageHasMore(body, page+1), nil
 }
 
 func parseMissavCards(rawHTML, pageURL string) []Drama {
@@ -176,7 +229,7 @@ func missavVideoSlug(raw, base string) (string, bool) {
 	parts := strings.Split(strings.Trim(address.Path, "/"), "/")
 	languageIndex := -1
 	for index, part := range parts {
-		if part == "en" || part == "zh" || part == "ja" || part == "zh-TW" || part == "zh-CN" {
+		if part == "en" || part == "cn" || part == "zh" || part == "ja" || part == "zh-TW" || part == "zh-CN" {
 			languageIndex = index
 			break
 		}
@@ -186,6 +239,37 @@ func missavVideoSlug(raw, base string) (string, bool) {
 	}
 	slug := strings.ToLower(parts[languageIndex+1])
 	if !reMissavSlug.MatchString(slug) || slug == "release" || slug == "new" || slug == "uncensored-leak" || slug == "genres" || slug == "makers" || slug == "actresses" || slug == "search" {
+		return "", false
+	}
+	return slug, true
+}
+
+func missavGenreSlug(raw, base string) (string, bool) {
+	address, err := url.Parse(strings.TrimSpace(html.UnescapeString(raw)))
+	if err != nil {
+		return "", false
+	}
+	baseURL, err := url.Parse(base)
+	if err != nil || baseURL.Hostname() == "" {
+		return "", false
+	}
+	address = baseURL.ResolveReference(address)
+	if !strings.EqualFold(address.Hostname(), baseURL.Hostname()) {
+		return "", false
+	}
+	parts := strings.Split(strings.Trim(address.Path, "/"), "/")
+	languageIndex := -1
+	for index, part := range parts {
+		if part == "en" || part == "cn" || part == "zh" || part == "ja" || part == "zh-TW" || part == "zh-CN" {
+			languageIndex = index
+			break
+		}
+	}
+	if languageIndex < 0 || languageIndex != len(parts)-3 || parts[languageIndex+1] != "genres" {
+		return "", false
+	}
+	slug := parts[languageIndex+2]
+	if !reMissavSlug.MatchString(strings.ToLower(slug)) {
 		return "", false
 	}
 	return slug, true

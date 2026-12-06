@@ -7,7 +7,11 @@ class SourceSite {
   final String id;
   final String name;
   final String description;
-  bool get onlineSearch => id == 'hongguo' || id == 'huangju' || id == 'mvffm';
+  bool get onlineSearch =>
+      id == 'hongguo' ||
+      id == 'huangju' ||
+      id == 'mvffm' ||
+      id == 'missav';
   bool get pagedSearch => id == 'huangju';
   bool get searchSuggestions => id == 'hongguo';
   String get groupId => switch (id) {
