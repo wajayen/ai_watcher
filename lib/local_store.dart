@@ -147,6 +147,35 @@ class LocalStore extends ChangeNotifier {
       !locked && SourceSite.isAvailable(source) && profile.allows(source);
   List<SourceSite> get sources =>
       SourceSite.values.where((site) => allowsSource(site.id)).toList();
+  Set<String> _visibleSourceIDs(String profileID) {
+    final selected = _string(_key('visibleSources', profileID));
+    final permitted = _profiles
+        .firstWhere((entry) => entry.id == profileID)
+        .sources;
+    final allowed = SourceSite.values
+        .where(
+          (site) =>
+              _profiles.firstWhere((entry) => entry.id == profileID).admin ||
+              permitted.contains(site.id),
+        )
+        .map((site) => site.id)
+        .toSet();
+    if (selected == null) return allowed;
+    try {
+      return (jsonDecode(selected) as List)
+          .whereType<String>()
+          .where(allowed.contains)
+          .toSet();
+    } catch (_) {
+      return allowed;
+    }
+  }
+
+  Set<String> get visibleSourceIDs =>
+      locked ? const {} : _visibleSourceIDs(_current);
+  List<SourceSite> get visibleSources =>
+      sources.where((site) => visibleSourceIDs.contains(site.id)).toList();
+  bool isSourceVisible(String source) => visibleSourceIDs.contains(source);
 
   void _loadLibrary() {
     _lanDocumentCache = null;
@@ -227,9 +256,9 @@ class LocalStore extends ChangeNotifier {
   String get source {
     if (locked) return '';
     final value = _string(_key('source')) ?? '';
-    return sources.any((site) => site.id == value)
+    return visibleSources.any((site) => site.id == value)
         ? value
-        : sources.firstOrNull?.id ?? '';
+        : visibleSources.firstOrNull?.id ?? '';
   }
 
   DownloadPreferences get downloadPreferences {
@@ -286,7 +315,7 @@ class LocalStore extends ChangeNotifier {
   Future<void> setCatalogSource(String source, {required bool allSources}) {
     final epoch = _epoch;
     return _queue(() async {
-      if (!allowsSource(source) || epoch != _epoch) {
+      if (!isSourceVisible(source) || epoch != _epoch) {
         throw StateError('目前使用者沒有此站源權限');
       }
       await _commit({
@@ -384,6 +413,29 @@ class LocalStore extends ChangeNotifier {
   Future<void> setSource(String value) {
     if (!allowsSource(value)) return Future.error(StateError('目前使用者沒有此站源權限'));
     return _setting(_key('source'), value);
+  }
+
+  Future<void> setSourceVisible(String source, bool visible) {
+    final epoch = _epoch;
+    return _queue(() async {
+      if (!allowsSource(source) || epoch != _epoch) {
+        throw StateError('目前使用者沒有此站源權限');
+      }
+      final selected = visibleSourceIDs;
+      if (visible) {
+        selected.add(source);
+      } else {
+        selected.remove(source);
+      }
+      final changes = <String, Object>{
+        _key('visibleSources'): jsonEncode(selected.toList()),
+      };
+      if (!visible && _string(_key('source')) == source) {
+        changes[_key('source')] = selected.firstOrNull ?? '';
+      }
+      await _commit(changes);
+      _notify();
+    });
   }
 
   Future<void> setDisplayMode(String value) =>
@@ -779,6 +831,7 @@ class LocalStore extends ChangeNotifier {
               _string(_key('mediaHistory', profile.id)) ?? '{}',
             ),
             'source': _string(_key('source', profile.id)) ?? '',
+            'visibleSources': _visibleSourceIDs(profile.id).toList(),
             'hideVip': _bool(_key('hideVip', profile.id)) ?? true,
             'playback': jsonDecode(
               _string(_key('playback', profile.id)) ?? '{}',
@@ -845,6 +898,17 @@ class LocalStore extends ChangeNotifier {
       if (library['hideVip'] is! bool || library['source'] is! String) {
         throw const FormatException('備份設定無效');
       }
+      final visibleSources = library['visibleSources'];
+      if (visibleSources != null &&
+          (visibleSources is! List ||
+              visibleSources.any(
+                (id) =>
+                    id is! String ||
+                    !SourceSite.knownValues.any((site) => site.id == id) ||
+                    !profile.allows(id),
+              ))) {
+        throw const FormatException('備份站源顯示設定無效');
+      }
       PlaybackPreferences.fromJson(
         Map<String, dynamic>.from(library['playback'] as Map? ?? {}),
       );
@@ -898,6 +962,13 @@ class LocalStore extends ChangeNotifier {
           library['mediaHistory'] ?? {},
         ),
         _key('source', profile.id): library['source'] as String,
+        _key('visibleSources', profile.id): jsonEncode(
+          library['visibleSources'] ??
+              SourceSite.values
+                  .where((site) => profile.allows(site.id))
+                  .map((site) => site.id)
+                  .toList(),
+        ),
         _key('hideVip', profile.id): library['hideVip'] as bool,
         _key('playback', profile.id): jsonEncode(library['playback'] ?? {}),
         _key('downloadPreferences', profile.id): jsonEncode(

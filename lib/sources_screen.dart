@@ -7,6 +7,7 @@ import 'core_bridge.dart';
 import 'local_store.dart';
 import 'models.dart';
 import 'source_status.dart';
+import 'widgets.dart';
 
 String sourceTimestamp(DateTime? value) {
   if (value == null) return '尚無記錄';
@@ -180,9 +181,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(bottom: 16),
-                    child: Text(
-                      '各站源可分別更新與檢測。更新會尋找新劇、繼續載入一頁歷史內容，並分批補齊資料；離開此頁後工作仍會繼續。',
-                    ),
+                    child: Text('勾選要顯示在瀏覽介面的站源。各站源也可分別更新與檢測；離開此頁後更新工作仍會繼續。'),
                   ),
                   if (sources.isEmpty)
                     const Padding(
@@ -252,6 +251,19 @@ class _SourcesScreenState extends State<SourcesScreen> {
                 ),
                 Text('${status?.count ?? 0} 部'),
               ],
+            ),
+            CheckboxListTile(
+              key: ValueKey('source-visible-${source.id}'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('顯示此站源'),
+              subtitle: const Text('未勾選時，瀏覽介面不會顯示此站源'),
+              value: widget.store.isSourceVisible(source.id),
+              onChanged: (value) => value == null
+                  ? null
+                  : saveUserChange(
+                      context,
+                      () => widget.store.setSourceVisible(source.id, value),
+                    ),
             ),
             const SizedBox(height: 8),
             Text('最近更新：${sourceTimestamp(status?.updatedAt)}'),

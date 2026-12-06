@@ -71,9 +71,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showRecommendations = false;
 
   List<SourceGroup> get _sourceGroups {
-    final groups = SourceGroup.fromSources(widget.store.sources);
+    final sources = widget.store.visibleSources;
+    final groups = SourceGroup.fromSources(sources);
     return [
-      if (groups.length > 1) SourceGroup('all', '全部站源', widget.store.sources),
+      if (groups.length > 1) SourceGroup('all', '全部站源', sources),
       ...groups,
     ];
   }
@@ -82,7 +83,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _sourceGroups
           .where((group) => group.id == (_allSources ? 'all' : _source.groupId))
           .firstOrNull ??
-      SourceGroup(_source.groupId, _source.groupName, [_source]);
+      _sourceGroups.where((group) => group.id != 'all').firstOrNull ??
+      const SourceGroup('empty', '沒有已勾選的站源', []);
   bool get _onlineSearch => _group.sources.any((source) => source.onlineSearch);
   bool get _searchSuggestions =>
       _group.sources.any((source) => source.searchSuggestions);
@@ -331,10 +333,37 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (!mounted) return;
+    await _refreshVisibleSources();
+  }
+
+  Future<void> _refreshVisibleSources() async {
+    final visible = widget.store.visibleSources;
+    if (!visible.any((source) => source.id == _source.id)) {
+      setState(() {
+        _source = visible.firstOrNull ?? SourceSite.hongguo;
+        _allSources = false;
+        _items = [];
+        _hasMore = true;
+        _submittedQuery = '';
+        _loading = visible.isNotEmpty;
+      });
+    }
+    if (visible.isEmpty) return;
     await _loadCategories();
     if (mounted && (!_onlineSearch || _submittedQuery.isEmpty)) {
       await _load(useCache: true);
     }
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            SettingsScreen(repository: widget.repository, store: widget.store),
+      ),
+    );
+    if (mounted) await _refreshVisibleSources();
   }
 
   Future<void> _chooseDisplayMode() async {
@@ -418,7 +447,7 @@ class _HomeScreenState extends State<HomeScreen> {
     )..addListener(_updateChanged);
     _updater.startWatching();
     widget.repository.catalogUpdates.addListener(_metadataChanged);
-    if (widget.store.sources.isNotEmpty) {
+    if (widget.store.visibleSources.isNotEmpty) {
       _load(useCache: true);
       _loadCategories();
     } else {
@@ -831,7 +860,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   IconButton(
                     key: const ValueKey('open-rankings'),
                     tooltip: '排行榜',
-                    onPressed: widget.store.sources.isEmpty
+                    onPressed: widget.store.visibleSources.isEmpty
                         ? null
                         : _openRankings,
                     icon: const Icon(Icons.leaderboard_outlined),
@@ -869,7 +898,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           (source) => _updater.busy(source.id),
                         ),
                     tooltip: '更新劇庫',
-                    onPressed: widget.store.sources.isEmpty
+                    onPressed: widget.store.visibleSources.isEmpty
                         ? null
                         : _refreshCatalog,
                   ),
@@ -881,15 +910,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     } else if (value == 'sources') {
                       _manageSources();
                     } else if (value == 'settings') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => SettingsScreen(
-                            repository: widget.repository,
-                            store: widget.store,
-                          ),
-                        ),
-                      );
+                      _openSettings();
                     } else if (value == 'users') {
                       Navigator.push(
                         context,
@@ -922,7 +943,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       PopupMenuItem(
                         value: 'update',
                         enabled:
-                            widget.store.sources.isNotEmpty &&
+                            widget.store.visibleSources.isNotEmpty &&
                             !_group.sources.any(
                               (source) => _updater.busy(source.id),
                             ),
@@ -1017,10 +1038,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
                 Expanded(
                   child: _tab == 0
-                      ? widget.store.sources.isEmpty
-                            ? const StatusPanel(
-                                title: '目前沒有可用站源',
-                                message: '請聯絡管理員為目前使用者開放站源。',
+                      ? widget.store.visibleSources.isEmpty
+                            ? StatusPanel(
+                                title: widget.store.sources.isEmpty
+                                    ? '目前沒有可用站源'
+                                    : '沒有已勾選的站源',
+                                message: widget.store.sources.isEmpty
+                                    ? '請聯絡管理員為目前使用者開放站源。'
+                                    : '請前往設定中的「站源管理」，勾選要顯示的站源。',
                               )
                             : _catalog(selectionInBody: desktop || television)
                       : _tab == 3
@@ -1267,7 +1292,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       title: '找不到符合條件的短劇',
                       message: _hideVip
                           ? '可以更換搜尋詞，或顯示 VIP 內容。'
-                          : widget.store.sources.length > 1
+                          : widget.store.visibleSources.length > 1
                           ? '可以更換搜尋詞或切換站源。'
                           : '可以更換搜尋詞，或重新整理後重試。',
                       onRetry:

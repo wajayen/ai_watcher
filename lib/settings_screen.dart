@@ -154,7 +154,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(Icons.dns_outlined),
                   title: const Text('站源管理'),
-                  subtitle: const Text('個別更新、連線與播放檢測'),
+                  subtitle: const Text('勾選顯示站源，並管理更新與播放檢測'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.push(
                     context,
