@@ -126,10 +126,8 @@ class CatalogBrowser {
         _remember(source.id, cached.items);
       } catch (_) {}
       if (cacheOnly) return;
-      if (force || source.id == 'hongguo' || source.id == 'huangguoai') {
-        _menus.remove(source.id);
-        onChanged?.call();
-      }
+      _menus.remove(source.id);
+      onChanged?.call();
       try {
         _menus[source.id] = await repository.categories(
           source.id,

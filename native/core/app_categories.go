@@ -102,7 +102,7 @@ func (engine *nativeEngine) nativeCategoriesUnadapted(ctx context.Context, sourc
 	case sourceHuangdou:
 		return all, nil
 	}
-	if source == sourceHongguo || source == sourceHuangguoAI {
+	if source != sourceHuangdou {
 		return engine.liveCategories(ctx, source, force)
 	}
 	engine.mu.Lock()
