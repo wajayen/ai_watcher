@@ -8,12 +8,13 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
 )
 
-const mvffmBaseURL = "https://www.mvffm.net"
+const mvffmBaseURL = "https://www.mvffm.net/movies/"
 
 var (
 	reMvffmAnchor    = regexp.MustCompile(`(?is)<a\b([^>]*)>(.*?)</a>`)
@@ -21,7 +22,7 @@ var (
 	reMvffmTitleH3   = regexp.MustCompile(`(?is)<h3[^>]*>(.*?)</h3>`)
 	reMvffmWpContent = regexp.MustCompile(`(?is)<div\b[^>]*class=["'][^"']*\bwp-content\b[^"']*["'][^>]*>(.*?)</div>`)
 	reMvffmGenres    = regexp.MustCompile(`(?is)<div\b[^>]*class=["'][^"']*\bsgeneros\b[^"']*["'][^>]*>(.*?)</div>`)
-	reMvffmVideoURLs = regexp.MustCompile(`(?is)\bvideourls\s*:\s*(\[.*?\])\s*,\s*(?:watch|play|timer|artid|iframesrc|trailerurl|videourl)\b`)
+	reMvffmVideoURLs = regexp.MustCompile(`(?i)\bvideourls\s*:`)
 	reMvffmNonce     = regexp.MustCompile(`(?i)["']nonce["']\s*:\s*["']([a-zA-Z0-9]+)["']`)
 	reMvffmSlug      = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
 )
@@ -36,7 +37,7 @@ type mvffmVideoEntry struct {
 
 func (d *Downloader) fetchMvffmCategories(ctx context.Context) ([]nativeCategory, error) {
 	base := d.providerBaseURL(sourceMvffm)
-	body, err := d.fetchProviderText(ctx, base+"/home/", base+"/")
+	body, err := d.fetchProviderText(ctx, base+"/movies/", base+"/")
 	if err != nil {
 		return nil, err
 	}
@@ -252,23 +253,15 @@ func (d *Downloader) fetchMvffmDetail(ctx context.Context, sourceID string) (Dra
 }
 
 func parseMvffmVideoChapters(body, slug, detailURL string) []Chapter {
-	match := reMvffmVideoURLs.FindStringSubmatch(body)
-	if len(match) < 2 {
-		return nil
-	}
-	var entries []mvffmVideoEntry
-	if err := json.Unmarshal([]byte(match[1]), &entries); err != nil {
+	entries := parseMvffmVideoEntries(body)
+	if len(entries) == 0 {
 		return nil
 	}
 	var chapters []Chapter
 	seen := map[string]bool{}
 	for _, entry := range entries {
-		kind := strings.ToLower(strings.TrimSpace(entry.Type))
-		if kind != "hls" && kind != "mp4" {
-			continue
-		}
 		streamURL := decodeMvffmURL(entry.URL)
-		if !isProviderHTTPMediaURL(streamURL) || seen[streamURL] {
+		if !isProviderHTTPMediaURL(streamURL) || !isMvffmMediaType(entry.Type, streamURL) || seen[streamURL] {
 			continue
 		}
 		seen[streamURL] = true
@@ -291,20 +284,109 @@ func parseMvffmVideoChapters(body, slug, detailURL string) []Chapter {
 	return chapters
 }
 
+func parseMvffmVideoEntries(body string) []mvffmVideoEntry {
+	for _, match := range reMvffmVideoURLs.FindAllStringIndex(body, -1) {
+		relativeStart := strings.IndexByte(body[match[1]:], '[')
+		if relativeStart < 0 {
+			continue
+		}
+		start := match[1] + relativeStart
+		end, valid := mvffmJSONArrayEnd(body, start)
+		if !valid {
+			continue
+		}
+		var entries []mvffmVideoEntry
+		if json.Unmarshal([]byte(body[start:end]), &entries) == nil && len(entries) > 0 {
+			return entries
+		}
+	}
+	return nil
+}
+
+func mvffmJSONArrayEnd(body string, start int) (int, bool) {
+	depth := 0
+	inString := false
+	escaped := false
+	for index := start; index < len(body); index++ {
+		char := body[index]
+		if inString {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if char == '\\' {
+				escaped = true
+				continue
+			}
+			if char == '"' {
+				inString = false
+			}
+			continue
+		}
+		switch char {
+		case '"':
+			inString = true
+		case '[':
+			depth++
+		case ']':
+			depth--
+			if depth == 0 {
+				return index + 1, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func isMvffmMediaType(kind, streamURL string) bool {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "hls", "m3u8", "application/x-mpegurl", "application/vnd.apple.mpegurl", "mp4", "video/mp4":
+		return true
+	case "":
+		parsed, err := url.Parse(streamURL)
+		if err != nil {
+			return false
+		}
+		extension := strings.ToLower(path.Ext(parsed.Path))
+		return extension == ".m3u8" || extension == ".mp4"
+	default:
+		return false
+	}
+}
+
 func decodeMvffmURL(encoded string) string {
-	encoded = strings.TrimSpace(encoded)
-	if encoded == "" {
+	value := strings.TrimSpace(encoded)
+	if value == "" {
 		return ""
 	}
-	decoded, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
+	for depth := 0; depth < 3; depth++ {
+		if isProviderHTTPMediaURL(value) {
+			return value
+		}
+		var decoded []byte
+		for _, encoding := range []*base64.Encoding{
+			base64.StdEncoding, base64.RawStdEncoding,
+			base64.URLEncoding, base64.RawURLEncoding,
+		} {
+			if candidate, err := encoding.DecodeString(value); err == nil {
+				decoded = candidate
+				break
+			}
+		}
+		if len(decoded) > 0 {
+			value = strings.TrimSpace(string(decoded))
+			continue
+		}
+		if unescaped, err := url.QueryUnescape(value); err == nil && unescaped != value {
+			value = strings.TrimSpace(unescaped)
+			continue
+		}
 		return ""
 	}
-	raw := string(decoded)
-	if unescaped, err := url.QueryUnescape(raw); err == nil {
-		raw = unescaped
+	if isProviderHTTPMediaURL(value) {
+		return value
 	}
-	return strings.TrimSpace(raw)
+	return ""
 }
 
 func (d *Downloader) resolveMvffmMedia(ctx context.Context, task Task) (providerMedia, error) {

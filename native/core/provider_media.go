@@ -41,7 +41,15 @@ func (d *Downloader) providerBaseURL(source string) string {
 	default:
 		fallback = "https://d2pypzndaqisk.cloudfront.net"
 	}
-	return strings.TrimRight(firstNonEmpty(configured, fallback), "/")
+	base := strings.TrimRight(firstNonEmpty(configured, fallback), "/")
+	if source == sourceMvffm {
+		if parsed, err := url.Parse(base); err == nil && strings.TrimRight(parsed.Path, "/") == "/movies" {
+			parsed.Path = ""
+			parsed.RawPath = ""
+			base = strings.TrimRight(parsed.String(), "/")
+		}
+	}
+	return base
 }
 
 func providerSourceForURL(raw string) string {
