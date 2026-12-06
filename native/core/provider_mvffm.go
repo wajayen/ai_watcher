@@ -309,18 +309,18 @@ func decodeMvffmURL(encoded string) string {
 
 func (d *Downloader) resolveMvffmMedia(ctx context.Context, task Task) (providerMedia, error) {
 	base := d.providerBaseURL(sourceMvffm)
-	if isProviderHTTPMediaURL(task.Chapter.VideoURL) {
-		return providerMedia{
-			URL:     task.Chapter.VideoURL,
-			Referer: firstNonEmpty(task.Chapter.Referer, base+"/"),
-		}, nil
-	}
 	_, sourceID, valid := splitProviderDramaID(task.DramaID)
 	if !valid {
 		return providerMedia{}, errors.New("無效的電影編號")
 	}
 	_, chapters, err := d.fetchMvffmDetail(ctx, sourceID)
 	if err != nil {
+		if isProviderHTTPMediaURL(task.Chapter.VideoURL) {
+			return providerMedia{
+				URL:     task.Chapter.VideoURL,
+				Referer: firstNonEmpty(task.Chapter.Referer, base+"/"),
+			}, nil
+		}
 		return providerMedia{}, err
 	}
 	for _, ch := range chapters {
@@ -328,10 +328,12 @@ func (d *Downloader) resolveMvffmMedia(ctx context.Context, task Task) (provider
 			return providerMedia{URL: ch.VideoURL, Referer: firstNonEmpty(ch.Referer, base+"/")}, nil
 		}
 	}
-	if len(chapters) > 0 && isProviderHTTPMediaURL(chapters[0].VideoURL) {
-		return providerMedia{URL: chapters[0].VideoURL, Referer: firstNonEmpty(chapters[0].Referer, base+"/")}, nil
+	for _, ch := range chapters {
+		if task.Chapter.VideoURL != "" && ch.VideoURL == task.Chapter.VideoURL && isProviderHTTPMediaURL(ch.VideoURL) {
+			return providerMedia{URL: ch.VideoURL, Referer: firstNonEmpty(ch.Referer, base+"/")}, nil
+		}
 	}
-	return providerMedia{}, errors.New("未找到有效串流地址")
+	return providerMedia{}, errors.New("播放線路已更新，請重新開啟電影詳情後再試")
 }
 
 func validMvffmCategory(category string) bool {
