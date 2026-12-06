@@ -31,7 +31,11 @@ Future<void> main(List<String> arguments) async {
     await windowManager.ensureInitialized();
   }
   MediaKit.ensureInitialized();
-  if (Platform.isWindows && arguments.firstOrNull == '--package-smoke') {
+  if (Platform.isWindows &&
+      const {
+        '--package-smoke',
+        '--package-stream-smoke',
+      }.contains(arguments.firstOrNull)) {
     await runPackageSmoke(arguments);
     return;
   }

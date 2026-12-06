@@ -7,43 +7,64 @@ import 'core_bridge.dart';
 import 'media_pipeline.dart';
 
 Future<void> runPackageSmoke(List<String> arguments) async {
-  if (arguments.length != 3) exit(2);
+  final stream = arguments.first == '--package-stream-smoke';
+  if (stream ? arguments.length != 4 : arguments.length != 3) exit(2);
   final report = File(arguments[1]), input = arguments[2];
   Player? player;
   try {
     final repository = NativeRepository();
     await repository.initialize();
-    final executor = FFmpegExecutor();
-    final probe = await executor.probe(input);
-    verifyMediaDuration(probe, 3);
-    final remuxed = File(
-      '${report.parent.path}${Platform.pathSeparator}remuxed.mkv',
-    );
-    await executor.run([
-      '-i',
-      input,
-      '-map',
-      '0:v:0',
-      '-c',
-      'copy',
-      remuxed.path,
-    ]);
-    verifyMediaDuration(await executor.probe(remuxed.path), 3);
+    var playbackInput = input;
+    if (stream) {
+      final address = Uri.parse(input);
+      if (address.scheme != 'http' ||
+          address.host != '127.0.0.1' ||
+          !const {'hls', 'mp4'}.contains(arguments[3])) {
+        throw const FormatException('播放驗證僅接受本機合成串流');
+      }
+    } else {
+      final executor = FFmpegExecutor();
+      final probe = await executor.probe(input);
+      verifyMediaDuration(probe, 3);
+      final remuxed = File(
+        '${report.parent.path}${Platform.pathSeparator}remuxed.mkv',
+      );
+      await executor.run([
+        '-i',
+        input,
+        '-map',
+        '0:v:0',
+        '-c',
+        'copy',
+        remuxed.path,
+      ]);
+      verifyMediaDuration(await executor.probe(remuxed.path), 3);
+      playbackInput = remuxed.path;
+    }
     player = Player(
       configuration: const PlayerConfiguration(muted: true, vo: 'null'),
     );
+    await player.setVideoTrack(VideoTrack.auto());
     await player.setAudioTrack(AudioTrack.no());
     final advancing = player.stream.position.firstWhere(
       (time) => time.inMilliseconds >= 400,
     );
-    await player.open(Media(remuxed.path));
+    await player.open(Media(playbackInput));
     await advancing.timeout(const Duration(seconds: 20));
+    if (stream && arguments[3] == 'mp4') {
+      await player.pause();
+      final seek = player.stream.position.firstWhere(
+        (time) => time.inMilliseconds >= 1400,
+      );
+      await player.seek(const Duration(milliseconds: 1600));
+      await seek.timeout(const Duration(seconds: 10));
+    }
     await report.writeAsString(
       jsonEncode({
         'ok': true,
         'nativeCore': true,
-        'ffprobe': true,
-        'remux': true,
+        if (!stream) ...{'ffprobe': true, 'remux': true},
+        if (stream) 'stream': arguments[3],
         'mediaKitPlayback': true,
       }),
       flush: true,
