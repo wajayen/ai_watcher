@@ -27,6 +27,7 @@ import 'playback_preferences.dart';
 import 'player_controls.dart';
 import 'player_interactions.dart';
 import 'player_menu.dart';
+import 'player_video_viewport.dart';
 import 'television_controls.dart';
 import 'widgets.dart';
 import 'sources_screen.dart';
@@ -1490,117 +1491,38 @@ class _PlayerScreenState extends State<PlayerScreen>
                 ? () => _play(_index + 1)
                 : null,
           );
-    final layeredControls = Stack(
-      fit: StackFit.expand,
-      children: [
-        DanmakuOverlay(controller: _danmaku, aspectRatio: _aspectRatio),
-        controls,
-      ],
-    );
-    return Stack(
-      key: _videoPaneKey,
-      fit: StackFit.expand,
-      children: [
-        if (widget.videoBuilder != null)
-          widget.videoBuilder!(layeredControls)
-        else
-          Video(
-            controller: _video!,
-            fit: BoxFit.contain,
-            controls: (_) => layeredControls,
-          ),
-        if (_loading)
-          ColoredBox(
-            color: Colors.black.withValues(alpha: .78),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 16),
-                  Text(_loadingMessage),
-                ],
-              ),
-            ),
-          ),
-        if (_error != null)
-          ColoredBox(
-            color: Colors.black.withValues(alpha: .9),
-            child: StatusPanel(
-              title: '暫時無法播放',
-              message: _error!,
-              onRetry: () => _retry(),
-              action: _localFailure ? '重試本機播放' : '重試播放',
-              secondaryAction: _localFailure && widget.allowOnlineFallback
-                  ? TextButton.icon(
-                      onPressed: _switchOnline,
-                      icon: const Icon(Icons.cloud_outlined),
-                      label: const Text('改為線上播放'),
-                    )
-                  : !_localFailure &&
-                        !widget.localOnly &&
-                        widget.repository.supportsSourceManagement
-                  ? SourceDiagnosticsButton(
-                      repository: widget.repository,
-                      store: widget.store,
-                      drama: widget.detail.drama,
-                    )
-                  : null,
-              icon: Icons.play_disabled_rounded,
-            ),
-          ),
-        if ((_loading || _error != null) && _showFullscreen && !_television)
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: '退出全屏',
-                    onPressed: _rotate,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => _openPanel(PlayerMenuSection.episodes),
-                    child: const Text('選集'),
-                  ),
-                  IconButton(
-                    tooltip: '播放設定',
-                    onPressed: () => _openPanel(PlayerMenuSection.settings),
-                    icon: const Icon(Icons.tune_rounded),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (_saveWarning != null)
-          Positioned(
-            top: 52,
-            left: 12,
-            right: 12,
-            child: SafeArea(
-              bottom: false,
-              child: Material(
-                color: const Color(0xE6322424),
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(_saveWarning!, style: const TextStyle(fontSize: 12)),
-                      TextButton(
-                        onPressed: _saveProgress,
-                        child: const Text('重試儲存'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+    return PlayerVideoViewport(
+      videoPaneKey: _videoPaneKey,
+      videoController: _video,
+      videoBuilder: widget.videoBuilder,
+      danmaku: DanmakuOverlay(controller: _danmaku, aspectRatio: _aspectRatio),
+      controls: controls,
+      loading: _loading,
+      loadingMessage: _loadingMessage,
+      error: _error,
+      onRetry: _retry,
+      retryAction: _localFailure ? '重試本機播放' : '重試播放',
+      secondaryAction: _localFailure && widget.allowOnlineFallback
+          ? TextButton.icon(
+              onPressed: _switchOnline,
+              icon: const Icon(Icons.cloud_outlined),
+              label: const Text('改為線上播放'),
+            )
+          : !_localFailure &&
+                !widget.localOnly &&
+                widget.repository.supportsSourceManagement
+          ? SourceDiagnosticsButton(
+              repository: widget.repository,
+              store: widget.store,
+              drama: widget.detail.drama,
+            )
+          : null,
+      showFullscreenActions: _showFullscreen && !_television,
+      onExitFullscreen: _rotate,
+      onEpisodes: () => _openPanel(PlayerMenuSection.episodes),
+      onSettings: () => _openPanel(PlayerMenuSection.settings),
+      saveWarning: _saveWarning,
+      onRetrySave: _saveProgress,
     );
   }
 
