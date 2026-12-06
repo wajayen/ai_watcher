@@ -13,10 +13,12 @@ import (
 const missavBaseURL = "https://missav.ws"
 
 var (
-	reMissavAnchor     = regexp.MustCompile(`(?is)<a\b([^>]*)>(.*?)</a>`)
-	reMissavSlug       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,119}$`)
-	reMissavUUID       = regexp.MustCompile(`(?i)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}`)
-	reMissavSurritUUID = regexp.MustCompile(`(?i)surrit\.com[\\/]+([a-f0-9-]{36})[\\/]+`)
+	reMissavAnchor       = regexp.MustCompile(`(?is)<a\b([^>]*)>(.*?)</a>`)
+	reMissavSlug         = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,119}$`)
+	reMissavUUID         = regexp.MustCompile(`(?i)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}`)
+	reMissavSurritUUID   = regexp.MustCompile(`(?i)surrit\.com[\\/]+([a-f0-9-]{36})[\\/]+`)
+	reMissavDuration     = regexp.MustCompile(`^\d{1,3}:\d{2}(?::\d{2})?$`)
+	reMissavDurationLead = regexp.MustCompile(`^\d{1,3}:\d{2}(?::\d{2})?\s+`)
 )
 
 func newMissavProviderAdapter() nativeProviderAdapter {
@@ -72,15 +74,15 @@ func parseMissavCards(rawHTML, pageURL string) []Drama {
 		if !valid || seen[slug] {
 			continue
 		}
-		seen[slug] = true
 		block := match[1] + ">" + match[2]
-		title := cleanText(match[2])
+		title := missavCardTitle(match[2])
 		if title == "" {
-			title = cleanText(extractAttr(block, "title", "aria-label", "alt"))
+			title = missavCardTitle(extractAttr(block, "title", "aria-label", "alt"))
 		}
 		if title == "" {
 			continue
 		}
+		seen[slug] = true
 		cover := resolveProviderURL(pageURL, extractClosestAttr(block, 0, len(block), "data-src", "data-original", "src"))
 		if strings.HasPrefix(cover, "data:") {
 			cover = ""
@@ -98,6 +100,14 @@ func parseMissavCards(rawHTML, pageURL string) []Drama {
 		})
 	}
 	return out
+}
+
+func missavCardTitle(raw string) string {
+	title := strings.TrimSpace(reMissavDurationLead.ReplaceAllString(cleanText(raw), ""))
+	if reMissavDuration.MatchString(title) {
+		return ""
+	}
+	return title
 }
 
 func missavPageHasMore(rawHTML string, nextPage int) bool {
