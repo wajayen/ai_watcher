@@ -96,6 +96,12 @@ func canonicalProviderSource(source string) string {
 		return sourceMvffm
 	case "avbebe", "avbebe.com", "www.avbebe.com":
 		return sourceAVBebe
+	case "18jav", "18jav.tv", "www.18jav.tv":
+		return source18JAV
+	case "tinyavideo", "tinyavideo.com", "www.tinyavideo.com":
+		return sourceTinyAVideo
+	case "avjoy", "avjoy.me", "www.avjoy.me":
+		return sourceAVJoy
 	default:
 		if isHuangdouHost(strings.ToLower(strings.TrimSpace(source))) {
 			return sourceHuangdou

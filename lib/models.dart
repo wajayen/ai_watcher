@@ -13,7 +13,7 @@ class SourceSite {
   String get groupId => switch (id) {
     'huangguo-video' || 'huangguoai' || 'cloudfront' => 'huangguo',
     'gimyai' || 'mvffm' => 'movie',
-    'avbebe' => 'adult',
+    'avbebe' || '18jav' || 'tinyavideo' || 'avjoy' => 'adult',
     _ => id,
   };
   String get groupName => switch (groupId) {
@@ -42,6 +42,9 @@ class SourceSite {
     SourceSite('gimyai', 'Gimy 劇迷', '電影 · 戲劇 · 動漫'),
     SourceSite('mvffm', 'Movieffm', '線上電影'),
     SourceSite('avbebe', 'AVBebe', '成人影片'),
+    SourceSite('18jav', '18JAV', '成人影片'),
+    SourceSite('tinyavideo', 'TinyAVideo', '成人影片'),
+    SourceSite('avjoy', 'AVJoy', '成人影片'),
   ];
   static const retiredIDs = {'missav'};
   static const values = allSourcesEnabled ? knownValues : [hongguo];

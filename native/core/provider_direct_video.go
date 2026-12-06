@@ -1,0 +1,168 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"html"
+	"net/url"
+	"regexp"
+	"strings"
+)
+
+const (
+	sourceAVBebe      = "avbebe"
+	source18JAV       = "18jav"
+	sourceTinyAVideo  = "tinyavideo"
+	sourceAVJoy       = "avjoy"
+	avbebeBaseURL     = "https://avbebe.com"
+	jav18BaseURL      = "https://18jav.tv"
+	tinyAVideoBaseURL = "https://tinyavideo.com"
+	avJoyBaseURL      = "https://avjoy.me"
+)
+
+type directVideoSite struct {
+	id, name, base      string
+	videoPath, mediaURL *regexp.Regexp
+	directMP4           bool
+}
+
+var (
+	reDirectVideoLink = regexp.MustCompile(`(?is)<a\b[^>]*>(.*?)</a>`)
+	avbebeSite        = directVideoSite{
+		id: sourceAVBebe, name: "AVBebe", base: avbebeBaseURL,
+		videoPath: regexp.MustCompile(`^/archives/(\d{1,12})/?$`),
+		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//(?:www\.)?52cute\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
+	}
+	jav18Site = directVideoSite{
+		id: source18JAV, name: "18JAV", base: jav18BaseURL,
+		videoPath: regexp.MustCompile(`^/videos/([[:alnum:]_-]{1,180})/?$`),
+		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//s\d+\.hshdkshd\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
+	}
+	tinyAVideoSite = directVideoSite{
+		id: sourceTinyAVideo, name: "TinyAVideo", base: tinyAVideoBaseURL,
+		videoPath: regexp.MustCompile(`^/video/([[:alnum:]_-]{1,180})/?$`),
+		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//t\d+\.cdn2020\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
+	}
+	avJoySite = directVideoSite{
+		id: sourceAVJoy, name: "AVJoy", base: avJoyBaseURL,
+		videoPath: regexp.MustCompile(`^/video/(\d{1,12}/[^/\\?#.]{1,180})/?$`),
+		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//media-cdn\d+\.avjoy\.me/[^"'\s<>\\]+?\.mp4(?:\?[^"'\s<>\\]*)?`),
+		directMP4: true,
+	}
+)
+
+func (site directVideoSite) adapter() nativeProviderAdapter {
+	return nativeProviderAdapter{
+		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
+			return []nativeCategory{{ID: "latest", Name: "最新影片"}}, nil
+		},
+		catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
+			if page > 1 {
+				return nativeProviderCatalogPage{Items: []Drama{}}, nil
+			}
+			body, err := engine.downloader.fetchProviderText(ctx, site.base+"/", site.base+"/")
+			if err != nil {
+				return nativeProviderCatalogPage{}, err
+			}
+			items := site.parseCatalog(body)
+			if len(items) == 0 {
+				return nativeProviderCatalogPage{}, errors.New("未回傳可辨識的影片目錄")
+			}
+			return nativeProviderCatalogPage{Items: items}, nil
+		},
+		detail: func(ctx context.Context, d *Downloader, sourceID string) (string, Drama, []Chapter, error) {
+			page, body, err := site.fetchPage(ctx, d, sourceID)
+			if err != nil {
+				return "", Drama{}, nil, err
+			}
+			title := firstNonEmpty(extractPageTitle(body), site.name)
+			drama := Drama{
+				ID: providerDramaID(site.id, sourceID), Source: site.id, SourceID: sourceID,
+				Title: title, Name: title, ChannelName: site.name,
+			}
+			if site.mediaAddress(body, page) == "" {
+				return title, drama, nil, nil
+			}
+			return title, drama, []Chapter{{
+				ID: providerChapterID(site.id, sourceID, "video"), Source: site.id,
+				Title: title, PageURL: page, VideoURL: site.id + "-play://" + sourceID,
+				CurrentEpisode: []byte("1"),
+			}}, nil
+		},
+		playback: func(ctx context.Context, d *Downloader, task Task) (providerMedia, error) {
+			_, sourceID, _ := splitProviderDramaID(task.DramaID)
+			page, body, err := site.fetchPage(ctx, d, sourceID)
+			if err != nil {
+				return providerMedia{}, err
+			}
+			address := site.mediaAddress(body, page)
+			if address == "" {
+				return providerMedia{}, errors.New("影片頁未提供可直接播放的媒體")
+			}
+			if site.directMP4 {
+				return providerMedia{URL: address, Referer: page}, nil
+			}
+			playlist, finalURL, err := d.fetchMediaPlaylist(ctx, address, page)
+			if err != nil {
+				return providerMedia{}, err
+			}
+			duration := m3u8Duration(playlist)
+			if duration <= 0 && !strings.Contains(playlist, "#EXT-X-STREAM-INF:") {
+				return providerMedia{}, errors.New("播放清單未提供媒體片段")
+			}
+			return providerMedia{URL: finalURL, Referer: page, Playlist: playlist, Duration: duration}, nil
+		},
+	}
+}
+
+func (site directVideoSite) parseCatalog(body string) []Drama {
+	seen := make(map[string]bool)
+	items := []Drama{}
+	for _, link := range reDirectVideoLink.FindAllStringSubmatch(body, -1) {
+		opening, _, _ := strings.Cut(link[0], ">")
+		address := resolveProviderURL(site.base, extractAttr(opening+">", "href"))
+		parsed, err := url.Parse(address)
+		if err != nil || parsed.Scheme != "https" || parsed.User != nil ||
+			strings.TrimPrefix(parsed.Host, "www.") != strings.TrimPrefix(strings.TrimPrefix(site.base, "https://"), "www.") {
+			continue
+		}
+		match := site.videoPath.FindStringSubmatch(parsed.Path)
+		if len(match) == 0 || seen[match[1]] {
+			continue
+		}
+		title := firstNonEmpty(cleanText(link[1]), cleanText(extractAttr(link[1], "alt")), cleanText(extractAttr(opening+">", "title")))
+		if title == "" {
+			continue
+		}
+		id := match[1]
+		seen[id] = true
+		items = append(items, Drama{
+			ID: providerDramaID(site.id, id), Source: site.id, SourceID: id,
+			Title: title, Name: title, ChannelName: site.name, TotalEpisode: 1,
+		})
+	}
+	return items
+}
+
+func (site directVideoSite) fetchPage(ctx context.Context, d *Downloader, sourceID string) (string, string, error) {
+	dir := "/video/"
+	switch site.id {
+	case sourceAVBebe:
+		dir = "/archives/"
+	case source18JAV:
+		dir = "/videos/"
+	}
+	path := dir + sourceID + "/"
+	match := site.videoPath.FindStringSubmatch(path)
+	if len(match) == 0 || match[1] != sourceID {
+		return "", "", errors.New("影片識別碼無效")
+	}
+	page := site.base + (&url.URL{Path: path}).EscapedPath()
+	body, err := d.fetchProviderText(ctx, page, site.base+"/")
+	return page, body, err
+}
+
+func (site directVideoSite) mediaAddress(body, page string) string {
+	body = html.UnescapeString(strings.ReplaceAll(body, `\/`, "/"))
+	return resolveProviderURL(page, site.mediaURL.FindString(body))
+}

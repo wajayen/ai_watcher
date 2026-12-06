@@ -67,7 +67,7 @@ func validNativeCategory(source, category string) bool {
 		return validGimyaiCategory(category)
 	case sourceMvffm:
 		return validMvffmCategory(category)
-	case sourceAVBebe:
+	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy:
 		return category == "latest"
 	}
 	return false
