@@ -16,8 +16,7 @@ import (
 const mvffmBaseURL = "https://www.mvffm.net"
 
 var (
-	reMvffmMovieLink = regexp.MustCompile(`(?is)href=["'](https?://[^"']+/movies/([^"'/?#]+)/?)["']`)
-	reMvffmCategory  = regexp.MustCompile(`(?is)<a\b[^>]*href=["']https?://[^"']+/(genre|cats)/([^"'/?#]+)/?["'][^>]*>(.*?)</a>`)
+	reMvffmAnchor    = regexp.MustCompile(`(?is)<a\b([^>]*)>(.*?)</a>`)
 	reMvffmQuality   = regexp.MustCompile(`(?is)<span\b[^>]*class=["'][^"']*\bquality\b[^"']*["'][^>]*>(.*?)</span>`)
 	reMvffmTitleH3   = regexp.MustCompile(`(?is)<h3[^>]*>(.*?)</h3>`)
 	reMvffmWpContent = regexp.MustCompile(`(?is)<div\b[^>]*class=["'][^"']*\bwp-content\b[^"']*["'][^>]*>(.*?)</div>`)
@@ -41,17 +40,21 @@ func (d *Downloader) fetchMvffmCategories(ctx context.Context) ([]nativeCategory
 	if err != nil {
 		return nil, err
 	}
-	return parseMvffmCategories(body), nil
+	categories := parseMvffmCategories(body, base)
+	if len(categories) == 0 {
+		return nil, errors.New("Movieffm 未返回有效電影分類")
+	}
+	return categories, nil
 }
 
-func parseMvffmCategories(body string) []nativeCategory {
+func parseMvffmCategories(body, base string) []nativeCategory {
 	seen := map[string]bool{}
 	var out []nativeCategory
-	for _, match := range reMvffmCategory.FindAllStringSubmatch(body, -1) {
-		kind := strings.ToLower(strings.TrimSpace(match[1]))
-		slug := strings.TrimSpace(match[2])
-		name := cleanText(match[3])
-		if slug == "" || name == "" || len([]rune(name)) > 24 || !reMvffmSlug.MatchString(slug) {
+	for _, match := range reMvffmAnchor.FindAllStringSubmatch(body, -1) {
+		href := extractAttr("<a "+match[1]+">", "href")
+		kind, slug, valid := mvffmCategoryFromHref(href, base)
+		name := cleanText(match[2])
+		if !valid || name == "" || len([]rune(name)) > 24 {
 			continue
 		}
 		id := kind + ":" + slug
@@ -60,17 +63,6 @@ func parseMvffmCategories(body string) []nativeCategory {
 		}
 		seen[id] = true
 		out = append(out, nativeCategory{ID: id, Name: name})
-	}
-	if len(out) == 0 {
-		return []nativeCategory{
-			{ID: "genre:action", Name: "動作片"},
-			{ID: "genre:comedy", Name: "喜劇片"},
-			{ID: "genre:romance", Name: "愛情片"},
-			{ID: "genre:thriller", Name: "驚悚片"},
-			{ID: "genre:adventure", Name: "冒險片"},
-			{ID: "genre:horror", Name: "恐怖片"},
-			{ID: "cats:netflix", Name: "Netflix電影"},
-		}
 	}
 	return out
 }
@@ -109,11 +101,7 @@ func parseMvffmCards(rawHTML, pageURL string) []Drama {
 		if !strings.Contains(block, "/movies/") {
 			continue
 		}
-		link := reMvffmMovieLink.FindStringSubmatch(block)
-		if len(link) < 3 {
-			continue
-		}
-		slug := cleanID(link[2])
+		slug := mvffmMovieSlug(block, pageURL)
 		if slug == "" || seen[slug] {
 			continue
 		}
@@ -195,11 +183,7 @@ func (d *Downloader) searchMvffm(ctx context.Context, query string, page int) ([
 	seen := map[string]bool{}
 	var out []Drama
 	for _, row := range rows {
-		link := reMvffmMovieLink.FindStringSubmatch(`href="` + row.URL + `"`)
-		if len(link) < 3 {
-			continue
-		}
-		slug := cleanID(link[2])
+		slug := mvffmMovieSlug(`<a href="`+html.EscapeString(row.URL)+`">`, base)
 		if slug == "" || seen[slug] {
 			continue
 		}
@@ -226,7 +210,7 @@ func (d *Downloader) searchMvffm(ctx context.Context, query string, page int) ([
 
 func (d *Downloader) fetchMvffmDetail(ctx context.Context, sourceID string) (Drama, []Chapter, error) {
 	slug := cleanID(sourceID)
-	if slug == "" {
+	if slug == "" || !reMvffmSlug.MatchString(slug) || slug == "." || slug == ".." {
 		return Drama{}, nil, errors.New("無效的電影編號")
 	}
 	base := d.providerBaseURL(sourceMvffm)
@@ -362,4 +346,64 @@ func validMvffmCategory(category string) bool {
 		return false
 	}
 	return reMvffmSlug.MatchString(parts[1])
+}
+
+func mvffmResolvedURL(raw, base string) (*url.URL, bool) {
+	baseURL, err := url.Parse(strings.TrimSpace(base))
+	if err != nil || baseURL.Hostname() == "" {
+		return nil, false
+	}
+	address, err := url.Parse(strings.TrimSpace(html.UnescapeString(raw)))
+	if err != nil {
+		return nil, false
+	}
+	address = baseURL.ResolveReference(address)
+	if (address.Scheme != "http" && address.Scheme != "https") || address.User != nil {
+		return nil, false
+	}
+	baseHost := strings.TrimPrefix(strings.ToLower(baseURL.Hostname()), "www.")
+	addressHost := strings.TrimPrefix(strings.ToLower(address.Hostname()), "www.")
+	if addressHost == "" || addressHost != baseHost {
+		return nil, false
+	}
+	return address, true
+}
+
+func mvffmPathParts(raw, base string) ([]string, bool) {
+	address, valid := mvffmResolvedURL(raw, base)
+	if !valid {
+		return nil, false
+	}
+	path := strings.Trim(address.Path, "/")
+	if path == "" {
+		return nil, false
+	}
+	parts := strings.Split(path, "/")
+	for index, part := range parts {
+		decoded, err := url.PathUnescape(part)
+		if err != nil || decoded == "" || decoded == "." || decoded == ".." {
+			return nil, false
+		}
+		parts[index] = decoded
+	}
+	return parts, true
+}
+
+func mvffmCategoryFromHref(href, base string) (string, string, bool) {
+	parts, valid := mvffmPathParts(href, base)
+	if !valid || len(parts) != 2 || (parts[0] != "genre" && parts[0] != "cats") || !reMvffmSlug.MatchString(parts[1]) {
+		return "", "", false
+	}
+	return parts[0], parts[1], true
+}
+
+func mvffmMovieSlug(rawHTML, base string) string {
+	for _, match := range reMvffmAnchor.FindAllStringSubmatch(rawHTML, -1) {
+		href := extractAttr("<a "+match[1]+">", "href")
+		parts, valid := mvffmPathParts(href, base)
+		if valid && len(parts) == 2 && parts[0] == "movies" && reMvffmSlug.MatchString(parts[1]) {
+			return parts[1]
+		}
+	}
+	return ""
 }
