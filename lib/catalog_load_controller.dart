@@ -7,43 +7,103 @@ class CatalogLoadController {
 
   final CatalogBrowser browser;
   int _generation = 0;
+  List<Drama> _items = [];
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = true;
+  bool _failedMore = false;
+  String _submittedQuery = '';
+  String? _error;
 
-  int begin() => ++_generation;
+  List<Drama> get items => _items;
+  bool get loading => _loading;
+  bool get loadingMore => _loadingMore;
+  bool get hasMore => _hasMore;
+  bool get failedMore => _failedMore;
+  String get submittedQuery => _submittedQuery;
+  String? get error => _error;
 
-  bool isCurrent(int generation) => generation == _generation;
+  void clearQuery() => _submittedQuery = '';
 
-  void invalidate() {
+  void reset({bool clearSearch = false, bool? loading}) {
+    _items = [];
+    _hasMore = true;
+    _error = null;
+    _failedMore = false;
+    if (clearSearch) clearQuery();
+    if (loading != null) _loading = loading;
+  }
+
+  void reportCacheFailure(Object error) {
+    _error = '更新後讀取快取失敗：$error';
+  }
+
+  void updateDramas(Map<String, Drama> updates) {
+    browser.updateDramas(updates.values);
+    _items = [
+      for (final item in _items)
+        updates[item.id] == null ? item : item.merge(updates[item.id]!),
+    ];
+  }
+
+  Future<void> cancel() {
     _generation++;
+    _loading = _loadingMore = false;
+    return browser.cancel();
   }
 
-  Future<void> cancel() async {
-    invalidate();
-    await browser.cancel();
-  }
-
-  Future<CatalogPage> load(
-    int generation,
+  Future<void> load(
     SourceGroup group, {
-    String category = '',
-    String query = '',
+    required String category,
+    required String query,
+    required void Function() onChanged,
+    required void Function(List<Drama>) onItems,
     bool more = false,
     bool useCache = false,
     bool force = false,
     bool cacheOnly = false,
-    void Function(CatalogPage)? onCached,
   }) async {
-    if (!isCurrent(generation)) throw AppFailure('已取消載入');
-    final result = await browser.load(
-      group,
-      category: category,
-      query: query,
-      more: more,
-      useCache: useCache,
-      force: force,
-      cacheOnly: cacheOnly,
-      onCached: onCached,
-    );
-    if (!isCurrent(generation)) throw AppFailure('已取消載入');
-    return result;
+    if (more && (_loading || _loadingMore || !_hasMore)) return;
+    final generation = ++_generation;
+    _error = null;
+    _failedMore = false;
+    _loadingMore = more;
+    if (!more) {
+      _loading = true;
+      if (query != _submittedQuery) _items = [];
+    }
+    onChanged();
+
+    void accept(CatalogPage result, {bool cached = false}) {
+      if (generation != _generation) return;
+      _items = result.items;
+      _hasMore = result.hasMore;
+      _submittedQuery = query;
+      _loading = cached && !result.fresh;
+      _loadingMore = false;
+      _error = result.warning.isEmpty ? null : result.warning;
+      onChanged();
+      onItems(result.items);
+    }
+
+    try {
+      final result = await browser.load(
+        group,
+        category: category,
+        query: query,
+        more: more,
+        useCache: useCache,
+        force: force,
+        cacheOnly: cacheOnly,
+        onCached: (result) => accept(result, cached: true),
+      );
+      accept(result);
+    } catch (error) {
+      if (generation != _generation) return;
+      _loading = _loadingMore = false;
+      _error = error.toString();
+      _failedMore = more;
+      onChanged();
+    }
   }
 }

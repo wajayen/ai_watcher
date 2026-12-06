@@ -48,17 +48,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _debounce;
   late SourceSite _source;
   bool _allSources = false;
-  List<Drama> _items = [];
-  bool _loading = true;
-  bool _loadingMore = false;
-  bool _hasMore = true;
-  String? _error;
   int _tab = 0;
-  String _submittedQuery = '';
-  bool _failedMore = false;
   final _categorySelections = <String, String>{};
   late final CatalogBrowser _browser;
   late final CatalogLoadController _catalogLoader;
+
+  List<Drama> get _items => _catalogLoader.items;
+  bool get _loading => _catalogLoader.loading;
+  bool get _loadingMore => _catalogLoader.loadingMore;
+  bool get _hasMore => _catalogLoader.hasMore;
+  bool get _failedMore => _catalogLoader.failedMore;
+  String get _submittedQuery => _catalogLoader.submittedQuery;
+  String? get _error => _catalogLoader.error;
+
   bool _searchVisible = false;
   bool _categoriesLoading = false;
   String? _categoriesError;
@@ -196,17 +198,13 @@ class _HomeScreenState extends State<HomeScreen> {
             }
           } catch (error) {
             if (mounted && epoch == widget.store.profileEpoch) {
-              setState(() => _error = '更新後讀取快取失敗：$error');
+              setState(() => _catalogLoader.reportCacheFailure(error));
             }
           }
         }
         if (!mounted || epoch != widget.store.profileEpoch) return;
-        _browser.updateDramas(updates.values);
         setState(() {
-          _items = [
-            for (final item in _items)
-              updates[item.id] == null ? item : item.merge(updates[item.id]!),
-          ];
+          _catalogLoader.updateDramas(updates);
           for (final id in _selectedDramas.keys.toList()) {
             if (updates[id] != null) {
               _selectedDramas[id] = _selectedDramas[id]!.merge(updates[id]!);
@@ -249,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedDramas.clear();
         _search.clear();
         _searchVisible = false;
-        _submittedQuery = '';
+        _catalogLoader.clearQuery();
       });
       return;
     }
@@ -262,11 +260,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _categorySelections[_group.id] = category;
       if (_onlineSearch) {
         _search.clear();
-        _submittedQuery = '';
+        _catalogLoader.clearQuery();
       }
-      _items = [];
-      _hasMore = true;
-      _error = null;
+      _catalogLoader.reset();
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
     _load(useCache: true);
@@ -335,10 +331,8 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _source = visible.firstOrNull ?? SourceSite.hongguo;
         _allSources = false;
-        _items = [];
-        _hasMore = true;
-        _submittedQuery = '';
-        _loading = visible.isNotEmpty;
+        unawaited(_catalogLoader.cancel());
+        _catalogLoader.reset(clearSearch: true, loading: visible.isNotEmpty);
       });
     }
     if (visible.isEmpty) return;
@@ -444,7 +438,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _load(useCache: true);
       _loadCategories();
     } else {
-      _loading = false;
+      _catalogLoader.reset(loading: false);
     }
   }
 
@@ -468,13 +462,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted || drama == null || !widget.store.allowsSource(drama.source)) {
       return;
     }
-    _browser.updateDrama(drama);
-    setState(() {
-      _items = [
-        for (final item in _items)
-          item.id == drama.id ? item.merge(drama) : item,
-      ];
-    });
+    setState(() => _catalogLoader.updateDramas({drama.id: drama}));
     unawaited(saveUserChange(context, () => widget.store.refreshDrama(drama)));
   }
 
@@ -485,59 +473,29 @@ class _HomeScreenState extends State<HomeScreen> {
     bool cacheOnly = false,
   }) async {
     if (_showRecommendations) return;
-    if (more && (_loading || _loadingMore || !_hasMore)) return;
-    final generation = _catalogLoader.begin();
     final group = _group;
     final query = _onlineSearch ? _search.text.trim() : '';
-    setState(() {
-      _error = null;
-      if (query.isNotEmpty) _categorySelections[group.id] = '';
-      _failedMore = false;
-      if (more) {
-        _loadingMore = true;
-      } else {
-        _loading = true;
-        _loadingMore = false;
-        if (query != _submittedQuery) _items = [];
-      }
-    });
-    void accept(CatalogPage result, {bool cached = false}) {
-      if (!mounted || !_catalogLoader.isCurrent(generation)) return;
-      setState(() {
-        _items = result.items;
-        _hasMore = result.hasMore;
-        _submittedQuery = query;
-        _loading = cached && !result.fresh;
-        _loadingMore = false;
-        _error = result.warning.isEmpty ? null : result.warning;
-      });
-      unawaited(
-        saveUserChange(context, () => widget.store.refreshDramas(result.items)),
-      );
-    }
-
-    try {
-      final result = await _catalogLoader.load(
-        generation,
-        group,
-        category: _category,
-        query: query,
-        more: more,
-        useCache: useCache,
-        force: force,
-        cacheOnly: cacheOnly,
-        onCached: (result) => accept(result, cached: true),
-      );
-      accept(result);
-    } catch (error) {
-      if (!mounted || !_catalogLoader.isCurrent(generation)) return;
-      setState(() {
-        _loading = false;
-        _loadingMore = false;
-        _error = error.toString();
-        _failedMore = more;
-      });
-    }
+    await _catalogLoader.load(
+      group,
+      category: _category,
+      query: query,
+      more: more,
+      useCache: useCache,
+      force: force,
+      cacheOnly: cacheOnly,
+      onChanged: () {
+        if (!mounted) return;
+        setState(() {
+          if (query.isNotEmpty) _categorySelections[group.id] = '';
+        });
+      },
+      onItems: (items) {
+        if (!mounted) return;
+        unawaited(
+          saveUserChange(context, () => widget.store.refreshDramas(items)),
+        );
+      },
+    );
   }
 
   void _changeSource(SourceSite source, {bool allSources = false}) {
@@ -553,10 +511,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _updateNotice = false;
       _source = source;
       _allSources = allSources;
-      _items = [];
-      _hasMore = true;
-      _submittedQuery = '';
-      _error = null;
+      _catalogLoader.reset(clearSearch: true);
     });
     unawaited(
       saveUserChange(
@@ -576,9 +531,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _selectionMode = false;
     _selectedDramas.clear();
     if (_onlineSearch && (_loading || _loadingMore)) {
-      _catalogLoader.invalidate();
-      unawaited(_browser.cancel());
-      _loading = _loadingMore = false;
+      unawaited(_catalogLoader.cancel());
     }
     setState(() {});
     if (_onlineSearch && query.trim().isEmpty) {
@@ -726,13 +679,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _pauseCatalog() {
     _debounce?.cancel();
-    _catalogLoader.invalidate();
-    unawaited(_browser.cancel());
+    unawaited(_catalogLoader.cancel());
     unawaited(widget.repository.cancelSuggestions());
-    setState(() {
-      _loading = false;
-      _loadingMore = false;
-    });
+    setState(() {});
   }
 
   bool get _supportsVipFilter =>
