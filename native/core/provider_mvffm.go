@@ -1,0 +1,365 @@
+package core
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+const mvffmBaseURL = "https://www.mvffm.net"
+
+var (
+	reMvffmMovieLink = regexp.MustCompile(`(?is)href=["'](https?://[^"']+/movies/([^"'/?#]+)/?)["']`)
+	reMvffmCategory  = regexp.MustCompile(`(?is)<a\b[^>]*href=["']https?://[^"']+/(genre|cats)/([^"'/?#]+)/?["'][^>]*>(.*?)</a>`)
+	reMvffmQuality   = regexp.MustCompile(`(?is)<span\b[^>]*class=["'][^"']*\bquality\b[^"']*["'][^>]*>(.*?)</span>`)
+	reMvffmTitleH3   = regexp.MustCompile(`(?is)<h3[^>]*>(.*?)</h3>`)
+	reMvffmWpContent = regexp.MustCompile(`(?is)<div\b[^>]*class=["'][^"']*\bwp-content\b[^"']*["'][^>]*>(.*?)</div>`)
+	reMvffmGenres    = regexp.MustCompile(`(?is)<div\b[^>]*class=["'][^"']*\bsgeneros\b[^"']*["'][^>]*>(.*?)</div>`)
+	reMvffmVideoURLs = regexp.MustCompile(`(?is)\bvideourls\s*:\s*(\[.*?\])\s*,\s*(?:watch|play|timer|artid|iframesrc|trailerurl|videourl)\b`)
+	reMvffmNonce     = regexp.MustCompile(`(?i)["']nonce["']\s*:\s*["']([a-zA-Z0-9]+)["']`)
+	reMvffmSlug      = regexp.MustCompile(`^[a-zA-Z0-9._-]+$`)
+)
+
+type mvffmVideoEntry struct {
+	Source int    `json:"source"`
+	URL    string `json:"url"`
+	Type   string `json:"type"`
+	Ep     int    `json:"ep"`
+	QName  string `json:"qname"`
+}
+
+func (d *Downloader) fetchMvffmCategories(ctx context.Context) ([]nativeCategory, error) {
+	base := d.providerBaseURL(sourceMvffm)
+	body, err := d.fetchProviderText(ctx, base+"/home/", base+"/")
+	if err != nil {
+		return nil, err
+	}
+	return parseMvffmCategories(body), nil
+}
+
+func parseMvffmCategories(body string) []nativeCategory {
+	seen := map[string]bool{}
+	var out []nativeCategory
+	for _, match := range reMvffmCategory.FindAllStringSubmatch(body, -1) {
+		kind := strings.ToLower(strings.TrimSpace(match[1]))
+		slug := strings.TrimSpace(match[2])
+		name := cleanText(match[3])
+		if slug == "" || name == "" || len([]rune(name)) > 24 || !reMvffmSlug.MatchString(slug) {
+			continue
+		}
+		id := kind + ":" + slug
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, nativeCategory{ID: id, Name: name})
+	}
+	if len(out) == 0 {
+		return []nativeCategory{
+			{ID: "genre:action", Name: "動作片"},
+			{ID: "genre:comedy", Name: "喜劇片"},
+			{ID: "genre:romance", Name: "愛情片"},
+			{ID: "genre:thriller", Name: "驚悚片"},
+			{ID: "genre:adventure", Name: "冒險片"},
+			{ID: "genre:horror", Name: "恐怖片"},
+			{ID: "cats:netflix", Name: "Netflix電影"},
+		}
+	}
+	return out
+}
+
+func (d *Downloader) fetchMvffmCatalogPage(ctx context.Context, page int, category string) ([]Drama, bool, error) {
+	if page < 1 {
+		page = 1
+	}
+	if !validMvffmCategory(category) {
+		return nil, false, errors.New("站源分類無效")
+	}
+	base := d.providerBaseURL(sourceMvffm)
+	pathPrefix := "/movies/"
+	if category != "" {
+		parts := strings.SplitN(category, ":", 2)
+		pathPrefix = "/" + parts[0] + "/" + parts[1] + "/"
+	}
+	pageURL := base + pathPrefix
+	if page > 1 {
+		pageURL = fmt.Sprintf("%s%spage/%d/", base, pathPrefix, page)
+	}
+	body, err := d.fetchProviderText(ctx, pageURL, base+"/home/")
+	if err != nil {
+		return nil, false, err
+	}
+	items := parseMvffmCards(body, pageURL)
+	nextToken := fmt.Sprintf("%spage/%d/", pathPrefix, page+1)
+	hasMore := strings.Contains(body, nextToken)
+	return items, hasMore, nil
+}
+
+func parseMvffmCards(rawHTML, pageURL string) []Drama {
+	seen := map[string]bool{}
+	var out []Drama
+	for _, block := range reAnyArticle.FindAllString(rawHTML, -1) {
+		if !strings.Contains(block, "/movies/") {
+			continue
+		}
+		link := reMvffmMovieLink.FindStringSubmatch(block)
+		if len(link) < 3 {
+			continue
+		}
+		slug := cleanID(link[2])
+		if slug == "" || seen[slug] {
+			continue
+		}
+		seen[slug] = true
+		title := ""
+		if h3 := reMvffmTitleH3.FindStringSubmatch(block); len(h3) > 1 {
+			title = cleanText(h3[1])
+		}
+		if title == "" {
+			title = cleanText(extractClosestAttr(block, 0, len(block), "alt", "title"))
+		}
+		if title == "" {
+			continue
+		}
+		cover := resolveProviderURL(pageURL, extractClosestAttr(block, 0, len(block), "data-lazy-src", "data-src", "src"))
+		if strings.HasPrefix(cover, "data:") {
+			cover = ""
+		}
+		remark := ""
+		if q := reMvffmQuality.FindStringSubmatch(block); len(q) > 1 {
+			remark = cleanText(q[1])
+		}
+		out = append(out, Drama{
+			ID:           providerDramaID(sourceMvffm, slug),
+			Source:       sourceMvffm,
+			SourceID:     slug,
+			Title:        title,
+			Name:         title,
+			Cover:        cover,
+			CoverURL:     cover,
+			CategoryName: "電影",
+			ChannelName:  "Movieffm",
+			Remark:       remark,
+		})
+	}
+	return out
+}
+
+func (d *Downloader) searchMvffm(ctx context.Context, query string, page int) ([]Drama, bool, error) {
+	if page > 1 {
+		return nil, false, nil
+	}
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil, false, nil
+	}
+	base := d.providerBaseURL(sourceMvffm)
+	homeHTML, err := d.fetchProviderText(ctx, base+"/home/", base+"/")
+	if err != nil {
+		return nil, false, err
+	}
+	nonces := reMvffmNonce.FindAllStringSubmatch(homeHTML, -1)
+	if len(nonces) == 0 {
+		return nil, false, errors.New("未取得站源搜尋驗證碼")
+	}
+	var payload string
+	for _, n := range nonces {
+		searchURL := fmt.Sprintf("%s/wp-json/dooplay/search/?keyword=%s&nonce=%s", base, url.QueryEscape(query), url.QueryEscape(n[1]))
+		body, reqErr := d.fetchProviderText(ctx, searchURL, base+"/home/")
+		if reqErr == nil && !strings.Contains(body, `"no_verify_nonce"`) {
+			payload = body
+			break
+		}
+	}
+	if payload == "" {
+		return nil, false, errors.New("站源搜尋驗證失敗")
+	}
+	if strings.TrimSpace(payload) == "[]" {
+		return nil, false, nil
+	}
+	var rows map[string]struct {
+		Title string `json:"title"`
+		URL   string `json:"url"`
+		Img   string `json:"img"`
+	}
+	if err := json.Unmarshal([]byte(payload), &rows); err != nil {
+		return nil, false, err
+	}
+	seen := map[string]bool{}
+	var out []Drama
+	for _, row := range rows {
+		link := reMvffmMovieLink.FindStringSubmatch(`href="` + row.URL + `"`)
+		if len(link) < 3 {
+			continue
+		}
+		slug := cleanID(link[2])
+		if slug == "" || seen[slug] {
+			continue
+		}
+		seen[slug] = true
+		title := strings.TrimSpace(html.UnescapeString(row.Title))
+		if title == "" {
+			continue
+		}
+		cover := resolveProviderURL(base+"/", row.Img)
+		out = append(out, Drama{
+			ID:           providerDramaID(sourceMvffm, slug),
+			Source:       sourceMvffm,
+			SourceID:     slug,
+			Title:        title,
+			Name:         title,
+			Cover:        cover,
+			CoverURL:     cover,
+			CategoryName: "電影",
+			ChannelName:  "Movieffm",
+		})
+	}
+	return out, false, nil
+}
+
+func (d *Downloader) fetchMvffmDetail(ctx context.Context, sourceID string) (Drama, []Chapter, error) {
+	slug := cleanID(sourceID)
+	if slug == "" {
+		return Drama{}, nil, errors.New("無效的電影編號")
+	}
+	base := d.providerBaseURL(sourceMvffm)
+	detailURL := fmt.Sprintf("%s/movies/%s/", base, url.PathEscape(slug))
+	body, err := d.fetchProviderText(ctx, detailURL, base+"/home/")
+	if err != nil {
+		return Drama{}, nil, err
+	}
+	drama := huangguoDetailMetadata(body, detailURL, sourceMvffm, slug)
+	drama.ChannelName = "Movieffm"
+	if wp := reMvffmWpContent.FindStringSubmatch(body); len(wp) > 1 {
+		if desc := cleanText(wp[1]); desc != "" {
+			drama.Desc = desc
+			drama.Intro = desc
+		}
+	}
+	if gen := reMvffmGenres.FindStringSubmatch(body); len(gen) > 1 {
+		var tags []string
+		for _, match := range categoryAnchorPattern.FindAllStringSubmatch(gen[1], -1) {
+			if name := cleanText(match[2]); name != "" {
+				tags = append(tags, name)
+			}
+		}
+		if len(tags) > 0 {
+			drama.Tags = tags
+			drama.CategoryName = tags[0]
+		}
+	}
+	if drama.CategoryName == "" {
+		drama.CategoryName = "電影"
+	}
+
+	chapters := parseMvffmVideoChapters(body, slug, detailURL)
+	if len(chapters) == 0 {
+		return drama, nil, errors.New("未找到可播放線路")
+	}
+	drama.EpisodeCount = len(chapters)
+	return drama, chapters, nil
+}
+
+func parseMvffmVideoChapters(body, slug, detailURL string) []Chapter {
+	match := reMvffmVideoURLs.FindStringSubmatch(body)
+	if len(match) < 2 {
+		return nil
+	}
+	var entries []mvffmVideoEntry
+	if err := json.Unmarshal([]byte(match[1]), &entries); err != nil {
+		return nil
+	}
+	var chapters []Chapter
+	seen := map[string]bool{}
+	for _, entry := range entries {
+		kind := strings.ToLower(strings.TrimSpace(entry.Type))
+		if kind != "hls" && kind != "mp4" {
+			continue
+		}
+		streamURL := decodeMvffmURL(entry.URL)
+		if !isProviderHTTPMediaURL(streamURL) || seen[streamURL] {
+			continue
+		}
+		seen[streamURL] = true
+		idx := len(chapters) + 1
+		qname := strings.TrimSpace(entry.QName)
+		if qname == "" {
+			qname = "HD"
+		}
+		title := fmt.Sprintf("%s 線路 %d", qname, idx)
+		chapters = append(chapters, Chapter{
+			ID:             providerChapterID(sourceMvffm, slug, strconv.Itoa(idx)),
+			Source:         sourceMvffm,
+			Title:          title,
+			VideoURL:       streamURL,
+			PageURL:        detailURL,
+			Referer:        detailURL,
+			CurrentEpisode: rawEpisode(idx),
+		})
+	}
+	return chapters
+}
+
+func decodeMvffmURL(encoded string) string {
+	encoded = strings.TrimSpace(encoded)
+	if encoded == "" {
+		return ""
+	}
+	decoded, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return ""
+	}
+	raw := string(decoded)
+	if unescaped, err := url.QueryUnescape(raw); err == nil {
+		raw = unescaped
+	}
+	return strings.TrimSpace(raw)
+}
+
+func (d *Downloader) resolveMvffmMedia(ctx context.Context, task Task) (providerMedia, error) {
+	base := d.providerBaseURL(sourceMvffm)
+	if isProviderHTTPMediaURL(task.Chapter.VideoURL) {
+		return providerMedia{
+			URL:     task.Chapter.VideoURL,
+			Referer: firstNonEmpty(task.Chapter.Referer, base+"/"),
+		}, nil
+	}
+	_, sourceID, valid := splitProviderDramaID(task.DramaID)
+	if !valid {
+		return providerMedia{}, errors.New("無效的電影編號")
+	}
+	_, chapters, err := d.fetchMvffmDetail(ctx, sourceID)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	for _, ch := range chapters {
+		if ch.ID == task.Chapter.ID && isProviderHTTPMediaURL(ch.VideoURL) {
+			return providerMedia{URL: ch.VideoURL, Referer: firstNonEmpty(ch.Referer, base+"/")}, nil
+		}
+	}
+	if len(chapters) > 0 && isProviderHTTPMediaURL(chapters[0].VideoURL) {
+		return providerMedia{URL: chapters[0].VideoURL, Referer: firstNonEmpty(chapters[0].Referer, base+"/")}, nil
+	}
+	return providerMedia{}, errors.New("未找到有效串流地址")
+}
+
+func validMvffmCategory(category string) bool {
+	if category == "" {
+		return true
+	}
+	parts := strings.SplitN(category, ":", 2)
+	if len(parts) != 2 {
+		return false
+	}
+	if parts[0] != "genre" && parts[0] != "cats" {
+		return false
+	}
+	return reMvffmSlug.MatchString(parts[1])
+}

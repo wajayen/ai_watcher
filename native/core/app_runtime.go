@@ -73,6 +73,8 @@ type Config struct {
 	HongguoURL       string
 	HuangjuURL       string
 	HuangjuAPIURL    string
+	GimyaiURL        string
+	MvffmURL         string
 	Token            string
 	AESKeyHex        string
 	InterfaceKey     string

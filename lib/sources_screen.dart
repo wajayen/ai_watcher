@@ -189,16 +189,16 @@ class _SourcesScreenState extends State<SourcesScreen> {
                       child: Text('目前使用者沒有可用站源'),
                     ),
                   for (final group in SourceGroup.fromSources(sources))
-                    if (group.id == 'huangguo')
+                    if (group.sources.length > 1)
                       Card(
                         clipBehavior: Clip.antiAlias,
                         child: ExpansionTile(
-                          key: const PageStorageKey('source-group-huangguo'),
+                          key: PageStorageKey('source-group-${group.id}'),
                           initiallyExpanded: group.sources.any(
                             (source) => source.id == widget.initialSource,
                           ),
                           leading: const Icon(Icons.hub_outlined),
-                          title: const Text('黃果'),
+                          title: Text(group.name),
                           subtitle: Text(
                             '${group.sources.length} 個入口 · ${group.sources.fold<int>(0, (count, source) => count + (_statuses[source.id]?.count ?? 0))} 部',
                           ),

@@ -63,6 +63,10 @@ func validNativeCategory(source, category string) bool {
 		return strings.TrimSpace(category) == category
 	case sourceHuangju:
 		return category == huangjuNewestCategory || validHuangjuID(category) && !strings.HasPrefix(category, "@")
+	case sourceGimyai:
+		return validGimyaiCategory(category)
+	case sourceMvffm:
+		return validMvffmCategory(category)
 	}
 	return false
 }

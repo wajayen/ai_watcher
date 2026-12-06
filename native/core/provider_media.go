@@ -34,6 +34,10 @@ func (d *Downloader) providerBaseURL(source string) string {
 		configured, fallback = d.cfg.HongguoURL, hongguoBaseURL
 	case sourceHuangju:
 		configured, fallback = d.cfg.HuangjuURL, huangjuBaseURL
+	case sourceGimyai:
+		configured, fallback = d.cfg.GimyaiURL, gimyaiBaseURL
+	case sourceMvffm:
+		configured, fallback = d.cfg.MvffmURL, mvffmBaseURL
 	default:
 		fallback = "https://d2pypzndaqisk.cloudfront.net"
 	}
@@ -57,6 +61,10 @@ func providerSourceForURL(raw string) string {
 		return sourceHongguo
 	case host == "huangju.net" || host == "www.huangju.net" || host == "api.huangju.net":
 		return sourceHuangju
+	case host == "gimyai.tw" || host == "www.gimyai.tw":
+		return sourceGimyai
+	case host == "mvffm.net" || host == "www.mvffm.net":
+		return sourceMvffm
 	default:
 		return ""
 	}
@@ -64,7 +72,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)

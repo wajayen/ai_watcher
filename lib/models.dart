@@ -7,18 +7,25 @@ class SourceSite {
   final String id;
   final String name;
   final String description;
-  bool get onlineSearch => id == 'hongguo' || id == 'huangju';
+  bool get onlineSearch => id == 'hongguo' || id == 'huangju' || id == 'mvffm';
   bool get pagedSearch => id == 'huangju';
   bool get searchSuggestions => id == 'hongguo';
   String get groupId => switch (id) {
     'huangguo-video' || 'huangguoai' || 'cloudfront' => 'huangguo',
+    'gimyai' || 'mvffm' => 'movie',
     _ => id,
   };
-  String get groupName => groupId == 'huangguo' ? '黃果' : name;
+  String get groupName => switch (groupId) {
+    'huangguo' => '黃果',
+    'movie' => '電影',
+    _ => name,
+  };
   String get entryName => switch (id) {
     'huangguo-video' => '影片',
     'huangguoai' => 'AI',
     'cloudfront' => '舊版',
+    'gimyai' => 'GimyAI',
+    'mvffm' => 'MVFFM',
     _ => name,
   };
 
@@ -30,6 +37,8 @@ class SourceSite {
     SourceSite('huangguo-video', '黃果影片', '影片劇集'),
     SourceSite('huangguoai', '黃果 AI', 'AI 短劇'),
     SourceSite('cloudfront', '黃果舊版', '舊 API 劇庫'),
+    SourceSite('gimyai', 'Gimy 劇迷', '電影 · 戲劇 · 動漫'),
+    SourceSite('mvffm', 'Movieffm', '線上電影'),
   ];
   static const values = allSourcesEnabled ? knownValues : [hongguo];
   static bool isAvailable(String id) => values.any((site) => site.id == id);
