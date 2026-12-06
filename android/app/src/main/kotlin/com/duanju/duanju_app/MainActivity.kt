@@ -77,12 +77,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private val remoteProgressListener = object : RemoteMediaClient.ProgressListener {
-        override fun onProgressUpdated(progressMs: Long, durationMs: Long) {
-            emitMediaStatus(progressMs, durationMs)
-        }
-    }
-
     private val castSessionListener = object : SessionManagerListener<CastSession> {
         override fun onSessionStarting(session: CastSession) {
             emitCastEvent("connecting")
@@ -424,10 +418,8 @@ class MainActivity : FlutterActivity() {
         val next = session.remoteMediaClient ?: return
         if (activeRemoteMediaClient !== next) {
             activeRemoteMediaClient?.unregisterCallback(remoteMediaCallback)
-            activeRemoteMediaClient?.removeProgressListener(remoteProgressListener)
             activeRemoteMediaClient = next
             next.registerCallback(remoteMediaCallback)
-            next.addProgressListener(remoteProgressListener, 1000L)
         }
         if (observedCastSession !== session) {
             observedCastSession?.removeCastListener(castListener)
@@ -441,7 +433,6 @@ class MainActivity : FlutterActivity() {
 
     private fun unbindRemoteMediaClient() {
         activeRemoteMediaClient?.unregisterCallback(remoteMediaCallback)
-        activeRemoteMediaClient?.removeProgressListener(remoteProgressListener)
         activeRemoteMediaClient = null
         observedCastSession?.removeCastListener(castListener)
         observedCastSession = null
