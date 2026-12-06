@@ -68,4 +68,25 @@ class CastReceiverDiagnostics {
       keepExistingDisconnectDetail: keepExistingDisconnectDetail,
     );
   }
+
+  static String redact(String message) {
+    final urlPattern = RegExp(r'https?://\S+');
+    final withoutUrls = message.replaceAllMapped(urlPattern, (match) {
+      final uri = Uri.tryParse(match.group(0)!);
+      if (uri == null) return '[URL]';
+      final segments = uri.pathSegments
+          .map((segment) => segment.length >= 24 ? '[redacted]' : segment)
+          .toList();
+      return Uri(
+        scheme: uri.scheme,
+        host: uri.host,
+        port: uri.hasPort ? uri.port : null,
+        pathSegments: segments,
+      ).toString();
+    });
+    return withoutUrls.replaceAllMapped(
+      RegExp(r'\b(token|cookie|authorization|signature|sign|key)=([^\s&]+)', caseSensitive: false),
+      (match) => '${match.group(1)}=[redacted]',
+    );
+  }
 }

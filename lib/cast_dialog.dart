@@ -1,5 +1,6 @@
 import 'package:dart_cast/dart_cast.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'cast_controller.dart';
 import 'widgets.dart';
@@ -220,6 +221,7 @@ class _CastDialogState extends State<_CastDialog> {
             ),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
+          _diagnosticsInfo(controller),
         ],
       ],
     );
@@ -235,12 +237,18 @@ class _CastDialogState extends State<_CastDialog> {
             controller.discoveryError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _error ??
-                  (controller.playbackError != null
-                      ? controller.playbackError.toString()
-                      : '搜尋裝置失敗：${controller.discoveryError}'),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _error ??
+                      (controller.playbackError != null
+                          ? controller.playbackError.toString()
+                          : '搜尋裝置失敗：${controller.discoveryError}'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                _diagnosticsInfo(controller),
+              ],
             ),
           ),
         if (controller.scanning && devices.isEmpty)
@@ -296,4 +304,22 @@ class _CastDialogState extends State<_CastDialog> {
     CastProtocol.dlna => 'DLNA / UPnP',
     CastProtocol.airplay => 'AirPlay',
   };
+
+  Widget _diagnosticsInfo(CastController controller) => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    title: const Text('投放診斷資訊'),
+    children: [
+      SelectableText(controller.diagnosticSnapshot),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: () => Clipboard.setData(
+            ClipboardData(text: controller.diagnosticSnapshot),
+          ),
+          icon: const Icon(Icons.copy_rounded),
+          label: const Text('複製診斷資訊'),
+        ),
+      ),
+    ],
+  );
 }

@@ -83,6 +83,20 @@ class CastController extends ChangeNotifier {
   Object? get playbackError => _playbackError;
   CastPhase get phase => _phase;
   bool get isCasting => _session != null;
+  String get diagnosticSnapshot => [
+    'device=${_device?.name ?? "-"}',
+    'protocol=${_device?.protocol.name ?? "-"}',
+    'phase=${_phase.name}',
+    'session=${_session?.state.name ?? "-"}',
+    'positionMs=${position.inMilliseconds}',
+    'durationMs=${duration.inMilliseconds}',
+    if (_disconnectDetail != null)
+      'disconnect=${CastReceiverDiagnostics.redact(_disconnectDetail!)}',
+    if (_mediaEndDetail != null)
+      'mediaEnd=${CastReceiverDiagnostics.redact(_mediaEndDetail!)}',
+    if (_playbackError != null)
+      'error=${CastReceiverDiagnostics.redact(_playbackError.toString())}',
+  ].join('\n');
   Duration get position {
     return _timeline.position(_session?.position ?? Duration.zero);
   }
