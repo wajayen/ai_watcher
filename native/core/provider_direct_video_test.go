@@ -16,6 +16,43 @@ import (
 	"time"
 )
 
+func TestDirectVideoCoverMetadata(t *testing.T) {
+	items := avbebeSite.parseCatalog(`<a href="/archives/123">Synthetic title</a>
+		<a href="/archives/123"><img data-src="//cover.example.test/full.jpg" src="data:image/gif;base64,fixture"></a>`)
+	if len(items) != 1 || nativeNormalize(items[0]).Cover != "https://cover.example.test/full.jpg" {
+		t.Fatalf("catalog did not attach the cover from the duplicate link: %#v", items)
+	}
+	if got := directVideoDetailCover(`<meta content="/cover.jpg" property="og:image">`, avbebeBaseURL+"/archives/123/"); got != avbebeBaseURL+"/cover.jpg" {
+		t.Fatalf("detail cover: %q", got)
+	}
+}
+
+func TestHuangdouSkipsFailedAndPreviewRoutes(t *testing.T) {
+	d := sourceFixtureDownloader(t, func(req *http.Request) (*http.Response, error) {
+		switch req.URL.Path {
+		case "/broken.m3u8":
+			return sourceFixtureResponse(req, http.StatusNotFound, ""), nil
+		case "/full.m3u8":
+			return sourceFixtureResponse(req, http.StatusOK, "#EXTM3U\n#EXTINF:3,\nsegment.ts\n"), nil
+		default:
+			t.Errorf("unexpected route: %s", req.URL.Path)
+			return sourceFixtureResponse(req, http.StatusNotFound, ""), nil
+		}
+	})
+	data := map[string]any{
+		"preview_m3u8": "/preview.m3u8",
+		"lines": []any{
+			map[string]any{"name": "free", "url": "/preview.m3u8"},
+			map[string]any{"name": "free", "url": "/broken.m3u8"},
+			map[string]any{"name": "backup", "url": "/full.m3u8"},
+		},
+	}
+	media, err := d.resolveHuangdouRoutes(context.Background(), data, providerMedia{Referer: "https://fixture.example.test/"})
+	if err != nil || media.URL != "https://fixture.example.test/full.m3u8" || media.Playlist == "" {
+		t.Fatalf("failed to select full backup route: %q, %v", media.URL, err)
+	}
+}
+
 func TestDirectVideoPlaybackPipeline(t *testing.T) {
 	fixtureDir, playerExecutable := os.Getenv("WATCHER_STREAM_SMOKE_FIXTURE"), os.Getenv("WATCHER_STREAM_SMOKE_EXE")
 	for _, stream := range []struct {

@@ -114,18 +114,7 @@ func (d *Downloader) resolveHuangdouPlayback(ctx context.Context, client *huangd
 		return providerMedia{}, err
 	}
 	data := huangdouDataMap(decoded)
-	media := huangdouPlaybackURL(data)
-	if huangdouPreviewOnly(data, media, client.host) {
-		return providerMedia{}, &huangdouAPIError{code: "preview", message: "黄豆仅提供试看，未取得该集正片；不会把试看内容当作完整分集"}
-	}
-	if media == "" {
-		return providerMedia{}, errors.New("黄豆接口未提供播放地址")
-	}
-	media = resolveProviderURL(client.host+"/", media)
-	if !isProviderHTTPMediaURL(media) {
-		return providerMedia{}, errors.New("黄豆播放地址不是 HTTP/HTTPS URL")
-	}
-	result := providerMedia{URL: media, Referer: client.host + "/"}
+	result := providerMedia{Referer: client.host + "/"}
 	if rawKey := mapString(data, "hls_key"); rawKey != "" {
 		key, err := hex.DecodeString(rawKey)
 		if err != nil || len(key) != aes.BlockSize {
@@ -136,7 +125,18 @@ func (d *Downloader) resolveHuangdouPlayback(ctx context.Context, client *huangd
 	if duration, err := strconv.ParseFloat(mapString(data, "duration"), 64); err == nil && duration > 0 {
 		result.Duration = time.Duration(duration * float64(time.Second))
 	}
-	return result, nil
+	return d.resolveHuangdouRoutes(ctx, data, result)
+}
+
+func (d *Downloader) resolveHuangdouRoutes(ctx context.Context, data map[string]any, media providerMedia) (providerMedia, error) {
+	candidates := huangdouPlaybackRoutes(data, media)
+	if len(candidates) == 0 {
+		if huangdouPreviewOnly(data, "", media.Referer) {
+			return providerMedia{}, &huangdouAPIError{code: "preview", message: "黄豆仅提供试看，未取得该集正片；不会把试看内容当作完整分集"}
+		}
+		return providerMedia{}, errors.New("黄豆接口未提供有效播放地址")
+	}
+	return d.resolvePlaylistCandidates(ctx, candidates)
 }
 
 func (c *huangdouAPIClient) call(ctx context.Context, path string, data map[string]any, out *any) error {
@@ -397,20 +397,32 @@ func huangdouDramaFromMap(item map[string]any) Drama {
 	return Drama{VIP: huangdouVIPFlag(item), ID: providerDramaID(sourceHuangdou, sourceID), Source: sourceHuangdou, SourceID: sourceID, Title: title, Name: title, Desc: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Intro: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Cover: cover, CoverURL: cover, CategoryName: category, ChannelName: "黄豆短剧", Remark: remark, TotalEpisode: mapString(item, "episode_count"), EpisodeCount: mapString(item, "episode_count"), Tags: mapStringSlice(item, "tags"), ReleaseStatus: releaseStatus, Heat: mapString(item, "hot_rate"), Views: normalizeViews(mapString(item, "click")), OnlineDate: providerReleaseDate(mapString(item, "issue_date"))}
 }
 
-func huangdouPlaybackURL(data map[string]any) string {
-	for _, line := range huangdouList(data["lines"]) {
-		if strings.EqualFold(mapString(line, "name", "line"), "free") {
-			if media := firstNonEmpty(mapString(line, "url"), mapString(line, "m3u8")); media != "" {
-				return media
+func huangdouPlaybackRoutes(data map[string]any, media providerMedia) []providerMedia {
+	var candidates []providerMedia
+	seen := make(map[string]bool)
+	add := func(raw string) {
+		address := resolveProviderURL(media.Referer, raw)
+		if !isProviderHTTPMediaURL(address) || seen[address] || len(candidates) >= 8 ||
+			huangdouPreviewOnly(data, raw, strings.TrimRight(media.Referer, "/")) {
+			return
+		}
+		seen[address] = true
+		candidate := media
+		candidate.URL = address
+		candidates = append(candidates, candidate)
+	}
+	lines := huangdouList(data["lines"])
+	for _, free := range []bool{true, false} {
+		for _, line := range lines {
+			raw := firstNonEmpty(mapString(line, "url"), mapString(line, "m3u8"))
+			if strings.EqualFold(mapString(line, "name", "line"), "free") == free &&
+				!huangdouPreviewOnly(line, raw, strings.TrimRight(media.Referer, "/")) {
+				add(raw)
 			}
 		}
 	}
-	for _, line := range huangdouList(data["lines"]) {
-		if media := firstNonEmpty(mapString(line, "url"), mapString(line, "m3u8")); media != "" {
-			return media
-		}
-	}
-	return firstNonEmpty(mapString(data, "m3u8"), mapString(data, "url"), mapString(data, "play_url"), mapString(data, "playUrl"))
+	add(mapString(data, "m3u8", "url", "play_url", "playUrl"))
+	return candidates
 }
 
 func huangdouDataMap(v any) map[string]any {

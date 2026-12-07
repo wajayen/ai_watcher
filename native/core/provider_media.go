@@ -219,8 +219,8 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 			fmt.Errorf("未返回有效播放地址，請刷新分集或確認站點存取權限"))
 	}
 	parsed, _ := url.Parse(media.URL)
-	if strings.HasSuffix(strings.ToLower(parsed.Path), ".m3u8") {
-		playlist, finalURL, err := d.fetchMediaPlaylist(ctx, media.URL, media.Referer)
+	if media.Playlist == "" && strings.HasSuffix(strings.ToLower(parsed.Path), ".m3u8") {
+		playlist, finalURL, err := d.fetchMediaPlaylist(providerMediaContext(ctx, media.credentials), media.URL, media.Referer)
 		if err != nil {
 			return providerMedia{}, wrapProviderPlaybackError(chapter.Source, providerPlaybackStagePlaylist,
 				fmt.Errorf("取得播放清單失敗：%w", err))

@@ -83,7 +83,14 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 		fresh, err := parseHuangguoSortDetail(body, pageURL, Drama{ID: drama.ID, Source: source, SourceID: id})
 		return nativeNormalize(fresh).Cover, err
 	}
-	return "", errors.New("该站源暂无封面补齐接口")
+	switch source {
+	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy:
+		adapter, _ := nativeProviderForSource(source)
+		_, fresh, _, err := adapter.detailDrama(ctx, d, id)
+		return nativeNormalize(fresh).Cover, err
+	default:
+		return "", errors.New("该站源暂无封面补齐接口")
+	}
 }
 
 func providerCoverAddress(value any, pageURL string) string {
