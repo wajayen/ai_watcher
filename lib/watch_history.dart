@@ -28,6 +28,7 @@ abstract final class WatchHistory {
   static WatchEntry withDrama(WatchEntry entry, Drama drama) => WatchEntry(
     drama: drama,
     episode: entry.episode,
+    episodeId: entry.episodeId,
     position: entry.position,
     duration: entry.duration,
     updatedAt: entry.updatedAt,

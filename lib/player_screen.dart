@@ -794,6 +794,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final entry = WatchEntry(
       drama: widget.repository.catalogUpdates.current(widget.detail.drama),
       episode: widget.detail.episodes[_openedIndex].number,
+      episodeId: widget.detail.episodes[_openedIndex].id,
       position: position,
       duration: duration,
       updatedAt: DateTime.now(),

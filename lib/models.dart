@@ -365,12 +365,16 @@ class WatchEntry {
   WatchEntry({
     required this.drama,
     required this.episode,
+    this.episodeId = '',
     required this.position,
     required this.duration,
     required this.updatedAt,
   });
   final Drama drama;
   final int episode;
+  final String episodeId;
+  bool matches(Episode item) =>
+      episodeId.isNotEmpty ? item.id == episodeId : item.number == episode;
   final double position;
   final double duration;
   final DateTime updatedAt;
@@ -378,6 +382,7 @@ class WatchEntry {
   Map<String, dynamic> toJson() => {
     'drama': drama.toJson(),
     'episode': episode,
+    if (episodeId.isNotEmpty) 'episodeId': episodeId,
     'position': position,
     'duration': duration,
     'updatedAt': updatedAt.toIso8601String(),
@@ -385,6 +390,7 @@ class WatchEntry {
   factory WatchEntry.fromJson(Map<String, dynamic> json) => WatchEntry(
     drama: Drama.fromJson(Map<String, dynamic>.from(json['drama'] as Map)),
     episode: intValue(json['episode']),
+    episodeId: json['episodeId'] as String? ?? '',
     position: (json['position'] as num?)?.toDouble() ?? 0,
     duration: (json['duration'] as num?)?.toDouble() ?? 0,
     updatedAt:

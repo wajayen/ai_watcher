@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -81,14 +82,33 @@ func newSeriesQAdapter(source string) nativeProviderAdapter {
 				}
 				seen[parsed.Path] = true
 				title := cleanText(link[2])
-				number := episodeIndex(title, episodeIndex(match[4], len(chapters)+1))
+				number := seriesQEpisodeNumber(title, match[4])
 				chapters = append(chapters, Chapter{ID: providerChapterID(source, id, match[4]), Source: source, Title: title, PageURL: href, Referer: address, CurrentEpisode: rawEpisode(number)})
 			}
 			sort.SliceStable(chapters, func(i, j int) bool {
-				return chapterEpisodeNumber(chapters[i], i+1) < chapterEpisodeNumber(chapters[j], j+1)
+				left, right := chapterEpisodeNumber(chapters[i], 0), chapterEpisodeNumber(chapters[j], 0)
+				if left > 0 && right > 0 && left != right {
+					return left < right
+				}
+				if (left > 0) != (right > 0) {
+					return left > 0
+				}
+				return seriesQNaturalKey(chapters[i].ID) < seriesQNaturalKey(chapters[j].ID)
 			})
 			if len(chapters) == 0 {
 				return "", drama, nil, errors.New("劇集暫無可播放分集")
+			}
+			maximum := 0
+			for _, chapter := range chapters {
+				if number := chapterEpisodeNumber(chapter, 0); number > maximum {
+					maximum = number
+				}
+			}
+			for i := range chapters {
+				if chapterEpisodeNumber(chapters[i], 0) == 0 {
+					maximum++
+					chapters[i].CurrentEpisode = rawEpisode(maximum)
+				}
 			}
 			drama.EpisodeCount = len(chapters)
 			return drama.DisplayTitle(), drama, chapters, nil
@@ -190,4 +210,29 @@ func parseSeriesQCatalog(source, body, address string) []Drama {
 		items = append(items, Drama{ID: providerDramaID(source, id), Source: source, SourceID: id, Title: title, Name: title, Cover: resolveProviderURL(address, cover), CategoryName: "劇集"})
 	}
 	return items
+}
+
+func seriesQEpisodeNumber(title, token string) int {
+	if number := episodeIndex(title, 0); number > 0 {
+		return number
+	}
+	if number := episodeIndex(token, 0); number > 0 {
+		return number
+	}
+	number, err := strconv.Atoi(token)
+	if err == nil && number > 0 {
+		return number
+	}
+	return 0
+}
+
+var reSeriesQDigits = regexp.MustCompile(`\d+`)
+
+func seriesQNaturalKey(value string) string {
+	return reSeriesQDigits.ReplaceAllStringFunc(value, func(digits string) string {
+		if len(digits) < 20 {
+			return strings.Repeat("0", 20-len(digits)) + digits
+		}
+		return digits
+	})
 }

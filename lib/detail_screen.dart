@@ -267,8 +267,9 @@ class _DetailScreenState extends State<DetailScreen> {
     final saved = widget.store.watched(detail.drama.id);
     final position =
         resume &&
-            saved?.episode == detail.episodes[index].number &&
-            !saved!.finished
+            saved != null &&
+            saved.matches(detail.episodes[index]) &&
+            !saved.finished
         ? saved.position
         : 0.0;
     if (!mounted || _profileEpoch != widget.store.profileEpoch) {

@@ -117,8 +117,10 @@ class FollowState {
 
 int resumeEpisodeIndex(List<Episode> episodes, WatchEntry? watch) {
   if (episodes.isEmpty || watch == null) return 0;
-  final current = episodes.indexWhere((item) => item.number == watch.episode);
+  final current = episodes.indexWhere(watch.matches);
   if (current >= 0 && !watch.finished) return current;
+  if (current >= 0)
+    return current + 1 < episodes.length ? current + 1 : current;
   final next = episodes.indexWhere((item) => item.number > watch.episode);
   if (next >= 0) return next;
   return current >= 0 ? current : episodes.length - 1;
