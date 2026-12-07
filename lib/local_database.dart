@@ -10,8 +10,19 @@ class LocalDatabase {
   LocalDatabase._remote(this._commands) : _local = null;
 
   final _SqliteStore? _local;
-  final SendPort? _commands;
+  SendPort? _commands;
   bool _closed = false;
+  Isolate? _isolate;
+  ReceivePort? _lifecycle;
+  final _failure = Completer<Object?>();
+  bool _failed = false;
+
+  void _fail() {
+    if (_failed) return;
+    _failed = true;
+    _failure.completeError(StateError('資料庫工作程序已結束，請重新開啟應用確認儲存結果'));
+    _lifecycle?.close();
+  }
 
   static Future<LocalDatabase> open() async {
     final directory = await getApplicationSupportDirectory();
@@ -23,11 +34,32 @@ class LocalDatabase {
 
   static Future<LocalDatabase> openInBackground(String path) async {
     final response = ReceivePort();
+    final lifecycle = ReceivePort();
+    final database = LocalDatabase._remote(null);
+    unawaited(database._failure.future.catchError((Object _) => null));
+    lifecycle.listen((_) => database._fail());
+    database._lifecycle = lifecycle;
     try {
-      await Isolate.spawn(_databaseWorker, (path, response.sendPort));
-      final result = await response.first as List;
+      database._isolate = await Isolate.spawn(
+        _databaseWorker,
+        (path, response.sendPort),
+        onExit: lifecycle.sendPort,
+        onError: lifecycle.sendPort,
+        errorsAreFatal: true,
+      );
+      final result =
+          await Future.any([
+                response.first,
+                database._failure.future,
+              ]).timeout(const Duration(seconds: 15))
+              as List;
       if (result[0] != true) throw StateError(result[1] as String);
-      return LocalDatabase._remote(result[1] as SendPort);
+      database._commands = result[1] as SendPort;
+      return database;
+    } catch (_) {
+      database._isolate?.kill(priority: Isolate.immediate);
+      lifecycle.close();
+      rethrow;
     } finally {
       response.close();
     }
@@ -66,10 +98,19 @@ class LocalDatabase {
     String operation, [
     Map<String, Object?>? data,
   ]) async {
+    if (_failed) throw StateError('資料庫工作程序無法使用，請重新開啟應用確認儲存結果');
     final response = ReceivePort();
     try {
       _commands!.send((operation, data, response.sendPort));
-      final result = await response.first as List;
+      final result =
+          await Future.any([response.first, _failure.future]).timeout(
+                const Duration(seconds: 30),
+                onTimeout: () {
+                  _fail();
+                  throw StateError('資料庫未回應，請重新開啟應用確認儲存結果');
+                },
+              )
+              as List;
       if (result[0] != true) throw StateError(result[1] as String);
       return result[1];
     } finally {
@@ -87,7 +128,12 @@ class LocalDatabase {
     if (_local case final local?) {
       local.close();
     } else {
-      await _request('close');
+      try {
+        if (!_failed) await _request('close');
+      } finally {
+        _isolate?.kill(priority: Isolate.immediate);
+        _lifecycle?.close();
+      }
     }
   }
 }
