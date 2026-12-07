@@ -45,6 +45,12 @@ class NativeCoreTransport {
       }
       final data = response.data;
       return data is Map ? Map<String, dynamic>.from(data) : {};
+    } on NativeRequestOverload {
+      throw AppFailure(
+        '本機核心請求較多，請稍後重試',
+        code: 'native_busy',
+        operation: action,
+      );
     } on AppFailure {
       rethrow;
     } on NativeRequestTimeout catch (error) {

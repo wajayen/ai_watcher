@@ -74,6 +74,10 @@ class NativeRequestTimeout extends TimeoutException {
   final bool dispatched;
 }
 
+class NativeRequestOverload extends StateError {
+  NativeRequestOverload() : super('本機核心請求較多，請稍後重試');
+}
+
 class NativeRequestPool {
   NativeRequestPool._() {
     _responses.listen(_receive);
@@ -105,7 +109,7 @@ class NativeRequestPool {
     if (_closed) return Future.error(StateError('本機核心佇列已關閉'));
     final queue = control ? _controls : _queue;
     if (queue.length >= (control ? 16 : maxQueued)) {
-      return Future.error(StateError('本機核心請求較多，請稍後重試'));
+      return Future.error(NativeRequestOverload());
     }
     final request = _PendingRequest(++_nextID, body, control);
     _pending[request.id] = request;
@@ -177,7 +181,7 @@ class NativeRequestPool {
         request.completer.complete(result ?? '');
       }
     }
-    _pump();
+    Timer.run(_pump);
   }
 
   Future<void> close() async {
