@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import zipfile
@@ -8,6 +9,7 @@ from pathlib import Path
 
 from app_build import BuildVariant, add_variant_argument, project_version
 from artifact_metadata import ANDROID_ABI_OFFSETS, apk_metadata, windows_version
+from build_context import validate_build
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -16,7 +18,8 @@ parser.add_argument('--abi', action='append', choices=['armeabi-v7a', 'arm64-v8a
 add_variant_argument(parser)
 options = parser.parse_args()
 variant = BuildVariant(options.all_sources)
-version, build_number = project_version(root)
+context = validate_build(root, os.environ, options.all_sources)
+version, build_number = context['version'], context['buildNumber']
 output = root / 'dist' / options.platform
 output.mkdir(parents=True, exist_ok=True)
 artifacts = {}
@@ -79,22 +82,15 @@ for artifact, details in sorted(artifacts.items()):
     print(artifact)
 (output / 'SHA256SUMS.txt').write_text('\n'.join(checksums) + '\n', encoding='ascii')
 
-source_commit = None
-base_commit = None
-try:
-    base_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-    if not subprocess.check_output(['git', 'status', '--porcelain'], cwd=root, text=True).strip():
-        source_commit = base_commit
-except (OSError, subprocess.CalledProcessError):
-    pass
 report = root / 'build' / f'release-{options.platform}.json'
 report.write_text(json.dumps({
     'platform': options.platform,
     'version': version,
     'buildNumber': build_number,
     'allSources': options.all_sources,
-    'sourceCommit': source_commit,
-    'baseCommit': base_commit,
+    'sourceCommit': context['sourceCommit'],
+    'baseCommit': context['baseCommit'],
+    'sourceDigest': context['sourceDigest'],
     'packageMetadataVerified': True,
     'artifacts': list(artifacts.values()),
 }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

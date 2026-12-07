@@ -24,6 +24,7 @@ def project_version(root=None):
 @dataclass(frozen=True)
 class BuildVariant:
     all_sources: bool = False
+    pinned_version: tuple | None = None
 
     @property
     def name(self):
@@ -39,7 +40,7 @@ class BuildVariant:
 
     @property
     def flutter_arguments(self):
-        version, build_number = project_version()
+        version, build_number = self.pinned_version or project_version()
         return [
             '--dart-define=ALL_SOURCES=' + str(self.all_sources).lower(),
             '--dart-define=APP_VERSION=' + version,

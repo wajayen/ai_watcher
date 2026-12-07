@@ -87,6 +87,7 @@ class AppBuildTests(unittest.TestCase):
                     with mock.patch.object(sys, 'argv', arguments), \
                             mock.patch.dict(os.environ, {'PATH': '/tools'}, clear=True), \
                             mock.patch('platform.system', return_value='Windows'), \
+                            mock.patch('build_context.capture_build', return_value={'version': '0.4.45', 'buildNumber': 40045, 'sourceDigest': 'fixture'}), \
                             mock.patch('shutil.which', return_value='/tools/flutter'), \
                             mock.patch('subprocess.run') as run:
                         runpy.run_path(str(script), run_name='__main__')

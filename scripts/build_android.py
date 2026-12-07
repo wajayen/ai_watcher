@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import platform
 import shutil
@@ -8,6 +9,7 @@ from pathlib import Path
 
 from build_mirrors import china_mirror_environment, mirrored_pub_lockfile
 from app_build import BuildVariant, add_variant_argument
+from build_context import capture_build, CONTEXT_KEY
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -15,9 +17,11 @@ parser.add_argument('--abi', action='append', choices=['armeabi-v7a', 'arm64-v8a
 parser.add_argument('--cn-mirrors', action='store_true', help='使用 Flutter 中国镜像和阿里云 Maven 镜像')
 add_variant_argument(parser)
 options = parser.parse_args()
-variant = BuildVariant(options.all_sources)
+context = capture_build(root, options.all_sources)
+variant = BuildVariant(options.all_sources, (context['version'], context['buildNumber']))
 abis = options.abi or ['armeabi-v7a', 'arm64-v8a']
 environment = os.environ.copy()
+environment[CONTEXT_KEY] = json.dumps(context)
 if platform.system() == 'Darwin':
     environment['LANG'] = 'en_US.UTF-8'
     environment['LC_ALL'] = 'en_US.UTF-8'
@@ -28,6 +32,8 @@ if not flutter:
     raise SystemExit('请先将 Flutter SDK 的 bin 目录加入 PATH。')
 abi_args = [item for abi in abis for item in ['--abi', abi]]
 with china_mirror_environment(environment, options.cn_mirrors) as env, mirrored_pub_lockfile(root, env):
+    context['sourceDigest'] = capture_build(root, options.all_sources)['sourceDigest']
+    env[CONTEXT_KEY] = json.dumps(context)
     if options.cn_mirrors:
         print('本次构建启用国内依赖镜像，保留官方 Maven 仓库备用。', flush=True)
     subprocess.run([sys.executable, str(root / 'scripts' / 'build_native.py'), '--platform', 'android', *abi_args, *variant.arguments],
