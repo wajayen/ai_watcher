@@ -102,6 +102,7 @@ class NativeCoreTransport {
                 'session': session,
                 'sequence': sequence,
               }),
+              control: true,
             )
             .timeout(const Duration(seconds: 10));
       } catch (_) {}
