@@ -10,7 +10,6 @@ import 'app_build.dart';
 import 'source_status.dart';
 import 'ranking_models.dart';
 import 'cover_decoder.dart';
-import 'catalog_updates.dart';
 import 'download_collections.dart';
 import 'native_protocol.dart';
 import 'native_core_transport.dart';
@@ -348,85 +347,46 @@ class NativeRepository extends AppRepository {
     try {
       final action = input['action'] as String;
       final unrestricted =
-          {
-            'initialize',
-            'release',
-            'cancelPlayback',
-            'cancelRead',
-            'updateSystemProxy',
-          }.contains(action) ||
-          action == 'workLease' && input['command'] == 'end' ||
-          action == 'lan' &&
-              {
-                'stop',
-                'respond',
-                'cancel',
-                'disconnect',
-              }.contains(input['command']);
+          NativeAction.unrestrictedActions.contains(action) ||
+          (NativeAction.unrestrictedCommands[action]?.contains(
+                input['command'],
+              ) ??
+              false);
       final epoch = access?.profileEpoch;
-      if (!unrestricted && access?.locked == true)
+      if (!unrestricted && access?.locked == true) {
         throw AppFailure('請先解鎖目前使用者');
-      if (action == 'rankings') {
+      }
+      if (NativeAction.boardActions.contains(action)) {
         _authorize(RankingBoard.sourceForID(input['board'] as String));
-      }
-      if (action == 'recommendations' ||
-          action == 'cachedRecommendations' ||
-          action == 'suggestions' ||
-          action == 'danmaku') {
+      } else if (NativeAction.hongguoActions.contains(action)) {
         _authorize('hongguo');
-      }
-      if ({
-        'catalog',
-        'cached',
-        'categories',
-        'sourceStatus',
-        'sourceJob',
-        'cancelSourceJob',
-      }.contains(action)) {
+      } else if (NativeAction.sourceActions.contains(action)) {
         _authorize(input['source'] as String);
-      }
-      if ({
-        'cover',
-        'prepareCover',
-        'detail',
-        'metadata',
-        'resolve',
-        'preload',
-        'prepareHandoff',
-        'enqueueDownloads',
-        'localPlayback',
-      }.contains(action)) {
+      } else if (NativeAction.dramaActions.contains(action)) {
         _authorize(
           (input['drama'] as Map)['source'] as String,
-          download: action == 'enqueueDownloads' || action == 'localPlayback',
+          download: NativeAction.downloadDramaActions.contains(action),
         );
       }
-      if (!unrestricted &&
-          {
-            'downloads',
-            'controlDownloads',
-            'controlDownloadBatch',
-            'storage',
-            'downloadDirectory',
-            'moveDownloads',
-            'workLease',
-          }.contains(action)) {
+      if (!unrestricted && NativeAction.downloadsActions.contains(action)) {
         _downloadPermission();
       }
-      if (action == 'resolve' && access != null && !access!.canDownload) {
+      if (action == NativeAction.resolve &&
+          access != null &&
+          !access!.canDownload) {
         input['force'] = true;
       }
       final data = await _transport.request(input);
       if (!unrestricted && epoch != access?.profileEpoch) {
-        if (data is Map && data['session'] is String) {
+        if (data['session'] is String) {
           await release(data['session'] as String);
         }
-        if (action == 'workLease' && input['command'] == 'start') {
+        if (action == NativeAction.workLease && input['command'] == 'start') {
           await workLease(input['jobId'] as String, 'end');
         }
         throw AppFailure('使用者已切換，請重新操作');
       }
-      return data is Map ? Map<String, dynamic>.from(data) : {};
+      return data;
     } on AppFailure {
       rethrow;
     } on FormatException catch (error, stackTrace) {

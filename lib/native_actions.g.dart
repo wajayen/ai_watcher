@@ -75,4 +75,51 @@ abstract final class NativeAction {
     updateSystemProxy,
     workLease,
   };
+  static const unrestrictedActions = <String>{
+    cancelPlayback,
+    cancelRead,
+    initialize,
+    release,
+    updateSystemProxy,
+  };
+  static const hongguoActions = <String>{
+    cachedRecommendations,
+    danmaku,
+    recommendations,
+    suggestions,
+  };
+  static const boardActions = <String>{rankings};
+  static const sourceActions = <String>{
+    cached,
+    cancelSourceJob,
+    catalog,
+    categories,
+    sourceJob,
+    sourceStatus,
+  };
+  static const dramaActions = <String>{
+    cover,
+    detail,
+    enqueueDownloads,
+    localPlayback,
+    metadata,
+    preload,
+    prepareCover,
+    prepareHandoff,
+    resolve,
+  };
+  static const downloadsActions = <String>{
+    controlDownloadBatch,
+    controlDownloads,
+    downloadDirectory,
+    downloads,
+    moveDownloads,
+    storage,
+    workLease,
+  };
+  static const downloadDramaActions = <String>{enqueueDownloads, localPlayback};
+  static const unrestrictedCommands = <String, Set<String>>{
+    lan: {'stop', 'respond', 'cancel', 'disconnect'},
+    workLease: {'end'},
+  };
 }

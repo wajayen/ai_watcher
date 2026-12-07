@@ -36,17 +36,17 @@ func nativeDownloadAvailable(job nativeDownloadJob) bool {
 }
 
 func nativeAuthorizeInput(input nativeInput) error {
-	switch input.Action {
-	case "recommendations", "cachedRecommendations", "suggestions", "danmaku":
+	switch nativeProtocolSourceScope[input.Action] {
+	case "hongguo":
 		if !nativeSourceAvailable(sourceHongguo) {
 			return errNativeBuildSource
 		}
-	case "rankings":
+	case "board":
 		board, found := findRankingBoard(input.Board)
 		if !found || !nativeSourceAvailable(board.Source) {
 			return errNativeBuildSource
 		}
-	case "catalog", "cached", "categories", "sourceStatus", "sourceJob", "cancelSourceJob":
+	case "source":
 		if !nativeSourceAvailable(input.Source) {
 			return errNativeBuildSource
 		}
@@ -54,11 +54,11 @@ func nativeAuthorizeInput(input nativeInput) error {
 			(!nativeDramaAvailable(input.Drama) || sourceFromDramaID(input.Drama.ID) != canonicalProviderSource(input.Source)) {
 			return errNativeBuildSource
 		}
-	case "cover", "prepareCover", "detail", "metadata", "resolve", "preload", "prepareHandoff", "enqueueDownloads", "localPlayback":
+	case "drama":
 		if !nativeDramaAvailable(input.Drama) {
 			return errNativeBuildSource
 		}
-		if (input.Action == "resolve" || input.Action == "preload" || input.Action == "prepareHandoff") && !nativeChapterAvailable(input.Drama, input.Chapter) {
+		if nativeProtocolChapterActions[input.Action] && !nativeChapterAvailable(input.Drama, input.Chapter) {
 			return errNativeBuildSource
 		}
 	}

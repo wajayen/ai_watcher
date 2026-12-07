@@ -39,3 +39,32 @@ var nativeProtocolActions = map[string]struct{}{
 	"updateSystemProxy": {},
 	"workLease": {},
 }
+
+var nativeProtocolSourceScope = map[string]string{
+	"cached": "source",
+	"cachedRecommendations": "hongguo",
+	"cancelSourceJob": "source",
+	"catalog": "source",
+	"categories": "source",
+	"cover": "drama",
+	"danmaku": "hongguo",
+	"detail": "drama",
+	"enqueueDownloads": "drama",
+	"localPlayback": "drama",
+	"metadata": "drama",
+	"preload": "drama",
+	"prepareCover": "drama",
+	"prepareHandoff": "drama",
+	"rankings": "board",
+	"recommendations": "hongguo",
+	"resolve": "drama",
+	"sourceJob": "source",
+	"sourceStatus": "source",
+	"suggestions": "hongguo",
+}
+
+var nativeProtocolChapterActions = map[string]bool{
+	"preload": true,
+	"prepareHandoff": true,
+	"resolve": true,
+}
