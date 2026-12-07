@@ -18,9 +18,23 @@ import 'watch_history.dart';
 part 'local_store_sync.dart';
 
 class LocalStore extends ChangeNotifier {
-  LocalStore(this.preferences) {
+  LocalStore(SharedPreferences preferences)
+    : this._(preferences, LocalDatabase.open);
+
+  @visibleForTesting
+  LocalStore.forTesting(
+    SharedPreferences preferences, {
+    Future<LocalDatabase> Function()? openDatabase,
+  }) : this._(preferences, openDatabase);
+
+  LocalStore._(
+    this.preferences,
+    Future<LocalDatabase> Function()? openDatabase,
+  ) {
     _initialize();
-    ready = _initializeDatabase();
+    ready = openDatabase == null
+        ? Future<void>.value()
+        : _initializeDatabase(openDatabase);
   }
 
   final SharedPreferences preferences;
@@ -45,10 +59,12 @@ class LocalStore extends ChangeNotifier {
   int _failures = 0;
   DateTime _retryAfter = DateTime(2000);
 
-  Future<void> _initializeDatabase() async {
+  Future<void> _initializeDatabase(
+    Future<LocalDatabase> Function() openDatabase,
+  ) async {
     final legacyValues = _snapshot?.values ?? <String, Object>{};
     try {
-      final database = await LocalDatabase.open();
+      final database = await openDatabase();
       final storedValues = database.readValues();
       if (storedValues.isEmpty &&
           legacyValues.isEmpty &&

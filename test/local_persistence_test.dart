@@ -1,7 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:watcher/local_database.dart';
 import 'package:watcher/local_profiles.dart';
-import 'package:watcher/local_snapshot.dart';
 import 'package:watcher/local_store.dart';
 import 'package:watcher/models.dart';
 import 'package:watcher/playback_preferences.dart';
@@ -10,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 class FailingPreferences extends InMemorySharedPreferencesStore {
   FailingPreferences(super.data) : super.withData();
@@ -18,7 +20,7 @@ class FailingPreferences extends InMemorySharedPreferencesStore {
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
-    if (key.endsWith(LocalSnapshot.storageKey)) {
+    if (key == 'flutter.localSnapshot.manifest.v2') {
       snapshots++;
       if (failure == 'false') return false;
       if (failure == 'throw') throw StateError('synthetic write failure');
@@ -45,18 +47,66 @@ void main() {
       for (final entry in initial.entries) 'flutter.${entry.key}': entry.value,
     });
     SharedPreferencesStorePlatform.instance = platform;
-    final store = LocalStore(await SharedPreferences.getInstance());
+    final store = LocalStore.forTesting(await SharedPreferences.getInstance());
     addTearDown(store.dispose);
+    await store.ready;
     return (store, platform);
   }
 
   Future<LocalStore> restart(FailingPreferences platform) async {
     SharedPreferences.resetStatic();
     SharedPreferencesStorePlatform.instance = platform;
-    final store = LocalStore(await SharedPreferences.getInstance());
+    final store = LocalStore.forTesting(await SharedPreferences.getInstance());
     addTearDown(store.dispose);
+    await store.ready;
     return store;
   }
+
+  test(
+    'SQLite migration and failed transaction preserve records after reopening',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'watcher-persistence-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final path = '${directory.path}${Platform.pathSeparator}watcher.sqlite';
+      final (legacy, _) = await create();
+      await legacy.toggleFavorite(drama);
+      final preferences = legacy.preferences;
+      final store = LocalStore.forTesting(
+        preferences,
+        openDatabase: () async => LocalDatabase.openAt(path),
+      );
+      addTearDown(store.dispose);
+      await store.ready;
+      expect(store.configurationError, isNull);
+      expect(store.favorites.single.id, drama.id);
+
+      final database = sqlite3.open(path);
+      try {
+        database.execute("""
+        CREATE TRIGGER fail_favorites BEFORE UPDATE ON local_values
+        WHEN NEW.key = 'favorites'
+        BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END;
+      """);
+        await expectLater(
+          store.toggleFavorite(next),
+          throwsA(isA<SqliteException>()),
+        );
+      } finally {
+        database.dispose();
+      }
+
+      final reopened = LocalStore.forTesting(
+        preferences,
+        openDatabase: () async => LocalDatabase.openAt(path),
+      );
+      addTearDown(reopened.dispose);
+      await reopened.ready;
+      expect(reopened.favorites.single.id, drama.id);
+      expect(store.favorites.single.id, drama.id);
+    },
+  );
 
   for (final failure in ['false', 'throw', 'after']) {
     test(
@@ -127,6 +177,7 @@ void main() {
       final backup = jsonDecode(old) as Map<String, dynamic>;
       backup['themeMode'] = 'light';
       final library = (backup['libraries'] as Map)['default'] as Map;
+      library.remove('followSync');
       library['favorites'] = [next.toJson()];
       library['followStates'] = {};
       library['history'] = [
@@ -261,11 +312,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: ProfilesScreen(store: store, locked: true)),
       );
-      expect(find.text('从备份恢复'), findsOneWidget);
-      expect(find.text('重新读取配置'), findsOneWidget);
-      expect(find.text('导出原始配置'), findsOneWidget);
-      expect(find.text('添加用户'), findsNothing);
-      expect(find.text('管理员 · 全部权限'), findsNothing);
+      expect(find.text('從備份還原'), findsOneWidget);
+      expect(find.text('重新讀取設定'), findsOneWidget);
+      expect(find.text('匯出原始設定'), findsOneWidget);
+      expect(find.text('新增使用者'), findsNothing);
+      expect(find.text('管理員 · 全部權限'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

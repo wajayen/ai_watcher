@@ -10,9 +10,11 @@ class LocalDatabase {
 
   static Future<LocalDatabase> open() async {
     final directory = await getApplicationSupportDirectory();
-    final database = sqlite3.open(
-      p.join(directory.path, 'watcher-local.sqlite'),
-    );
+    return openAt(p.join(directory.path, 'watcher-local.sqlite'));
+  }
+
+  static LocalDatabase openAt(String path) {
+    final database = sqlite3.open(path);
     try {
       database.execute('PRAGMA busy_timeout = 5000');
       database.execute('PRAGMA journal_mode = WAL');
