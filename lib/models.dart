@@ -28,12 +28,14 @@ class SourceSite {
   String get groupId => switch (id) {
     'huangguo-video' || 'huangguoai' || 'cloudfront' => 'huangguo',
     'gimyai' || 'mvffm' => 'movie',
+    'dramasq' || 'chinaq' => 'series',
     'avbebe' || '18jav' || 'tinyavideo' || 'avjoy' => 'adult',
     _ => id,
   };
   String get groupName => switch (groupId) {
     'huangguo' => '黃果',
     'movie' => '電影',
+    'series' => '劇集',
     'adult' => '成人',
     _ => name,
   };
@@ -56,6 +58,8 @@ class SourceSite {
     SourceSite('cloudfront', '黃果舊版', '舊 API 劇庫'),
     SourceSite('gimyai', 'Gimy 劇迷', '電影 · 戲劇 · 動漫'),
     SourceSite('mvffm', 'Movieffm', '線上電影'),
+    SourceSite('dramasq', 'DramasQ', '台劇 · 陸劇 · 韓劇 · 日劇 · 美劇'),
+    SourceSite('chinaq', 'ChinaQ', '陸劇 · 韓劇 · 台劇 · 日劇'),
     SourceSite('avbebe', 'AVBebe', '成人影片'),
     SourceSite('18jav', '18JAV', '成人影片'),
     SourceSite('tinyavideo', 'TinyAVideo', '成人影片'),

@@ -38,6 +38,10 @@ func (d *Downloader) providerBaseURL(source string) string {
 		configured, fallback = d.cfg.GimyaiURL, gimyaiBaseURL
 	case sourceMvffm:
 		configured, fallback = d.cfg.MvffmURL, mvffmBaseURL
+	case sourceDramasQ:
+		fallback = "https://dramasq.io"
+	case sourceChinaQ:
+		fallback = "https://chinaq.fun"
 	case sourceAVBebe:
 		fallback = avbebeBaseURL
 	case source18JAV:
@@ -81,6 +85,10 @@ func providerSourceForURL(raw string) string {
 		return sourceGimyai
 	case host == "mvffm.net" || host == "www.mvffm.net":
 		return sourceMvffm
+	case host == "dramasq.io":
+		return sourceDramasQ
+	case host == "chinaq.fun":
+		return sourceChinaQ
 	default:
 		return ""
 	}
@@ -88,7 +96,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceChinaQ {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)

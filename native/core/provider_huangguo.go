@@ -26,6 +26,8 @@ const (
 	sourceCloudFront    = "cloudfront"
 	sourceGimyai        = "gimyai"
 	sourceMvffm         = "mvffm"
+	sourceDramasQ       = "dramasq"
+	sourceChinaQ        = "chinaq"
 
 	providerMaxBodyBytes = 20 * 1024 * 1024
 	providerTimeout      = 12 * time.Second
@@ -94,6 +96,10 @@ func canonicalProviderSource(source string) string {
 		return sourceGimyai
 	case "mvffm", "mvffm.net", "www.mvffm.net":
 		return sourceMvffm
+	case "dramasq", "dramasq.io":
+		return sourceDramasQ
+	case "chinaq", "chinaq.fun":
+		return sourceChinaQ
 	case "avbebe", "avbebe.com", "www.avbebe.com":
 		return sourceAVBebe
 	case "18jav", "18jav.tv", "www.18jav.tv":
