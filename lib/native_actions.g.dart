@@ -36,6 +36,7 @@ abstract final class NativeAction {
   static const suggestions = 'suggestions';
   static const updateSystemProxy = 'updateSystemProxy';
   static const workLease = 'workLease';
+  static const diagnostics = 'diagnostics';
   static const values = <String>{
     cached,
     cachedRecommendations,
@@ -74,6 +75,7 @@ abstract final class NativeAction {
     suggestions,
     updateSystemProxy,
     workLease,
+    diagnostics,
   };
   static const unrestrictedActions = <String>{
     cancelPlayback,

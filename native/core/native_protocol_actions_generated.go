@@ -38,6 +38,7 @@ var nativeProtocolActions = map[string]struct{}{
 	"suggestions": {},
 	"updateSystemProxy": {},
 	"workLease": {},
+	"diagnostics": {},
 }
 
 var nativeProtocolSourceScope = map[string]string{

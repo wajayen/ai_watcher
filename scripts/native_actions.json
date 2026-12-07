@@ -1,45 +1,122 @@
 {
   "actions": {
-    "cached": ["source"],
-    "cachedRecommendations": ["hongguo"],
-    "cancelPlayback": ["unrestricted"],
-    "cancelRead": ["unrestricted"],
-    "cancelSourceJob": ["source"],
-    "catalog": ["source"],
-    "categories": ["source"],
-    "controlDownloadBatch": ["downloads"],
-    "controlDownloads": ["downloads"],
-    "cover": ["drama"],
-    "danmaku": ["hongguo"],
-    "detail": ["drama"],
-    "downloadDirectory": ["downloads"],
-    "downloads": ["downloads"],
-    "enqueueDownloads": ["drama", "downloadDrama"],
+    "cached": [
+      "source"
+    ],
+    "cachedRecommendations": [
+      "hongguo"
+    ],
+    "cancelPlayback": [
+      "unrestricted"
+    ],
+    "cancelRead": [
+      "unrestricted"
+    ],
+    "cancelSourceJob": [
+      "source"
+    ],
+    "catalog": [
+      "source"
+    ],
+    "categories": [
+      "source"
+    ],
+    "controlDownloadBatch": [
+      "downloads"
+    ],
+    "controlDownloads": [
+      "downloads"
+    ],
+    "cover": [
+      "drama"
+    ],
+    "danmaku": [
+      "hongguo"
+    ],
+    "detail": [
+      "drama"
+    ],
+    "downloadDirectory": [
+      "downloads"
+    ],
+    "downloads": [
+      "downloads"
+    ],
+    "enqueueDownloads": [
+      "drama",
+      "downloadDrama"
+    ],
     "fallback": [],
-    "initialize": ["unrestricted"],
+    "initialize": [
+      "unrestricted"
+    ],
     "lan": [],
-    "localPlayback": ["drama", "downloadDrama"],
-    "metadata": ["drama"],
-    "moveDownloads": ["downloads"],
-    "preload": ["drama", "chapter"],
-    "prepareCover": ["drama"],
-    "prepareHandoff": ["drama", "chapter"],
+    "localPlayback": [
+      "drama",
+      "downloadDrama"
+    ],
+    "metadata": [
+      "drama"
+    ],
+    "moveDownloads": [
+      "downloads"
+    ],
+    "preload": [
+      "drama",
+      "chapter"
+    ],
+    "prepareCover": [
+      "drama"
+    ],
+    "prepareHandoff": [
+      "drama",
+      "chapter"
+    ],
     "rankingBoards": [],
-    "rankings": ["board"],
-    "recommendations": ["hongguo"],
-    "release": ["unrestricted"],
-    "resolve": ["drama", "chapter"],
+    "rankings": [
+      "board"
+    ],
+    "recommendations": [
+      "hongguo"
+    ],
+    "release": [
+      "unrestricted"
+    ],
+    "resolve": [
+      "drama",
+      "chapter"
+    ],
     "resourceSettings": [],
     "saveResourceSettings": [],
-    "sourceJob": ["source"],
-    "sourceStatus": ["source"],
-    "storage": ["downloads"],
-    "suggestions": ["hongguo"],
-    "updateSystemProxy": ["unrestricted"],
-    "workLease": ["downloads"]
+    "sourceJob": [
+      "source"
+    ],
+    "sourceStatus": [
+      "source"
+    ],
+    "storage": [
+      "downloads"
+    ],
+    "suggestions": [
+      "hongguo"
+    ],
+    "updateSystemProxy": [
+      "unrestricted"
+    ],
+    "workLease": [
+      "downloads"
+    ],
+    "diagnostics": []
   },
   "unrestrictedCommands": {
-    "lan": ["stop", "respond", "cancel", "disconnect"],
-    "workLease": ["end"]
+    "lan": [
+      "stop",
+      "respond",
+      "cancel",
+      "disconnect"
+    ],
+    "workLease": [
+      "end"
+    ]
   }
 }

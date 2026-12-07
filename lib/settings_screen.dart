@@ -16,6 +16,7 @@ import 'sources_screen.dart';
 import 'widgets.dart';
 import 'resource_settings_screen.dart';
 import 'lan_screen.dart';
+import 'app_diagnostics.dart';
 
 String storageSize(int bytes) {
   if (bytes < 0) return '暫不可用';
@@ -70,6 +71,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (selected != null && mounted) {
       await saveUserChange(context, () => widget.store.setThemeMode(selected));
+    }
+  }
+
+  Future<void> _exportDiagnostics() async {
+    final epoch = widget.store.profileEpoch;
+    if (!widget.store.profile.admin || widget.store.locked) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      Map<String, dynamic> native;
+      try {
+        native = await widget.repository.diagnostics();
+      } catch (error) {
+        native = {'unavailable': AppDiagnostics.sanitize(error)};
+      }
+      if (!mounted ||
+          widget.store.profileEpoch != epoch ||
+          !widget.store.profile.admin ||
+          widget.store.locked)
+        return;
+      final content = const JsonEncoder.withIndent(
+        '  ',
+      ).convert(AppDiagnostics.report(native));
+      final saved = await FilePicker.saveFile(
+        fileName:
+            '$appSlug-diagnostics-${DateTime.now().millisecondsSinceEpoch}.json',
+        bytes: Uint8List.fromList(utf8.encode(content)),
+        mimeType: 'application/json',
+      );
+      if (saved != null && mounted) setState(() => _message = '診斷報告已儲存');
+    } catch (error) {
+      if (mounted) setState(() => _message = AppDiagnostics.sanitize(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -261,6 +298,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           context,
                           () => widget.store.setExportPosters(value),
                         ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: const Text('匯出診斷報告'),
+                  subtitle: const Text('版本、平台、近期播放器事件及已遮蔽憑證的日誌'),
+                  onTap: _busy ? null : _exportDiagnostics,
                 ),
                 ListTile(
                   leading: const Icon(Icons.backup_outlined),

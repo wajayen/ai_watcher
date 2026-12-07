@@ -106,6 +106,7 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 	pending := map[string]bool{}
 	assets := map[string]string{}
 	keyCache := map[string][]byte{}
+	playlistNames := map[string]string{}
 	var walk func(string, string, string, int) (string, error)
 	walk = func(address, body, name string, depth int) (string, error) {
 		if err := ctx.Err(); err != nil {
@@ -152,7 +153,13 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 			}
 			resolved := parsed.ResolveReference(relative).String()
 			if playlist {
-				return walk(resolved, "", nativeDownloadAssetName(resolved, ".m3u8"), depth+1)
+				name := nativeDownloadAssetName(resolved, ".m3u8")
+				if previous := playlistNames[name]; previous != "" && previous != resolved {
+					digest := sha256.Sum256([]byte(resolved))
+					name = hex.EncodeToString(digest[:16]) + ".m3u8"
+				}
+				playlistNames[name] = resolved
+				return walk(resolved, "", name, depth+1)
 			}
 			var data []byte
 			if key && len(media.HLSKey) == 16 {

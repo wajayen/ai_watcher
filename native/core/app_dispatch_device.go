@@ -4,6 +4,8 @@ import "context"
 
 func (engine *nativeEngine) nativeDeviceAction(ctx context.Context, input nativeInput) (any, bool, error) {
 	switch input.Action {
+	case "diagnostics":
+		return engine.exportDiagnostics(), true, nil
 	case "lan":
 		value, err := engine.nativeLAN(ctx, input.Command, input.LAN)
 		return value, true, err

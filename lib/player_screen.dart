@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app_layout.dart';
+import 'app_diagnostics.dart';
 import 'app_theme.dart';
 import 'cast_controller.dart';
 import 'cast_dialog.dart';
@@ -278,6 +279,12 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _onPlayerError(String error) {
+    AppDiagnostics.record(
+      'player_error',
+      source: widget.detail.drama.source,
+      episode: widget.detail.episodes[_index].number,
+      message: error,
+    );
     if (!_closed && _acceptErrors && mounted && error.trim().isNotEmpty) {
       _queueRecovery();
     }
@@ -357,6 +364,12 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _onVideoDimensions(int width, int height) {
+    AppDiagnostics.record(
+      'video_ready',
+      source: widget.detail.drama.source,
+      episode: widget.detail.episodes[_index].number,
+      message: '${width}x$height',
+    );
     if (mounted && !_closed) {
       setState(() => _aspectRatio = width / height);
       _scheduleSystemUi();

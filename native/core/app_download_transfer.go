@@ -225,7 +225,7 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 		if !valid || start != offset || (response.ContentLength >= 0 && response.ContentLength != end-start+1) {
 			return 0, false, errors.New("服务器返回的续传范围不正确，已停止下载")
 		}
-		if offset > 0 && ((validator != "" && validator != old.Validator) || (old.Total > 0 && old.Total != full)) {
+		if offset > 0 && (validator != old.Validator || (old.Total > 0 && old.Total != full)) {
 			return 0, true, nil
 		}
 		total = full

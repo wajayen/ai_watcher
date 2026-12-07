@@ -46,6 +46,13 @@ class NativeRepository extends AppRepository {
           : _sourceSearch![id] ?? const SourceSearch());
 
   @override
+  Future<Map<String, dynamic>> diagnostics() async {
+    if (access != null && (access!.locked || !access!.profile.admin))
+      throw AppFailure('僅管理員可匯出診斷報告');
+    return _call({'action': NativeAction.diagnostics});
+  }
+
+  @override
   Future<Map<String, dynamic>> lan(
     String command,
     Map<String, dynamic> payload,

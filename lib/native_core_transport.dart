@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'app_failure.dart';
+import 'app_diagnostics.dart';
 import 'native_protocol.dart';
 import 'native_worker.dart';
 
@@ -17,6 +18,46 @@ class NativeCoreTransport {
   };
 
   Future<Map<String, dynamic>> request(Map<String, dynamic> input) async {
+    final clock = Stopwatch()..start();
+    final action = input['action']?.toString() ?? '';
+    final drama = input['drama'];
+    final source =
+        input['source']?.toString() ??
+        (drama is Map ? drama['source']?.toString() : null);
+    try {
+      final result = await _performRequest(input);
+      if ({
+        'catalog',
+        'detail',
+        'resolve',
+        'preload',
+        'prepareHandoff',
+      }.contains(action)) {
+        AppDiagnostics.record(
+          'native_complete',
+          source: source,
+          operation: action,
+          durationMs: clock.elapsedMilliseconds,
+        );
+      }
+      return result;
+    } catch (error) {
+      AppDiagnostics.record(
+        'native_failure',
+        source: source,
+        operation: action,
+        stage: error is AppFailure ? error.playbackStage : null,
+        code: error is AppFailure ? error.code : 'unknown',
+        durationMs: clock.elapsedMilliseconds,
+        message: error,
+      );
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> _performRequest(
+    Map<String, dynamic> input,
+  ) async {
     final action = input['action'] as String;
     try {
       final encoded = await NativeRequestPool.current.request(

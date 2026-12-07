@@ -20,9 +20,21 @@ import 'package_smoke.dart';
 import 'lan_controller.dart';
 import 'player_screen.dart';
 import 'native_worker.dart';
+import 'app_diagnostics.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final previousFlutterError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    AppDiagnostics.record('flutter_error', message: details.exception);
+    previousFlutterError?.call(details);
+  };
+  final dispatcher = WidgetsBinding.instance.platformDispatcher;
+  final previousPlatformError = dispatcher.onError;
+  dispatcher.onError = (error, stackTrace) {
+    AppDiagnostics.record('unhandled_error', message: error);
+    return previousPlatformError?.call(error, stackTrace) ?? false;
+  };
   if (Platform.isAndroid) {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setSystemUIOverlayStyle(AppTheme.systemBars(Brightness.dark));
