@@ -2,13 +2,12 @@ import argparse
 import json
 import os
 import platform
-import re
 import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
 
-from app_build import BuildVariant, add_variant_argument
+from app_build import BuildVariant, add_variant_argument, project_version
 
 root = Path(__file__).resolve().parents[1]
 
@@ -19,7 +18,7 @@ def main():
     variant = BuildVariant(parser.parse_args().all_sources)
     if platform.system() != 'Windows':
         raise SystemExit('此检查需要 Windows。')
-    version = re.search(r'^version:\s*(\S+)', (root / 'pubspec.yaml').read_text(), re.MULTILINE).group(1)
+    version, _ = project_version(root)
     package = root / 'dist' / 'windows' / f'{variant.slug}-{version}-windows-x64.zip'
     with tempfile.TemporaryDirectory(prefix='watcher-smoke-') as temporary:
         directory = Path(temporary)

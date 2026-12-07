@@ -35,7 +35,10 @@ class TaskSnapshotTests(unittest.TestCase):
         self.assertEqual(git(self.source, 'show', result.tag + ':lib/电视.dart').stdout, '电视界面')
         self.assertTrue((self.source / 'build/app.apk').exists())
         self.assertTrue((self.source / 'android/key.properties').exists())
-        self.assertFalse(git(self.source, 'status', '--porcelain').stdout.strip())
+        tracked = git(self.source, 'ls-tree', '-r', '--name-only', result.tag).stdout.splitlines()
+        self.assertNotIn('build/app.apk', tracked)
+        self.assertNotIn('android/key.properties', tracked)
+        git(self.source, 'diff', '--quiet', 'HEAD')
 
     def test_old_tag_restores_exact_source_including_deleted_files(self):
         self.write(self.source / 'lib/old.dart', 'old behavior')
@@ -62,13 +65,13 @@ class TaskSnapshotTests(unittest.TestCase):
         self.assertEqual(git(self.source, 'rev-parse', first.tag + '^{commit}').stdout.strip(), first.commit)
         self.assertEqual(git(self.source, 'rev-parse', fixed.tag + '^{commit}').stdout.strip(), fixed.commit)
 
-    def test_existing_explicit_tag_and_nested_repository_are_rejected_before_sync(self):
+    def test_existing_explicit_tag_preserves_tag_and_current_edit(self):
         snapshot = finish_task(self.source, '完成')
-        before = (self.source / 'lib/main.dart').read_bytes()
-        self.write(self.source / 'lib/main.dart', 'not copied')
+        self.write(self.source / 'lib/main.dart', 'current edit')
         with self.assertRaisesRegex(ValueError, 'tag 已存在'):
             finish_task(self.source, '重复 tag', tag=snapshot.tag)
-        self.assertEqual((self.source / 'lib/main.dart').read_bytes(), before)
+        self.assertEqual((self.source / 'lib/main.dart').read_text(encoding='utf-8'), 'current edit')
+        self.assertEqual(git(self.source, 'rev-parse', snapshot.tag + '^{commit}').stdout.strip(), snapshot.commit)
 
     def test_working_in_published_repository_keeps_local_build_files_untracked(self):
         self.write(self.source / 'build/app.apk', 'local build')

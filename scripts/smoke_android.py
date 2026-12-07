@@ -4,14 +4,14 @@ import hashlib
 import http.server
 import json
 import os
-import re
 import secrets
-import shutil
 import subprocess
 import tempfile
 import threading
 import time
 from pathlib import Path
+
+from artifact_metadata import apk_metadata
 
 
 def capture(*args):
@@ -19,28 +19,6 @@ def capture(*args):
         args, check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, encoding='utf-8', errors='replace', timeout=60,
     ).stdout
-
-
-def find_aapt():
-    found = shutil.which('aapt')
-    if found:
-        return found
-    sdk = os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT')
-    if sdk:
-        executable = 'aapt.exe' if os.name == 'nt' else 'aapt'
-        candidates = sorted(Path(sdk).glob(f'build-tools/*/{executable}'))
-        if candidates:
-            return str(candidates[-1])
-    raise ValueError('找不到 Android SDK 的 aapt')
-
-
-def apk_metadata(apk):
-    badging = capture(find_aapt(), 'dump', 'badging', str(apk))
-    package = re.search(r"^package: name='([\w.]+)' versionCode='(\d+)' versionName='([^']+)'", badging, re.M)
-    abi = re.search(r"^native-code: '(armeabi-v7a|arm64-v8a)'\s*$", badging, re.M)
-    if not package or not abi:
-        raise ValueError('APK 缺少版號或包含非預期的 ABI')
-    return (*package.groups(), abi.group(1))
 
 
 def make_fixture(directory):

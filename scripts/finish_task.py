@@ -1,11 +1,11 @@
 import argparse
 import datetime
-import re
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_build import project_version
 from source_manifest import source_files
 
 
@@ -45,11 +45,8 @@ def finish_task(source, message, tag=None):
             raise ValueError('Git 正在合并或变基，请完成该操作后再保存版本')
     if git(source, 'symbolic-ref', '--quiet', 'HEAD', allowed=(0, 1)).returncode:
         raise ValueError('请在开发分支上保存版本，当前处于 detached HEAD 状态')
-    version = re.search(r'^version:\s*(\d+\.\d+\.\d+(?:-[\w.-]+)?)(?:\+[\w.-]+)?\s*$',
-                        (source / 'pubspec.yaml').read_text(encoding='utf-8'), re.MULTILINE)
-    if not version:
-        raise ValueError('pubspec.yaml 缺少有效版本号')
-    base_tag = tag or 'v' + version.group(1)
+    version, _ = project_version(source)
+    base_tag = tag or 'v' + version
     git(source, 'check-ref-format', 'refs/tags/' + base_tag)
     if tag and tag_exists(source, tag):
         raise ValueError('tag 已存在，不会覆盖：' + tag)
@@ -79,7 +76,7 @@ def finish_task(source, message, tag=None):
         while tag_exists(source, chosen):
             chosen = base_tag + '-task-' + timestamp + '-' + str(suffix)
             suffix += 1
-    git(source, 'tag', '-a', chosen, '-m', message + '\n\n版本：' + version.group(1))
+    git(source, 'tag', '-a', chosen, '-m', message + '\n\n版本：' + version)
     if git(source, 'rev-parse', chosen + '^{commit}').stdout.strip() != commit:
         raise ValueError('tag 未指向本次提交')
     return TaskSnapshot(commit, chosen, changes)

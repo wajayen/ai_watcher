@@ -4,20 +4,20 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-def _project_version():
-    manifest = Path(__file__).resolve().parents[1] / 'pubspec.yaml'
+def project_version(root=None):
+    manifest = (root or Path(__file__).resolve().parents[1]) / 'pubspec.yaml'
     match = re.search(
-        r'^version:\s*(\d+)\.(\d+)\.(\d+)(?:\+\d+)?\s*$',
+        r'^version:[ \t]*(\d+)\.(\d+)\.(\d+)(-[\w.-]+)?(?:\+[\w.-]+)?[ \t]*$',
         manifest.read_text(encoding='utf-8'),
         re.MULTILINE,
     )
     if not match:
         raise ValueError('pubspec.yaml 缺少合法版本号。')
-    major, minor, patch = (int(value) for value in match.groups())
+    major, minor, patch = (int(value) for value in match.groups()[:3])
     build_number = major * 1_000_000 + minor * 10_000 + patch
     if build_number <= 0 or build_number >= 2_100_000_000:
         raise ValueError('版本號無法轉換為有效的平台 build number。')
-    version = '.'.join(match.groups())
+    version = '.'.join(match.groups()[:3]) + (match.group(4) or '')
     return version, build_number
 
 
@@ -39,7 +39,7 @@ class BuildVariant:
 
     @property
     def flutter_arguments(self):
-        version, build_number = _project_version()
+        version, build_number = project_version()
         return [
             '--dart-define=ALL_SOURCES=' + str(self.all_sources).lower(),
             '--dart-define=APP_VERSION=' + version,

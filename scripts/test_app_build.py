@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from app_build import BuildVariant
+from app_build import BuildVariant, project_version
 from configure_ios_branding import configure
 
 
@@ -19,6 +19,16 @@ def dart_defines(*values):
 
 
 class AppBuildTests(unittest.TestCase):
+    def test_version_parser_is_shared_by_tags_and_build_numbers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = root / 'pubspec.yaml'
+            manifest.write_text('name: fixture\nversion: 0.4.36-rc.1+900\n', encoding='utf-8')
+            self.assertEqual(project_version(root), ('0.4.36-rc.1', 40036))
+            manifest.write_text('name: fixture\nversion: invalid\n', encoding='utf-8')
+            with self.assertRaises(ValueError):
+                project_version(root)
+
     def test_omitted_or_false_flag_keeps_hongguo_sources(self):
         for encoded in ['', dart_defines('ALL_SOURCES=false'), dart_defines('OTHER=true')]:
             variant = BuildVariant.from_dart_defines(encoded)
@@ -76,6 +86,7 @@ class AppBuildTests(unittest.TestCase):
                     arguments = [str(script)] + (['--all-sources'] if enabled else [])
                     with mock.patch.object(sys, 'argv', arguments), \
                             mock.patch.dict(os.environ, {'PATH': '/tools'}, clear=True), \
+                            mock.patch('platform.system', return_value='Windows'), \
                             mock.patch('shutil.which', return_value='/tools/flutter'), \
                             mock.patch('subprocess.run') as run:
                         runpy.run_path(str(script), run_name='__main__')

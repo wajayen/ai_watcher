@@ -2,14 +2,13 @@ import argparse
 import hashlib
 import os
 import platform
-import re
 import shlex
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from app_build import BuildVariant, add_variant_argument
+from app_build import BuildVariant, add_variant_argument, project_version
 
 root = Path(__file__).resolve().parents[1]
 
@@ -85,7 +84,7 @@ parser = argparse.ArgumentParser(description='构建观影者 iOS 核心和应�
     run(['pod', 'install'], cwd=root / 'ios')
     output = root / 'dist' / 'ios'
     output.mkdir(parents=True, exist_ok=True)
-    version = re.search(r'^version:\s*(\S+)', (root / 'pubspec.yaml').read_text(), re.MULTILINE).group(1)
+    version, _ = project_version(root)
     artifacts = []
     if options.export_options:
         config = options.export_options.expanduser().resolve()
