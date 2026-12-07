@@ -400,7 +400,7 @@ class LocalStore extends ChangeNotifier {
     );
     values.putIfAbsent('activeProfile', () => _current);
     try {
-      await snapshot.commit(values);
+      await snapshot.commit(values, replace: replace);
       if (trackSync &&
           !replace &&
           {...changes.keys, ...remove}.any(

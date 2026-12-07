@@ -120,11 +120,17 @@ class LocalSnapshot {
     }
   }
 
-  Future<void> commit(Map<String, Object> values) async {
+  Future<void> commit(
+    Map<String, Object> values, {
+    bool replace = false,
+  }) async {
     if (values.keys.any((key) => !owns(key))) throw StateError('無效的本機設定欄位');
     if (database case final database?) {
-      await database.commit(values);
-      _values = Map.of(values);
+      _values = await database.commit(
+        values,
+        previousValues: _values,
+        replace: replace,
+      );
       return;
     }
     final content = jsonEncode({'version': 1, 'values': values});

@@ -36,6 +36,38 @@ class FailingPreferences extends InMemorySharedPreferencesStore {
 }
 
 void main() {
+  test(
+    'independent database snapshots preserve unrelated writes and replacement removes them',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'watcher-concurrent-',
+      );
+      final first = LocalDatabase.openAt('${directory.path}/shared.sqlite');
+      final second = LocalDatabase.openAt('${directory.path}/shared.sqlite');
+      try {
+        await first.commit({'themeMode': 'system', 'displayMode': 'auto'});
+        final baseline = first.readValues();
+        await first.commit({
+          'themeMode': 'dark',
+          'displayMode': 'auto',
+        }, previousValues: baseline);
+        await second.commit({
+          'themeMode': 'system',
+          'displayMode': 'phone',
+        }, previousValues: baseline);
+        expect(first.readValues(), {
+          'themeMode': 'dark',
+          'displayMode': 'phone',
+        });
+        await second.commit({'themeMode': 'light'}, replace: true);
+        expect(first.readValues(), {'themeMode': 'light'});
+      } finally {
+        first.close();
+        second.close();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
   TestWidgetsFlutterBinding.ensureInitialized();
   const drama = Drama(id: 'hongguo:1', source: 'hongguo', title: '旧资料');
   const next = Drama(id: 'hongguo:2', source: 'hongguo', title: '新资料');
