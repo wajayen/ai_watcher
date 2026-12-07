@@ -327,6 +327,8 @@ class CastController extends ChangeNotifier {
       _startPositionTicker(session);
       await _setWifiLock(true);
       await _sessionUpdates?.cancel();
+      var playbackConfirmed = false;
+      var notificationHiddenForReconnect = false;
       _sessionUpdates = session.stateStream.listen((state) {
         if (!identical(_session, session)) return;
         switch (state) {
@@ -335,6 +337,8 @@ class CastController extends ChangeNotifier {
             _phase = CastPhase.connecting;
           case SessionState.reconnecting:
             _phase = CastPhase.connecting;
+            notificationHiddenForReconnect = playbackConfirmed;
+            unawaited(BackgroundDownloads.hideCastNotification());
           case SessionState.loading:
             _completionNotified = false;
             _timeline.beginLoading();
@@ -352,6 +356,7 @@ class CastController extends ChangeNotifier {
             _rememberMediaProgress(session, playing: false);
             _phase = CastPhase.buffering;
           case SessionState.idle:
+            notificationHiddenForReconnect = false;
             final finish = _assessFinished(session);
             if (finish == CastFinishAssessment.completed) {
               _phase = CastPhase.idle;
@@ -406,6 +411,16 @@ class CastController extends ChangeNotifier {
               preservePlaybackDelivery: playbackHadStarted,
             );
             return;
+        }
+        if (notificationHiddenForReconnect &&
+            (state == SessionState.playing || state == SessionState.paused)) {
+          notificationHiddenForReconnect = false;
+          unawaited(
+            BackgroundDownloads.setCastActive(
+              true,
+              deviceName: device.name,
+            ).catchError((Object _) {}),
+          );
         }
         notifyListeners();
       });
@@ -525,6 +540,7 @@ class CastController extends ChangeNotifier {
         throw StateError('投放裝置已結束目前影片');
       }
       await BackgroundDownloads.setCastActive(true, deviceName: device.name);
+      playbackConfirmed = true;
       _orphanedPlaybackCleanup?.cancel();
       _orphanedPlaybackCleanup = null;
       _orphanedPlayback = false;

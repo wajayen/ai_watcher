@@ -43,6 +43,7 @@ class MainActivity : FlutterActivity() {
     private var pendingCastHost: String? = null
     private var activeRemoteMediaClient: RemoteMediaClient? = null
     private var requestedCastContentId: String? = null
+    private var castLoadGeneration = 0
     private var observedCastSession: CastSession? = null
 
     private val castListener = object : Cast.Listener() {
@@ -83,9 +84,9 @@ class MainActivity : FlutterActivity() {
         }
 
         override fun onSessionStarted(session: CastSession, sessionId: String) {
+            emitCastEvent("connected")
             bindRemoteMediaClient(session)
             completePendingCastConnect(session)
-            emitCastEvent("connected")
         }
 
         override fun onSessionStartFailed(session: CastSession, error: Int) {
@@ -104,19 +105,22 @@ class MainActivity : FlutterActivity() {
         }
 
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) {
+            emitCastEvent("connected")
             bindRemoteMediaClient(session)
             completePendingCastConnect(session)
-            emitCastEvent("connected")
-            emitMediaStatus()
         }
 
         override fun onSessionResumeFailed(session: CastSession, error: Int) {
+            if (observedCastSession === session) unbindRemoteMediaClient()
             emitCastEvent("disconnected", "Cast 工作階段恢復失敗：$error")
         }
 
-        override fun onSessionEnding(session: CastSession) = Unit
+        override fun onSessionEnding(session: CastSession) {
+            if (observedCastSession === session) unbindRemoteMediaClient()
+        }
 
         override fun onSessionEnded(session: CastSession, error: Int) {
+            if (observedCastSession != null && observedCastSession !== session) return
             unbindRemoteMediaClient()
             pendingCastConnect?.error("CAST_SESSION_ENDED", "Cast 工作階段已結束：$error", null)
             pendingCastConnect = null
@@ -360,7 +364,6 @@ class MainActivity : FlutterActivity() {
             result.error("NO_CAST_SESSION", "Cast 工作階段或影片網址無效", null)
             return
         }
-        requestedCastContentId = url
         val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE)
         (arguments["title"] as? String)?.let { metadata.putString(MediaMetadata.KEY_TITLE, it) }
         val tracks = (arguments["tracks"] as? List<*>)?.mapNotNull { item ->
@@ -394,12 +397,17 @@ class MainActivity : FlutterActivity() {
                 (arguments["activeTrackId"] as? Number)?.toLong()?.let { setActiveTrackIds(longArrayOf(it)) }
             }
             .build()
+        requestedCastContentId = url
+        val generation = ++castLoadGeneration
         client.load(request).setResultCallback { loadResult ->
-            if (loadResult.status.isSuccess) {
+            if (activeRemoteMediaClient !== client || generation != castLoadGeneration) {
+                result.error("CAST_LOAD_SUPERSEDED", "投放影片已切換或工作階段已結束", null)
+            } else if (loadResult.status.isSuccess) {
                 client.requestStatus()
                 emitMediaStatus()
                 result.success(null)
             } else {
+                requestedCastContentId = null
                 result.error("CAST_LOAD_FAILED", "電視拒絕載入影片：${loadResult.status.statusMessage}", null)
             }
         }
@@ -417,7 +425,7 @@ class MainActivity : FlutterActivity() {
     private fun bindRemoteMediaClient(session: CastSession) {
         val next = session.remoteMediaClient ?: return
         if (activeRemoteMediaClient !== next) {
-            activeRemoteMediaClient?.unregisterCallback(remoteMediaCallback)
+            unbindRemoteMediaClient()
             activeRemoteMediaClient = next
             next.registerCallback(remoteMediaCallback)
         }
@@ -432,6 +440,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun unbindRemoteMediaClient() {
+        castLoadGeneration++
+        requestedCastContentId = null
         activeRemoteMediaClient?.unregisterCallback(remoteMediaCallback)
         activeRemoteMediaClient = null
         observedCastSession?.removeCastListener(castListener)
@@ -446,6 +456,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun emitMediaStatus(progressMs: Long? = null, durationMs: Long? = null) {
+        if (observedCastSession?.isConnected != true) return
         val client = activeRemoteMediaClient ?: return
         val status = client.mediaStatus
         val expectedContentId = requestedCastContentId
