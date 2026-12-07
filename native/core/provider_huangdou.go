@@ -109,6 +109,10 @@ func (d *Downloader) fetchHuangdouChapters(ctx context.Context, sourceID string)
 }
 
 func (d *Downloader) resolveHuangdouPlayback(ctx context.Context, client *huangdouAPIClient, sourceID string, seq int) (providerMedia, error) {
+	sourceID = strings.TrimPrefix(strings.TrimSpace(sourceID), "rp_")
+	if !rankingSourceID.MatchString(sourceID) {
+		return providerMedia{}, errors.New("黃豆劇集 ID 無效")
+	}
 	var decoded any
 	if err := client.call(ctx, "/drama/play", map[string]any{"id": sourceID, "seq": strconv.Itoa(seq)}, &decoded); err != nil {
 		return providerMedia{}, err
@@ -132,7 +136,7 @@ func (d *Downloader) resolveHuangdouRoutes(ctx context.Context, data map[string]
 	candidates := huangdouPlaybackRoutes(data, media)
 	if len(candidates) == 0 {
 		if huangdouPreviewOnly(data, "", media.Referer) {
-			return providerMedia{}, &huangdouAPIError{code: "preview", message: "黄豆仅提供试看，未取得该集正片；不会把试看内容当作完整分集"}
+			return providerMedia{}, &huangdouAPIError{code: "preview", message: "黃豆這一集目前只提供試看，完整分集需要站源授權。可選擇其他可播放的集數。"}
 		}
 		return providerMedia{}, errors.New("黄豆接口未提供有效播放地址")
 	}

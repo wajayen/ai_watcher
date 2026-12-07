@@ -75,6 +75,19 @@ func TestDirectVideoCoverMetadata(t *testing.T) {
 	}
 }
 
+func TestHuangdouRecognizesRestrictedEpisodes(t *testing.T) {
+	detail := map[string]any{"pay_type": "money", "free_episodes": 1}
+	if !huangdouEpisodeVIP(detail, map[string]any{"type": "coin"}, 2) ||
+		!huangdouEpisodeVIP(detail, nil, 2) ||
+		huangdouEpisodeVIP(detail, map[string]any{"type": "free"}, 3) ||
+		huangdouEpisodeVIP(detail, nil, 1) {
+		t.Fatal("paid episodes and explicit free episodes were not distinguished")
+	}
+	if flag := huangdouVIPFlag(map[string]any{"pay_type": "money"}); flag == nil || !*flag {
+		t.Fatal("paid drama was not marked restricted")
+	}
+}
+
 func TestHuangdouSkipsFailedAndPreviewRoutes(t *testing.T) {
 	d := sourceFixtureDownloader(t, func(req *http.Request) (*http.Response, error) {
 		switch req.URL.Path {

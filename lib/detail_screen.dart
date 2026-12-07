@@ -238,11 +238,14 @@ class _DetailScreenState extends State<DetailScreen> {
       return;
     }
     if (detail.episodes[index].vip) {
+      final huangdou = detail.drama.source == 'huangdou';
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('這是一集 VIP 內容'),
-          content: const Text('站源可能只提供試看或限制播放。'),
+          title: Text(huangdou ? '這一集需要站源授權' : '這是一集 VIP 內容'),
+          content: Text(
+            huangdou ? '黃豆可能只提供試看。沒有正片線路時，可以改選其他集數。' : '站源可能只提供試看或限制播放。',
+          ),
           actions: [
             TextButton(
               autofocus: AppLayout.isTelevision(context),
