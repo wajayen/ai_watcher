@@ -63,8 +63,14 @@ class LocalStore extends ChangeNotifier {
     Future<LocalDatabase> Function() openDatabase,
   ) async {
     final legacyValues = _snapshot?.values ?? <String, Object>{};
+    LocalDatabase? opened;
     try {
       final database = await openDatabase();
+      opened = database;
+      if (_disposed) {
+        database.close();
+        return;
+      }
       final storedValues = database.readValues();
       if (storedValues.isEmpty &&
           legacyValues.isEmpty &&
@@ -75,6 +81,10 @@ class LocalStore extends ChangeNotifier {
       if (storedValues.isEmpty && legacyValues.isNotEmpty) {
         await database.commit(legacyValues);
       }
+      if (_disposed) {
+        database.close();
+        return;
+      }
       _database = database;
       _snapshot = LocalSnapshot.fromValues(
         preferences,
@@ -84,6 +94,9 @@ class LocalStore extends ChangeNotifier {
       _initialize();
       _notify();
     } catch (_) {
+      opened?.close();
+      if (identical(_database, opened)) _database = null;
+      if (_disposed) return;
       _block('本機資料庫無法讀取，已鎖定資料避免覆寫。請重新啟動或使用備份還原。');
     }
   }
@@ -1076,7 +1089,10 @@ class LocalStore extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(
-      _writes.catchError((Object _) {}).whenComplete(() => _database?.close()),
+      Future.wait([
+        ready.catchError((Object _) {}),
+        _writes.catchError((Object _) {}),
+      ]).whenComplete(() => _database?.close()),
     );
     super.dispose();
   }

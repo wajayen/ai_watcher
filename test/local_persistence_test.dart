@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:watcher/local_database.dart';
@@ -38,6 +39,28 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const drama = Drama(id: 'hongguo:1', source: 'hongguo', title: '旧资料');
   const next = Drama(id: 'hongguo:2', source: 'hongguo', title: '新资料');
+
+  test(
+    'closing during database initialization closes the late connection',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final opened = Completer<LocalDatabase>();
+      final store = LocalStore.forTesting(
+        await SharedPreferences.getInstance(),
+        openDatabase: () => opened.future,
+      );
+      store.dispose();
+      final directory = await Directory.systemTemp.createTemp('watcher-close-');
+      try {
+        final database = LocalDatabase.openAt('${directory.path}/late.sqlite');
+        opened.complete(database);
+        await store.ready;
+        expect(database.readValues, throwsStateError);
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    },
+  );
 
   Future<(LocalStore, FailingPreferences)> create([
     Map<String, Object> initial = const {},
