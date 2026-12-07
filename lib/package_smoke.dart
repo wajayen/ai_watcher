@@ -3,8 +3,75 @@ import 'dart:io';
 
 import 'package:media_kit/media_kit.dart';
 
+import 'app_build.dart';
 import 'core_bridge.dart';
 import 'media_pipeline.dart';
+import 'native_core_transport.dart';
+import 'native_protocol.dart';
+
+Future<void> runAndroidPackageSmoke(List<String> arguments) async {
+  if (arguments.length != 3) exit(2);
+  final token = arguments[1];
+  final port = int.tryParse(arguments[2]);
+  if (!RegExp(r'^[0-9a-f]{16}$').hasMatch(token) ||
+      port == null ||
+      port < 1024 ||
+      port > 65535) {
+    exit(2);
+  }
+  final workspace = await Directory.systemTemp.createTemp('watcher-smoke-');
+  Player? player;
+  Map<String, Object> report;
+  try {
+    final build = await NativeCoreTransport().request({
+      'action': NativeAction.initialize,
+      'directory': workspace.path,
+    });
+    if (build['standalone'] != true ||
+        build['allSources'] != allSourcesEnabled) {
+      throw StateError('Android 原生核心初始化失敗');
+    }
+    player = Player(
+      configuration: const PlayerConfiguration(muted: true, vo: 'null'),
+    );
+    await player.setAudioTrack(AudioTrack.no());
+    final base = 'http://127.0.0.1:$port';
+    await _checkSmokeStart(player, '$base/fixture.mp4');
+    await player.pause();
+    final seek = player.stream.position.firstWhere(
+      (time) => time.inMilliseconds >= 1900,
+    );
+    await player.seek(const Duration(milliseconds: 2200));
+    await seek.timeout(const Duration(seconds: 10));
+    await player.stop();
+    await _checkSmokeStart(player, '$base/index.m3u8');
+    report = {
+      'ok': true,
+      'version': const String.fromEnvironment('APP_VERSION'),
+      'nativeCore': true,
+      'allSources': build['allSources'] == true,
+      'playback': ['mp4', 'mp4-seek', 'hls', 'switch-media'],
+    };
+  } catch (error) {
+    report = {'ok': false, 'error': error.toString()};
+  } finally {
+    await player?.dispose();
+    await workspace.delete(recursive: true);
+  }
+  print('WATCHER_APK_SMOKE $token ${jsonEncode(report)}');
+  exit(report['ok'] == true ? 0 : 1);
+}
+
+Future<void> _checkSmokeStart(Player player, String url) async {
+  final advancing = player.stream.position.firstWhere(
+    (time) => time.inMilliseconds >= 400,
+  );
+  await player.open(Media(url));
+  await advancing.timeout(const Duration(seconds: 20));
+  if ((player.state.width ?? 0) <= 0 || (player.state.height ?? 0) <= 0) {
+    throw StateError('播放器未解碼出影片畫面');
+  }
+}
 
 Future<void> runPackageSmoke(List<String> arguments) async {
   final stream = arguments.first == '--package-stream-smoke';

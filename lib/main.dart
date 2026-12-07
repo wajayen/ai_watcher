@@ -31,6 +31,11 @@ Future<void> main(List<String> arguments) async {
     await windowManager.ensureInitialized();
   }
   MediaKit.ensureInitialized();
+  if (Platform.isAndroid &&
+      arguments.firstOrNull == '--android-package-smoke') {
+    await runAndroidPackageSmoke(arguments);
+    return;
+  }
   if (Platform.isWindows &&
       const {
         '--package-smoke',

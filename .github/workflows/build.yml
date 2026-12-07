@@ -6,6 +6,16 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      android_device_smoke:
+        description: '在已連接 Android 裝置的 runner 驗證全站源 APK'
+        type: boolean
+        default: false
+      android_smoke_abi:
+        description: '驗證的 APK 架構'
+        type: choice
+        options: [arm64-v8a, armeabi-v7a]
+        default: arm64-v8a
 
 permissions:
   contents: read
@@ -93,6 +103,27 @@ jobs:
           path: dist/android/*
           if-no-files-found: error
           retention-days: 14
+  android-device-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.android_device_smoke
+    needs: android
+    runs-on: [self-hosted, watcher-android]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: zhenguojian-android
+          path: dist/android
+      - name: Verify installed APK playback
+        run: python scripts/smoke_android.py --abi "${{ inputs.android_smoke_abi }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-package-smoke
+          path: build/android-package-smoke.json
   windows:
     needs: checks
     runs-on: windows-latest

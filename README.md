@@ -40,6 +40,14 @@ Android APK 輸出至 `dist/android`。Windows 執行檔及 ZIP 套件輸出至 
 
 Windows 已安裝 Go 與 FFmpeg 時，可執行 `py -3 scripts/smoke_windows.py --all-sources`，用合成影片檢查目前版本的 Windows ZIP。結果寫入 `build/windows-package-smoke.json`。
 
+Android APK 可在已授權 ADB 的測試裝置上執行安裝與播放驗證。測試機需要相符的 ABI，建置電腦需要 Android SDK、ADB 和 FFmpeg。
+
+```bat
+py -3 scripts/smoke_android.py dist/android/watcher-0.4.31-arm64-v8a.apk
+```
+
+驗證會啟動 APK 隨附的播放器，透過 ADB 提供合成影片，檢查 MP4 起播與跳轉，以及切換至 HLS 後起播。結果包含 APK 版號、ABI 和 SHA-256，寫入 `build/android-package-smoke.json`。GitHub Actions 可手動啟用 `android_device_smoke`，由連接測試裝置且標示 `watcher-android` 的自架 runner 執行。
+
 ## 專案原始參考
 
 本專案的原始引用來源為 [enginJie/guoapp](https://github.com/enginJie/guoapp)。本 README 描述觀影者目前原始碼中的功能，不沿用原專案的功能說明。
