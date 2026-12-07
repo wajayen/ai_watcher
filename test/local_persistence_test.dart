@@ -37,6 +37,55 @@ class FailingPreferences extends InMemorySharedPreferencesStore {
 
 void main() {
   test(
+    'two background connections merge different watched films in one profile',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('watcher-watch-');
+      final first = await LocalDatabase.openInBackground(
+        '${directory.path}/watch.sqlite',
+      );
+      final second = await LocalDatabase.openInBackground(
+        '${directory.path}/watch.sqlite',
+      );
+      String history(String id) => jsonEncode([
+        WatchEntry(
+          drama: Drama(id: id, source: 'hongguo', title: 'Synthetic'),
+          episode: 1,
+          position: 12,
+          duration: 100,
+          updatedAt: DateTime.utc(2025),
+        ).toJson(),
+      ]);
+      try {
+        await first.commit({'history': '[]'});
+        final before = await first.readValues();
+        await first.commit({
+          'history': history('hongguo:1'),
+        }, previousValues: before);
+        await second.commit({
+          'history': history('hongguo:2'),
+        }, previousValues: before);
+        final saved =
+            jsonDecode((await first.readValues())['history'] as String) as List;
+        expect(saved.map((row) => row['drama']['id']).toSet(), {
+          'hongguo:1',
+          'hongguo:2',
+        });
+        final baseline = await first.readValues();
+        await first.commit({
+          'history': history('hongguo:2'),
+        }, previousValues: baseline);
+        expect(
+          jsonDecode((await second.readValues())['history'] as String),
+          hasLength(1),
+        );
+      } finally {
+        await first.close();
+        await second.close();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+  test(
     'background database serializes requests and closes its worker',
     () async {
       final directory = await Directory.systemTemp.createTemp(

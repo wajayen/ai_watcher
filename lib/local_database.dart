@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
@@ -180,6 +181,31 @@ void _databaseWorker((String, SendPort) input) async {
 }
 
 class _SqliteStore {
+  static String mergeHistory(String baseline, String incoming, String stored) {
+    Map<String, dynamic> records(String raw) => {
+      for (final row in jsonDecode(raw) as List)
+        (row['drama']['id'] as String): row,
+    };
+    final before = records(baseline);
+    final desired = records(incoming);
+    final current = records(stored);
+    for (final id in before.keys) {
+      if (!desired.containsKey(id)) current.remove(id);
+    }
+    for (final entry in desired.entries) {
+      if (jsonEncode(before[entry.key]) != jsonEncode(entry.value)) {
+        current[entry.key] = entry.value;
+      }
+    }
+    final sorted = current.values.toList()
+      ..sort(
+        (a, b) => DateTime.parse(
+          b['updatedAt'] as String,
+        ).compareTo(DateTime.parse(a['updatedAt'] as String)),
+      );
+    return jsonEncode(sorted.take(300).toList());
+  }
+
   _SqliteStore._(this._database);
 
   final Database _database;
@@ -234,6 +260,20 @@ class _SqliteStore {
     try {
       final previous = readValues();
       final baseline = previousValues ?? previous;
+      values = Map.of(values);
+      if (!replace) {
+        for (final key in values.keys.toList()) {
+          if ((key == 'history' || key.endsWith('.history')) &&
+              values[key] != baseline[key] &&
+              previous[key] != baseline[key]) {
+            values[key] = mergeHistory(
+              baseline[key] as String? ?? '[]',
+              values[key] as String,
+              previous[key] as String? ?? '[]',
+            );
+          }
+        }
+      }
       final remove = (replace ? previous : baseline).keys
           .where((key) => !values.containsKey(key))
           .toList();
