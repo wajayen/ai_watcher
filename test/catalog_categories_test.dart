@@ -115,7 +115,59 @@ class PagedSearchRepository extends CategoryRepository {
       : super.sourceSearch(id);
 }
 
+class MoviePreviewRepository extends CategoryRepository {
+  final completed = Completer<CatalogPage>();
+  static const movie = Drama(
+    id: 'mvffm:sample',
+    source: 'mvffm',
+    title: '合成電影',
+  );
+
+  @override
+  Future<List<Drama>> catalogPreview(
+    String source, {
+    required String category,
+  }) async => const [movie];
+
+  @override
+  Future<CatalogPage> catalog(
+    String source, {
+    int page = 1,
+    String query = '',
+    String category = '',
+    bool force = false,
+  }) => completed.future;
+}
+
 void main() {
+  test(
+    'movie catalog displays confirmed titles while its page is still loading',
+    () async {
+      final repository = MoviePreviewRepository();
+      final browser = CatalogBrowser(repository);
+      final preview = Completer<CatalogPage>();
+      final finalPage = browser.load(
+        SourceGroup('movie', '電影', [SourceSite.byId('mvffm')]),
+        onCached: (page) {
+          if (!preview.isCompleted) preview.complete(page);
+        },
+      );
+      try {
+        final first = await preview.future.timeout(const Duration(seconds: 3));
+        expect(repository.completed.isCompleted, isFalse);
+        expect(first.items.single.id, MoviePreviewRepository.movie.id);
+        expect(first.fresh, isFalse);
+      } finally {
+        repository.completed.complete(
+          CatalogPage(const [MoviePreviewRepository.movie]),
+        );
+      }
+      expect(
+        (await finalPage).items.single.id,
+        MoviePreviewRepository.movie.id,
+      );
+    },
+  );
   test(
     'mixed catalog search only paginates sources that advertise it',
     () async {

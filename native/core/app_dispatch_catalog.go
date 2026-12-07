@@ -37,6 +37,9 @@ func (engine *nativeEngine) nativeCatalogAction(ctx context.Context, input nativ
 		if !validNativeCategory(canonicalProviderSource(input.Source), input.Category) {
 			return nil, true, errors.New("内容分类无效")
 		}
+		if input.Command == "movieProgress" && isMovieCatalogSource(input.Source) && validNativeRead(input) {
+			return nativeCatalogResult{Items: engine.movieCatalogProgress(input, nil), Page: 1}, true, nil
+		}
 		return engine.nativeCached(nativeCatalogKey(input.Source, input.Category)), true, nil
 	case "categories":
 		items, err := engine.nativeCategories(ctx, input.Source, input.Force)

@@ -43,6 +43,10 @@ mixin CatalogRepository {
     bool force = false,
   });
   Future<CatalogPage> cached(String source, {String category = ''});
+  Future<List<Drama>> catalogPreview(
+    String source, {
+    required String category,
+  }) async => const [];
   Future<String> cover(Drama drama, {bool force = false});
   Future<DramaDetail> detail(Drama drama);
 }

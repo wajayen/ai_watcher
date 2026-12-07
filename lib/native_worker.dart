@@ -77,15 +77,18 @@ class NativeRequestPool {
   static const _workerCount = 2;
   final _responses = ReceivePort();
   final _workers = List.generate(_workerCount, (_) => _NativeWorker());
+  final _controlWorker = _NativeWorker();
   final _pending = <int, _PendingRequest>{};
   int _nextID = 0;
   bool _closed = false;
 
-  Future<String> request(String body) async {
+  Future<String> request(String body, {bool control = false}) async {
     if (_closed) throw StateError('本機核心佇列已關閉');
-    final worker = _workers.reduce(
-      (first, second) => first.pending <= second.pending ? first : second,
-    );
+    final worker = control
+        ? _controlWorker
+        : _workers.reduce(
+            (first, second) => first.pending <= second.pending ? first : second,
+          );
     await worker.start();
     final id = ++_nextID;
     final completer = Completer<String>();
@@ -112,7 +115,7 @@ class NativeRequestPool {
       }
     }
     _pending.clear();
-    for (final worker in _workers) {
+    for (final worker in [..._workers, _controlWorker]) {
       worker.isolate?.kill(priority: Isolate.immediate);
     }
     _responses.close();

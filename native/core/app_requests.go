@@ -11,6 +11,7 @@ type nativeReadRequest struct {
 	sequence int64
 	cancel   context.CancelFunc
 	updated  time.Time
+	progress []nativeDrama
 }
 
 func validNativeRead(input nativeInput) bool {
@@ -46,11 +47,25 @@ func (engine *nativeEngine) beginRead(ctx context.Context, input nativeInput) (c
 		defer engine.readMu.Unlock()
 		engine.readCount--
 		if request := engine.reads[input.Session]; request.sequence == input.Sequence {
-			request.cancel, request.updated = nil, time.Now()
+			request.cancel, request.updated, request.progress = nil, time.Now(), nil
 			engine.reads[input.Session] = request
 		}
 	}
 	return work, finish, nil
+}
+
+func (engine *nativeEngine) movieCatalogProgress(input nativeInput, items []nativeDrama) []nativeDrama {
+	engine.readMu.Lock()
+	defer engine.readMu.Unlock()
+	request := engine.reads[input.Session]
+	if request.sequence != input.Sequence || request.cancel == nil {
+		return nil
+	}
+	if items != nil {
+		request.progress = append([]nativeDrama(nil), items...)
+		engine.reads[input.Session] = request
+	}
+	return request.progress
 }
 
 func (engine *nativeEngine) prepareReadsLocked() {

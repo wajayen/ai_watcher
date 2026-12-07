@@ -616,7 +616,11 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 		oldFilterVersion := engine.movieCatalogFilterVersion(cacheKey)
 		var rejected []string
 		var complete bool
-		nativeItems, rejected, complete, err = engine.filterPlayableMovieItems(ctx, source, nativeItems)
+		var publish func([]nativeDrama)
+		if page == 1 && validNativeRead(input) {
+			publish = func(items []nativeDrama) { engine.movieCatalogProgress(input, items) }
+		}
+		nativeItems, rejected, complete, err = engine.filterPlayableMovieItemsProgress(ctx, source, nativeItems, publish)
 		if err != nil {
 			return nativeCatalogResult{}, err
 		}

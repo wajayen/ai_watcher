@@ -533,6 +533,27 @@ class NativeRepository extends AppRepository {
         }),
       );
   @override
+  Future<List<Drama>> catalogPreview(
+    String source, {
+    required String category,
+  }) async {
+    final scope = 'catalog-$source';
+    final sequence = _activeReads[scope];
+    if (sequence == null) return const [];
+    final page = CatalogPage.fromJson(
+      await _call({
+        'action': NativeAction.cached,
+        'command': 'movieProgress',
+        'source': source,
+        'category': category,
+        'session': '$_readOwner:$scope',
+        'sequence': sequence,
+      }),
+    );
+    return _activeReads[scope] == sequence ? page.items : const [];
+  }
+
+  @override
   Future<String> cover(Drama drama, {bool force = false}) async {
     final epoch = access?.profileEpoch;
     final result = await _call({

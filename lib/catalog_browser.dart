@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'core_bridge.dart';
@@ -221,14 +222,15 @@ class CatalogBrowser {
     final session = _sessions.putIfAbsent(key, _CatalogSession.new);
     final generation = ++session.generation;
     final failures = <String, String>{};
+    final previews = <String, List<Drama>>{};
     final sourceOrder = requests.keys.toList();
     for (final source in sourceOrder) {
       session.entries.putIfAbsent(source, _CatalogEntry.new);
     }
 
-    CatalogPage snapshot() {
+    CatalogPage snapshot({bool pending = false}) {
       final rows = sourceOrder
-          .map((source) => session.entries[source]!.items)
+          .map((source) => previews[source] ?? session.entries[source]!.items)
           .toList();
       final items = <String, Drama>{};
       final count = rows.fold<int>(0, (count, row) => max(count, row.length));
@@ -254,7 +256,9 @@ class CatalogBrowser {
           1,
           (page, source) => max(page, session.entries[source]!.page),
         ),
-        fresh: sourceOrder.every((source) => session.entries[source]!.fresh),
+        fresh:
+            !pending &&
+            sourceOrder.every((source) => session.entries[source]!.fresh),
         warning: failures.values.toSet().join('；'),
       );
     }
@@ -292,6 +296,35 @@ class CatalogBrowser {
       if (more && !entry.hasMore) return;
       if (useCache && !force && !more && entry.fresh) return;
       final page = more ? entry.nextPage : 1;
+      final progressive =
+          !more &&
+          query.isEmpty &&
+          onCached != null &&
+          SourceSite.byId(source).groupId == 'movie';
+      var finished = false;
+      var polling = false;
+      final previewTimer = progressive && entry.items.isEmpty
+          ? Timer.periodic(const Duration(milliseconds: 250), (_) async {
+              if (polling || finished || generation != session.generation)
+                return;
+              polling = true;
+              try {
+                final preview = await repository.catalogPreview(
+                  source,
+                  category: requests[source]!,
+                );
+                if (!finished &&
+                    generation == session.generation &&
+                    preview.length > (previews[source]?.length ?? 0)) {
+                  previews[source] = preview;
+                  onCached?.call(snapshot(pending: true));
+                }
+              } catch (_) {
+              } finally {
+                polling = false;
+              }
+            })
+          : null;
       try {
         final result = await repository.catalog(
           source,
@@ -301,6 +334,7 @@ class CatalogBrowser {
           force: force,
         );
         if (generation != session.generation) return;
+        previews.remove(source);
         final previousIds = more
             ? entry.items.map((item) => item.id).toSet()
             : const <String>{};
@@ -324,12 +358,20 @@ class CatalogBrowser {
         } else {
           failures.remove(source);
         }
+        if (progressive && entry.items.isNotEmpty) {
+          onCached?.call(snapshot(pending: true));
+        }
       } catch (error) {
         if (generation != session.generation) return;
+        final preview = previews.remove(source);
+        if (preview != null) entry.items = preview;
         entry.nextPage = page;
         entry.hasMore = query.isEmpty || repository.sourceSearch(source).paged;
         entry.fresh = false;
         failures[source] = error.toString();
+      } finally {
+        finished = true;
+        previewTimer?.cancel();
       }
     });
     final result = snapshot();

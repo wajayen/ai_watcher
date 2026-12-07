@@ -50,37 +50,65 @@ func (engine *nativeEngine) movieCatalogFilterVersion(source string) int {
 }
 
 func (engine *nativeEngine) filterPlayableMovieItems(ctx context.Context, source string, items []nativeDrama) ([]nativeDrama, []string, bool, error) {
+	return engine.filterPlayableMovieItemsProgress(ctx, source, items, nil)
+}
+
+func (engine *nativeEngine) filterPlayableMovieItemsProgress(ctx context.Context, source string, items []nativeDrama, publish func([]nativeDrama)) ([]nativeDrama, []string, bool, error) {
 	if !isMovieCatalogSource(source) || len(items) == 0 {
 		return items, nil, true, nil
 	}
 	type filterResult struct {
+		index    int
 		playable bool
 		err      error
 	}
 	results := make([]filterResult, len(items))
-	jobs := make(chan int)
+	jobs := make(chan int, len(items))
+	for index := range items {
+		jobs <- index
+	}
+	close(jobs)
 	var workers sync.WaitGroup
 	workerCount := min(4, len(items))
+	completed := make(chan filterResult, workerCount)
 	for range workerCount {
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
 			for index := range jobs {
-				results[index].playable, results[index].err = engine.downloader.movieHasPlayableSource(ctx, source, items[index])
+				if ctx.Err() != nil {
+					return
+				}
+				playable, err := engine.downloader.movieHasPlayableSource(ctx, source, items[index])
+				completed <- filterResult{index: index, playable: playable, err: err}
 			}
 		}()
 	}
 
-sendItems:
-	for index := range items {
-		select {
-		case jobs <- index:
-		case <-ctx.Done():
-			break sendItems
+	go func() {
+		workers.Wait()
+		close(completed)
+	}()
+	ready := make([]bool, len(items))
+	preview := make([]nativeDrama, 0, 12)
+	next := 0
+	for result := range completed {
+		results[result.index] = result
+		ready[result.index] = true
+		if publish == nil || len(preview) == cap(preview) {
+			continue
+		}
+		before := len(preview)
+		for next < len(items) && ready[next] && len(preview) < cap(preview) {
+			if results[next].playable {
+				preview = append(preview, items[next])
+			}
+			next++
+		}
+		if len(preview) > before && next < len(items) {
+			publish(preview)
 		}
 	}
-	close(jobs)
-	workers.Wait()
 	if err := ctx.Err(); err != nil {
 		return nil, nil, false, err
 	}

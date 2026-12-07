@@ -20,7 +20,13 @@ class NativeCoreTransport {
     final action = input['action'] as String;
     try {
       final encoded = await NativeRequestPool.current
-          .request(NativeProtocol.encodeRequest(input))
+          .request(
+            NativeProtocol.encodeRequest(input),
+            control:
+                action == NativeAction.cancelRead ||
+                (action == NativeAction.cached &&
+                    input['command'] == 'movieProgress'),
+          )
           .timeout(_timeoutFor(action));
       final response = NativeProtocol.decodeResponse(encoded);
       if (response.version != NativeProtocol.version) {
