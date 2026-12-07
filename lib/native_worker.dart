@@ -68,66 +68,126 @@ void _nativeWorkerMain(SendPort bootstrap) {
   });
 }
 
+class NativeRequestTimeout extends TimeoutException {
+  NativeRequestTimeout({required this.dispatched})
+    : super(dispatched ? '原生請求執行逾時' : '原生請求排隊逾時');
+  final bool dispatched;
+}
+
 class NativeRequestPool {
   NativeRequestPool._() {
     _responses.listen(_receive);
+    for (final worker in [..._workers, _controlWorker]) {
+      worker.onFailure = () {
+        final request = worker.current;
+        if (request != null)
+          _finish(request, error: StateError('本機核心工作程序已結束，請確認操作結果後重試'));
+      };
+    }
   }
 
   static final current = NativeRequestPool._();
-  static const _workerCount = 2;
+  static const maxQueued = 64;
   final _responses = ReceivePort();
-  final _workers = List.generate(_workerCount, (_) => _NativeWorker());
+  final _workers = List.generate(2, (_) => _NativeWorker());
   final _controlWorker = _NativeWorker();
   final _pending = <int, _PendingRequest>{};
+  final _queue = <_PendingRequest>[];
+  final _controls = <_PendingRequest>[];
   int _nextID = 0;
   bool _closed = false;
 
-  Future<String> request(String body, {bool control = false}) async {
-    if (_closed) throw StateError('本機核心佇列已關閉');
-    final worker = control
-        ? _controlWorker
-        : _workers.reduce(
-            (first, second) => first.pending <= second.pending ? first : second,
-          );
-    await worker.start();
-    if (_closed || worker.commands == null) {
-      throw StateError('本機核心工作程序已結束，請重試');
+  Future<String> request(
+    String body, {
+    bool control = false,
+    Duration timeout = const Duration(seconds: 70),
+  }) {
+    if (_closed) return Future.error(StateError('本機核心佇列已關閉'));
+    final queue = control ? _controls : _queue;
+    if (queue.length >= (control ? 16 : maxQueued)) {
+      return Future.error(StateError('本機核心請求較多，請稍後重試'));
     }
-    worker.onFailure = () {
-      final failed = _pending.entries
-          .where((entry) => identical(entry.value.worker, worker))
-          .toList();
-      for (final entry in failed) {
-        _pending.remove(entry.key);
-        entry.value.completer.completeError(StateError('本機核心工作程序已結束，請重試'));
+    final request = _PendingRequest(++_nextID, body, control);
+    _pending[request.id] = request;
+    queue.add(request);
+    request.timer = Timer(timeout, () => _expire(request));
+    _pump();
+    return request.completer.future;
+  }
+
+  void _pump() {
+    if (_closed) return;
+    for (final worker in [..._workers, _controlWorker]) {
+      final queue = identical(worker, _controlWorker) ? _controls : _queue;
+      if (worker.current != null || queue.isEmpty) continue;
+      final request = queue.removeAt(0);
+      worker.current = request;
+      request.worker = worker;
+      unawaited(_dispatch(worker, request));
+    }
+  }
+
+  Future<void> _dispatch(_NativeWorker worker, _PendingRequest request) async {
+    try {
+      await worker.start();
+      if (_closed || request.completer.isCompleted) {
+        _finish(request);
+        return;
       }
-      worker.pending = 0;
-    };
-    final id = ++_nextID;
-    final completer = Completer<String>();
-    _pending[id] = _PendingRequest(worker, completer);
-    worker.pending++;
-    worker.commands!.send([id, body, _responses.sendPort]);
-    return completer.future;
+      if (worker.commands == null) throw StateError('本機核心工作程序已結束');
+      request.dispatched = true;
+      worker.commands!.send([request.id, request.body, _responses.sendPort]);
+    } catch (error, stackTrace) {
+      _finish(request, error: error, stackTrace: stackTrace);
+    }
+  }
+
+  void _expire(_PendingRequest request) {
+    if (request.completer.isCompleted) return;
+    request.completer.completeError(
+      NativeRequestTimeout(dispatched: request.dispatched),
+    );
+    if (request.worker == null) {
+      (request.control ? _controls : _queue).remove(request);
+      _pending.remove(request.id);
+      _pump();
+    }
   }
 
   void _receive(Object? message) {
     if (message is! List || message.length != 2 || message[0] is! int) return;
-    final request = _pending.remove(message[0] as int);
-    if (request == null) return;
-    request.worker.pending--;
-    request.completer.complete(message[1] as String);
+    final request = _pending[message[0]];
+    if (request != null) _finish(request, result: message[1] as String);
+  }
+
+  void _finish(
+    _PendingRequest request, {
+    String? result,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    if (_pending.remove(request.id) == null) return;
+    request.timer?.cancel();
+    if (identical(request.worker?.current, request))
+      request.worker!.current = null;
+    if (!request.completer.isCompleted) {
+      if (error != null) {
+        request.completer.completeError(error, stackTrace);
+      } else {
+        request.completer.complete(result ?? '');
+      }
+    }
+    _pump();
   }
 
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    for (final request in _pending.values) {
-      if (!request.completer.isCompleted) {
-        request.completer.completeError(StateError('本機核心佇列已關閉'));
-      }
+    for (final request in _pending.values.toList()) {
+      _finish(request, error: StateError('本機核心佇列已關閉'));
     }
-    _pending.clear();
+    _queue.clear();
+    _controls.clear();
     for (final worker in [..._workers, _controlWorker]) {
       worker.stop();
     }
@@ -136,9 +196,14 @@ class NativeRequestPool {
 }
 
 class _PendingRequest {
-  const _PendingRequest(this.worker, this.completer);
-  final _NativeWorker worker;
-  final Completer<String> completer;
+  _PendingRequest(this.id, this.body, this.control);
+  final int id;
+  final String body;
+  final bool control;
+  final completer = Completer<String>();
+  Timer? timer;
+  _NativeWorker? worker;
+  bool dispatched = false;
 }
 
 class _NativeWorker {
@@ -147,7 +212,7 @@ class _NativeWorker {
   Completer<void>? _boot;
   Isolate? isolate;
   SendPort? commands;
-  int pending = 0;
+  _PendingRequest? current;
   Future<void>? _starting;
 
   Future<void> start() => _starting ??= _spawn();

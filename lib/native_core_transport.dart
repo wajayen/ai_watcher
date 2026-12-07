@@ -19,15 +19,14 @@ class NativeCoreTransport {
   Future<Map<String, dynamic>> request(Map<String, dynamic> input) async {
     final action = input['action'] as String;
     try {
-      final encoded = await NativeRequestPool.current
-          .request(
-            NativeProtocol.encodeRequest(input),
-            control:
-                action == NativeAction.cancelRead ||
-                (action == NativeAction.cached &&
-                    input['command'] == 'movieProgress'),
-          )
-          .timeout(_timeoutFor(action));
+      final encoded = await NativeRequestPool.current.request(
+        NativeProtocol.encodeRequest(input),
+        timeout: _timeoutFor(action),
+        control:
+            action == NativeAction.cancelRead ||
+            (action == NativeAction.cached &&
+                input['command'] == 'movieProgress'),
+      );
       final response = NativeProtocol.decodeResponse(encoded);
       if (response.version != NativeProtocol.version) {
         throw AppFailure(
@@ -48,9 +47,33 @@ class NativeCoreTransport {
       return data is Map ? Map<String, dynamic>.from(data) : {};
     } on AppFailure {
       rethrow;
-    } on TimeoutException {
-      _cancelTimedOutRead(input);
-      throw AppFailure('站源回應逾時，請重試');
+    } on NativeRequestTimeout catch (error) {
+      if (error.dispatched) _cancelTimedOutRead(input);
+      final read =
+          _cancellableActions.contains(action) ||
+          {
+            'cached',
+            'detail',
+            'downloads',
+            'storage',
+            'sourceStatus',
+            'resourceSettings',
+            'rankingBoards',
+            'rankings',
+          }.contains(action);
+      throw AppFailure(
+        !error.dispatched
+            ? '請求排隊逾時，尚未執行，請稍後重試'
+            : read
+            ? '站源回應逾時，請重試'
+            : '操作回應逾時，結果尚未確定，請先檢查目前狀態後再操作',
+        code: !error.dispatched
+            ? 'queue_timeout'
+            : read
+            ? 'timeout'
+            : 'result_uncertain',
+        operation: action,
+      );
     } on FormatException catch (error, stackTrace) {
       throw AppFailure(
         '本機核心回傳的資料格式無效',
@@ -95,16 +118,15 @@ class NativeCoreTransport {
     }
     unawaited(() async {
       try {
-        await NativeRequestPool.current
-            .request(
-              NativeProtocol.encodeRequest({
-                'action': NativeAction.cancelRead,
-                'session': session,
-                'sequence': sequence,
-              }),
-              control: true,
-            )
-            .timeout(const Duration(seconds: 10));
+        await NativeRequestPool.current.request(
+          NativeProtocol.encodeRequest({
+            'action': NativeAction.cancelRead,
+            'session': session,
+            'sequence': sequence,
+          }),
+          control: true,
+          timeout: const Duration(seconds: 10),
+        );
       } catch (_) {}
     }());
   }
