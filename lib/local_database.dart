@@ -213,29 +213,75 @@ void _databaseWorker((String, SendPort) input) async {
 }
 
 class _SqliteStore {
+  static Object? canonical(Object? value) {
+    if (value is Map) {
+      final keys = value.keys.whereType<String>().toList()..sort();
+      return {for (final key in keys) key: canonical(value[key])};
+    }
+    if (value is List) return value.map(canonical).toList();
+    return value;
+  }
+
+  static String recordKey(Object? value) => jsonEncode(canonical(value));
+
+  static DateTime recordTime(Map row) =>
+      DateTime.tryParse(row['updatedAt']?.toString() ?? '') ??
+      DateTime.utc(2000);
+
   static String mergeHistory(String baseline, String incoming, String stored) {
-    Map<String, dynamic> records(String raw) => {
-      for (final row in jsonDecode(raw) as List)
-        (row['drama']['id'] as String): row,
-    };
+    Map<String, Map<String, dynamic>> records(String raw) {
+      final result = <String, Map<String, dynamic>>{};
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(raw);
+      } catch (_) {
+        return result;
+      }
+      if (decoded is! List) return result;
+      for (final row in decoded) {
+        if (row is! Map || row['drama'] is! Map) continue;
+        final id = (row['drama'] as Map)['id'];
+        if (id is! String || id.isEmpty) continue;
+        final entry = Map<String, dynamic>.from(row);
+        final previous = result[id];
+        if (previous == null || compareRecords(entry, previous) > 0)
+          result[id] = entry;
+      }
+      return result;
+    }
+
     final before = records(baseline);
     final desired = records(incoming);
     final current = records(stored);
     for (final id in before.keys) {
-      if (!desired.containsKey(id)) current.remove(id);
+      if (!desired.containsKey(id) &&
+          recordKey(current[id]) == recordKey(before[id])) {
+        current.remove(id);
+      }
     }
     for (final entry in desired.entries) {
-      if (jsonEncode(before[entry.key]) != jsonEncode(entry.value)) {
+      if (recordKey(before[entry.key]) == recordKey(entry.value)) continue;
+      final existing = current[entry.key];
+      if (existing == null && before.containsKey(entry.key)) continue;
+      if (existing == null || compareRecords(entry.value, existing) > 0) {
         current[entry.key] = entry.value;
       }
     }
     final sorted = current.values.toList()
-      ..sort(
-        (a, b) => DateTime.parse(
-          b['updatedAt'] as String,
-        ).compareTo(DateTime.parse(a['updatedAt'] as String)),
-      );
+      ..sort((a, b) {
+        final time = recordTime(b).compareTo(recordTime(a));
+        return time != 0
+            ? time
+            : (a['drama']['id'] as String).compareTo(
+                b['drama']['id'] as String,
+              );
+      });
     return jsonEncode(sorted.take(300).toList());
+  }
+
+  static int compareRecords(Map incoming, Map stored) {
+    final time = recordTime(incoming).compareTo(recordTime(stored));
+    return time != 0 ? time : recordKey(incoming).compareTo(recordKey(stored));
   }
 
   _SqliteStore._(this._database);

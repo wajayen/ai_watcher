@@ -617,8 +617,7 @@ class LocalStore extends ChangeNotifier {
     return _queue(() async {
       if (locked || epoch != _epoch) return;
       await _commit(
-        {},
-        remove: [_key('history')],
+        {_key('history'): '[]'},
         clearSyncProgress: {..._history.keys, ...lanDocument.records.keys},
       );
       _loadLibrary();
