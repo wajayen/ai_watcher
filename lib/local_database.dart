@@ -49,16 +49,19 @@ class LocalDatabase {
 
   Future<void> commit(Map<String, Object> values) async {
     _ensureOpen();
-    final previous = readValues();
-    final remove = previous.keys
-        .where((key) => !values.containsKey(key))
-        .toList();
-    final update = values.entries
-        .where((entry) => previous[entry.key] != entry.value)
-        .toList();
-    if (remove.isEmpty && update.isEmpty) return;
     _database.execute('BEGIN IMMEDIATE');
     try {
+      final previous = readValues();
+      final remove = previous.keys
+          .where((key) => !values.containsKey(key))
+          .toList();
+      final update = values.entries
+          .where((entry) => previous[entry.key] != entry.value)
+          .toList();
+      if (remove.isEmpty && update.isEmpty) {
+        _database.execute('COMMIT');
+        return;
+      }
       final delete = _database.prepare(
         'DELETE FROM local_values WHERE key = ?',
       );
