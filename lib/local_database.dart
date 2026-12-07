@@ -78,21 +78,45 @@ class LocalDatabase {
     bool replace = false,
   }) async {
     _ensureOpen();
+    final full = replace || previousValues == null;
+    final changed = full
+        ? values
+        : <String, Object>{
+            for (final entry in values.entries)
+              if (previousValues[entry.key] != entry.value)
+                entry.key: entry.value,
+          };
+    final before = full
+        ? null
+        : <String, Object>{
+            for (final entry in previousValues.entries)
+              if (changed.containsKey(entry.key) ||
+                  !values.containsKey(entry.key))
+                entry.key: entry.value,
+          };
     if (_local case final local?) {
-      return local.commit(
-        values,
-        previousValues: previousValues,
-        replace: replace,
+      final result = await local.commit(
+        changed,
+        previousValues: before,
+        replace: full,
       );
+      return full
+          ? result
+          : {
+              ...values,
+              for (final key in changed.keys)
+                if (result.containsKey(key)) key: result[key]!,
+            };
     }
-    return Map<String, Object>.from(
+    final acknowledged = Map<String, Object>.from(
       await _request('commit', {
-            'values': values,
-            'previous': previousValues,
-            'replace': replace,
+            'values': changed,
+            'previous': before,
+            'replace': full,
           })
           as Map,
     );
+    return full ? acknowledged : {...values, ...acknowledged};
   }
 
   Future<Object?> _request(
@@ -169,7 +193,15 @@ void _databaseWorker((String, SendPort) input) async {
                     : Map<String, Object>.from(data['previous'] as Map),
                 replace: data['replace'] == true,
               );
-        response.send([true, result]);
+        response.send([
+          true,
+          operation == 'read' || data?['replace'] == true
+              ? result
+              : {
+                  for (final key in (data!['values'] as Map).keys)
+                    if (result.containsKey(key)) key: result[key],
+                },
+        ]);
       } catch (error) {
         response.send([false, error.toString()]);
       }
