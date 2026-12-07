@@ -158,6 +158,9 @@ class BackgroundDownloads {
 class DownloadTaskHandler extends TaskHandler {
   final repository = NativeRepository(background: true);
   MediaLibrary? library;
+  LocalStore? _store;
+  bool _stopping = false;
+  Future<void>? _updating;
   bool _polling = false;
   int _idle = 0;
 
@@ -165,7 +168,13 @@ class DownloadTaskHandler extends TaskHandler {
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     await repository.initialize();
     final store = LocalStore(await SharedPreferences.getInstance());
+    _store = store;
     await store.ready;
+    if (_stopping) {
+      store.dispose();
+      await store.closed;
+      return;
+    }
     library = MediaLibrary(repository, store, automaticWorker: true);
     await _update();
   }
@@ -175,7 +184,12 @@ class DownloadTaskHandler extends TaskHandler {
     unawaited(_update());
   }
 
-  Future<void> _update() async {
+  Future<void> _update() {
+    if (_stopping) return Future<void>.value();
+    return _updating ??= _performUpdate().whenComplete(() => _updating = null);
+  }
+
+  Future<void> _performUpdate() async {
     if (_polling) return;
     _polling = true;
     try {
@@ -231,11 +245,21 @@ class DownloadTaskHandler extends TaskHandler {
 
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
-    await library?.cancel();
-    library?.dispose();
-    if (isTimeout) {
-      await repository.controlDownloads('pauseAll');
-      await FFmpegKit.cancel();
+    _stopping = true;
+    try {
+      await _updating;
+      await library?.cancel();
+      if (isTimeout) {
+        await repository.controlDownloads('pauseAll');
+        await FFmpegKit.cancel();
+      }
+    } finally {
+      library?.dispose();
+      library = null;
+      final store = _store;
+      _store = null;
+      store?.dispose();
+      await store?.closed;
     }
   }
 }

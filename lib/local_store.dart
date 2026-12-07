@@ -54,6 +54,8 @@ class LocalStore extends ChangeNotifier {
   String _current = 'default';
   bool _locked = false;
   bool _disposed = false;
+  Future<void>? _closing;
+  Future<void> get closed => _closing ?? Future<void>.value();
   String? _configurationError;
   int _epoch = 0;
   int _failures = 0;
@@ -1087,13 +1089,13 @@ class LocalStore extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
-    unawaited(
-      Future.wait([
-        ready.catchError((Object _) {}),
-        _writes.catchError((Object _) {}),
-      ]).whenComplete(() => _database?.close()),
-    );
+    _closing = Future.wait([
+      ready.catchError((Object _) {}),
+      _writes.catchError((Object _) {}),
+    ]).then((_) async => _database?.close());
+    unawaited(_closing!.catchError((Object _) {}));
     super.dispose();
   }
 }
