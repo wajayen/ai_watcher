@@ -8,9 +8,6 @@ import (
 
 func newHuangdouProviderAdapter() nativeProviderAdapter {
 	return nativeProviderAdapter{
-		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
-			return []nativeCategory{}, nil
-		},
 		catalog: func(ctx context.Context, engine *nativeEngine, page int, _ string) (nativeProviderCatalogPage, error) {
 			client := newHuangdouAPIClient(engine.downloader)
 			var decoded any

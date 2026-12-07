@@ -98,47 +98,6 @@ func (engine *nativeEngine) nativeCategories(ctx context.Context, source string,
 	return adapter.categoryOptions(ctx, engine, source, force)
 }
 
-func (engine *nativeEngine) nativeCategoriesUnadapted(ctx context.Context, source string, force bool) ([]nativeCategory, error) {
-	source = canonicalProviderSource(source)
-	all := []nativeCategory{{Name: "全部"}}
-	adapter, ok := nativeProviderForSource(source)
-	if !ok {
-		return nil, errors.New("请选择有效站源")
-	}
-	switch source {
-	case sourceHuangdou:
-		return all, nil
-	}
-	if source != sourceHuangdou {
-		return engine.liveCategories(ctx, source, force)
-	}
-	engine.mu.Lock()
-	cached := append([]nativeCategory{}, engine.categoryOptions[source]...)
-	engine.mu.Unlock()
-	if len(cached) > 1 && !force {
-		if normalized := normalizeNativeCategories(source, cached); len(normalized) > 0 {
-			return append([]nativeCategory{{Name: "全部"}}, normalized...), nil
-		}
-	}
-	discovered, err := adapter.categories(ctx, engine, force)
-	if err != nil {
-		return nil, err
-	}
-	discovered = normalizeNativeCategories(source, discovered)
-	if len(discovered) == 0 {
-		return nil, errors.New("站源暂未返回有效内容分类，请稍后重试")
-	}
-	all = append(all, discovered...)
-	engine.mu.Lock()
-	if engine.categoryOptions == nil {
-		engine.categoryOptions = map[string][]nativeCategory{}
-	}
-	engine.categoryOptions[source] = all
-	engine.writeCatalogDiskLocked()
-	engine.mu.Unlock()
-	return all, nil
-}
-
 func (engine *nativeEngine) liveCategories(ctx context.Context, source string, force bool) ([]nativeCategory, error) {
 	engine.categoryMu.Lock()
 	defer engine.categoryMu.Unlock()

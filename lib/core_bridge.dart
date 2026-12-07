@@ -26,6 +26,10 @@ class NativeRepository extends AppRepository {
   int _readSequence = 0;
   final _activeReads = <String, int>{};
   Map<String, SourceSearch>? _sourceSearch;
+  Map<String, bool> _sourceCategories = const {};
+
+  @override
+  bool supportsCategories(String source) => _sourceCategories[source] ?? true;
 
   @override
   SourceSearch sourceSearch(String id) => _sourceSearch == null
@@ -460,6 +464,14 @@ class NativeRepository extends AppRepository {
       throw AppFailure('應用程式與原生核心的站源版本不一致，請使用完整安裝套件重新安裝');
     }
     final capabilities = build['sourceSearch'];
+    final categories = build['sourceCategories'];
+    if (categories is Map) {
+      _sourceCategories = {
+        for (final entry in categories.entries)
+          if (entry.key is String && entry.value is bool)
+            entry.key as String: entry.value as bool,
+      };
+    }
     if (capabilities is Map) {
       _sourceSearch = {
         for (final entry in capabilities.entries)

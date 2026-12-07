@@ -6,6 +6,8 @@ import 'app_failure.dart';
 mixin CatalogRepository {
   final catalogUpdates = CatalogUpdates();
 
+  bool supportsCategories(String source) => true;
+
   SourceSearch sourceSearch(String id) => switch (id) {
     'hongguo' => const SourceSearch(online: true, suggestions: true),
     'huangju' => const SourceSearch(online: true, paged: true),

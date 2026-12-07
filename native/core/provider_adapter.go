@@ -56,6 +56,19 @@ func nativeSourceSearchCapabilities() map[string]nativeSourceSearch {
 	return result
 }
 
+func nativeSourceCategoryCapabilities() map[string]bool {
+	nativeProviderAdapterOnce.Do(func() {
+		nativeProviderAdapters = buildNativeProviderAdapters()
+	})
+	result := make(map[string]bool, len(nativeProviderAdapters))
+	for source, adapter := range nativeProviderAdapters {
+		if nativeSourceAvailable(source) {
+			result[source] = adapter.categories != nil
+		}
+	}
+	return result
+}
+
 func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 	adapters := map[string]nativeProviderAdapter{
 		sourceHongguo:       newHongguoProviderAdapter(),
@@ -80,9 +93,9 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 
 func (adapter nativeProviderAdapter) categoryOptions(ctx context.Context, engine *nativeEngine, source string, force bool) ([]nativeCategory, error) {
 	if adapter.categories == nil {
-		return nil, newNativeProviderError(source, "分類", errors.New("站源不支援內容分類"))
+		return []nativeCategory{{Name: "全部"}}, nil
 	}
-	categories, err := engine.nativeCategoriesUnadapted(ctx, adapter.source, force)
+	categories, err := engine.liveCategories(ctx, adapter.source, force)
 	return categories, newNativeProviderError(source, "分類", err)
 }
 

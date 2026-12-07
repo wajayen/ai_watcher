@@ -130,6 +130,7 @@ class CatalogBrowser {
         cachedItems[source.id] = cached.items;
       } catch (_) {}
       if (cacheOnly || generation != _categoryGeneration) return;
+      if (!repository.supportsCategories(source.id)) return;
       try {
         menus[source.id] = await repository.categories(source.id, force: force);
       } catch (_) {
@@ -236,11 +237,11 @@ class CatalogBrowser {
           if (index < row.length) items[row[index].id] = row[index];
         }
       }
-      if (choice != null) {
+      if (choice?.category.local == true) {
         for (final source in group.sources) {
           for (final item in _library[source.id]?.values ?? const <Drama>[]) {
-            if (choice.category.local ||
-                categoryName(item.category) == choice.category.name) {
+            if (categoryKey(item.category) ==
+                choice!.category.id.substring('local:'.length)) {
               items.putIfAbsent(item.id, () => item);
             }
           }
@@ -300,6 +301,11 @@ class CatalogBrowser {
           force: force,
         );
         if (generation != session.generation) return;
+        final previousIds = more
+            ? entry.items.map((item) => item.id).toSet()
+            : const <String>{};
+        final advanced =
+            !more || result.items.any((item) => !previousIds.contains(item.id));
         final items = <String, Drama>{
           if (more)
             for (final item in entry.items) item.id: item,
@@ -310,7 +316,7 @@ class CatalogBrowser {
         entry.nextPage = result.warning.isEmpty ? result.page + 1 : page;
         entry.hasMore =
             (query.isEmpty || repository.sourceSearch(source).paged) &&
-            (result.hasMore || result.warning.isNotEmpty);
+            ((result.hasMore && advanced) || result.warning.isNotEmpty);
         entry.fresh = result.fresh && result.warning.isEmpty;
         if (query.isEmpty) _remember(source, result.items);
         if (result.warning.isNotEmpty) {
