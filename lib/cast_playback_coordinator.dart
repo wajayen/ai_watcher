@@ -1,13 +1,13 @@
 import 'package:dart_cast/dart_cast.dart';
 
 import 'cast_controller.dart';
-import 'core_bridge.dart';
 import 'models.dart';
+import 'playback_repository.dart';
 
 class CastPlaybackCoordinator {
   CastPlaybackCoordinator(this.repository, this.controller);
 
-  final AppRepository repository;
+  final PlaybackRepository repository;
   final CastController controller;
 
   Future<PlaybackPlan> play({

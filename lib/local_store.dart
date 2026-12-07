@@ -13,6 +13,7 @@ import 'catalog_sort.dart';
 import 'follow_state.dart';
 import 'lan_sync_models.dart';
 import 'local_database.dart';
+import 'watch_history.dart';
 
 part 'local_store_sync.dart';
 
@@ -184,12 +185,7 @@ class LocalStore extends ChangeNotifier {
     _favorites.clear();
     _followStates.clear();
     if (_configurationError != null) return;
-    for (final row in readJsonList(_string(_key('history')))) {
-      try {
-        final entry = WatchEntry.fromJson(row);
-        _history[entry.drama.id] = entry;
-      } catch (_) {}
-    }
+    _history.addAll(WatchHistory.decode(_string(_key('history'))));
     for (final row in readJsonList(_string(_key('favorites')))) {
       try {
         final drama = Drama.fromJson(row);
@@ -216,11 +212,9 @@ class LocalStore extends ChangeNotifier {
     }
   }
 
-  List<WatchEntry> get history =>
-      _history.values
-          .where((entry) => allowsSource(entry.drama.source))
-          .toList()
-        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  List<WatchEntry> get history => WatchHistory.recent(
+    _history.values.where((entry) => allowsSource(entry.drama.source)),
+  );
   List<Drama> get favorites => _favorites.values
       .where((drama) => allowsSource(drama.source))
       .toList()
@@ -531,16 +525,8 @@ class LocalStore extends ChangeNotifier {
       final previous = _history[entry.drama.id]?.drama;
       final current = previous == null
           ? entry
-          : WatchEntry(
-              drama: previous.merge(entry.drama),
-              episode: entry.episode,
-              position: entry.position,
-              duration: entry.duration,
-              updatedAt: entry.updatedAt,
-            );
+          : WatchHistory.withDrama(entry, previous.merge(entry.drama));
       final entries = Map.of(_history)..[entry.drama.id] = current;
-      final sorted = entries.values.toList()
-        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       final following = _followStates[entry.drama.id];
       final states = Map.of(_followStates);
       final favorites = Map.of(_favorites);
@@ -551,9 +537,7 @@ class LocalStore extends ChangeNotifier {
         );
       }
       await _commit({
-        _key('history'): jsonEncode(
-          sorted.take(300).map((entry) => entry.toJson()).toList(),
-        ),
+        _key('history'): WatchHistory.encodeRecent(entries.values),
         if (following != null) ...{
           _key('followStates'): _encodeFollowStates(states),
           _key('favorites'): jsonEncode(
@@ -617,11 +601,7 @@ class LocalStore extends ChangeNotifier {
       if (watched(id) == null || epoch != _epoch) return;
       final entries = Map.of(_history)..remove(id);
       await _commit(
-        {
-          _key('history'): jsonEncode(
-            entries.values.map((entry) => entry.toJson()).toList(),
-          ),
-        },
+        {_key('history'): WatchHistory.encode(entries.values)},
         clearSyncProgress: {id},
       );
       _loadLibrary();
@@ -649,21 +629,16 @@ class LocalStore extends ChangeNotifier {
         }
         final watched = history[drama.id];
         if (watched != null) {
-          history[drama.id] = WatchEntry(
-            drama: watched.drama.merge(drama),
-            episode: watched.episode,
-            position: watched.position,
-            duration: watched.duration,
-            updatedAt: watched.updatedAt,
+          history[drama.id] = WatchHistory.withDrama(
+            watched,
+            watched.drama.merge(drama),
           );
         }
       }
       final favoriteJson = jsonEncode(
         favorites.values.map((entry) => entry.toJson()).toList(),
       );
-      final historyJson = jsonEncode(
-        history.values.map((entry) => entry.toJson()).toList(),
-      );
+      final historyJson = WatchHistory.encode(history.values);
       final statesJson = _encodeFollowStates(states);
       if (favoriteJson !=
           jsonEncode(
@@ -671,8 +646,7 @@ class LocalStore extends ChangeNotifier {
           )) {
         changes[_key('favorites')] = favoriteJson;
       }
-      if (historyJson !=
-          jsonEncode(_history.values.map((entry) => entry.toJson()).toList())) {
+      if (historyJson != WatchHistory.encode(_history.values)) {
         changes[_key('history')] = historyJson;
       }
       if (statesJson != _encodeFollowStates(_followStates)) {

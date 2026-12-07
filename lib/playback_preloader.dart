@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'core_bridge.dart';
+import 'app_failure.dart';
+import 'playback_repository.dart';
 import 'models.dart';
 
 class PlaybackPreloader extends ChangeNotifier {
@@ -15,7 +16,7 @@ class PlaybackPreloader extends ChangeNotifier {
        _onPlanReady = onPlanReady,
        _isPlanInUse = isPlanInUse;
 
-  final AppRepository repository;
+  final PlaybackRepository repository;
   final DateTime Function() _now;
   final void Function(Episode episode, PlaybackPlan plan)? _onPlanReady;
   final bool Function(PlaybackPlan plan)? _isPlanInUse;

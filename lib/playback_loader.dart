@@ -1,10 +1,11 @@
-import 'core_bridge.dart';
+import 'app_failure.dart';
 import 'models.dart';
+import 'playback_repository.dart';
 
 class PlaybackLoader {
   PlaybackLoader(this.repository);
 
-  final AppRepository repository;
+  final PlaybackRepository repository;
   int _generation = 0;
   bool _closed = false;
 

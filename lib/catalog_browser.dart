@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'core_bridge.dart';
+import 'app_failure.dart';
+import 'catalog_repository.dart';
 import 'models.dart';
 
 String categoryName(String name) {
@@ -57,7 +58,7 @@ class _CatalogSession {
 
 class CatalogBrowser {
   CatalogBrowser(this.repository);
-  final AppRepository repository;
+  final CatalogRepository repository;
   final _menus = <String, List<CatalogCategory>>{};
   final _library = <String, Map<String, Drama>>{};
   final _sessions = <String, _CatalogSession>{};

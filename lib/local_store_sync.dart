@@ -184,8 +184,6 @@ extension LocalStoreSync on LocalStore {
           document.records.length > LanDocument.limit) {
         throw StateError('合併後的追劇記錄超過本機上限，原記錄已保留');
       }
-      final sorted = history.values.toList()
-        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       final receipts = readJsonList(_string(_key('lanReceipts')))
         ..add({
           'operation': operation,
@@ -197,9 +195,7 @@ extension LocalStoreSync on LocalStore {
           favorites.values.map((drama) => drama.toJson()).toList(),
         ),
         _key('followStates'): _encodeFollowStates(states),
-        _key('history'): jsonEncode(
-          sorted.take(300).map((entry) => entry.toJson()).toList(),
-        ),
+        _key('history'): WatchHistory.encodeRecent(history.values),
         _key('lanRecords'): jsonEncode(document.toJson()),
         _key('lanReceipts'): jsonEncode(
           receipts.reversed.take(64).toList().reversed.toList(),
@@ -250,16 +246,12 @@ extension LocalStoreSync on LocalStore {
         favorites.remove(id);
         states.remove(id);
       }
-      final sorted = history.values.toList()
-        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       await _commit({
         _key('favorites'): jsonEncode(
           favorites.values.map((drama) => drama.toJson()).toList(),
         ),
         _key('followStates'): _encodeFollowStates(states),
-        _key('history'): jsonEncode(
-          sorted.take(300).map((entry) => entry.toJson()).toList(),
-        ),
+        _key('history'): WatchHistory.encodeRecent(history.values),
         _key('lanRecords'): jsonEncode(document.toJson()),
       }, trackSync: false);
       _lanRevision++;
