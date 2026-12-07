@@ -17,11 +17,20 @@ void downloadServiceEntry() {
 }
 
 class BackgroundDownloads {
-  static const _castActiveKey = 'watcher.cast.active';
-  static const _castDeviceKey = 'watcher.cast.device';
+  static const _castDeliveryKey = 'watcher.cast.delivery';
+  static final _castPreferences = SharedPreferencesAsync();
+  static Future<void>? _preparation;
+  static Future<void> _castChanges = Future<void>.value();
 
   static Future<void> prepare() async {
     if (!Platform.isAndroid) return;
+    await (_preparation ??= _prepareAndroid().catchError((Object error) {
+      _preparation = null;
+      throw error;
+    }));
+  }
+
+  static Future<void> _prepareAndroid() async {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'zhenguojian_downloads',
@@ -43,6 +52,19 @@ class BackgroundDownloads {
         stopWithTask: false,
       ),
     );
+    final preferences = await SharedPreferences.getInstance();
+    final hadCast =
+        await _castPreferences.getString(_castDeliveryKey) != null ||
+        preferences.getBool('watcher.cast.active') == true;
+    await _castPreferences.remove(_castDeliveryKey);
+    await preferences.remove('watcher.cast.active');
+    await preferences.remove('watcher.cast.device');
+    if (hadCast && await FlutterForegroundTask.isRunningService) {
+      await FlutterForegroundTask.updateService(
+        notificationTitle: appName,
+        notificationText: '正在檢查背景工作',
+      );
+    }
   }
 
   static Future<void> ensureStarted() async {
@@ -65,16 +87,38 @@ class BackgroundDownloads {
     }
   }
 
-  static Future<void> setCastActive(
-    bool active, {
-    String deviceName = '',
-  }) async {
-    if (!Platform.isAndroid) return;
-    await prepare();
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setBool(_castActiveKey, active);
-    await preferences.setString(_castDeviceKey, active ? deviceName : '');
+  static Future<void> setCastActive(bool active, {String deviceName = ''}) =>
+      _queueCastChange(() => _updateCast(active, deviceName.trim()));
+
+  static Future<void> hideCastNotification() => _queueCastChange(() async {
+    if (await _castPreferences.getString(_castDeliveryKey) == null) return;
+    await _castPreferences.setString(_castDeliveryKey, '');
+    if (await FlutterForegroundTask.isRunningService) {
+      await FlutterForegroundTask.updateService(
+        notificationTitle: appName,
+        notificationText: '正在處理背景工作',
+      );
+    }
+  });
+
+  static Future<void> _queueCastChange(Future<void> Function() operation) {
+    if (!Platform.isAndroid) return Future<void>.value();
+    final next = _castChanges.catchError((Object _) {}).then((_) async {
+      await prepare();
+      await operation();
+    });
+    _castChanges = next;
+    return next;
+  }
+
+  static String? _castNotification(String? deviceName) =>
+      deviceName == null || deviceName.isEmpty
+      ? null
+      : '正在投放至 $deviceName，保持背景連線';
+
+  static Future<void> _updateCast(bool active, String deviceName) async {
     if (!active) {
+      await _castPreferences.remove(_castDeliveryKey);
       if (await FlutterForegroundTask.isRunningService) {
         await FlutterForegroundTask.updateService(
           notificationTitle: appName,
@@ -83,14 +127,15 @@ class BackgroundDownloads {
       }
       return;
     }
+    final text = _castNotification(deviceName) ?? '正在處理背景工作';
+    await _castPreferences.setString(_castDeliveryKey, deviceName);
     if (await FlutterForegroundTask.isRunningService) {
       final result = await FlutterForegroundTask.updateService(
         notificationTitle: appName,
-        notificationText: '正在投放至 $deviceName，保持背景連線',
+        notificationText: text,
       );
       if (result is ServiceRequestFailure) {
-        await preferences.setBool(_castActiveKey, false);
-        await preferences.setString(_castDeviceKey, '');
+        await _castPreferences.remove(_castDeliveryKey);
         throw AppFailure('無法更新投放背景服務：${result.error}');
       }
       return;
@@ -100,12 +145,11 @@ class BackgroundDownloads {
       serviceId: 2407,
       serviceTypes: [ForegroundServiceTypes.mediaPlayback],
       notificationTitle: appName,
-      notificationText: '正在投放至 $deviceName，保持背景連線',
+      notificationText: text,
       callback: downloadServiceEntry,
     );
     if (result is ServiceRequestFailure) {
-      await preferences.setBool(_castActiveKey, false);
-      await preferences.setString(_castDeviceKey, '');
+      await _castPreferences.remove(_castDeliveryKey);
       throw AppFailure('投放背景服務啟動失敗：${result.error}');
     }
   }
@@ -139,9 +183,10 @@ class DownloadTaskHandler extends TaskHandler {
       final jobs = await repository.downloads();
       final active = jobs.where((job) => job.active).toList();
       final work = await repository.workLease('', '');
-      final preferences = await SharedPreferences.getInstance();
-      final casting = preferences.getBool(BackgroundDownloads._castActiveKey) ?? false;
-      if (active.isEmpty && work == 0 && !casting) {
+      final castDevice = await BackgroundDownloads._castPreferences.getString(
+        BackgroundDownloads._castDeliveryKey,
+      );
+      if (active.isEmpty && work == 0 && castDevice == null) {
         _idle++;
         if (_idle >= 5) {
           await FlutterForegroundTask.stopService();
@@ -151,16 +196,18 @@ class DownloadTaskHandler extends TaskHandler {
         _idle = 0;
       }
       final bytes = active.fold<int>(0, (total, job) => total + job.bytes);
-      final deviceName = preferences.getString(BackgroundDownloads._castDeviceKey) ?? '';
+      final backgroundStatus = work > 0
+          ? '正在更新站源或處理本機媒體'
+          : active.isNotEmpty
+          ? '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
+          : castDevice != null
+          ? '正在處理背景工作'
+          : '下載已完成或暫停';
       await FlutterForegroundTask.updateService(
         notificationTitle: appName,
-        notificationText: casting
-            ? '正在投放至 $deviceName，保持背景連線'
-            : work > 0
-            ? '正在更新站源或處理本機媒體'
-            : active.isEmpty
-            ? '下載已完成或暫停'
-            : '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB',
+        notificationText:
+            BackgroundDownloads._castNotification(castDevice) ??
+            backgroundStatus,
       );
     } catch (_) {
       await FlutterForegroundTask.updateService(

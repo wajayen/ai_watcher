@@ -313,7 +313,7 @@ class CastController extends ChangeNotifier {
     CastMediaPreparer? prepared;
     CastSession? connectingSession;
     try {
-      await BackgroundDownloads.setCastActive(true, deviceName: device.name);
+      await BackgroundDownloads.setCastActive(true);
       await _setCpuLock(true);
       final session = continuingSession
           ? existingSession
@@ -356,6 +356,7 @@ class CastController extends ChangeNotifier {
             if (finish == CastFinishAssessment.completed) {
               _phase = CastPhase.idle;
               _playbackError = null;
+              unawaited(BackgroundDownloads.setCastActive(false));
               if (!_completionNotified) {
                 _completionNotified = true;
                 _mediaCompleted.add(null);
@@ -518,6 +519,12 @@ class CastController extends ChangeNotifier {
           );
         }
       }
+      if (!identical(_session, session) ||
+          session.state == SessionState.disconnected ||
+          session.state == SessionState.idle) {
+        throw StateError('投放裝置已結束目前影片');
+      }
+      await BackgroundDownloads.setCastActive(true, deviceName: device.name);
       _orphanedPlaybackCleanup?.cancel();
       _orphanedPlaybackCleanup = null;
       _orphanedPlayback = false;
@@ -662,6 +669,7 @@ class CastController extends ChangeNotifier {
     if (preservePlaybackDelivery &&
         session.device.protocol == CastProtocol.chromecast) {
       unawaited(_discardNextTransmuxer());
+      unawaited(BackgroundDownloads.hideCastNotification());
       _orphanedPlayback = true;
       _scheduleOrphanedPlaybackCleanup(session);
     } else {
@@ -727,9 +735,7 @@ class CastController extends ChangeNotifier {
     }
     if (active.state == SessionState.idle) {
       final detail =
-          _mediaEndDetail ??
-          _receiverStatusDetail(active) ??
-          '電視端目前沒有播放影片';
+          _mediaEndDetail ?? _receiverStatusDetail(active) ?? '電視端目前沒有播放影片';
       _phase = CastPhase.idle;
       _playbackError = StateError(detail);
       notifyListeners();
