@@ -37,6 +37,30 @@ class FailingPreferences extends InMemorySharedPreferencesStore {
 
 void main() {
   test(
+    'background database serializes requests and closes its worker',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'watcher-background-',
+      );
+      final database = await LocalDatabase.openInBackground(
+        '${directory.path}/background.sqlite',
+      );
+      try {
+        await database.commit({'themeMode': 'dark'});
+        expect(await database.readValues(), {'themeMode': 'dark'});
+        await database.commit(
+          {'themeMode': 'light'},
+          previousValues: {'themeMode': 'dark'},
+        );
+        expect(await database.readValues(), {'themeMode': 'light'});
+      } finally {
+        await database.close();
+        await directory.delete(recursive: true);
+      }
+      await expectLater(database.readValues(), throwsStateError);
+    },
+  );
+  test(
     'independent database snapshots preserve unrelated writes and replacement removes them',
     () async {
       final directory = await Directory.systemTemp.createTemp(
@@ -46,7 +70,7 @@ void main() {
       final second = LocalDatabase.openAt('${directory.path}/shared.sqlite');
       try {
         await first.commit({'themeMode': 'system', 'displayMode': 'auto'});
-        final baseline = first.readValues();
+        final baseline = await first.readValues();
         await first.commit({
           'themeMode': 'dark',
           'displayMode': 'auto',
@@ -55,15 +79,15 @@ void main() {
           'themeMode': 'system',
           'displayMode': 'phone',
         }, previousValues: baseline);
-        expect(first.readValues(), {
+        expect(await first.readValues(), {
           'themeMode': 'dark',
           'displayMode': 'phone',
         });
         await second.commit({'themeMode': 'light'}, replace: true);
-        expect(first.readValues(), {'themeMode': 'light'});
+        expect(await first.readValues(), {'themeMode': 'light'});
       } finally {
-        first.close();
-        second.close();
+        await first.close();
+        await second.close();
         await directory.delete(recursive: true);
       }
     },
@@ -87,7 +111,7 @@ void main() {
         final database = LocalDatabase.openAt('${directory.path}/late.sqlite');
         opened.complete(database);
         await store.ready;
-        expect(database.readValues, throwsStateError);
+        await expectLater(database.readValues(), throwsStateError);
       } finally {
         await directory.delete(recursive: true);
       }

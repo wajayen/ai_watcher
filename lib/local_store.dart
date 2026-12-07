@@ -68,10 +68,10 @@ class LocalStore extends ChangeNotifier {
       final database = await openDatabase();
       opened = database;
       if (_disposed) {
-        database.close();
+        await database.close();
         return;
       }
-      final storedValues = database.readValues();
+      final storedValues = await database.readValues();
       if (storedValues.isEmpty &&
           legacyValues.isEmpty &&
           _configurationError != null) {
@@ -82,7 +82,7 @@ class LocalStore extends ChangeNotifier {
         await database.commit(legacyValues);
       }
       if (_disposed) {
-        database.close();
+        await database.close();
         return;
       }
       _database = database;
@@ -94,7 +94,7 @@ class LocalStore extends ChangeNotifier {
       _initialize();
       _notify();
     } catch (_) {
-      opened?.close();
+      await opened?.close();
       if (identical(_database, opened)) _database = null;
       if (_disposed) return;
       _block('本機資料庫無法讀取，已鎖定資料避免覆寫。請重新啟動或使用備份還原。');
@@ -1061,7 +1061,7 @@ class LocalStore extends ChangeNotifier {
       _snapshot = LocalSnapshot.fromValues(
         preferences,
         database,
-        database.readValues(),
+        await database.readValues(),
       );
     } else {
       _snapshot = LocalSnapshot(preferences);
