@@ -90,6 +90,19 @@ class NativeRequestPool {
             (first, second) => first.pending <= second.pending ? first : second,
           );
     await worker.start();
+    if (_closed || worker.commands == null) {
+      throw StateError('本機核心工作程序已結束，請重試');
+    }
+    worker.onFailure = () {
+      final failed = _pending.entries
+          .where((entry) => identical(entry.value.worker, worker))
+          .toList();
+      for (final entry in failed) {
+        _pending.remove(entry.key);
+        entry.value.completer.completeError(StateError('本機核心工作程序已結束，請重試'));
+      }
+      worker.pending = 0;
+    };
     final id = ++_nextID;
     final completer = Completer<String>();
     _pending[id] = _PendingRequest(worker, completer);
@@ -116,7 +129,7 @@ class NativeRequestPool {
     }
     _pending.clear();
     for (final worker in [..._workers, _controlWorker]) {
-      worker.isolate?.kill(priority: Isolate.immediate);
+      worker.stop();
     }
     _responses.close();
   }
@@ -129,6 +142,9 @@ class _PendingRequest {
 }
 
 class _NativeWorker {
+  void Function()? onFailure;
+  ReceivePort? _events;
+  Completer<void>? _boot;
   Isolate? isolate;
   SendPort? commands;
   int pending = 0;
@@ -137,9 +153,49 @@ class _NativeWorker {
   Future<void> start() => _starting ??= _spawn();
 
   Future<void> _spawn() async {
-    final ready = ReceivePort();
-    isolate = await Isolate.spawn(_nativeWorkerMain, ready.sendPort);
-    commands = await ready.first as SendPort;
-    ready.close();
+    final events = ReceivePort();
+    _events = events;
+    final boot = Completer<void>();
+    unawaited(boot.future.catchError((Object _) {}));
+    _boot = boot;
+    events.listen((message) {
+      if (message is SendPort) {
+        commands = message;
+        if (!boot.isCompleted) boot.complete();
+      } else {
+        stop();
+      }
+    });
+    try {
+      isolate = await Isolate.spawn(
+        _nativeWorkerMain,
+        events.sendPort,
+        onExit: events.sendPort,
+        onError: events.sendPort,
+        errorsAreFatal: true,
+      );
+      if (!identical(_events, events)) {
+        isolate?.kill(priority: Isolate.immediate);
+      }
+      await boot.future.timeout(const Duration(seconds: 10));
+    } catch (_) {
+      stop();
+      rethrow;
+    }
+  }
+
+  void stop() {
+    isolate?.kill(priority: Isolate.immediate);
+    isolate = null;
+    commands = null;
+    _events?.close();
+    _events = null;
+    final boot = _boot;
+    _boot = null;
+    if (boot != null && !boot.isCompleted) {
+      boot.completeError(StateError('本機核心工作程序啟動失敗'));
+    }
+    _starting = null;
+    onFailure?.call();
   }
 }
