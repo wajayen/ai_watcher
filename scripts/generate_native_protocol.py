@@ -1,3 +1,4 @@
+import argparse
 import json
 from pathlib import Path
 
@@ -66,5 +67,16 @@ go = [
     '}',
     '',
 ]
-(ROOT / 'lib' / 'native_actions.g.dart').write_text('\n'.join(dart), encoding='utf-8')
-(ROOT / 'native' / 'core' / 'native_protocol_actions_generated.go').write_text('\n'.join(go), encoding='utf-8')
+parser = argparse.ArgumentParser()
+parser.add_argument('--check', action='store_true')
+options = parser.parse_args()
+outputs = {
+    ROOT / 'lib' / 'native_actions.g.dart': '\n'.join(dart),
+    ROOT / 'native' / 'core' / 'native_protocol_actions_generated.go': '\n'.join(go),
+}
+for target, expected in outputs.items():
+    if options.check:
+        if not target.is_file() or target.read_text(encoding='utf-8') != expected:
+            raise SystemExit(f'生成檔與規格不一致：{target.relative_to(ROOT)}')
+    else:
+        target.write_text(expected, encoding='utf-8')
