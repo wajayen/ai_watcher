@@ -370,6 +370,20 @@ func NativeRequest(raw string) (result string) {
 			envelope["source"] = providerFailure.source
 			envelope["operation"] = providerFailure.operation
 		}
+		var playbackFailure *providerPlaybackError
+		if errors.As(err, &playbackFailure) {
+			envelope["playbackStage"] = playbackFailure.stage
+		}
+		var huangdouFailure *huangdouAPIError
+		if errors.As(err, &huangdouFailure) && huangdouFailure.code == "preview" {
+			envelope["code"] = "playback_preview"
+		}
+		if errors.Is(err, errHuangjuGuestExpired) {
+			envelope["code"] = "playback_authorization"
+		}
+		if errors.Is(err, errPlaybackCredentialsExpired) {
+			envelope["code"] = "playback_expired"
+		}
 		if errors.Is(err, errNativeLocalFile) {
 			envelope["code"] = "local_media"
 		}

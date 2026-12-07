@@ -4,6 +4,7 @@ class AppFailure implements Exception {
     this.code = '',
     this.source,
     this.operation,
+    this.playbackStage,
     this.cause,
     this.stackTrace,
   });
@@ -11,6 +12,7 @@ class AppFailure implements Exception {
   final String code;
   final String? source;
   final String? operation;
+  final String? playbackStage;
   final Object? cause;
   final StackTrace? stackTrace;
   @override

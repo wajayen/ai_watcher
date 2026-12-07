@@ -34,6 +34,7 @@ abstract final class NativeProtocol {
       code: response['code'] as String?,
       source: response['source'] as String?,
       operation: response['operation'] as String?,
+      playbackStage: response['playbackStage'] as String?,
     );
   }
 }
@@ -47,6 +48,7 @@ class NativeResponse {
     required this.code,
     required this.source,
     required this.operation,
+    this.playbackStage,
   });
 
   final int version;
@@ -56,4 +58,5 @@ class NativeResponse {
   final String? code;
   final String? source;
   final String? operation;
+  final String? playbackStage;
 }

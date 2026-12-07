@@ -35,6 +35,7 @@ class NativeCoreTransport {
           code: response.code ?? '',
           source: response.source,
           operation: response.operation,
+          playbackStage: response.playbackStage,
         );
       }
       final data = response.data;

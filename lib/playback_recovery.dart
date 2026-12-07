@@ -12,20 +12,28 @@ class PlaybackRecovery {
     _refreshed = false;
   }
 
-  PlaybackRecoveryAction next(PlaybackPlan plan) {
+  PlaybackRecoveryAction next(
+    PlaybackPlan plan, {
+    bool credentialsExpired = false,
+  }) {
     if (_attempts >= maxAttempts) {
       return PlaybackRecoveryAction.stop;
     }
-    if (plan.hasAlternative) {
+    if (!credentialsExpired && plan.hasAlternative) {
       _attempts++;
       return PlaybackRecoveryAction.alternative;
     }
-    if (!_refreshed) {
-      _attempts++;
-      _refreshed = true;
+    if (refreshExpired()) {
       return PlaybackRecoveryAction.refresh;
     }
     return PlaybackRecoveryAction.stop;
+  }
+
+  bool refreshExpired() {
+    if (_refreshed || _attempts >= maxAttempts) return false;
+    _attempts++;
+    _refreshed = true;
+    return true;
   }
 }
 

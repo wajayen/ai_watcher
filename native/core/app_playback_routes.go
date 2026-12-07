@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+var errPlaybackCredentialsExpired = errors.New("播放凭证已过期，请重新解析播放")
+
 type nativePlaybackChoice struct {
 	danmakuSeries string
 	danmakuVideo  string
@@ -76,7 +78,7 @@ func (engine *nativeEngine) nativeOpenPlayback(ctx context.Context, choice nativ
 	}
 	if media.credentials != nil && !media.credentials.expires.IsZero() {
 		if !time.Now().Before(media.credentials.expires) {
-			return nativePlan{}, errors.New("播放凭证已过期，请重新解析播放")
+			return nativePlan{}, errPlaybackCredentialsExpired
 		}
 		plan.ExpiresAt = media.credentials.expires.UnixMilli()
 	}

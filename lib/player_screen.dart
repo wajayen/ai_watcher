@@ -707,7 +707,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     final position = _currentPosition;
     final action = current.local
         ? PlaybackRecoveryAction.stop
-        : _recovery.next(current);
+        : _recovery.next(
+            current,
+            credentialsExpired:
+                current.expiresAt > 0 &&
+                current.expiresAt <= DateTime.now().millisecondsSinceEpoch,
+          );
     if (action == PlaybackRecoveryAction.stop) {
       _resumePosition = position;
       final ticket = _playbackSession.generation;
@@ -992,7 +997,15 @@ class _PlayerScreenState extends State<PlayerScreen>
       });
     } catch (error) {
       if (!_closed && mounted && _playbackSession.isCurrent(ticket)) {
-        if (prepared != null &&
+        if (error is AppFailure &&
+            error.code == 'playback_expired' &&
+            _recovery.refreshExpired()) {
+          await _play(
+            index,
+            position: position,
+            recoveryAction: PlaybackRecoveryAction.refresh,
+          );
+        } else if (prepared != null &&
             castInstalledPlan == null &&
             identical(_plan, prepared)) {
           _acceptErrors = true;
@@ -1012,9 +1025,12 @@ class _PlayerScreenState extends State<PlayerScreen>
               _localFailure =
                   (error is AppFailure && error.code == 'local_media') ||
                   (widget.localOnly && !_forceOnline);
-              _error = error is AppFailure
-                  ? error.message
-                  : '無法播放此分集，請重試或切換分集。';
+              _error = switch (error) {
+                AppFailure(code: 'playback_preview') => '站源只提供試看，請改選其他可播放的分集。',
+                AppFailure(code: 'playback_authorization') => '站源授權已失效，請稍後重試。',
+                AppFailure(:final message) => message,
+                _ => '無法播放此分集，請重試或切換分集。',
+              };
               widget.handoff?.fail(_error!);
             });
           }
