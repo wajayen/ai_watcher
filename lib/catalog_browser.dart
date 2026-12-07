@@ -305,8 +305,9 @@ class CatalogBrowser {
       var polling = false;
       final previewTimer = progressive && entry.items.isEmpty
           ? Timer.periodic(const Duration(milliseconds: 250), (_) async {
-              if (polling || finished || generation != session.generation)
+              if (polling || finished || generation != session.generation) {
                 return;
+              }
               polling = true;
               try {
                 final preview = await repository.catalogPreview(
@@ -317,7 +318,7 @@ class CatalogBrowser {
                     generation == session.generation &&
                     preview.length > (previews[source]?.length ?? 0)) {
                   previews[source] = preview;
-                  onCached?.call(snapshot(pending: true));
+                  onCached(snapshot(pending: true));
                 }
               } catch (_) {
               } finally {
@@ -359,7 +360,7 @@ class CatalogBrowser {
           failures.remove(source);
         }
         if (progressive && entry.items.isNotEmpty) {
-          onCached?.call(snapshot(pending: true));
+          onCached(snapshot(pending: true));
         }
       } catch (error) {
         if (generation != session.generation) return;
