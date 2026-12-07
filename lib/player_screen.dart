@@ -114,7 +114,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   String _loadingMessage = '正在准备播放';
   String? _error;
   String? _saveWarning;
-  PlaybackPlan? _plan;
+  PlaybackPlan? get _plan => _playbackSession.plan;
   double _speed = 1;
   double _aspectRatio = 9 / 16;
   double _resumePosition = 0;
@@ -136,7 +136,6 @@ class _PlayerScreenState extends State<PlayerScreen>
       : _requestedQuality == 0
       ? '自动'
       : '${_requestedQuality}P';
-  String get _session => _plan?.session ?? '';
   double get _currentPosition => CastController.current.isCasting
       ? CastController.current.position.inMilliseconds / 1000
       : _openedIndex == _index && _player.state.position.inMilliseconds > 0
@@ -478,17 +477,16 @@ class _PlayerScreenState extends State<PlayerScreen>
     await showCastDialog(
       context,
       controller: CastController.current,
-      onCast: (device) async {
-        if (_closed ||
-            !_playbackSession.isCurrent(generation) ||
-            index != _index) {
-          throw StateError('播放內容已變更，請重新開啟投放');
-        }
-        if (_closed ||
-            !_playbackSession.isCurrent(generation) ||
-            index != _index) {
-          throw StateError('播放內容已變更，請重新開啟投放');
-        }
+      onCast: (device) => _playbackSession.serialize(() async {
+        bool current() =>
+            mounted &&
+            !_closed &&
+            _playbackSession.isCurrent(generation) &&
+            _profileEpoch == widget.store.profileEpoch &&
+            !widget.store.locked &&
+            index == _index &&
+            identical(_plan, plan);
+        if (!current()) throw StateError('播放內容已變更，請重新開啟投放');
         final castPlan = await _castPlayback.play(
           device: device,
           plan: plan,
@@ -497,16 +495,17 @@ class _PlayerScreenState extends State<PlayerScreen>
           position: Duration(milliseconds: (_currentPosition * 1000).round()),
           fallbackDuration: _player.state.duration,
         );
+        if (!current()) return;
         _playIntent = false;
         await _player.pause();
-        if (mounted && !_closed) {
+        if (current()) {
           _notice(
             castPlan.local
                 ? '已使用本機影片投放到 ${device.name}'
                 : '已投放到 ${device.name}',
           );
         }
-      },
+      }),
     );
   }
 
@@ -726,7 +725,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             _openedIndex = -1;
             await _player.stop();
           } finally {
-            await widget.repository.release(current.session);
+            await _playbackSession.releaseCurrent(widget.repository.release);
           }
         });
       } catch (_) {}
@@ -890,12 +889,10 @@ class _PlayerScreenState extends State<PlayerScreen>
         await _saveProgress(flush: true);
         _openedIndex = -1;
         await _player.stop();
-        final previous = _plan;
-        _plan = null;
         if (recoveryAction == PlaybackRecoveryAction.alternative) {
-          retained = previous;
-        } else if (previous != null) {
-          await widget.repository.release(previous.session);
+          retained = _playbackSession.detach();
+        } else {
+          await _playbackSession.releaseCurrent(widget.repository.release);
         }
       });
       if (_closed || !_playbackSession.isCurrent(ticket)) {
@@ -936,7 +933,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             position: Duration(milliseconds: (position * 1000).round()),
             fallbackDuration: _player.state.duration,
           );
-          _plan = castPlan;
+          _playbackSession.install(castPlan);
           castInstalledPlan = castPlan;
           installed = true;
           _openedIndex = index;
@@ -965,7 +962,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           );
           await platform.setProperty('network-timeout', '20');
         }
-        _plan = plan;
+        _playbackSession.install(plan);
         installed = true;
         _acceptErrors = true;
         await _player.open(
@@ -1011,7 +1008,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           _acceptErrors = true;
           _queueRecovery();
         } else {
-          if (identical(_plan, castInstalledPlan)) _plan = null;
+          if (identical(_plan, castInstalledPlan)) _playbackSession.detach();
           if (castInstalledPlan != null &&
               !identical(castInstalledPlan, prepared)) {
             await widget.repository.release(castInstalledPlan!.session);
@@ -1348,14 +1345,17 @@ class _PlayerScreenState extends State<PlayerScreen>
     _menuRevision.dispose();
     unawaited(_saveProgress(flush: true));
     _events.dispose();
-    unawaited(widget.repository.release(_session));
     unawaited(_loader.close().catchError((Object _) {}));
     unawaited(
       _playbackSession.pendingOperations.catchError((Object _) {}).then((
         _,
       ) async {
         await _interactions.pendingRates.catchError((Object _) {});
-        await _player.dispose();
+        try {
+          await _player.dispose();
+        } finally {
+          await _playbackSession.releaseCurrent(widget.repository.release);
+        }
       }),
     );
     if (Platform.isWindows) {
