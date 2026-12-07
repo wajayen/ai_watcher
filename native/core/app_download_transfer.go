@@ -56,10 +56,10 @@ func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDow
 		bundle.assets = []nativeDownloadAsset{{address: media.URL, name: entry}}
 	}
 	directory := manager.jobDirectory(job)
-	identity := entry + "\x00" + media.URL + "\x00" + hex.EncodeToString(media.CENCKey) + "\x00" + strconv.Itoa(bundle.quality)
+	identity := "v2\x00" + job.Drama.ID + "\x00" + job.Chapter.ID + "\x00" + entry + "\x00" + nativeDownloadResourceIdentity(media.URL) + "\x00" + hex.EncodeToString(media.CENCKey) + "\x00" + strconv.Itoa(bundle.quality)
 	if hls {
 		for _, asset := range bundle.assets {
-			identity += "\x00" + asset.address + "\x00" + string(asset.data)
+			identity += "\x00" + asset.name + "\x00" + nativeDownloadResourceIdentity(asset.address) + "\x00" + string(asset.data)
 		}
 		encoded, _ := json.Marshal(bundle.playlists)
 		identity += "\x00" + string(encoded)
@@ -148,7 +148,10 @@ func (manager *nativeDownloads) downloadFile(ctx context.Context, address, refer
 		_ = json.Unmarshal(data, &metadata)
 	}
 	if metadata.URL != address {
-		metadata = nativeDownloadFileState{}
+		same := metadata.URL != "" && nativeDownloadResourceIdentity(metadata.URL) == nativeDownloadResourceIdentity(address)
+		if !same || key || metadata.Validator == "" || (metadata.Complete && !manager.validateDownloadIdentity(ctx, address, referer, metadata)) {
+			metadata = nativeDownloadFileState{}
+		}
 	}
 	if metadata.Complete {
 		if info, err := os.Stat(target); err == nil && info.Size() == metadata.Total && info.Size() > 0 && (!key || info.Size() == 16) {

@@ -95,7 +95,7 @@ func nativeHLSSelect(lines []string, quality int) ([]string, int, bool) {
 }
 
 func nativeDownloadAssetName(address, extension string) string {
-	digest := sha256.Sum256([]byte(address))
+	digest := sha256.Sum256([]byte(nativeDownloadResourceIdentity(address)))
 	return hex.EncodeToString(digest[:16]) + extension
 }
 
@@ -104,7 +104,8 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 	bundle := nativeDownloadBundle{quality: media.Quality, playlists: map[string][]byte{}}
 	visited := map[string]string{}
 	pending := map[string]bool{}
-	assets := map[string]bool{}
+	assets := map[string]string{}
+	keyCache := map[string][]byte{}
 	var walk func(string, string, string, int) (string, error)
 	walk = func(address, body, name string, depth int) (string, error) {
 		if err := ctx.Err(); err != nil {
@@ -174,6 +175,16 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 			} else if !isProviderHTTPMediaURL(resolved) {
 				return "", errors.New("分片地址不支持下载")
 			}
+			if key && data == nil {
+				data = keyCache[resolved]
+				if data == nil {
+					data, err = manager.downloadIdentityKey(ctx, resolved, media.Referer)
+					if err != nil {
+						return "", err
+					}
+					keyCache[resolved] = data
+				}
+			}
 			extension := strings.ToLower(path.Ext(relative.Path))
 			switch extension {
 			case ".ts", ".mp4", ".m4s", ".aac", ".m4a", ".vtt", ".key":
@@ -184,11 +195,15 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 				extension = ".key"
 			}
 			file := nativeDownloadAssetName(resolved, extension)
-			if !assets[file] {
+			if previous := assets[file]; previous != "" && previous != resolved {
+				digest := sha256.Sum256([]byte(resolved))
+				file = hex.EncodeToString(digest[:16]) + extension
+			}
+			if assets[file] == "" {
 				if len(assets) >= 20000 {
 					return "", errors.New("视频分片数量过多")
 				}
-				assets[file] = true
+				assets[file] = resolved
 				bundle.assets = append(bundle.assets, nativeDownloadAsset{address: resolved, name: file, data: data, key: key})
 			}
 			return file, nil
