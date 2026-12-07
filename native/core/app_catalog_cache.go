@@ -252,20 +252,21 @@ func (engine *nativeEngine) saveCatalogCache(source string, result *nativeCatalo
 }
 
 func (engine *nativeEngine) writeCatalogDiskLocked() error {
-	body, err := json.Marshal(nativeCatalogDisk{Version: 3, Catalogs: engine.catalogs, States: engine.catalogStates, Categories: engine.categoryOptions, HongguoApp: engine.hongguoCatalog, Recommendations: engine.recommendations})
-	if err == nil && len(body) > nativeCatalogMaxBytes {
-		err = errNativeCatalogLimit
+	snapshot := engine.catalogSnapshotLocked()
+	engine.mu.Unlock()
+	result := engine.catalogWriter.save(engine.directory, snapshot)
+	engine.mu.Lock()
+	if result.version >= engine.catalogSaveResultVersion {
+		engine.catalogSaveResultVersion = result.version
+		engine.catalogSaveError = nativeSaveError("剧库", result.err)
+		if result.err != nil {
+			engine.markCatalogSavePendingLocked()
+		}
+		if result.err == nil && result.version == engine.catalogSaveVersion {
+			engine.finishCatalogSaveLocked()
+		}
 	}
-	if err == nil {
-		err = writeNativeCacheFile(filepath.Join(engine.directory, "catalogs.json"), body)
-	}
-	engine.catalogSaveError = nativeSaveError("剧库", err)
-	if err == nil {
-		engine.finishCatalogSaveLocked()
-	} else {
-		engine.markCatalogSavePendingLocked()
-	}
-	return engine.catalogSaveError
+	return nativeSaveError("剧库", result.err)
 }
 
 func writeNativeCacheFile(path string, data []byte) error {
