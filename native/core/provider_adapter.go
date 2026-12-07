@@ -73,6 +73,7 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 	}
 	for source, adapter := range adapters {
 		adapter.source = source
+		adapters[source] = adapter
 	}
 	return adapters
 }

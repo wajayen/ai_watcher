@@ -56,21 +56,14 @@ var (
 func (site directVideoSite) adapter() nativeProviderAdapter {
 	return nativeProviderAdapter{
 		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
-			return []nativeCategory{{ID: "latest", Name: "最新影片"}}, nil
+			categories := []nativeCategory{{ID: "latest", Name: "最新影片"}}
+			for _, category := range directVideoCategories[site.id] {
+				categories = append(categories, nativeCategory{ID: category.id, Name: category.name})
+			}
+			return categories, nil
 		},
 		catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
-			if page > 1 {
-				return nativeProviderCatalogPage{Items: []Drama{}}, nil
-			}
-			body, err := engine.downloader.fetchProviderText(ctx, site.base+"/", site.base+"/")
-			if err != nil {
-				return nativeProviderCatalogPage{}, err
-			}
-			items := site.parseCatalog(body)
-			if len(items) == 0 {
-				return nativeProviderCatalogPage{}, errors.New("未回傳可辨識的影片目錄")
-			}
-			return nativeProviderCatalogPage{Items: items}, nil
+			return site.catalogPage(ctx, engine.downloader, page, category)
 		},
 		detail: func(ctx context.Context, d *Downloader, sourceID string) (string, Drama, []Chapter, error) {
 			page, body, err := site.fetchPage(ctx, d, sourceID)

@@ -16,6 +16,54 @@ import (
 	"time"
 )
 
+func TestDirectVideoCategoryUsesSourceRouteAndPage(t *testing.T) {
+	engine, err := newNativeEngine(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer engine.downloads.close()
+	for _, source := range []string{sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy} {
+		categories, err := engine.nativeCategories(context.Background(), source, false)
+		if err != nil || len(categories) < 3 {
+			t.Fatalf("%s must expose its categories through the native entry point: %v, %v", source, categories, err)
+		}
+	}
+	for _, fixture := range []struct {
+		site                                 directVideoSite
+		path, firstQuery, secondQuery, video string
+	}{
+		{tinyAVideoSite, "/japanese/new", "page=1", "page=2", "/video/sample"},
+		{avJoySite, "/videos/japan", "page=2", "page=3", "/video/12/sample"},
+	} {
+		t.Run(fixture.site.id, func(t *testing.T) {
+			calls := 0
+			d := sourceFixtureDownloader(t, func(req *http.Request) (*http.Response, error) {
+				want := []string{"", fixture.firstQuery}[calls]
+				calls++
+				if req.URL.Path != fixture.path || req.URL.RawQuery != want {
+					t.Fatalf("unexpected category request: %s", req.URL)
+				}
+				body := "<a href='" + fixture.video + "'>Synthetic title</a>"
+				if calls == 1 {
+					body += "<a href='?" + fixture.firstQuery + "'>Next</a>"
+				} else {
+					body += "<a href='https://example.test" + fixture.path + "?" + fixture.secondQuery + "'>Foreign next</a>"
+				}
+				return sourceFixtureResponse(req, http.StatusOK, body), nil
+			})
+			for page := 1; page <= 2; page++ {
+				result, err := fixture.site.catalogPage(context.Background(), d, page, "japanese")
+				if err != nil || len(result.Items) != 1 || result.HasMore != (page == 1) {
+					t.Fatalf("category page %d: %+v, %v", page, result, err)
+				}
+			}
+			if validNativeCategory(fixture.site.id, "../outside") {
+				t.Fatal("unknown route accepted")
+			}
+		})
+	}
+}
+
 func TestDirectVideoCoverMetadata(t *testing.T) {
 	items := avbebeSite.parseCatalog(`<a href="/archives/123">Synthetic title</a>
 		<a href="/archives/123"><img data-src="//cover.example.test/full.jpg" src="data:image/gif;base64,fixture"></a>`)
