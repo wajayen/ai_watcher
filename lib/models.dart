@@ -20,6 +20,31 @@ class SourceSearch {
   final bool suggestions;
 }
 
+class SourceCapabilities {
+  const SourceCapabilities({
+    this.search = const SourceSearch(),
+    this.categories = true,
+    this.catalogPaged = true,
+    this.downloads = true,
+    this.casting = true,
+  });
+  factory SourceCapabilities.fromJson(Map<dynamic, dynamic> json) =>
+      SourceCapabilities(
+        search: json['search'] is Map
+            ? SourceSearch.fromJson(json['search'] as Map)
+            : const SourceSearch(),
+        categories: json['categories'] == true,
+        catalogPaged: json['catalogPaged'] == true,
+        downloads: json['downloads'] == true,
+        casting: json['casting'] == true,
+      );
+  final SourceSearch search;
+  final bool categories;
+  final bool catalogPaged;
+  final bool downloads;
+  final bool casting;
+}
+
 class SourceSite {
   const SourceSite(this.id, this.name, this.description);
   final String id;

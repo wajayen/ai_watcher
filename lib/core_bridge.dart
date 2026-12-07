@@ -25,15 +25,25 @@ class NativeRepository extends AppRepository {
   int _readSequence = 0;
   final _activeReads = <String, int>{};
   Map<String, SourceSearch>? _sourceSearch;
+  Map<String, SourceCapabilities> _sourceCapabilities = const {};
+
+  @override
+  SourceCapabilities sourceCapabilities(String source) =>
+      _sourceCapabilities[source] ?? super.sourceCapabilities(source);
   Map<String, bool> _sourceCategories = const {};
 
   @override
-  bool supportsCategories(String source) => _sourceCategories[source] ?? true;
+  bool supportsCategories(String source) =>
+      _sourceCapabilities[source]?.categories ??
+      _sourceCategories[source] ??
+      true;
 
   @override
-  SourceSearch sourceSearch(String id) => _sourceSearch == null
-      ? super.sourceSearch(id)
-      : _sourceSearch![id] ?? const SourceSearch();
+  SourceSearch sourceSearch(String id) =>
+      _sourceCapabilities[id]?.search ??
+      (_sourceSearch == null
+          ? super.sourceSearch(id)
+          : _sourceSearch![id] ?? const SourceSearch());
 
   @override
   Future<Map<String, dynamic>> lan(
@@ -423,6 +433,16 @@ class NativeRepository extends AppRepository {
     if (build['allSources'] != allSourcesEnabled) {
       throw AppFailure('應用程式與原生核心的站源版本不一致，請使用完整安裝套件重新安裝');
     }
+    final sourceCapabilities = build['sourceCapabilities'];
+    if (sourceCapabilities is Map) {
+      _sourceCapabilities = {
+        for (final entry in sourceCapabilities.entries)
+          if (entry.key is String && entry.value is Map)
+            entry.key as String: SourceCapabilities.fromJson(
+              entry.value as Map,
+            ),
+      };
+    }
     final capabilities = build['sourceSearch'];
     final categories = build['sourceCategories'];
     if (categories is Map) {
@@ -595,6 +615,8 @@ class NativeRepository extends AppRepository {
     int quality = 0,
   }) async {
     _authorize(detail.drama.source, download: true);
+    if (!sourceCapabilities(detail.drama.source).downloads)
+      throw AppFailure('此站源不支援下載');
     final epoch = access?.profileEpoch;
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
@@ -616,6 +638,8 @@ class NativeRepository extends AppRepository {
     int quality = 0,
   }) async {
     _authorize(detail.drama.source, download: true);
+    if (!sourceCapabilities(detail.drama.source).downloads)
+      throw AppFailure('此站源不支援下載');
     final epoch = access?.profileEpoch;
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');

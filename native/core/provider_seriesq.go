@@ -19,6 +19,7 @@ var reSeriesQImage = regexp.MustCompile(`(?is)<img\b[^>]*>`)
 
 func newSeriesQAdapter(source string) nativeProviderAdapter {
 	return nativeProviderAdapter{
+		singlePageCatalog: true,
 		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
 			result := []nativeCategory{{ID: "tw", Name: "台劇"}, {ID: "cn", Name: "陸劇"}, {ID: "kr", Name: "韓劇"}, {ID: "jp", Name: "日劇"}}
 			if source == sourceDramasQ {

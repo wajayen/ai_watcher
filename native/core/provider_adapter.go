@@ -21,6 +21,9 @@ type nativeProviderSearchPage struct {
 
 type nativeProviderAdapter struct {
 	source            string
+	singlePageCatalog bool
+	disableDownloads  bool
+	disableCasting    bool
 	pagedSearch       bool
 	searchSuggestions bool
 	categories        func(context.Context, *nativeEngine, bool) ([]nativeCategory, error)
@@ -37,6 +40,31 @@ type nativeSourceSearch struct {
 	Online      bool `json:"online"`
 	Paged       bool `json:"paged"`
 	Suggestions bool `json:"suggestions"`
+}
+
+type nativeSourceCapabilities struct {
+	Search       nativeSourceSearch `json:"search"`
+	Categories   bool               `json:"categories"`
+	CatalogPaged bool               `json:"catalogPaged"`
+	Downloads    bool               `json:"downloads"`
+	Casting      bool               `json:"casting"`
+}
+
+func nativeSourceCapabilitiesMap() map[string]nativeSourceCapabilities {
+	nativeProviderAdapterOnce.Do(func() { nativeProviderAdapters = buildNativeProviderAdapters() })
+	result := make(map[string]nativeSourceCapabilities, len(nativeProviderAdapters))
+	for id, adapter := range nativeProviderAdapters {
+		if nativeSourceAvailable(id) {
+			result[id] = nativeSourceCapabilities{
+				Search:       nativeSourceSearch{Online: adapter.search != nil, Paged: adapter.search != nil && adapter.pagedSearch, Suggestions: adapter.search != nil && adapter.searchSuggestions},
+				Categories:   adapter.categories != nil,
+				CatalogPaged: adapter.catalog != nil && !adapter.singlePageCatalog,
+				Downloads:    adapter.playback != nil && !adapter.disableDownloads,
+				Casting:      adapter.playback != nil && !adapter.disableCasting,
+			}
+		}
+	}
+	return result
 }
 
 func nativeSourceSearchCapabilities() map[string]nativeSourceSearch {

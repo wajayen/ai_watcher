@@ -176,6 +176,7 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<void> _download() async {
     final detail = _detail;
     if (detail == null ||
+        !widget.repository.sourceCapabilities(detail.drama.source).downloads ||
         !widget.store.canDownload ||
         _profileEpoch != widget.store.profileEpoch) {
       return;
@@ -443,6 +444,9 @@ class _DetailScreenState extends State<DetailScreen> {
                   child: Row(
                     children: [
                       if (widget.repository.supportsDownloads &&
+                          widget.repository
+                              .sourceCapabilities(widget.drama.source)
+                              .downloads &&
                           widget.store.canDownload) ...[
                         IconButton.filledTonal(
                           tooltip: '下載選集',

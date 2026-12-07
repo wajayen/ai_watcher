@@ -6,6 +6,11 @@ import 'app_failure.dart';
 mixin CatalogRepository {
   final catalogUpdates = CatalogUpdates();
 
+  SourceCapabilities sourceCapabilities(String source) => SourceCapabilities(
+    search: sourceSearch(source),
+    catalogPaged: source != 'dramasq' && source != 'chinaq',
+  );
+
   bool supportsCategories(String source) => true;
 
   SourceSearch sourceSearch(String id) => switch (id) {

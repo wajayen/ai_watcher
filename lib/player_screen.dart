@@ -1499,7 +1499,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             onSettings: () => _televisionSettings(context),
             onBack: _back,
             onPush: widget.mediaId == null ? _pushToDevice : null,
-            onCast: _plan == null ? null : _castToDevice,
+            onCast:
+                _plan == null ||
+                    (!_plan!.local &&
+                        !widget.repository
+                            .sourceCapabilities(widget.detail.drama.source)
+                            .casting)
+                ? null
+                : _castToDevice,
             castController: CastController.current,
           )
         : PlayerControls(
@@ -1521,7 +1528,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             onQuality: () => _openPanel(PlayerMenuSection.quality),
             onSettings: () => _openPanel(PlayerMenuSection.settings),
             onPush: widget.mediaId == null ? _pushToDevice : null,
-            onCast: _plan == null ? null : _castToDevice,
+            onCast:
+                _plan == null ||
+                    (!_plan!.local &&
+                        !widget.repository
+                            .sourceCapabilities(widget.detail.drama.source)
+                            .casting)
+                ? null
+                : _castToDevice,
             onPrevious: _index > 0 ? () => _play(_index - 1) : null,
             onNext: _index + 1 < widget.detail.episodes.length
                 ? () => _play(_index + 1)

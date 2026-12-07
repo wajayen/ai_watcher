@@ -351,7 +351,9 @@ class CatalogBrowser {
         entry.page = result.page;
         entry.nextPage = result.warning.isEmpty ? result.page + 1 : page;
         entry.hasMore =
-            (query.isEmpty || repository.sourceSearch(source).paged) &&
+            (query.isEmpty
+                ? repository.sourceCapabilities(source).catalogPaged
+                : repository.sourceSearch(source).paged) &&
             ((result.hasMore && advanced) || result.warning.isNotEmpty);
         entry.fresh = result.fresh && result.warning.isEmpty;
         if (query.isEmpty) _remember(source, result.items);
@@ -368,7 +370,9 @@ class CatalogBrowser {
         final preview = previews.remove(source);
         if (preview != null) entry.items = preview;
         entry.nextPage = page;
-        entry.hasMore = query.isEmpty || repository.sourceSearch(source).paged;
+        entry.hasMore = query.isEmpty
+            ? repository.sourceCapabilities(source).catalogPaged
+            : repository.sourceSearch(source).paged;
         entry.fresh = false;
         failures[source] = error.toString();
       } finally {

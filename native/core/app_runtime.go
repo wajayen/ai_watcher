@@ -439,8 +439,9 @@ func nativeDispatch(input nativeInput) (any, error) {
 		nativeState.Unlock()
 		return map[string]any{
 			"version": "0.2.16", "standalone": true, "allSources": buildAllSources == "true",
-			"sourceSearch":     nativeSourceSearchCapabilities(),
-			"sourceCategories": nativeSourceCategoryCapabilities(),
+			"sourceCapabilities": nativeSourceCapabilitiesMap(),
+			"sourceSearch":       nativeSourceSearchCapabilities(),
+			"sourceCategories":   nativeSourceCategoryCapabilities(),
 		}, nil
 	}
 	engine := nativeState.engine

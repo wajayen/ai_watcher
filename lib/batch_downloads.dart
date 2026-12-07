@@ -34,7 +34,9 @@ class BatchDownloads extends ChangeNotifier {
       includeVip = store.downloadPreferences.includeVip,
       quality = store.downloadPreferences.quality,
       items = {
-        for (final drama in dramas) drama.id: BatchDownloadItem(drama),
+        for (final drama in dramas)
+          if (repository.sourceCapabilities(drama.source).downloads)
+            drama.id: BatchDownloadItem(drama),
       }.values.toList() {
     if (items.length > maxDramas) throw AppFailure('一次最多選擇 $maxDramas 部短劇');
   }
