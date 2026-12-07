@@ -83,7 +83,7 @@ func newSeriesQAdapter(source string) nativeProviderAdapter {
 				seen[parsed.Path] = true
 				title := cleanText(link[2])
 				number := seriesQEpisodeNumber(title, match[4])
-				chapters = append(chapters, Chapter{ID: providerChapterID(source, id, match[4]), Source: source, Title: title, PageURL: href, Referer: address, CurrentEpisode: rawEpisode(number)})
+				chapters = append(chapters, Chapter{ID: providerChapterID(source, id, match[4]), Source: source, Title: title, PageURL: href, Referer: address, CurrentEpisode: json.RawMessage(strconv.Itoa(number))})
 			}
 			sort.SliceStable(chapters, func(i, j int) bool {
 				left, right := chapterEpisodeNumber(chapters[i], 0), chapterEpisodeNumber(chapters[j], 0)
@@ -216,10 +216,11 @@ func seriesQEpisodeNumber(title, token string) int {
 	if number := episodeIndex(title, 0); number > 0 {
 		return number
 	}
-	if number := episodeIndex(token, 0); number > 0 {
-		return number
+	match := reSeriesQNumber.FindStringSubmatch(token)
+	if len(match) == 0 {
+		return 0
 	}
-	number, err := strconv.Atoi(token)
+	number, err := strconv.Atoi(match[1])
 	if err == nil && number > 0 {
 		return number
 	}
@@ -227,6 +228,7 @@ func seriesQEpisodeNumber(title, token string) int {
 }
 
 var reSeriesQDigits = regexp.MustCompile(`\d+`)
+var reSeriesQNumber = regexp.MustCompile(`(?i)^(?:ep(?:isode)?|e|p)?([0-9]+)$`)
 
 func seriesQNaturalKey(value string) string {
 	return reSeriesQDigits.ReplaceAllStringFunc(value, func(digits string) string {

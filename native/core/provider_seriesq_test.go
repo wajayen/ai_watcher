@@ -50,3 +50,52 @@ func TestSeriesQCatalogAndEpisodes(t *testing.T) {
 		})
 	}
 }
+
+func TestSeriesQStableEpisodeOrdering(t *testing.T) {
+	for _, source := range []string{sourceDramasQ, sourceChinaQ} {
+		t.Run(source, func(t *testing.T) {
+			id, prefix, detail := "123", "/vodplay/123/", "/detail/123.html"
+			if source == sourceChinaQ {
+				id, prefix, detail = "tv-cn/123", "/tv-cn/123/", "/tv-cn/123/"
+			}
+			body := `<a href="` + prefix + `20261207.html">20261207</a>` +
+				`<a href="` + prefix + `sp10.html">特別篇十</a>` +
+				`<a href="` + prefix + `ep10.html">第10集</a>` +
+				`<a href="` + prefix + `20261206.html">20261206</a>` +
+				`<a href="` + prefix + `sp2.html">特別篇二</a>` +
+				`<a href="` + prefix + `ep2.html">第2集</a>`
+			d := sourceFixtureDownloader(t, func(request *http.Request) (*http.Response, error) {
+				if request.URL.Path != detail {
+					t.Fatalf("unexpected request: %s", request.URL)
+				}
+				return sourceFixtureResponse(request, 200, body), nil
+			})
+			adapter := newSeriesQAdapter(source)
+			_, _, chapters, err := adapter.detail(context.Background(), d, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []string{"ep2", "ep10", "20261206", "20261207", "sp2", "sp10"}
+			if len(chapters) != len(want) {
+				t.Fatalf("chapters: %+v", chapters)
+			}
+			identities := map[string]int{}
+			for i, token := range want {
+				if !strings.HasSuffix(chapters[i].PageURL, "/"+token+".html") {
+					t.Fatalf("order[%d]: %s", i, chapters[i].PageURL)
+				}
+				identities[chapters[i].ID] = chapterEpisodeNumber(chapters[i], 0)
+			}
+			body = `<a href="` + prefix + `20261208.html">20261208</a>` + body
+			_, _, updated, err := adapter.detail(context.Background(), d, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, chapter := range updated {
+				if previous, ok := identities[chapter.ID]; ok && !strings.Contains(chapter.PageURL, "/sp") && chapterEpisodeNumber(chapter, 0) != previous {
+					t.Fatalf("episode identity renumbered: %s", chapter.ID)
+				}
+			}
+		})
+	}
+}

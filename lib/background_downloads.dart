@@ -10,6 +10,7 @@ import 'core_bridge.dart';
 import 'local_store.dart';
 import 'media_library.dart';
 import 'app_build.dart';
+import 'background_task_lifecycle.dart';
 
 @pragma('vm:entry-point')
 void downloadServiceEntry() {
@@ -159,39 +160,33 @@ class DownloadTaskHandler extends TaskHandler {
   final repository = NativeRepository(background: true);
   MediaLibrary? library;
   LocalStore? _store;
-  bool _stopping = false;
-  Future<void>? _updating;
-  bool _polling = false;
+  late final _lifecycle = BackgroundTaskLifecycle(
+    initialize: _initialize,
+    process: _performUpdate,
+    release: _release,
+  );
   int _idle = 0;
 
   @override
-  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) =>
+      _lifecycle.start();
+
+  Future<void> _initialize() async {
     await repository.initialize();
+    if (_lifecycle.stopping) return;
     final store = LocalStore(await SharedPreferences.getInstance());
     _store = store;
     await store.ready;
-    if (_stopping) {
-      store.dispose();
-      await store.closed;
-      return;
-    }
+    if (_lifecycle.stopping) return;
     library = MediaLibrary(repository, store, automaticWorker: true);
-    await _update();
   }
 
   @override
   void onRepeatEvent(DateTime timestamp) {
-    unawaited(_update());
-  }
-
-  Future<void> _update() {
-    if (_stopping) return Future<void>.value();
-    return _updating ??= _performUpdate().whenComplete(() => _updating = null);
+    unawaited(_lifecycle.update());
   }
 
   Future<void> _performUpdate() async {
-    if (_polling) return;
-    _polling = true;
     try {
       if (library != null) await library!.maybeExport();
       final jobs = await repository.downloads();
@@ -203,7 +198,7 @@ class DownloadTaskHandler extends TaskHandler {
       if (active.isEmpty && work == 0 && castDevice == null) {
         _idle++;
         if (_idle >= 5) {
-          await FlutterForegroundTask.stopService();
+          unawaited(FlutterForegroundTask.stopService());
           return;
         }
       } else {
@@ -228,14 +223,14 @@ class DownloadTaskHandler extends TaskHandler {
         notificationTitle: appName,
         notificationText: '正在等待下載工作',
       );
-    } finally {
-      _polling = false;
     }
   }
 
   @override
   void onNotificationButtonPressed(String id) {
-    if (id == 'pause') unawaited(repository.controlDownloads('pauseAll'));
+    if (id == 'pause' && !_lifecycle.stopping) {
+      unawaited(repository.controlDownloads('pauseAll'));
+    }
   }
 
   @override
@@ -244,10 +239,11 @@ class DownloadTaskHandler extends TaskHandler {
   }
 
   @override
-  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
-    _stopping = true;
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) =>
+      _lifecycle.stop(isTimeout: isTimeout);
+
+  Future<void> _release(bool isTimeout) async {
     try {
-      await _updating;
       await library?.cancel();
       if (isTimeout) {
         await repository.controlDownloads('pauseAll');

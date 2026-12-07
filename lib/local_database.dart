@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -17,10 +18,12 @@ class LocalDatabase {
   ReceivePort? _lifecycle;
   final _failure = Completer<Object?>();
   bool _failed = false;
+  Duration _requestTimeout = const Duration(seconds: 30);
 
   void _fail() {
     if (_failed) return;
     _failed = true;
+    _isolate?.kill(priority: Isolate.immediate);
     _failure.completeError(StateError('資料庫工作程序已結束，請重新開啟應用確認儲存結果'));
     _lifecycle?.close();
   }
@@ -33,16 +36,31 @@ class LocalDatabase {
   static LocalDatabase openAt(String path) =>
       LocalDatabase._local(_SqliteStore.openAt(path));
 
-  static Future<LocalDatabase> openInBackground(String path) async {
+  static Future<LocalDatabase> openInBackground(String path) =>
+      _openWithWorker(path, _databaseWorker);
+
+  @visibleForTesting
+  static Future<LocalDatabase> openWithWorkerForTesting(
+    String path,
+    void Function((String, SendPort)) worker, {
+    Duration requestTimeout = const Duration(seconds: 30),
+  }) => _openWithWorker(path, worker, requestTimeout: requestTimeout);
+
+  static Future<LocalDatabase> _openWithWorker(
+    String path,
+    void Function((String, SendPort)) worker, {
+    Duration requestTimeout = const Duration(seconds: 30),
+  }) async {
     final response = ReceivePort();
     final lifecycle = ReceivePort();
-    final database = LocalDatabase._remote(null);
+    final database = LocalDatabase._remote(null)
+      .._requestTimeout = requestTimeout;
     unawaited(database._failure.future.catchError((Object _) => null));
     lifecycle.listen((_) => database._fail());
     database._lifecycle = lifecycle;
     try {
       database._isolate = await Isolate.spawn(
-        _databaseWorker,
+        worker,
         (path, response.sendPort),
         onExit: lifecycle.sendPort,
         onError: lifecycle.sendPort,
@@ -129,7 +147,7 @@ class LocalDatabase {
       _commands!.send((operation, data, response.sendPort));
       final result =
           await Future.any([response.first, _failure.future]).timeout(
-                const Duration(seconds: 30),
+                _requestTimeout,
                 onTimeout: () {
                   _fail();
                   throw StateError('資料庫未回應，請重新開啟應用確認儲存結果');
@@ -244,8 +262,9 @@ class _SqliteStore {
         if (id is! String || id.isEmpty) continue;
         final entry = Map<String, dynamic>.from(row);
         final previous = result[id];
-        if (previous == null || compareRecords(entry, previous) > 0)
+        if (previous == null || compareRecords(entry, previous) > 0) {
           result[id] = entry;
+        }
       }
       return result;
     }
@@ -289,11 +308,6 @@ class _SqliteStore {
   final Database _database;
   bool _closed = false;
 
-  static Future<_SqliteStore> open() async {
-    final directory = await getApplicationSupportDirectory();
-    return openAt(p.join(directory.path, 'watcher-local.sqlite'));
-  }
-
   static _SqliteStore openAt(String path) {
     final database = sqlite3.open(path);
     try {
@@ -309,7 +323,7 @@ class _SqliteStore {
       database.execute('PRAGMA user_version = 1');
       return _SqliteStore._(database);
     } catch (_) {
-      database.dispose();
+      database.close();
       rethrow;
     }
   }
@@ -370,7 +384,7 @@ class _SqliteStore {
           delete.execute([key]);
         }
       } finally {
-        delete.dispose();
+        delete.close();
       }
       final upsert = _database.prepare('''
         INSERT INTO local_values(key, kind, value) VALUES (?, ?, ?)
@@ -388,7 +402,7 @@ class _SqliteStore {
           ]);
         }
       } finally {
-        upsert.dispose();
+        upsert.close();
       }
       final committed = readValues();
       _database.execute('COMMIT');
@@ -406,6 +420,6 @@ class _SqliteStore {
   void close() {
     if (_closed) return;
     _closed = true;
-    _database.dispose();
+    _database.close();
   }
 }

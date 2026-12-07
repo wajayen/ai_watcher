@@ -68,31 +68,17 @@ func nativeSourceCapabilitiesMap() map[string]nativeSourceCapabilities {
 }
 
 func nativeSourceSearchCapabilities() map[string]nativeSourceSearch {
-	nativeProviderAdapterOnce.Do(func() {
-		nativeProviderAdapters = buildNativeProviderAdapters()
-	})
-	result := make(map[string]nativeSourceSearch, len(nativeProviderAdapters))
-	for id, adapter := range nativeProviderAdapters {
-		if nativeSourceAvailable(id) {
-			result[id] = nativeSourceSearch{
-				Online:      adapter.search != nil,
-				Paged:       adapter.search != nil && adapter.pagedSearch,
-				Suggestions: adapter.search != nil && adapter.searchSuggestions,
-			}
-		}
+	result := map[string]nativeSourceSearch{}
+	for source, capabilities := range nativeSourceCapabilitiesMap() {
+		result[source] = capabilities.Search
 	}
 	return result
 }
 
 func nativeSourceCategoryCapabilities() map[string]bool {
-	nativeProviderAdapterOnce.Do(func() {
-		nativeProviderAdapters = buildNativeProviderAdapters()
-	})
-	result := make(map[string]bool, len(nativeProviderAdapters))
-	for source, adapter := range nativeProviderAdapters {
-		if nativeSourceAvailable(source) {
-			result[source] = adapter.categories != nil
-		}
+	result := map[string]bool{}
+	for source, capabilities := range nativeSourceCapabilitiesMap() {
+		result[source] = capabilities.Categories
 	}
 	return result
 }

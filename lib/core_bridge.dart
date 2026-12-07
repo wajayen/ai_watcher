@@ -615,8 +615,9 @@ class NativeRepository extends AppRepository {
     int quality = 0,
   }) async {
     _authorize(detail.drama.source, download: true);
-    if (!sourceCapabilities(detail.drama.source).downloads)
+    if (!sourceCapabilities(detail.drama.source).downloads) {
       throw AppFailure('此站源不支援下載');
+    }
     final epoch = access?.profileEpoch;
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
@@ -638,8 +639,9 @@ class NativeRepository extends AppRepository {
     int quality = 0,
   }) async {
     _authorize(detail.drama.source, download: true);
-    if (!sourceCapabilities(detail.drama.source).downloads)
+    if (!sourceCapabilities(detail.drama.source).downloads) {
       throw AppFailure('此站源不支援下載');
+    }
     final epoch = access?.profileEpoch;
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');

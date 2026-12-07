@@ -104,8 +104,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final names = online.map((source) => source.name).join('、');
     return online.length == _group.sources.length
-        ? '搜尋 ${names} 站內內容'
-        : '搜尋 ${names} 站內及其他站源快取';
+        ? '搜尋 $names 站內內容'
+        : '搜尋 $names 站內及其他站源快取';
   }
 
   String get _category => _categorySelections[_group.id] ?? '';
@@ -606,6 +606,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _selectDrama(Drama drama) {
     if (!widget.store.canDownload ||
         !widget.repository.supportsDownloads ||
+        !widget.repository.sourceCapabilities(drama.source).downloads ||
         !widget.store.allowsSource(drama.source)) {
       return;
     }
@@ -644,10 +645,16 @@ class _HomeScreenState extends State<HomeScreen> {
     drama: drama,
     store: widget.store,
     onContinue: () => _openDrama(drama, resume: true),
-    onDownload: widget.repository.supportsDownloads && widget.store.canDownload
+    onDownload:
+        widget.repository.supportsDownloads &&
+            widget.store.canDownload &&
+            widget.repository.sourceCapabilities(drama.source).downloads
         ? () => _openDrama(drama, download: true)
         : null,
-    onSelect: widget.repository.supportsDownloads && widget.store.canDownload
+    onSelect:
+        widget.repository.supportsDownloads &&
+            widget.store.canDownload &&
+            widget.repository.sourceCapabilities(drama.source).downloads
         ? () => _selectDrama(drama)
         : null,
   );
@@ -659,7 +666,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     final following = widget.store.following(drama.id);
     final canSelect =
-        widget.store.canDownload && widget.repository.supportsDownloads;
+        widget.store.canDownload &&
+        widget.repository.supportsDownloads &&
+        widget.repository.sourceCapabilities(drama.source).downloads;
     return DramaTile(
       key: ValueKey(drama.id),
       drama: drama,
