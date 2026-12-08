@@ -100,7 +100,7 @@ func TestNativeDownloadsOriginalBytesPersistenceAndLocalPriority(t *testing.T) {
 			t.Fatalf("wrong completed progress: %+v", job)
 		}
 	}
-	id := nativeDownloadID(input.Drama.ID, 1)
+	id := nativeDownloadID(input.Drama.ID, 1, input.Entries[0].Chapter.ID)
 	if err := os.Remove(filepath.Join(reopened.root, id, "media.mp4")); err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +336,7 @@ func TestNativeDownloadsBoundedQueueCancelAndPlaybackIsolation(t *testing.T) {
 	if ctx.Err() == nil || active.Load() != 2 {
 		t.Fatal("playback cancellation affected downloads")
 	}
-	first := nativeDownloadID(input.Drama.ID, 1)
+	first := nativeDownloadID(input.Drama.ID, 1, input.Entries[0].Chapter.ID)
 	if err := manager.control(first, "pause"); err != nil {
 		t.Fatal(err)
 	}

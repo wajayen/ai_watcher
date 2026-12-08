@@ -153,7 +153,11 @@ class _DownloadPickerState extends State<DownloadPicker> {
                 Expanded(
                   child: EpisodeBrowser(
                     episodes: episodes,
-                    selectedNumbers: _selected,
+                    selectedNumbers: {
+                      for (final episode in episodes)
+                        if (_selected.contains(episode.identity))
+                          episode.number,
+                    },
                     keyPrefix: 'download-episode',
                     onSelected: (index) => _toggle(episodes[index]),
                   ),
