@@ -4,11 +4,36 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.request
 from pathlib import Path
 
 from build_mirrors import china_mirror_environment, mirrored_pub_lockfile
 from app_build import BuildVariant, add_variant_argument
 from build_context import capture_build, CONTEXT_KEY
+
+
+def prepare_nuget(environment):
+    if os.name != 'nt' or shutil.which('nuget', path=environment.get('PATH')):
+        return
+    directory = Path(tempfile.gettempdir()) / 'watcher-tools' / 'nuget-6.14.0'
+    directory.mkdir(parents=True, exist_ok=True)
+    executable = directory / 'nuget.exe'
+    if not executable.is_file():
+        temporary = directory / 'nuget.download'
+        try:
+            with urllib.request.urlopen('https://dist.nuget.org/win-x86-commandline/v6.14.0/nuget.exe', timeout=45) as response, temporary.open('wb') as output:
+                shutil.copyfileobj(response, output)
+            temporary.replace(executable)
+        finally:
+            temporary.unlink(missing_ok=True)
+    verification = environment.copy()
+    verification['WATCHER_NUGET_EXECUTABLE'] = str(executable)
+    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command',
+                    "$signature = Get-AuthenticodeSignature -LiteralPath $env:WATCHER_NUGET_EXECUTABLE; if ($signature.Status -ne 'Valid') { throw 'NuGet signature verification failed' }"],
+                   env=verification, check=True)
+    environment['PATH'] = str(directory) + os.pathsep + environment.get('PATH', '')
+
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -18,6 +43,7 @@ options = parser.parse_args()
 context = capture_build(root, options.all_sources)
 variant = BuildVariant(options.all_sources, (context['version'], context['buildNumber']))
 environment = os.environ.copy()
+prepare_nuget(environment)
 environment[CONTEXT_KEY] = json.dumps(context)
 environment.setdefault('GOPROXY', 'https://goproxy.cn,direct')
 environment.setdefault('GOSUMDB', 'off')
