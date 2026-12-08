@@ -2,11 +2,14 @@ package core
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 )
 
@@ -111,84 +114,199 @@ func nativeCopyTree(ctx context.Context, source, target string) error {
 	})
 }
 
+type nativeMoveFile struct {
+	Size     int64
+	Modified int64
+}
+
+func nativeMoveManifest(ctx context.Context, root string) (map[string]nativeMoveFile, error) {
+	result := map[string]nativeMoveFile{}
+	err := filepath.WalkDir(root, func(name string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			return errors.New("下載目錄含符號連結")
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			return errors.New("下載檔案無法核對")
+		}
+		relative, err := filepath.Rel(root, name)
+		if err != nil {
+			return err
+		}
+		result[relative] = nativeMoveFile{Size: info.Size(), Modified: info.ModTime().UnixNano()}
+		return nil
+	})
+	return result, err
+}
+
+func nativeMovePathsOverlap(first, second string) bool {
+	for _, pair := range [][2]string{{first, second}, {second, first}} {
+		relative, err := filepath.Rel(pair[0], pair[1])
+		if err != nil {
+			continue
+		}
+		if relative != ".." && !strings.HasPrefix(relative, ".."+string(os.PathSeparator)) {
+			return true
+		}
+	}
+	return false
+}
+
 func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) error {
 	if !filepath.IsAbs(parent) {
-		return errors.New("请选择有效的保存目录")
+		return errors.New("請選擇有效的儲存目錄")
 	}
-	manager := engine.downloads
-	resolved, err := filepath.EvalSymlinks(parent)
+	parent, err := filepath.EvalSymlinks(parent)
 	if err != nil {
-		return errors.New("无法打开所选目录")
+		return errors.New("無法開啟所選目錄")
 	}
-	parent = resolved
+	parent, err = filepath.Abs(parent)
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(parent, "zhenguojian-downloads")
+	manager := engine.downloads
 	engine.mu.Lock()
-	if engine.work["media"] || engine.work["mergeQueue"] || engine.work["mergeCleanup"] {
-		engine.mu.Unlock()
-		return errors.New("请等待本地媒体处理完成后再迁移")
-	}
-	defer engine.mu.Unlock()
-	target := filepath.Join(filepath.Clean(parent), "zhenguojian-downloads")
 	manager.mu.Lock()
-	if manager.loadErr != nil {
+	if manager.loadErr != nil || manager.closed || manager.moving || engine.work["media"] || engine.work["mergeQueue"] || engine.work["mergeCleanup"] || engine.work["storage"] {
 		manager.mu.Unlock()
-		return errors.New("下载记录无法读取，已停止迁移并保留原索引和文件；请先恢复下载记录")
+		engine.mu.Unlock()
+		return errors.New("下載記錄或本機工作尚未就緒，原目錄已保留")
 	}
-	if manager.closed || manager.moving {
-		manager.mu.Unlock()
-		return errors.New("下载目录正在处理，请稍后重试")
+	sourceRoot := manager.root
+	source, err := filepath.EvalSymlinks(sourceRoot)
+	if err == nil {
+		source, err = filepath.Abs(source)
 	}
-	if target == manager.root {
+	if err != nil || nativeMovePathsOverlap(source, target) {
 		manager.mu.Unlock()
-		return nil
+		engine.mu.Unlock()
+		if err == nil && source == target {
+			return nil
+		}
+		return errors.New("新舊目錄無法核對或互相包含")
 	}
-	relative, _ := filepath.Rel(manager.root, target)
-	inverse, _ := filepath.Rel(target, manager.root)
-	if (relative != ".." && !strings.HasPrefix(relative, ".."+string(os.PathSeparator))) ||
-		(inverse != ".." && !strings.HasPrefix(inverse, ".."+string(os.PathSeparator))) {
+	manager.moving = true
+	if engine.work == nil {
+		engine.work = map[string]bool{}
+	}
+	engine.work["storage"] = true
+	previous := map[string]string{}
+	for id, job := range manager.jobs {
+		if job.State == "queued" || job.State == "downloading" {
+			previous[id] = job.State
+			job.State = "paused"
+		}
+	}
+	err = manager.saveLocked()
+	if err != nil {
+		for id, state := range previous {
+			manager.jobs[id].State = state
+		}
+		manager.moving = false
+		delete(engine.work, "storage")
 		manager.mu.Unlock()
-		return errors.New("新目录不能与原下载目录互相包含")
+		engine.mu.Unlock()
+		return err
+	}
+	for _, cancel := range manager.active {
+		cancel()
+	}
+	manager.mu.Unlock()
+	engine.mu.Unlock()
+	defer func() {
+		engine.mu.Lock()
+		manager.mu.Lock()
+		manager.moving = false
+		delete(engine.work, "storage")
+		manager.mu.Unlock()
+		engine.mu.Unlock()
+	}()
+	manager.workers.Wait()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	before, err := nativeMoveManifest(ctx, source)
+	if err != nil {
+		return err
+	}
+	indexBefore, err := os.ReadFile(filepath.Join(source, "index.json"))
+	if err != nil {
+		return errors.New("無法核對原下載索引")
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		return errors.New("目標已有下載目錄，原目錄已保留")
+	}
+	staging, err := os.MkdirTemp(parent, ".watcher-move-")
+	if err != nil {
+		return errors.New("無法建立遷移暫存目錄")
+	}
+	defer os.RemoveAll(staging)
+	if err := nativeCopyTree(ctx, source, staging); err != nil {
+		return fmt.Errorf("遷移未完成，原目錄已保留：%w", err)
+	}
+	after, err := nativeMoveManifest(ctx, source)
+	if err != nil || !reflect.DeepEqual(before, after) {
+		return errors.New("原下載檔案在遷移期間改變，原目錄已保留")
+	}
+	copied, err := nativeMoveManifest(ctx, staging)
+	if err != nil || len(copied) != len(before) {
+		return errors.New("遷移檔案數量不符，原目錄已保留")
+	}
+	for name, info := range before {
+		if copy, ok := copied[name]; !ok || copy.Size != info.Size {
+			return errors.New("遷移檔案大小不符，原目錄已保留")
+		}
+	}
+	indexAfter, err := os.ReadFile(filepath.Join(staging, "index.json"))
+	if err != nil || sha256.Sum256(indexBefore) != sha256.Sum256(indexAfter) {
+		return errors.New("遷移索引不一致，原目錄已保留")
+	}
+	engine.mu.Lock()
+	manager.mu.Lock()
+	if err := ctx.Err(); err != nil {
+		manager.mu.Unlock()
+		engine.mu.Unlock()
+		return err
+	}
+	if !manager.moving || manager.closed || manager.root != sourceRoot {
+		manager.mu.Unlock()
+		engine.mu.Unlock()
+		return errors.New("遷移狀態已變更，原目錄已保留")
 	}
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		manager.mu.Unlock()
-		return errors.New("目标中已有应用下载目录，请选择空目录，避免覆盖文件")
+		engine.mu.Unlock()
+		return errors.New("目標目錄已出現，原目錄已保留")
 	}
-	manager.moving = true
-	for id, job := range manager.jobs {
-		if job.State == "queued" || job.State == "downloading" {
-			job.State = "paused"
-		}
-		if cancel := manager.active[id]; cancel != nil {
-			cancel()
-		}
-	}
-	saveErr := manager.saveLocked()
-	manager.mu.Unlock()
-	manager.workers.Wait()
-	manager.mu.Lock()
-	defer manager.mu.Unlock()
-	defer func() { manager.moving = false }()
-	if saveErr != nil {
-		return saveErr
-	}
-	source := manager.root
-	if err := os.Mkdir(target, 0700); err != nil {
-		return errors.New("无法创建目标目录，请检查权限或选择其他位置")
-	}
-	if err := nativeCopyTree(ctx, source, target); err != nil {
-		_ = os.RemoveAll(target)
-		return errors.New("文件迁移未完成，原文件已保留，请检查空间与目录权限")
-	}
-	if err := ctx.Err(); err != nil {
-		_ = os.RemoveAll(target)
-		return err
+	if err := os.Rename(staging, target); err != nil {
+		manager.mu.Unlock()
+		engine.mu.Unlock()
+		return errors.New("無法提交遷移目錄，原目錄已保留")
 	}
 	data, _ := json.Marshal(map[string]string{"directory": target})
-	if err := nativeDownloadWrite(filepath.Join(engine.directory, "download-location.json"), data); err != nil {
-		_ = os.RemoveAll(target)
-		return errors.New("保存下载目录失败，原文件已保留")
+	err = nativeDownloadWrite(filepath.Join(engine.directory, "download-location.json"), data)
+	if err == nil {
+		manager.root = target
 	}
-	manager.root = target
-	_ = os.RemoveAll(source)
+	manager.mu.Unlock()
+	engine.mu.Unlock()
+	if err != nil {
+		_ = os.RemoveAll(target)
+		return errors.New("儲存下載位置失敗，原目錄已保留")
+	}
+	if err := os.RemoveAll(source); err != nil {
+		engine.downloader.recordDiagnostic(diagnosticEvent{Level: "warning", Event: "storage_cleanup", Message: "遷移已完成，舊目錄未能完全清理"})
+	}
 	return nil
 }
 

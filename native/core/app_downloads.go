@@ -553,6 +553,9 @@ func (manager *nativeDownloads) localPlan(drama string, index int, chapters ...C
 	}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
+	if manager.moving {
+		return nativePlan{}, false, errors.New("下載目錄正在遷移，請稍後重試本機播放")
+	}
 	var record *nativeDownloadRecord
 	if len(chapters) > 0 {
 		record = manager.findEpisodeLocked(drama, index, chapters[0])
