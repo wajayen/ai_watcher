@@ -230,6 +230,8 @@ extension LanDownloads on LanController {
       (_, until) => !until.isAfter(DateTime.now()),
     );
     if (_downloadAvoidUntil.containsKey(avoidKey)) return null;
+    String? preparedToken;
+    var accepted = false;
     try {
       final data = await _request('media/prepare', {
         'intent': LanPlaybackIntent(
@@ -249,6 +251,7 @@ extension LanDownloads on LanController {
           port > 65535 ||
           !RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(file))
         return null;
+      preparedToken = token;
       final peer = Uri.parse('https://${remote.address}');
       final url = Uri(
         scheme: 'http',
@@ -274,6 +277,7 @@ extension LanDownloads on LanController {
         const Duration(minutes: 2),
         (_) => unawaited(_renewDownloads()),
       );
+      accepted = true;
       return PlaybackPlan(
         origin: PlaybackOrigin.lan,
         peerID: remote.peer.id,
@@ -285,6 +289,15 @@ extension LanDownloads on LanController {
       );
     } catch (_) {
       return null;
+    } finally {
+      if (!accepted &&
+          preparedToken != null &&
+          connection == remote &&
+          receiving) {
+        await _request('media/release', {
+          'token': preparedToken,
+        }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{});
+      }
     }
   }
 

@@ -181,7 +181,10 @@ class NativeRepository extends AppRepository {
       final shared = identical(lan?.repository, this)
           ? await lan?.downloadedPlayback(drama, episode)
           : null;
-      if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
+      if (epoch != access?.profileEpoch) {
+        if (shared != null) await release(shared.session);
+        throw AppFailure('使用者已切換，請重新操作');
+      }
       if (shared != null) return shared;
     }
     return PlaybackPlan.fromJson(
@@ -616,7 +619,10 @@ class NativeRepository extends AppRepository {
     final shared = identical(lan?.repository, this)
         ? await lan?.downloadedPlayback(drama, episode)
         : null;
-    if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
+    if (epoch != access?.profileEpoch) {
+      if (shared != null) await release(shared.session);
+      throw AppFailure('使用者已切換，請重新操作');
+    }
     if (shared != null) return shared;
     return PlaybackPlan.fromJson(
       await _call({
@@ -649,8 +655,8 @@ class NativeRepository extends AppRepository {
         final local = await localPlayback(drama, episode);
         if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
         if (local?.local == true) return local!;
-      } on AppFailure catch (failure) {
-        if (failure.code != 'local_media') rethrow;
+      } on AppFailure {
+        _authorize(drama.source);
       }
     }
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
