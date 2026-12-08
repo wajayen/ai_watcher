@@ -27,7 +27,7 @@ def prepare_nuget(environment):
             temporary.replace(executable)
         finally:
             temporary.unlink(missing_ok=True)
-    verification = environment.copy()
+    verification = {key: value for key, value in environment.items() if key.upper() != 'PSMODULEPATH'}
     verification['WATCHER_NUGET_EXECUTABLE'] = str(executable)
     subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command',
                     "$signature = Get-AuthenticodeSignature -LiteralPath $env:WATCHER_NUGET_EXECUTABLE; if ($signature.Status -ne 'Valid') { throw 'NuGet signature verification failed' }"],
