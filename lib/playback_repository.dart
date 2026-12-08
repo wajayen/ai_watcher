@@ -30,6 +30,12 @@ mixin PlaybackRepository {
     int quality = 0,
   }) => resolve(drama, episode, quality: quality);
   Future<PlaybackPlan> resolve(Drama drama, Episode episode, {int quality = 0});
+  Future<PlaybackPlan> recoverPlayback(
+    PlaybackPlan failed,
+    Drama drama,
+    Episode episode, {
+    int quality = 0,
+  }) => resolve(drama, episode, quality: quality);
   Future<PlaybackPlan> fallback(PlaybackPlan current);
   Future<void> cancelPlayback();
   Future<void> release(String session);

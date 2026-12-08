@@ -631,6 +631,33 @@ class NativeRepository extends AppRepository {
   }
 
   @override
+  Future<PlaybackPlan> recoverPlayback(
+    PlaybackPlan failed,
+    Drama drama,
+    Episode episode, {
+    int quality = 0,
+  }) async {
+    if (failed.origin != PlaybackOrigin.lan)
+      return resolve(drama, episode, quality: quality);
+    _authorize(drama.source);
+    final epoch = access?.profileEpoch;
+    final lan = LanController.current;
+    if (identical(lan?.repository, this))
+      lan?.avoidDownloadedPlayback(failed.peerID, drama, episode);
+    if (access?.canDownload != false) {
+      try {
+        final local = await localPlayback(drama, episode);
+        if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
+        if (local?.local == true) return local!;
+      } on AppFailure catch (failure) {
+        if (failure.code != 'local_media') rethrow;
+      }
+    }
+    if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
+    return resolveOnline(drama, episode, quality: quality);
+  }
+
+  @override
   Future<PlaybackPlan> fallback(PlaybackPlan current) async =>
       PlaybackPlan.fromJson(
         await _call({
@@ -805,7 +832,12 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<void> release(String session) async {
-    if (session.startsWith('lan-media:')) return;
+    if (session.startsWith('lan-media:')) {
+      final lan = LanController.current;
+      if (identical(lan?.repository, this))
+        await lan?.releaseDownloadedPlayback(session);
+      return;
+    }
     if (session.isEmpty) {
       return;
     }

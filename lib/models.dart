@@ -321,6 +321,8 @@ class CatalogPage {
   );
 }
 
+enum PlaybackOrigin { local, lan, online }
+
 class PlaybackPlan {
   const PlaybackPlan({
     required this.url,
@@ -337,7 +339,13 @@ class PlaybackPlan {
     this.routeIndex = 0,
     this.routeCount = 1,
     this.local = false,
-  });
+    PlaybackOrigin? origin,
+    this.peerID = '',
+  }) : _origin = origin;
+  final PlaybackOrigin? _origin;
+  PlaybackOrigin get origin =>
+      _origin ?? (local ? PlaybackOrigin.local : PlaybackOrigin.online);
+  final String peerID;
   final String url;
   final String mimeType;
   final Map<String, String> headers;

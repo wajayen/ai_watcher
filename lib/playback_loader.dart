@@ -15,6 +15,7 @@ class PlaybackLoader {
     int quality = 0,
     bool localOnly = false,
     bool online = false,
+    PlaybackPlan? failedPlan,
   }) => _load(() async {
     if (online) {
       return repository.resolveOnline(drama, episode, quality: quality);
@@ -26,6 +27,13 @@ class PlaybackLoader {
       }
       return plan;
     }
+    if (failedPlan != null)
+      return repository.recoverPlayback(
+        failedPlan,
+        drama,
+        episode,
+        quality: quality,
+      );
     return repository.resolve(drama, episode, quality: quality);
   });
 

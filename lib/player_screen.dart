@@ -855,6 +855,9 @@ class _PlayerScreenState extends State<PlayerScreen>
         index >= widget.detail.episodes.length) {
       return;
     }
+    final failedPlan = recoveryAction == PlaybackRecoveryAction.refresh
+        ? _plan
+        : null;
     _interactions.cancel();
     if (widget.handoff != null &&
         handoffPlan == null &&
@@ -932,6 +935,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               quality: _requestedQuality,
               localOnly: widget.localOnly,
               online: _forceOnline,
+              failedPlan: failedPlan,
             );
       if (prepared == null) {
         return;

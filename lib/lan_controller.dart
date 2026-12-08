@@ -63,6 +63,10 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   nsd.Registration? _registration;
   final Map<String, LanPeer> _manualPeers = {};
   final Map<String, _LanDownloadShare> _downloadShares = {};
+  final Map<String, LanConnection> _remoteDownloadTokens = {};
+  final Map<String, DateTime> _downloadAvoidUntil = {};
+  Timer? _downloadRenewal;
+  bool _renewingDownloads = false;
   HttpServer? _downloadServer;
   Future<HttpServer>? _downloadServerStarting;
   List<LanPeer> _peers = [];
@@ -803,6 +807,14 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             remote,
             lanText(event['host'], 128),
           );
+        } else if (path == 'media/renew') {
+          final share = _downloadShares[lanText(body['token'], 32)];
+          if (share == null ||
+              share.remote != remote ||
+              !store.allowsSource(share.source))
+            throw StateError('分享已過期');
+          share.used = DateTime.now();
+          result = {};
         } else if (path == 'media/release') {
           _downloadShares.remove(lanText(body['token'], 32));
           result = {};

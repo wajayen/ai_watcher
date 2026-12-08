@@ -12,6 +12,10 @@ class _LanDownloadShare {
 extension LanDownloads on LanController {
   Future<void> _closeDownloadShares() async {
     _downloadShares.clear();
+    _remoteDownloadTokens.clear();
+    _downloadAvoidUntil.clear();
+    _downloadRenewal?.cancel();
+    _downloadRenewal = null;
     final server = _downloadServer;
     _downloadServer = null;
     _downloadServerStarting = null;
@@ -50,7 +54,17 @@ extension LanDownloads on LanController {
       0,
       v6Only: false,
     );
-    final server = await _downloadServerStarting!;
+    HttpServer server;
+    try {
+      server = await _downloadServerStarting!;
+    } catch (_) {
+      _downloadServerStarting = null;
+      rethrow;
+    }
+    if (run != _run || !receiving || connection != remote) {
+      if (!identical(server, _downloadServer)) await server.close(force: true);
+      throw StateError('裝置連線已變更');
+    }
     if (_downloadServer == null) {
       _downloadServer = server;
       server.listen((request) => unawaited(_serveDownload(request)));
@@ -64,9 +78,7 @@ extension LanDownloads on LanController {
       (_, share) =>
           DateTime.now().difference(share.used) > const Duration(minutes: 10),
     );
-    while (_downloadShares.length >= 8) {
-      _downloadShares.remove(_downloadShares.keys.first);
-    }
+    if (_downloadShares.length >= 8) throw StateError('區網分享已達上限，請稍後重試');
     final token = lanID();
     _downloadShares[token] = _LanDownloadShare(
       file,
@@ -188,6 +200,11 @@ extension LanDownloads on LanController {
         !store.allowsSource(drama.source) ||
         !remote.sources.contains(drama.source))
       return null;
+    final avoidKey = _downloadAvoidKey(remote.peer.id, drama, episode);
+    _downloadAvoidUntil.removeWhere(
+      (_, until) => !until.isAfter(DateTime.now()),
+    );
+    if (_downloadAvoidUntil.containsKey(avoidKey)) return null;
     try {
       final data = await _request('media/prepare', {
         'intent': LanPlaybackIntent(
@@ -227,7 +244,14 @@ extension LanDownloads on LanController {
       } finally {
         client.close(force: true);
       }
+      _remoteDownloadTokens[token] = remote;
+      _downloadRenewal ??= Timer.periodic(
+        const Duration(minutes: 2),
+        (_) => unawaited(_renewDownloads()),
+      );
       return PlaybackPlan(
+        origin: PlaybackOrigin.lan,
+        peerID: remote.peer.id,
         url: url.toString(),
         mimeType: lanText(data['mimeType'], 128, empty: true),
         decryptionKey: lanText(data['decryptionKey'], 128, empty: true),
@@ -236,6 +260,46 @@ extension LanDownloads on LanController {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  String _downloadAvoidKey(String peer, Drama drama, Episode episode) =>
+      '$peer:${drama.id}:${episode.id.isEmpty ? episode.number : episode.id}';
+
+  void avoidDownloadedPlayback(String peer, Drama drama, Episode episode) {
+    if (_downloadAvoidUntil.length >= 128)
+      _downloadAvoidUntil.remove(_downloadAvoidUntil.keys.first);
+    _downloadAvoidUntil[_downloadAvoidKey(peer, drama, episode)] =
+        DateTime.now().add(const Duration(minutes: 2));
+  }
+
+  Future<void> releaseDownloadedPlayback(String session) async {
+    final token = session.substring('lan-media:'.length);
+    final remote = _remoteDownloadTokens.remove(token);
+    if (_remoteDownloadTokens.isEmpty) {
+      _downloadRenewal?.cancel();
+      _downloadRenewal = null;
+    }
+    if (remote == null || connection != remote || !receiving) return;
+    await _request('media/release', {
+      'token': token,
+    }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{});
+  }
+
+  Future<void> _renewDownloads() async {
+    if (_renewingDownloads || !receiving) return;
+    _renewingDownloads = true;
+    try {
+      for (final entry in _remoteDownloadTokens.entries.toList()) {
+        if (connection != entry.value ||
+            !_remoteDownloadTokens.containsKey(entry.key))
+          continue;
+        await _request('media/renew', {
+          'token': entry.key,
+        }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{});
+      }
+    } finally {
+      _renewingDownloads = false;
     }
   }
 }
