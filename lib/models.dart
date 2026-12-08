@@ -261,6 +261,8 @@ class Episode {
   final Map<String, dynamic> raw;
   final String id;
   String get identity => id.isNotEmpty ? 'id:$id' : 'number:$number';
+  int get sequenceOrder => intValue(raw['sequenceOrder']);
+  String get sequenceRevision => raw['sequenceRevision'] as String? ?? '';
   final String title;
   final int number;
   final bool vip;
@@ -440,6 +442,22 @@ class DownloadJob {
     'removing' => '正在取消',
     _ => '等待更新',
   };
+  DownloadJob withEpisode(Episode value) => DownloadJob(
+    id: id,
+    drama: drama,
+    episode: value,
+    state: state,
+    bytes: bytes,
+    total: total,
+    progress: progress,
+    quality: quality,
+    actualQuality: actualQuality,
+    error: error,
+    created: created,
+    revision: revision,
+    archived: archived,
+  );
+
   factory DownloadJob.fromJson(Map<String, dynamic> value) => DownloadJob(
     id: value['id'] as String? ?? '',
     drama: Drama.fromJson(Map<String, dynamic>.from(value['drama'] as Map)),

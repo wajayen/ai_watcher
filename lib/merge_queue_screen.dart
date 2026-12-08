@@ -61,7 +61,8 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
       final errors = <String, String>{};
       for (final row in rows) {
         try {
-          continuousMergeJobs(row.value);
+          groups[row.key] = await widget.library.orderedMergeJobs(row.value);
+          if (!mounted || !_allowed) return;
         } catch (error) {
           errors[row.key] = error.toString();
         }

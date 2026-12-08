@@ -12,8 +12,10 @@ class MergeQueueJob {
     this.state = 'queued',
     this.error = '',
     this.cleanup = false,
+    this.orderMode = 'number',
   });
   final String id, owner, state, error;
+  final String orderMode;
   final Drama drama;
   final List<String> jobIds;
   final List<int> episodes;
@@ -44,6 +46,7 @@ class MergeQueueJob {
     state: state ?? this.state,
     error: error ?? this.error,
     cleanup: cleanup,
+    orderMode: orderMode,
   );
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -56,11 +59,13 @@ class MergeQueueJob {
     'state': state,
     'error': error,
     'cleanup': cleanup,
+    'orderMode': orderMode,
   };
   factory MergeQueueJob.fromJson(Map<String, dynamic> data) {
     final id = data['id'] as String,
         owner = data['owner'] as String,
         state = data['state'] as String;
+    final orderMode = data['orderMode'] as String? ?? 'number';
     final ids = (data['jobIds'] as List).cast<String>();
     final episodes = (data['episodes'] as List).cast<int>();
     final versions = Map<String, String>.from(data['versions'] as Map);
@@ -84,10 +89,12 @@ class MergeQueueJob {
               !RegExp(r'^[a-zA-Z0-9_-]{1,100}$').hasMatch(id) ||
               !versions.containsKey(id),
         ) ||
-        episodes.any((episode) => episode < 1 || episode > 100000) ||
-        episodes.indexed.any(
-          (row) => row.$1 > 0 && row.$2 != episodes[row.$1 - 1] + 1,
-        )) {
+        !{'source', 'number'}.contains(orderMode) ||
+        episodes.any((episode) => episode < 1 || episode > 2147483647) ||
+        orderMode == 'number' &&
+            episodes.indexed.any(
+              (row) => row.$1 > 0 && row.$2 != episodes[row.$1 - 1] + 1,
+            )) {
       throw const FormatException('合併佇列記錄無效');
     }
     return MergeQueueJob(
@@ -101,6 +108,7 @@ class MergeQueueJob {
       state: state,
       error: data['error'] as String? ?? '',
       cleanup: data['cleanup'] == true,
+      orderMode: orderMode,
     );
   }
 }
@@ -238,7 +246,10 @@ class MergeQueue {
     if (!library.store.canDownload || groups.isEmpty || groups.length > 50) {
       throw AppFailure('一次請選擇 1 至 50 部劇加入合併佇列');
     }
-    final selections = groups.map(continuousMergeJobs).toList();
+    final selections = <List<DownloadJob>>[];
+    for (final group in groups) {
+      selections.add(await library.orderedMergeJobs(group));
+    }
     for (final jobs in selections) {
       if (!library.store.allowsSource(jobs.first.drama.source)) {
         throw AppFailure('目前使用者無權合併此站源內容');
@@ -279,6 +290,7 @@ class MergeQueue {
             versions: versions,
             created: DateTime.now(),
             cleanup: cleanup,
+            orderMode: _sourceOrderedMerge(jobs) ? 'source' : 'number',
           ),
         );
         count++;

@@ -1,28 +1,72 @@
 part of 'media_library.dart';
 
+bool _ordinaryMergeEpisode(Episode episode) =>
+    episode.number < 1000000 &&
+    !RegExp(
+      r'(特別|特别|番外|花絮|special|bonus|(^|[^a-z])sp[0-9])',
+      caseSensitive: false,
+    ).hasMatch(episode.title);
+
+bool _sourceOrderedMerge(List<DownloadJob> jobs) =>
+    jobs.isNotEmpty &&
+    jobs.every(
+      (job) =>
+          job.episode.sequenceOrder > 0 &&
+          job.episode.sequenceRevision.isNotEmpty,
+    ) &&
+    jobs.map((job) => job.episode.sequenceRevision).toSet().length == 1;
+
 List<DownloadJob> continuousMergeJobs(List<DownloadJob> selected) {
-  final jobs = List<DownloadJob>.of(selected)
-    ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
+  final jobs = List<DownloadJob>.of(selected);
   if (jobs.length < 2 ||
       jobs.length > 10000 ||
       jobs.any((job) => !job.completed) ||
       jobs.map((job) => job.drama.id).toSet().length != 1 ||
-      jobs.map((job) => job.episode.number).toSet().length != jobs.length) {
-    throw AppFailure('請選擇同一部劇的 2 至 10000 集已下載影片，集數不可重複');
+      jobs.map((job) => job.episode.identity).toSet().length != jobs.length) {
+    throw AppFailure('請選擇同一部劇的 2 至 10000 集已下載影片，分集不可重複');
   }
+  final sourceOrder = _sourceOrderedMerge(jobs);
+  if (!sourceOrder &&
+      !jobs.every(
+        (job) =>
+            _ordinaryMergeEpisode(job.episode) &&
+            job.episode.sequenceOrder == 0,
+      )) {
+    throw AppFailure('缺少一致的來源分集順序，請連網更新分集資訊後再合併', code: 'merge_order_unknown');
+  }
+  jobs.sort(
+    (a, b) => sourceOrder
+        ? a.episode.sequenceOrder.compareTo(b.episode.sequenceOrder)
+        : a.episode.number.compareTo(b.episode.number),
+  );
   final missing = <int>[];
   for (var i = 1; i < jobs.length; i++) {
+    final previous = sourceOrder
+        ? jobs[i - 1].episode.sequenceOrder
+        : jobs[i - 1].episode.number;
+    final current = sourceOrder
+        ? jobs[i].episode.sequenceOrder
+        : jobs[i].episode.number;
+    if (current <= previous) throw AppFailure('分集順序重複，請更新分集資訊後再合併');
     for (
-      var number = jobs[i - 1].episode.number + 1;
-      number < jobs[i].episode.number && missing.length < 12;
+      var number = previous + 1;
+      number < current && missing.length < 12;
       number++
     ) {
       missing.add(number);
     }
+    if (sourceOrder &&
+        _ordinaryMergeEpisode(jobs[i - 1].episode) &&
+        _ordinaryMergeEpisode(jobs[i].episode) &&
+        jobs[i].episode.number > jobs[i - 1].episode.number + 1) {
+      throw AppFailure('分集不連續，請補齊第 ${jobs[i - 1].episode.number + 1} 集後再合併');
+    }
   }
   if (missing.isNotEmpty) {
     throw AppFailure(
-      '分集不連續，缺少第 ${missing.join('、')}${missing.length == 12 ? '…' : ''} 集，請補齊後再合併',
+      sourceOrder
+          ? '來源分集清單中缺少第 ${missing.join('、')} 筆選集，請補齊後再合併'
+          : '分集不連續，缺少第 ${missing.join('、')}${missing.length == 12 ? '…' : ''} 集，請補齊後再合併',
     );
   }
   return jobs;
@@ -32,8 +76,42 @@ String _mergeDigest(Object value) =>
     sha256.convert(utf8.encode(jsonEncode(value))).toString();
 
 extension MediaMergeOperations on MediaLibrary {
+  Future<List<DownloadJob>> orderedMergeJobs(List<DownloadJob> selected) async {
+    try {
+      return continuousMergeJobs(selected);
+    } on AppFailure catch (error) {
+      if (error.code != 'merge_order_unknown') rethrow;
+    }
+    final epoch = store.profileEpoch;
+    final detail = await repository.detail(selected.first.drama);
+    if (epoch != store.profileEpoch || !store.canDownload)
+      throw AppFailure('使用者已切換，請重新操作');
+    final sequence = {
+      for (final episode in detail.episodes) episode.identity: episode,
+    };
+    final checked = <DownloadJob>[];
+    for (final job in selected) {
+      final episode = sequence[job.episode.identity];
+      if (episode == null ||
+          episode.sequenceOrder <= 0 ||
+          episode.sequenceRevision.isEmpty) {
+        throw AppFailure('來源分集清單無法核對既有影片，原分集已保留');
+      }
+      checked.add(
+        job.withEpisode(
+          Episode({
+            ...job.episode.raw,
+            'sequenceOrder': episode.sequenceOrder,
+            'sequenceRevision': episode.sequenceRevision,
+          }, job.episode.number),
+        ),
+      );
+    }
+    return continuousMergeJobs(checked);
+  }
+
   Future<LocalMediaItem> merge(List<DownloadJob> selected) async {
-    final jobs = continuousMergeJobs(selected);
+    final jobs = await orderedMergeJobs(selected);
     return _task(
       '準備合併',
       (temporary) => _mergeFiles(
@@ -75,7 +153,11 @@ extension MediaMergeOperations on MediaLibrary {
         }
         jobs.add(job);
       }
-      return _mergeFiles(continuousMergeJobs(jobs), temporary, task.outputId);
+      return _mergeFiles(
+        task.orderMode == 'source' ? jobs : continuousMergeJobs(jobs),
+        temporary,
+        task.outputId,
+      );
     },
     workspace: task.id,
     sources: {task.drama.source},

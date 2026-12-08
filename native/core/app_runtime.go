@@ -693,6 +693,7 @@ func (engine *nativeEngine) nativeDetail(ctx context.Context, drama nativeDrama)
 	if err := engine.saveDetailMetadata(drama); err != nil {
 		warning = err.Error()
 	}
+	stampNativeEpisodeOrder(drama.ID, chapters)
 	return map[string]any{"drama": drama, "chapters": chapters, "warning": warning}, nil
 }
 
