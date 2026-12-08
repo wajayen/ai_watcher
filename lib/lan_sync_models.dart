@@ -245,6 +245,10 @@ Map<String, dynamic>? lanProgress(WatchEntry? entry) => entry == null
     : {
         'episode': entry.episode,
         if (entry.episodeId.isNotEmpty) 'episodeId': entry.episodeId,
+        if (entry.sequenceOrder > 0) 'sequenceOrder': entry.sequenceOrder,
+        if (entry.sequenceCount > 0) 'sequenceCount': entry.sequenceCount,
+        if (entry.sequenceRevision.isNotEmpty)
+          'sequenceRevision': entry.sequenceRevision,
         'position': (entry.position * 1000).round() / 1000,
         'duration': (entry.duration * 1000).round() / 1000,
         'updatedAt': entry.updatedAt.toUtc().toIso8601String(),
@@ -272,12 +276,33 @@ void _validateCell(String field, LanCell cell) {
       final validKeys = {
         'episode',
         'episodeId',
+        'sequenceOrder',
+        'sequenceCount',
+        'sequenceRevision',
         'position',
         'duration',
         'updatedAt',
       };
       if (!progress.keys.every(validKeys.contains) ||
-          progress.length != (progress.containsKey('episodeId') ? 5 : 4) ||
+          !progress.keys.toSet().containsAll({
+            'episode',
+            'position',
+            'duration',
+            'updatedAt',
+          }) ||
+          (progress.containsKey('sequenceOrder') &&
+              (progress['sequenceOrder'] is! int ||
+                  (progress['sequenceOrder'] as int) < 1 ||
+                  (progress['sequenceOrder'] as int) > 1000000)) ||
+          (progress.containsKey('sequenceCount') &&
+              (progress['sequenceCount'] is! int ||
+                  (progress['sequenceCount'] as int) < 1 ||
+                  (progress['sequenceCount'] as int) > 1000000)) ||
+          (progress.containsKey('sequenceRevision') &&
+              (progress['sequenceRevision'] is! String ||
+                  !RegExp(
+                    r'^[a-f0-9]{64}$',
+                  ).hasMatch(progress['sequenceRevision'] as String))) ||
           episodeId != null &&
               (episodeId is! String ||
                   episodeId.isEmpty ||

@@ -65,6 +65,7 @@ func (d Drama) DisplayTitle() string {
 }
 
 type Chapter struct {
+	SequenceCount    int             `json:"sequenceCount,omitempty"`
 	SequenceOrder    int             `json:"sequenceOrder,omitempty"`
 	SequenceRevision string          `json:"sequenceRevision,omitempty"`
 	VIP              bool            `json:"vip,omitempty"`

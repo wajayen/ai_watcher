@@ -18,6 +18,7 @@ func stampNativeEpisodeOrder(drama string, chapters []Chapter) {
 	digest := sha256.Sum256([]byte(drama + "\x00" + strings.Join(identities, "\x00")))
 	revision := hex.EncodeToString(digest[:])
 	for index := range chapters {
+		chapters[index].SequenceCount = len(chapters)
 		chapters[index].SequenceOrder = index + 1
 		chapters[index].SequenceRevision = revision
 	}

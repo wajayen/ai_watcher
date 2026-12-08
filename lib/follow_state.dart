@@ -55,11 +55,22 @@ class FollowState {
   FollowState afterPlayback(WatchEntry entry) {
     final state = observe(entry.drama);
     if (state.manuallyWatched || entry.position <= 0) return state;
+    final orderedLast =
+        entry.sequenceRevision.isNotEmpty &&
+        entry.sequenceCount > 0 &&
+        entry.sequenceOrder == entry.sequenceCount &&
+        entry.sequenceCount >= state.knownEpisodes;
+    final legacyLast =
+        entry.sequenceOrder == 0 &&
+        entry.sequenceCount == 0 &&
+        entry.episode > 0 &&
+        entry.episode < 1000000 &&
+        entry.episode == state.knownEpisodes;
     return FollowState(
       status:
           state.knownEpisodes > 0 &&
               entry.finished &&
-              entry.episode >= state.knownEpisodes
+              (orderedLast || legacyLast)
           ? FollowStatus.watched
           : FollowStatus.watching,
       knownEpisodes: state.knownEpisodes,

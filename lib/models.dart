@@ -262,6 +262,7 @@ class Episode {
   final String id;
   String get identity => id.isNotEmpty ? 'id:$id' : 'number:$number';
   int get sequenceOrder => intValue(raw['sequenceOrder']);
+  int get sequenceCount => intValue(raw['sequenceCount']);
   String get sequenceRevision => raw['sequenceRevision'] as String? ?? '';
   final String title;
   final int number;
@@ -372,6 +373,9 @@ class WatchEntry {
     required this.drama,
     required this.episode,
     this.episodeId = '',
+    this.sequenceOrder = 0,
+    this.sequenceCount = 0,
+    this.sequenceRevision = '',
     required this.position,
     required this.duration,
     required this.updatedAt,
@@ -379,6 +383,8 @@ class WatchEntry {
   final Drama drama;
   final int episode;
   final String episodeId;
+  final int sequenceOrder, sequenceCount;
+  final String sequenceRevision;
   bool matches(Episode item) =>
       episodeId.isNotEmpty ? item.id == episodeId : item.number == episode;
   final double position;
@@ -389,6 +395,9 @@ class WatchEntry {
     'drama': drama.toJson(),
     'episode': episode,
     if (episodeId.isNotEmpty) 'episodeId': episodeId,
+    if (sequenceOrder > 0) 'sequenceOrder': sequenceOrder,
+    if (sequenceCount > 0) 'sequenceCount': sequenceCount,
+    if (sequenceRevision.isNotEmpty) 'sequenceRevision': sequenceRevision,
     'position': position,
     'duration': duration,
     'updatedAt': updatedAt.toIso8601String(),
@@ -397,6 +406,9 @@ class WatchEntry {
     drama: Drama.fromJson(Map<String, dynamic>.from(json['drama'] as Map)),
     episode: intValue(json['episode']),
     episodeId: json['episodeId'] as String? ?? '',
+    sequenceOrder: intValue(json['sequenceOrder']),
+    sequenceCount: intValue(json['sequenceCount']),
+    sequenceRevision: json['sequenceRevision'] as String? ?? '',
     position: (json['position'] as num?)?.toDouble() ?? 0,
     duration: (json['duration'] as num?)?.toDouble() ?? 0,
     updatedAt:
