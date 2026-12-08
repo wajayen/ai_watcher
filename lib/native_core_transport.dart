@@ -63,6 +63,7 @@ class NativeCoreTransport {
       final encoded = await NativeRequestPool.current.request(
         NativeProtocol.encodeRequest(input),
         timeout: _timeoutFor(action),
+        onAbandonedResult: (encoded) => _releaseAbandoned(input, encoded),
         control:
             action == NativeAction.cancelRead ||
             action == NativeAction.updateDownloadEnvironment ||
@@ -157,6 +158,47 @@ class NativeCoreTransport {
         ? 20
         : 70,
   );
+
+  Future<void> _releaseAbandoned(
+    Map<String, dynamic> input,
+    String encoded,
+  ) async {
+    final response = NativeProtocol.decodeResponse(encoded);
+    if (!response.success || response.version != NativeProtocol.version) return;
+    final data = response.data;
+    final session = data is Map ? data['session'] : null;
+    final cleanup = <Map<String, dynamic>>[
+      if (session is String && session.isNotEmpty)
+        {'action': NativeAction.release, 'session': session},
+      if (input['action'] == NativeAction.workLease &&
+          input['command'] == 'start')
+        {
+          'action': NativeAction.workLease,
+          'jobId': input['jobId'],
+          'command': 'end',
+        },
+    ];
+    for (final operation in cleanup) {
+      try {
+        final result = await NativeRequestPool.current.request(
+          NativeProtocol.encodeRequest(operation),
+          control: true,
+        );
+        final released = NativeProtocol.decodeResponse(result);
+        if (!released.success) throw StateError(released.error ?? '資源回收失敗');
+        AppDiagnostics.record(
+          'native_abandoned_released',
+          operation: input['action'] as String?,
+        );
+      } catch (error) {
+        AppDiagnostics.record(
+          'native_abandoned_release_failed',
+          operation: input['action'] as String?,
+          message: error,
+        );
+      }
+    }
+  }
 
   void _cancelTimedOutRead(Map<String, dynamic> input) {
     final session = input['session'];

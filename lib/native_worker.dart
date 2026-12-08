@@ -105,13 +105,19 @@ class NativeRequestPool {
     String body, {
     bool control = false,
     Duration timeout = const Duration(seconds: 70),
+    Future<void> Function(String)? onAbandonedResult,
   }) {
     if (_closed) return Future.error(StateError('本機核心佇列已關閉'));
     final queue = control ? _controls : _queue;
     if (queue.length >= (control ? 16 : maxQueued)) {
       return Future.error(NativeRequestOverload());
     }
-    final request = _PendingRequest(++_nextID, body, control);
+    final request = _PendingRequest(
+      ++_nextID,
+      body,
+      control,
+      onAbandonedResult,
+    );
     _pending[request.id] = request;
     queue.add(request);
     request.timer = Timer(timeout, () => _expire(request));
@@ -180,6 +186,8 @@ class NativeRequestPool {
       } else {
         request.completer.complete(result ?? '');
       }
+    } else if (result != null && request.onAbandonedResult != null) {
+      unawaited(request.onAbandonedResult!(result).catchError((Object _) {}));
     }
     Timer.run(_pump);
   }
@@ -200,10 +208,11 @@ class NativeRequestPool {
 }
 
 class _PendingRequest {
-  _PendingRequest(this.id, this.body, this.control);
+  _PendingRequest(this.id, this.body, this.control, this.onAbandonedResult);
   final int id;
   final String body;
   final bool control;
+  final Future<void> Function(String)? onAbandonedResult;
   final completer = Completer<String>();
   Timer? timer;
   _NativeWorker? worker;
