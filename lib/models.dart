@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'app_build.dart';
 
+part 'source_registry.g.dart';
+
 class SourceSearch {
   const SourceSearch({
     this.online = false,
@@ -50,52 +52,15 @@ class SourceSite {
   final String id;
   final String name;
   final String description;
-  String get groupId => switch (id) {
-    'huangguo-video' || 'huangguoai' || 'cloudfront' => 'huangguo',
-    'gimyai' || 'mvffm' => 'movie',
-    'dramasq' || 'chinaq' => 'series',
-    'gimy-anime' => 'anime',
-    'avbebe' || '18jav' || 'tinyavideo' || 'avjoy' || 'xiaoyakankan' => 'adult',
-    _ => id,
-  };
-  String get groupName => switch (groupId) {
-    'huangguo' => '黃果',
-    'movie' => '電影',
-    'series' => '劇集',
-    'anime' => '動漫',
-    'adult' => '成人',
-    _ => name,
-  };
-  String get entryName => switch (id) {
-    'huangguo-video' => '影片',
-    'huangguoai' => 'AI',
-    'cloudfront' => '舊版',
-    'gimyai' => 'GimyAI',
-    'mvffm' => 'MVFFM',
-    _ => name,
-  };
+  String get groupId => sourceRegistryGroups[id] ?? id;
+  String get groupName => sourceRegistryGroupNames[groupId] ?? name;
+  String get entryName => sourceRegistryEntries[id] ?? name;
+  String get stage => sourceRegistryStatus[id] ?? 'retired';
 
   static const hongguo = SourceSite('hongguo', '紅果', '短劇 · 漫劇 · AI 劇');
-  static const knownValues = [
-    hongguo,
-    SourceSite('huangdou', '黃豆', '精選短劇'),
-    SourceSite('huangju', '黃劇', '熱門 · 最新 · 分類短劇'),
-    SourceSite('huangguo-video', '黃果影片', '影片劇集'),
-    SourceSite('huangguoai', '黃果 AI', 'AI 短劇'),
-    SourceSite('cloudfront', '黃果舊版', '舊 API 劇庫'),
-    SourceSite('gimyai', 'Gimy 劇迷', '電影 · 戲劇 · 動漫'),
-    SourceSite('mvffm', 'Movieffm', '線上電影'),
-    SourceSite('dramasq', 'DramasQ', '台劇 · 陸劇 · 韓劇 · 日劇 · 美劇'),
-    SourceSite('chinaq', 'ChinaQ', '陸劇 · 韓劇 · 台劇 · 日劇'),
-    SourceSite('gimy-anime', 'Gimy 動漫', '港台 · 日韓 · 大陸 · 歐美 · 海外動漫'),
-    SourceSite('avbebe', 'AVBebe', '成人影片'),
-    SourceSite('18jav', '18JAV', '成人影片'),
-    SourceSite('tinyavideo', 'TinyAVideo', '成人影片'),
-    SourceSite('avjoy', 'AVJoy', '成人影片'),
-    SourceSite('xiaoyakankan', '小鴨看看', '福利影片 · 多線路'),
-  ];
-  static const retiredIDs = {'missav', 'agedm'};
-  static const values = allSourcesEnabled ? knownValues : [hongguo];
+  static const knownValues = sourceRegistryKnown;
+  static const retiredIDs = sourceRegistryRetired;
+  static const values = allSourcesEnabled ? sourceRegistryActive : [hongguo];
   static bool isAvailable(String id) => values.any((site) => site.id == id);
   static SourceSite byId(String id) =>
       knownValues.firstWhere((site) => site.id == id, orElse: () => hongguo);
@@ -112,7 +77,7 @@ class SourceGroup {
     for (final source in sources) {
       (groups[source.groupId] ??= []).add(source);
     }
-    const ordered = ['movie', 'series', 'anime', 'adult'];
+    const ordered = sourceRegistryOrder;
     final keys = [
       ...groups.keys.where((key) => !ordered.contains(key)),
       ...ordered.where(groups.containsKey),

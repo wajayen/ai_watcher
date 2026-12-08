@@ -34,7 +34,8 @@ class SourceHealth {
   final List<SourceHealthStep> steps;
   String get label => switch (state) {
     'ok' => '連線檢測通過',
-    'catalogOnly' => '目錄正常 · 播放未檢測',
+    'catalogOnly' => '目錄與搜尋檢測完成 · 播放未檢測',
+    'partial' => '部分項目需確認 · 請查看檢測詳情',
     'checking' => '檢測中',
     'failed' => '檢測未通過',
     _ => '尚未檢測',

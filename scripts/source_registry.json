@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "groups": {
+    "huangguo": "黃果",
+    "movie": "電影",
+    "series": "劇集",
+    "anime": "動漫",
+    "adult": "成人"
+  },
+  "orderedGroups": [
+    "movie",
+    "series",
+    "anime",
+    "adult"
+  ],
+  "sources": [
+    {
+      "id": "hongguo",
+      "name": "紅果",
+      "description": "短劇 · 漫劇 · AI 劇",
+      "group": "hongguo",
+      "entryName": "紅果",
+      "status": "active",
+      "aliases": [
+        "hongguo",
+        "hongguoduanju.com"
+      ]
+    },
+    {
+      "id": "huangdou",
+      "name": "黃豆",
+      "description": "精選短劇",
+      "group": "huangdou",
+      "entryName": "黃豆",
+      "status": "active",
+      "aliases": [
+        "huangdou",
+        "tideember.cc",
+        "xqjurgek.top"
+      ]
+    },
+    {
+      "id": "huangju",
+      "name": "黃劇",
+      "description": "熱門 · 最新 · 分類短劇",
+      "group": "huangju",
+      "entryName": "黃劇",
+      "status": "active",
+      "aliases": [
+        "huangju",
+        "huangju.net",
+        "api.huangju.net"
+      ]
+    },
+    {
+      "id": "huangguo-video",
+      "name": "黃果影片",
+      "description": "影片劇集",
+      "group": "huangguo",
+      "entryName": "影片",
+      "status": "active",
+      "aliases": [
+        "huangguo-video",
+        "huangguo.video"
+      ]
+    },
+    {
+      "id": "huangguoai",
+      "name": "黃果 AI",
+      "description": "AI 短劇",
+      "group": "huangguo",
+      "entryName": "AI",
+      "status": "active",
+      "aliases": [
+        "huangguo",
+        "huangguoai",
+        "huangguoai.com"
+      ]
+    },
+    {
+      "id": "cloudfront",
+      "name": "黃果舊版",
+      "description": "舊 API 劇庫",
+      "group": "huangguo",
+      "entryName": "舊版",
+      "status": "active",
+      "aliases": [
+        "cloudfront"
+      ]
+    },
+    {
+      "id": "gimyai",
+      "name": "Gimy 劇迷",
+      "description": "電影 · 戲劇 · 動漫",
+      "group": "movie",
+      "entryName": "GimyAI",
+      "status": "active",
+      "aliases": [
+        "gimyai",
+        "gimyai.tw",
+        "www.gimyai.tw"
+      ]
+    },
+    {
+      "id": "mvffm",
+      "name": "Movieffm",
+      "description": "線上電影",
+      "group": "movie",
+      "entryName": "MVFFM",
+      "status": "active",
+      "aliases": [
+        "mvffm",
+        "mvffm.net",
+        "www.mvffm.net"
+      ]
+    },
+    {
+      "id": "dramasq",
+      "name": "DramasQ",
+      "description": "台劇 · 陸劇 · 韓劇 · 日劇 · 美劇",
+      "group": "series",
+      "entryName": "DramasQ",
+      "status": "active",
+      "aliases": [
+        "dramasq",
+        "dramasq.io"
+      ]
+    },
+    {
+      "id": "chinaq",
+      "name": "ChinaQ",
+      "description": "陸劇 · 韓劇 · 台劇 · 日劇",
+      "group": "series",
+      "entryName": "ChinaQ",
+      "status": "active",
+      "aliases": [
+        "chinaq",
+        "chinaq.fun"
+      ]
+    },
+    {
+      "id": "gimy-anime",
+      "name": "Gimy 動漫",
+      "description": "港台 · 日韓 · 大陸 · 歐美 · 海外動漫",
+      "group": "anime",
+      "entryName": "Gimy 動漫",
+      "status": "active",
+      "aliases": [
+        "gimy-anime",
+        "gimy.tw",
+        "www.gimy.tw"
+      ]
+    },
+    {
+      "id": "avbebe",
+      "name": "AVBebe",
+      "description": "成人影片",
+      "group": "adult",
+      "entryName": "AVBebe",
+      "status": "active",
+      "aliases": [
+        "avbebe",
+        "avbebe.com",
+        "www.avbebe.com"
+      ]
+    },
+    {
+      "id": "18jav",
+      "name": "18JAV",
+      "description": "成人影片",
+      "group": "adult",
+      "entryName": "18JAV",
+      "status": "active",
+      "aliases": [
+        "18jav",
+        "18jav.tv",
+        "www.18jav.tv"
+      ]
+    },
+    {
+      "id": "tinyavideo",
+      "name": "TinyAVideo",
+      "description": "成人影片",
+      "group": "adult",
+      "entryName": "TinyAVideo",
+      "status": "active",
+      "aliases": [
+        "tinyavideo",
+        "tinyavideo.com",
+        "www.tinyavideo.com"
+      ]
+    },
+    {
+      "id": "avjoy",
+      "name": "AVJoy",
+      "description": "成人影片",
+      "group": "adult",
+      "entryName": "AVJoy",
+      "status": "active",
+      "aliases": [
+        "avjoy",
+        "avjoy.me",
+        "www.avjoy.me"
+      ]
+    },
+    {
+      "id": "xiaoyakankan",
+      "name": "小鴨看看",
+      "description": "福利影片 · 多線路",
+      "group": "adult",
+      "entryName": "小鴨看看",
+      "status": "active",
+      "aliases": [
+        "xiaoyakankan",
+        "xiaoyakankan.com",
+        "tw.xiaoyakankan.com"
+      ]
+    },
+    {
+      "id": "missav",
+      "name": "missav",
+      "description": "",
+      "group": "missav",
+      "entryName": "missav",
+      "status": "retired",
+      "aliases": [
+        "missav"
+      ]
+    },
+    {
+      "id": "agedm",
+      "name": "agedm",
+      "description": "",
+      "group": "agedm",
+      "entryName": "agedm",
+      "status": "retired",
+      "aliases": [
+        "agedm"
+      ]
+    }
+  ]
+}

@@ -79,45 +79,14 @@ func (d *Downloader) GetHuangguoChapters(ctx context.Context, source, sourceID s
 }
 
 func canonicalProviderSource(source string) string {
-	switch strings.ToLower(strings.TrimSpace(source)) {
-	case "huangguo", "huangguoai", "huangguoai.com":
-		return sourceHuangguoAI
-	case "huangguo-video", "huangguo.video":
-		return sourceHuangguoVideo
-	case "huangdou", "tideember.cc", "xqjurgek.top":
-		return sourceHuangdou
-	case "hongguo", "hongguoduanju.com":
-		return sourceHongguo
-	case "huangju", "huangju.net", "api.huangju.net":
-		return sourceHuangju
-	case "cloudfront":
-		return sourceCloudFront
-	case "gimyai", "gimyai.tw", "www.gimyai.tw":
-		return sourceGimyai
-	case "mvffm", "mvffm.net", "www.mvffm.net":
-		return sourceMvffm
-	case "dramasq", "dramasq.io":
-		return sourceDramasQ
-	case "chinaq", "chinaq.fun":
-		return sourceChinaQ
-	case "avbebe", "avbebe.com", "www.avbebe.com":
-		return sourceAVBebe
-	case "18jav", "18jav.tv", "www.18jav.tv":
-		return source18JAV
-	case "tinyavideo", "tinyavideo.com", "www.tinyavideo.com":
-		return sourceTinyAVideo
-	case "gimy-anime", "gimy.tw", "www.gimy.tw":
-		return sourceGimyAnime
-	case "xiaoyakankan", "xiaoyakankan.com", "tw.xiaoyakankan.com":
-		return sourceXiaoyakankan
-	case "avjoy", "avjoy.me", "www.avjoy.me":
-		return sourceAVJoy
-	default:
-		if isHuangdouHost(strings.ToLower(strings.TrimSpace(source))) {
-			return sourceHuangdou
-		}
-		return strings.TrimSpace(source)
+	normalized := strings.ToLower(strings.TrimSpace(source))
+	if canonical, found := nativeSourceRegistryAliases[normalized]; found {
+		return canonical
 	}
+	if isHuangdouHost(normalized) {
+		return sourceHuangdou
+	}
+	return strings.TrimSpace(source)
 }
 
 func chapterEpisodeNumber(ch Chapter, fallback int) int {

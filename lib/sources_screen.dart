@@ -230,6 +230,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
     final error = _errors[source.id] ?? status?.error ?? '';
     final health = status?.health;
     final healthExpanded = _expandedHealth.contains(source.id);
+    final capabilities = widget.repository.sourceCapabilities(source.id);
     final colors = Theme.of(context).colorScheme;
     return Card(
       key: ValueKey('source-${source.id}'),
@@ -267,6 +268,9 @@ class _SourcesScreenState extends State<SourcesScreen> {
             ),
             const SizedBox(height: 8),
             Text('最近更新：${sourceTimestamp(status?.updatedAt)}'),
+            Text(
+              '功能宣告：${[if (capabilities.categories) '分類', if (capabilities.search.online) '線上搜尋', if (capabilities.search.paged) '搜尋分頁', if (capabilities.downloads) '下載', if (capabilities.casting) '投放'].join(' · ')}（可用狀態請見檢測結果）',
+            ),
             if (status != null && status.count > 0)
               Text(
                 '已載入至第 ${status.page} 頁${status.hasMore ? ' · 可繼續載入' : ' · 目前分頁已載入完'}',
@@ -287,7 +291,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
                   key: ValueKey('check-${source.id}'),
                   onPressed: enabled ? () => _run(source, 'check') : null,
                   icon: const Icon(Icons.network_check),
-                  label: const Text('檢測連線與播放'),
+                  label: const Text('檢測目錄、搜尋與播放'),
                 ),
                 if (status?.running == true)
                   TextButton(
@@ -313,7 +317,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
                       ),
                     const PopupMenuItem(
                       value: 'checkCatalog',
-                      child: Text('僅檢測目錄'),
+                      child: Text('檢測目錄與搜尋'),
                     ),
                   ],
                 ),
@@ -443,13 +447,19 @@ class _SourcesScreenState extends State<SourcesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
-                          step.state == 'ok'
-                              ? Icons.check_circle_outline
-                              : Icons.error_outline,
+                          switch (step.state) {
+                            'ok' => Icons.check_circle_outline,
+                            'failed' => Icons.error_outline,
+                            'warning' => Icons.warning_amber_rounded,
+                            _ => Icons.info_outline,
+                          },
                           size: 20,
-                          color: step.state == 'ok'
-                              ? colors.primary
-                              : colors.error,
+                          color: switch (step.state) {
+                            'ok' => colors.primary,
+                            'failed' => colors.error,
+                            'warning' => Colors.amber.shade800,
+                            _ => colors.onSurfaceVariant,
+                          },
                         ),
                         const SizedBox(width: 8),
                         Expanded(

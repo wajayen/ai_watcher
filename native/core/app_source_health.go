@@ -61,23 +61,27 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Health = &copy })
 	}
 	var failure error
+	warning := false
 	defer func() {
 		report.CheckedAt = time.Now()
 		if failure != nil {
 			report.State = "failed"
+		} else if warning {
+			report.State = "partial"
 		} else if playback {
 			report.State = "ok"
 		} else {
 			report.State = "catalogOnly"
 		}
 		publish()
+		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Completed = len(report.Steps) })
 	}()
 	run := func(name string, action func() (string, error)) bool {
 		engine.changeSourceRecord(source, func(record *nativeSourceRecord) {
 			record.Stage, record.Completed = name, len(report.Steps)
-			record.Total = 1
+			record.Total = 4
 			if playback {
-				record.Total = 5
+				record.Total = 8
 			}
 		})
 		trace.mu.Lock()
@@ -112,7 +116,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 			err = errors.New("入口可达，但没有解析到有效剧集")
 		}
 		return fmt.Sprintf("已解析 %d 部剧", len(page.Items)), err
-	}) || !playback {
+	}) {
 		return failure
 	}
 	drama := selected
@@ -126,6 +130,91 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		}
 	}
 	report.Sample = drama.Title
+	neutral := func(name, state, message string) {
+		report.Steps = append(report.Steps, nativeHealthStep{Name: name, State: state, Message: message})
+		warning = warning || state == "warning"
+		publish()
+	}
+	adapter, _ := nativeProviderForSource(source)
+	if adapter.categories == nil {
+		neutral("分类", "unsupported", "此站源未声明分类功能")
+	} else {
+		run("分类", func() (string, error) {
+			categories, err := engine.nativeCategories(ctx, source, true)
+			if err == nil && len(categories) == 0 {
+				err = errors.New("分类接口没有返回分类")
+			}
+			return fmt.Sprintf("已解析 %d 个分类", len(categories)), err
+		})
+	}
+	if adapter.search == nil {
+		neutral("在线搜索", "unsupported", "此站源仅支持本地目录筛选")
+		neutral("搜索分页", "unsupported", "此站源未声明在线搜索")
+	} else {
+		query := []rune(strings.TrimSpace(drama.Title))
+		if len(query) > 32 {
+			query = query[:32]
+		}
+		var results nativeProviderSearchPage
+		searchOK := false
+		if len(query) == 0 {
+			neutral("在线搜索", "warning", "没有可用的样本标题")
+		} else {
+			searchOK = run("在线搜索", func() (string, error) {
+				var err error
+				results, err = adapter.search(ctx, engine, string(query), 1)
+				return fmt.Sprintf("关键词 %s，返回 %d 部剧", string(query), len(results.Items)), err
+			})
+			if searchOK && (len(results.Items) == 0 || results.Warning != "") {
+				warning = true
+				report.Steps[len(report.Steps)-1].State = "warning"
+				report.Steps[len(report.Steps)-1].Message += "；" + results.Warning
+				if len(results.Items) == 0 {
+					report.Steps[len(report.Steps)-1].Message += "未找到样本，需更换关键词确认"
+				}
+				publish()
+			}
+		}
+		if !adapter.pagedSearch {
+			neutral("搜索分页", "unsupported", "此站源未声明搜索分页")
+		} else if !searchOK || !results.HasMore {
+			neutral("搜索分页", "skipped", "当前搜索没有可检测的下一页")
+		} else {
+			run("搜索分页", func() (string, error) {
+				next := results.Page + 1
+				if next < 2 {
+					next = 2
+				}
+				page, err := adapter.search(ctx, engine, string(query), next)
+				if err != nil {
+					return "", err
+				}
+				seen := map[string]bool{}
+				for _, item := range results.Items {
+					seen[item.ID] = true
+				}
+				fresh := 0
+				for _, item := range page.Items {
+					if !seen[item.ID] {
+						fresh++
+					}
+				}
+				if len(page.Items) > 0 && fresh == 0 {
+					return "", errors.New("下一页完全重复上一页内容")
+				}
+				if page.Warning != "" {
+					return "", errors.New(page.Warning)
+				}
+				if len(page.Items) == 0 && page.HasMore && page.Page < next {
+					return "", errors.New("搜索分页没有前进")
+				}
+				return fmt.Sprintf("第 %d 页，新增 %d 部剧", next, fresh), nil
+			})
+		}
+	}
+	if !playback {
+		return failure
+	}
 	var chapter Chapter
 	if !run("分集目录", func() (string, error) {
 		_, id, _ := splitProviderDramaID(drama.ID)
