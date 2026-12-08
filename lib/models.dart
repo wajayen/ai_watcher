@@ -54,6 +54,7 @@ class SourceSite {
     'huangguo-video' || 'huangguoai' || 'cloudfront' => 'huangguo',
     'gimyai' || 'mvffm' => 'movie',
     'dramasq' || 'chinaq' => 'series',
+    'gimy-anime' => 'anime',
     'avbebe' || '18jav' || 'tinyavideo' || 'avjoy' || 'xiaoyakankan' => 'adult',
     _ => id,
   };
@@ -61,6 +62,7 @@ class SourceSite {
     'huangguo' => '黃果',
     'movie' => '電影',
     'series' => '劇集',
+    'anime' => '動漫',
     'adult' => '成人',
     _ => name,
   };
@@ -85,6 +87,7 @@ class SourceSite {
     SourceSite('mvffm', 'Movieffm', '線上電影'),
     SourceSite('dramasq', 'DramasQ', '台劇 · 陸劇 · 韓劇 · 日劇 · 美劇'),
     SourceSite('chinaq', 'ChinaQ', '陸劇 · 韓劇 · 台劇 · 日劇'),
+    SourceSite('gimy-anime', 'Gimy 動漫', '港台 · 日韓 · 大陸 · 歐美 · 海外動漫'),
     SourceSite('avbebe', 'AVBebe', '成人影片'),
     SourceSite('18jav', '18JAV', '成人影片'),
     SourceSite('tinyavideo', 'TinyAVideo', '成人影片'),
@@ -109,9 +112,14 @@ class SourceGroup {
     for (final source in sources) {
       (groups[source.groupId] ??= []).add(source);
     }
+    const ordered = ['movie', 'series', 'anime', 'adult'];
+    final keys = [
+      ...groups.keys.where((key) => !ordered.contains(key)),
+      ...ordered.where(groups.containsKey),
+    ];
     return [
-      for (final group in groups.entries)
-        SourceGroup(group.key, group.value.first.groupName, group.value),
+      for (final key in keys)
+        SourceGroup(key, groups[key]!.first.groupName, groups[key]!),
     ];
   }
 }

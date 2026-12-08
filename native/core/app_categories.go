@@ -69,6 +69,8 @@ func validNativeCategory(source, category string) bool {
 		return validMvffmCategory(category)
 	case sourceDramasQ, sourceChinaQ:
 		return category == "tw" || category == "cn" || category == "kr" || category == "jp" || source == sourceDramasQ && category == "us"
+	case sourceGimyAnime:
+		return validGimyAnimeCategory(category)
 	case sourceXiaoyakankan:
 		return validXiaoyaCategory(category)
 	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy:
