@@ -14,20 +14,23 @@ import (
 )
 
 type nativeResourceSettings struct {
-	ProxyMode            string `json:"proxyMode"`
-	ProxyURL             string `json:"proxyUrl"`
-	CatalogConcurrency   int    `json:"catalogConcurrency"`
-	CatalogIntervalMS    int    `json:"catalogIntervalMs"`
-	DownloadConcurrency  int    `json:"downloadConcurrency"`
-	DownloadBySource     bool   `json:"downloadBySource"`
-	AllowHongguoFallback bool   `json:"allowHongguoFallback"`
-	Warning              string `json:"warning,omitempty"`
-	SystemProxyStatus    string `json:"systemProxyStatus,omitempty"`
+	DownloadOnlyUnmetered bool   `json:"downloadOnlyUnmetered"`
+	DownloadOnlyCharging  bool   `json:"downloadOnlyCharging"`
+	DownloadMinFreeMiB    int    `json:"downloadMinFreeMiB"`
+	ProxyMode             string `json:"proxyMode"`
+	ProxyURL              string `json:"proxyUrl"`
+	CatalogConcurrency    int    `json:"catalogConcurrency"`
+	CatalogIntervalMS     int    `json:"catalogIntervalMs"`
+	DownloadConcurrency   int    `json:"downloadConcurrency"`
+	DownloadBySource      bool   `json:"downloadBySource"`
+	AllowHongguoFallback  bool   `json:"allowHongguoFallback"`
+	Warning               string `json:"warning,omitempty"`
+	SystemProxyStatus     string `json:"systemProxyStatus,omitempty"`
 }
 
 func defaultResourceSettings() nativeResourceSettings {
 	return nativeResourceSettings{
-		ProxyMode: "auto", CatalogConcurrency: 3, CatalogIntervalMS: 250,
+		DownloadMinFreeMiB: 256, ProxyMode: "auto", CatalogConcurrency: 3, CatalogIntervalMS: 250,
 		DownloadConcurrency: 2, AllowHongguoFallback: true,
 	}
 }
@@ -35,7 +38,7 @@ func defaultResourceSettings() nativeResourceSettings {
 func (settings nativeResourceSettings) validate() error {
 	if settings.CatalogConcurrency < 1 || settings.CatalogConcurrency > 6 ||
 		settings.CatalogIntervalMS < 0 || settings.CatalogIntervalMS > 5000 ||
-		settings.DownloadConcurrency < 1 || settings.DownloadConcurrency > 6 {
+		settings.DownloadConcurrency < 1 || settings.DownloadConcurrency > 6 || settings.DownloadMinFreeMiB < 0 || settings.DownloadMinFreeMiB > 4096 {
 		return errors.New("并发应为 1 至 6，请求间隔应为 0 至 5000 毫秒")
 	}
 	if settings.ProxyMode != "auto" && settings.ProxyMode != "direct" && settings.ProxyMode != "manual" {
@@ -141,6 +144,7 @@ func (engine *nativeEngine) applyResourceSettings(settings nativeResourceSetting
 		engine.downloads.mu.Lock()
 		engine.downloads.concurrency = settings.DownloadConcurrency
 		engine.downloads.bySource = settings.DownloadBySource
+		engine.downloads.onlyUnmetered, engine.downloads.onlyCharging, engine.downloads.minFreeMiB = settings.DownloadOnlyUnmetered, settings.DownloadOnlyCharging, settings.DownloadMinFreeMiB
 		engine.downloads.scheduleLocked()
 		engine.downloads.mu.Unlock()
 	}

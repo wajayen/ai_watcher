@@ -4,6 +4,8 @@ import "context"
 
 func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nativeInput) (any, bool, error) {
 	switch input.Action {
+	case "updateDownloadEnvironment":
+		return engine.updateDownloadEnvironment(input.DownloadEnvironment), true, nil
 	case "controlDownloadBatch":
 		value, err := engine.downloads.controlBatchExpected(ctx, input.JobIDs, input.Command, input.ExpectedVersions)
 		return value, true, err

@@ -14,6 +14,9 @@ class ResourceSettings {
     this.catalogIntervalMs = 250,
     this.downloadConcurrency = 2,
     this.downloadBySource = false,
+    this.downloadOnlyUnmetered = false,
+    this.downloadOnlyCharging = false,
+    this.downloadMinFreeMiB = 256,
     this.allowHongguoFallback = true,
     this.warning = '',
     this.systemProxyStatus = '',
@@ -21,6 +24,8 @@ class ResourceSettings {
   final String proxyMode, proxyUrl, warning, systemProxyStatus;
   final int catalogConcurrency, catalogIntervalMs, downloadConcurrency;
   final bool downloadBySource, allowHongguoFallback;
+  final bool downloadOnlyUnmetered, downloadOnlyCharging;
+  final int downloadMinFreeMiB;
 
   factory ResourceSettings.fromJson(Map<String, dynamic> data) =>
       ResourceSettings(
@@ -30,6 +35,9 @@ class ResourceSettings {
         catalogIntervalMs: intValue(data['catalogIntervalMs']),
         downloadConcurrency: intValue(data['downloadConcurrency']),
         downloadBySource: data['downloadBySource'] == true,
+        downloadOnlyUnmetered: data['downloadOnlyUnmetered'] == true,
+        downloadOnlyCharging: data['downloadOnlyCharging'] == true,
+        downloadMinFreeMiB: intValue(data['downloadMinFreeMiB']),
         allowHongguoFallback: data['allowHongguoFallback'] as bool? ?? true,
         warning: data['warning'] as String? ?? '',
         systemProxyStatus: data['systemProxyStatus'] as String? ?? '',
@@ -42,6 +50,9 @@ class ResourceSettings {
     'catalogIntervalMs': catalogIntervalMs,
     'downloadConcurrency': downloadConcurrency,
     'downloadBySource': downloadBySource,
+    'downloadOnlyUnmetered': downloadOnlyUnmetered,
+    'downloadOnlyCharging': downloadOnlyCharging,
+    'downloadMinFreeMiB': downloadMinFreeMiB,
     'allowHongguoFallback': allowHongguoFallback,
   };
 }

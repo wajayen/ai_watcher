@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'core_bridge.dart';
@@ -94,6 +95,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   ResourceSettings? _settings;
   String _mode = 'auto';
   int _catalog = 3, _interval = 250, _downloads = 2;
+  int _minFree = 256;
+  bool _unmetered = false, _charging = false;
   bool _folders = false,
       _hongguoFallback = true,
       _busy = false,
@@ -128,6 +131,9 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
         _interval = settings.catalogIntervalMs;
         _downloads = settings.downloadConcurrency;
         _folders = settings.downloadBySource;
+        _minFree = settings.downloadMinFreeMiB;
+        _unmetered = settings.downloadOnlyUnmetered;
+        _charging = settings.downloadOnlyCharging;
         _hongguoFallback = settings.allowHongguoFallback;
         _error = null;
       });
@@ -151,6 +157,9 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
           catalogIntervalMs: _interval,
           downloadConcurrency: _downloads,
           downloadBySource: _folders,
+          downloadOnlyUnmetered: _unmetered,
+          downloadOnlyCharging: _charging,
+          downloadMinFreeMiB: _minFree,
           allowHongguoFallback: _hongguoFallback,
         ),
       );
@@ -273,6 +282,52 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                   ),
                   const SizedBox(height: 16),
                   _count('同時下載數量', _downloads, (value) => _downloads = value),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _unmetered,
+                    title: const Text('僅使用非計量網路下載'),
+                    subtitle: Text(
+                      Platform.isAndroid
+                          ? '使用行動或其他計量連線時等待，條件恢復後繼續。'
+                          : '此平台無法判斷連線費率，可關閉已儲存的限制。',
+                    ),
+                    onChanged: _busy || (!Platform.isAndroid && !_unmetered)
+                        ? null
+                        : (value) => setState(() => _unmetered = value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _charging,
+                    title: const Text('僅在接上電源時下載'),
+                    subtitle: const Text('Android 與 Windows 支援；讀不到電源狀態時等待。'),
+                    onChanged:
+                        _busy ||
+                            (!Platform.isAndroid &&
+                                !Platform.isWindows &&
+                                !_charging)
+                        ? null
+                        : (value) => setState(() => _charging = value),
+                  ),
+                  DropdownButtonFormField<int>(
+                    initialValue: _minFree,
+                    decoration: const InputDecoration(labelText: '下載保留空間'),
+                    items: [
+                      for (final value in {
+                        ...[0, 256, 512, 1024, 2048, 4096],
+                        _minFree,
+                      }.toList()..sort())
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(value == 0 ? '不預留空間' : '$value MiB'),
+                        ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (value) {
+                            if (value != null) setState(() => _minFree = value);
+                          },
+                  ),
+
                   const SizedBox(height: 12),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

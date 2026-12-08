@@ -37,6 +37,7 @@ abstract final class NativeAction {
   static const updateSystemProxy = 'updateSystemProxy';
   static const workLease = 'workLease';
   static const diagnostics = 'diagnostics';
+  static const updateDownloadEnvironment = 'updateDownloadEnvironment';
   static const values = <String>{
     cached,
     cachedRecommendations,
@@ -76,6 +77,7 @@ abstract final class NativeAction {
     updateSystemProxy,
     workLease,
     diagnostics,
+    updateDownloadEnvironment,
   };
   static const unrestrictedActions = <String>{
     cancelPlayback,
@@ -83,6 +85,7 @@ abstract final class NativeAction {
     initialize,
     release,
     updateSystemProxy,
+    updateDownloadEnvironment,
   };
   static const hongguoActions = <String>{
     cachedRecommendations,

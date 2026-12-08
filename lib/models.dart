@@ -428,6 +428,10 @@ class DownloadJob {
     this.quality = 0,
     this.actualQuality = 0,
     this.error = '',
+    this.stopReason = '',
+    this.errorCode = '',
+    this.retryAt = 0,
+    this.retryCount = 0,
     this.created = 0,
     this.revision = 0,
     this.archived = false,
@@ -445,10 +449,22 @@ class DownloadJob {
   final int quality;
   final int actualQuality;
   final String error;
+  final String stopReason, errorCode;
+  final int retryAt, retryCount;
   bool get completed => state == 'completed';
-  bool get active => state == 'queued' || state == 'downloading';
-  bool get resumable => state == 'paused' || state == 'failed';
+  bool get active =>
+      state == 'queued' || state == 'downloading' || state == 'waiting';
+  bool get resumable =>
+      state == 'paused' || state == 'failed' || state == 'waiting';
   String get stateLabel => switch (state) {
+    'waiting' => switch (stopReason) {
+      'network' => '等待網路恢復',
+      'metered' => '等待非計量網路',
+      'charging' => '等待接上電源',
+      'storage' => '等待釋出空間',
+      'retry' => '等待自動重試（$retryCount/3）',
+      _ => '等待下載條件資訊',
+    },
     'queued' => '等待下載',
     'downloading' => '正在下載',
     'paused' => '已暂停',
@@ -468,6 +484,10 @@ class DownloadJob {
     quality: quality,
     actualQuality: actualQuality,
     error: error,
+    stopReason: stopReason,
+    errorCode: errorCode,
+    retryAt: retryAt,
+    retryCount: retryCount,
     created: created,
     revision: revision,
     archived: archived,
@@ -487,6 +507,10 @@ class DownloadJob {
     quality: intValue(value['quality']),
     actualQuality: intValue(value['actualQuality']),
     error: value['error'] as String? ?? '',
+    stopReason: value['stopReason'] as String? ?? '',
+    errorCode: value['errorCode'] as String? ?? '',
+    retryAt: intValue(value['retryAt']),
+    retryCount: intValue(value['retryCount']),
     created: intValue(value['created']),
     revision: intValue(value['revision']),
     archived: value['archived'] == true,

@@ -25,6 +25,10 @@ type nativeDownloadEpisode struct {
 }
 
 type nativeDownloadJob struct {
+	StopReason    string      `json:"stopReason,omitempty"`
+	ErrorCode     string      `json:"errorCode,omitempty"`
+	RetryAt       int64       `json:"retryAt,omitempty"`
+	RetryCount    int         `json:"retryCount,omitempty"`
 	MimeType      string      `json:"mimeType,omitempty"`
 	ID            string      `json:"id"`
 	Drama         nativeDrama `json:"drama"`
@@ -57,20 +61,27 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
-	mu          sync.Mutex
-	root        string
-	engine      *nativeEngine
-	jobs        map[string]*nativeDownloadRecord
-	active      map[string]context.CancelFunc
-	closed      bool
-	moving      bool
-	mediaBusy   bool
-	loadErr     error
-	workers     sync.WaitGroup
-	lastSaved   time.Time
-	concurrency int
-	bySource    bool
-	resolve     func(context.Context, nativeDownloadJob) (providerMedia, error)
+	onlyUnmetered  bool
+	onlyCharging   bool
+	minFreeMiB     int
+	environment    nativeDownloadEnvironment
+	policyDirty    bool
+	policyStop     chan struct{}
+	policyStopOnce sync.Once
+	mu             sync.Mutex
+	root           string
+	engine         *nativeEngine
+	jobs           map[string]*nativeDownloadRecord
+	active         map[string]context.CancelFunc
+	closed         bool
+	moving         bool
+	mediaBusy      bool
+	loadErr        error
+	workers        sync.WaitGroup
+	lastSaved      time.Time
+	concurrency    int
+	bySource       bool
+	resolve        func(context.Context, nativeDownloadJob) (providerMedia, error)
 }
 
 func nativeDownloadID(drama string, episode int, chapterIDs ...string) string {
@@ -105,11 +116,16 @@ func newNativeDownloads(engine *nativeEngine) *nativeDownloads {
 		jobs: map[string]*nativeDownloadRecord{}, active: map[string]context.CancelFunc{}}
 	settings := engine.resourceSettings()
 	manager.concurrency, manager.bySource = settings.DownloadConcurrency, settings.DownloadBySource
+	manager.onlyUnmetered, manager.onlyCharging, manager.minFreeMiB = settings.DownloadOnlyUnmetered, settings.DownloadOnlyCharging, settings.DownloadMinFreeMiB
+	manager.policyStop = make(chan struct{})
 	manager.resolve = func(ctx context.Context, job nativeDownloadJob) (providerMedia, error) {
 		return engine.downloader.resolveProviderMedia(ctx, Task{
 			DramaID: job.Drama.ID, DramaTitle: job.Drama.Title, Chapter: job.Chapter, Index: job.Index})
 	}
 	manager.loadErr = manager.load()
+	if manager.loadErr == nil {
+		go manager.watchDownloadPolicy()
+	}
 	return manager
 }
 
@@ -143,7 +159,7 @@ func (manager *nativeDownloads) load() error {
 			return errors.New("下载记录文件信息无效，原索引和文件已保留")
 		}
 		switch record.State {
-		case "removing", "downloading", "queued", "paused", "failed", "completed":
+		case "removing", "downloading", "queued", "waiting", "paused", "failed", "completed":
 		default:
 			return errors.New("下载记录状态无效，原索引和文件已保留")
 		}
@@ -163,7 +179,8 @@ func (manager *nativeDownloads) load() error {
 		case "downloading", "queued":
 			record.State = "paused"
 			record.Error = "上次下载已暂停，点击继续"
-		case "paused", "failed", "completed":
+			record.StopReason = "interrupted"
+		case "waiting", "paused", "failed", "completed":
 		default:
 			continue
 		}
@@ -307,6 +324,7 @@ func (manager *nativeDownloads) enqueueContext(ctx context.Context, input native
 				repaired++
 				existing.Chapter, existing.Quality = entry.Chapter, input.Quality
 				existing.State, existing.Error, existing.Archived = "queued", "", false
+				existing.StopReason, existing.ErrorCode, existing.RetryAt, existing.RetryCount = "", "", 0, 0
 			}
 			continue
 		}
@@ -365,14 +383,16 @@ func (manager *nativeDownloads) controlExpected(id, action, version string) erro
 			if !nativeDownloadAvailable(job.nativeDownloadJob) {
 				continue
 			}
-			if action == "pauseAll" && (job.State == "queued" || job.State == "downloading") {
+			if action == "pauseAll" && (job.State == "queued" || job.State == "downloading" || job.State == "waiting") {
 				remember(job)
 				job.State = "paused"
+				job.StopReason = "user"
 				cancelIDs = append(cancelIDs, job.ID)
 			}
-			if action == "resumeAll" && (job.State == "paused" || job.State == "failed") {
+			if action == "resumeAll" && (job.State == "paused" || job.State == "failed" || job.State == "waiting") {
 				remember(job)
 				job.State, job.Error, job.Archived = "queued", "", false
+				job.StopReason, job.ErrorCode, job.RetryAt, job.RetryCount = "", "", 0, 0
 			}
 		}
 	case "pause", "resume", "remove", "archive", "restore":
@@ -396,11 +416,13 @@ func (manager *nativeDownloads) controlExpected(id, action, version string) erro
 		case "pause":
 			if job.State == "queued" || job.State == "downloading" {
 				job.State = "paused"
+				job.StopReason = "user"
 				cancelIDs = append(cancelIDs, id)
 			}
 		case "resume":
-			if job.State == "paused" || job.State == "failed" {
+			if job.State == "paused" || job.State == "failed" || job.State == "waiting" {
 				job.State, job.Error, job.Archived = "queued", "", false
+				job.StopReason, job.ErrorCode, job.RetryAt, job.RetryCount = "", "", 0, 0
 			}
 		case "remove":
 			job.State, job.Error = "removing", ""
@@ -441,6 +463,13 @@ func (manager *nativeDownloads) controlExpected(id, action, version string) erro
 func (manager *nativeDownloads) scheduleLocked() {
 	if manager.closed || manager.moving {
 		return
+	}
+	manager.applyDownloadPolicyLocked()
+	if manager.policyDirty {
+		if err := manager.saveLocked(); err != nil {
+			return
+		}
+		manager.policyDirty = false
 	}
 	for len(manager.active) < max(1, manager.concurrency) {
 		var next *nativeDownloadRecord
@@ -509,6 +538,7 @@ func (manager *nativeDownloads) run(ctx context.Context, job nativeDownloadJob) 
 		record.State, record.Progress = "completed", 1
 		record.File, record.Key, record.ActualQuality = result.file, result.key, result.quality
 		record.MimeType = result.mimeType
+		record.StopReason, record.ErrorCode, record.RetryAt, record.RetryCount = "", "", 0, 0
 		record.Revision++
 		record.Error = ""
 	case record.State == "downloading":
@@ -517,6 +547,17 @@ func (manager *nativeDownloads) run(ctx context.Context, job nativeDownloadJob) 
 			record.Error = "下载已中断，点击重试可继续"
 		} else {
 			record.Error = publicError(err).Error()
+			code, retryable, delay := nativeDownloadRetry(err)
+			record.ErrorCode = code
+			if code == "storage_low" {
+				record.State, record.StopReason = "waiting", "storage"
+			} else if retryable && record.RetryCount < 3 {
+				delays := []time.Duration{5 * time.Second, 15 * time.Second, 45 * time.Second}
+				delay = min(max(delay, delays[record.RetryCount]), 5*time.Minute)
+				record.RetryCount++
+				record.RetryAt = time.Now().Add(delay).UnixMilli()
+				record.State, record.StopReason = "waiting", "retry"
+			}
 		}
 	}
 	if saveErr := manager.saveLocked(); saveErr != nil && manager.jobs[job.ID] != nil {
@@ -597,11 +638,17 @@ func (manager *nativeDownloads) localPlan(drama string, index int, chapters ...C
 }
 
 func (manager *nativeDownloads) close() {
+	manager.policyStopOnce.Do(func() {
+		if manager.policyStop != nil {
+			close(manager.policyStop)
+		}
+	})
 	manager.mu.Lock()
 	manager.closed = true
 	for id, cancel := range manager.active {
 		if job := manager.jobs[id]; job != nil && job.State == "downloading" {
 			job.State = "paused"
+			job.StopReason = "interrupted"
 		}
 		cancel()
 	}
@@ -611,7 +658,7 @@ func (manager *nativeDownloads) close() {
 }
 
 func nativeDownloadError(status int) error {
-	return fmt.Errorf("媒体服务器返回 HTTP %d，请稍后重试", status)
+	return &nativeDownloadFailure{code: "http_" + strconv.Itoa(status), retryable: status == 408 || status == 429 || status >= 500 && status <= 599, message: fmt.Sprintf("媒体服务器返回 HTTP %d，请稍后重试", status)}
 }
 
 func (manager *nativeDownloads) findEpisodeLocked(drama string, index int, chapter Chapter) *nativeDownloadRecord {

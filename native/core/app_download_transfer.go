@@ -200,14 +200,18 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 	client.Timeout = 0
 	response, err := manager.engine.downloader.doMediaRequestWithClient(request, &client)
 	if err != nil {
-		return 0, false, errors.New("下载连接中断，请检查网络后继续")
+		return 0, false, &nativeDownloadFailure{code: "network", retryable: true, message: "下載連線中斷，將有限次重試"}
 	}
 	defer response.Body.Close()
 	if offset > 0 && (response.StatusCode == http.StatusRequestedRangeNotSatisfiable || response.StatusCode == http.StatusPreconditionFailed) {
 		return 0, true, nil
 	}
 	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusPartialContent {
-		return 0, false, nativeDownloadError(response.StatusCode)
+		failure := nativeDownloadError(response.StatusCode)
+		if typed, ok := failure.(*nativeDownloadFailure); ok {
+			typed.retryAfter = nativeDownloadRetryDelay(response.Header.Get("Retry-After"))
+		}
+		return 0, false, failure
 	}
 	if response.StatusCode == http.StatusOK {
 		offset = 0
@@ -261,7 +265,11 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 			written, writeErr := file.Write(buffer[:n])
 			received += int64(written)
 			if writeErr != nil || written != n {
-				err = errors.New("写入下载文件失败，请检查剩余空间")
+				if free := nativeFreeSpace(manager.root); free >= 0 && free < 1024*1024 {
+					err = &nativeDownloadFailure{code: "storage_low", message: "儲存空間不足，等待釋出空間"}
+				} else {
+					err = errors.New("寫入下載失敗，請檢查空間及權限")
+				}
 				break
 			}
 			inactivity.Reset(30 * time.Second)
@@ -269,16 +277,19 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 		}
 		if readErr != nil {
 			if readErr != io.EOF {
-				err = errors.New("媒体文件未接收完整，点击继续下载")
+				err = &nativeDownloadFailure{code: "network", retryable: true, message: "媒體未接收完整，將有限次重試"}
 			}
 			break
 		}
 	}
 	if err == nil {
 		err = requestCtx.Err()
+		if err != nil && ctx.Err() == nil {
+			err = &nativeDownloadFailure{code: "timeout", retryable: true, message: "下載連線未回應，將有限次重試"}
+		}
 	}
 	if err == nil && (received == 0 || (total >= 0 && received != total)) {
-		err = errors.New("媒体文件未接收完整，点击继续下载")
+		err = &nativeDownloadFailure{code: "network", retryable: true, message: "媒體未接收完整，將有限次重試"}
 	}
 	if err == nil && key && received != 16 {
 		err = errors.New("视频密钥长度无效")

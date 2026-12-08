@@ -107,7 +107,10 @@
     "workLease": [
       "downloads"
     ],
-    "diagnostics": []
+    "diagnostics": [],
+    "updateDownloadEnvironment": [
+      "unrestricted"
+    ]
   },
   "unrestrictedCommands": {
     "lan": [

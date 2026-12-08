@@ -65,6 +65,7 @@ class NativeCoreTransport {
         timeout: _timeoutFor(action),
         control:
             action == NativeAction.cancelRead ||
+            action == NativeAction.updateDownloadEnvironment ||
             (action == NativeAction.cached &&
                 input['command'] == 'movieProgress'),
       );
@@ -146,7 +147,9 @@ class NativeCoreTransport {
   }
 
   Duration _timeoutFor(String action) => Duration(
-    seconds: action == 'moveDownloads'
+    seconds: action == 'updateDownloadEnvironment'
+        ? 5
+        : action == 'moveDownloads'
         ? 620
         : action == 'danmaku'
         ? 15

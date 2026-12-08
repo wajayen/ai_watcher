@@ -149,6 +149,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        DownloadEnvironmentChannel.attach(applicationContext, flutterEngine)
         initializeNativeCast(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "duanju/device")
             .setMethodCallHandler { call, result ->

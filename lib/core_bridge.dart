@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 export 'app_repository.dart';
@@ -44,6 +47,20 @@ class NativeRepository extends AppRepository {
       (_sourceSearch == null
           ? super.sourceSearch(id)
           : _sourceSearch![id] ?? const SourceSearch());
+
+  Future<void> refreshDownloadEnvironment() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final value = await const MethodChannel('watcher/download_environment')
+          .invokeMapMethod<String, dynamic>('snapshot')
+          .timeout(const Duration(seconds: 3));
+      if (value != null)
+        await _call({
+          'action': NativeAction.updateDownloadEnvironment,
+          'downloadEnvironment': value,
+        });
+    } catch (_) {}
+  }
 
   @override
   Future<Map<String, dynamic>> diagnostics() async {
@@ -270,6 +287,7 @@ class NativeRepository extends AppRepository {
     _authorize(source);
     if (drama != null && drama.source != source) throw AppFailure('站源與劇集不相符');
     final epoch = access?.profileEpoch;
+    await refreshDownloadEnvironment();
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
     return SourceStatus.fromJson(
@@ -338,6 +356,7 @@ class NativeRepository extends AppRepository {
     if (access != null && !access!.profile.admin) {
       throw AppFailure('僅管理員可變更下載目錄');
     }
+    await refreshDownloadEnvironment();
     await BackgroundDownloads.ensureStarted();
     await workLease('storage', 'start');
     try {
@@ -466,6 +485,7 @@ class NativeRepository extends AppRepository {
             entry.key as String: SourceSearch.fromJson(entry.value as Map),
       };
     }
+    await refreshDownloadEnvironment();
     if (!background) await BackgroundDownloads.prepare();
     if (!background) {
       SystemProxyMonitor.start((value) async {
@@ -473,6 +493,7 @@ class NativeRepository extends AppRepository {
           'action': NativeAction.updateSystemProxy,
           'systemProxy': value,
         });
+        await refreshDownloadEnvironment();
       });
     }
   }
@@ -626,6 +647,7 @@ class NativeRepository extends AppRepository {
       throw AppFailure('此站源不支援下載');
     }
     final epoch = access?.profileEpoch;
+    await refreshDownloadEnvironment();
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
     final result = await _call({
@@ -650,6 +672,7 @@ class NativeRepository extends AppRepository {
       throw AppFailure('此站源不支援下載');
     }
     final epoch = access?.profileEpoch;
+    await refreshDownloadEnvironment();
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
     final result = await _call({
@@ -693,6 +716,7 @@ class NativeRepository extends AppRepository {
   Future<void> controlDownloads(String command, {String id = ''}) async {
     _downloadPermission();
     if (command == 'resume' || command == 'resumeAll') {
+      await refreshDownloadEnvironment();
       await BackgroundDownloads.ensureStarted();
     }
     if (access != null && !access!.profile.admin) {

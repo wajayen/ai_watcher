@@ -188,6 +188,7 @@ class DownloadTaskHandler extends TaskHandler {
 
   Future<void> _performUpdate() async {
     try {
+      await repository.refreshDownloadEnvironment();
       if (library != null) await library!.maybeExport();
       final jobs = await repository.downloads();
       final active = jobs.where((job) => job.active).toList();
@@ -208,7 +209,9 @@ class DownloadTaskHandler extends TaskHandler {
       final backgroundStatus = work > 0
           ? '正在更新站源或處理本機媒體'
           : active.isNotEmpty
-          ? '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
+          ? active.every((job) => job.state == 'waiting')
+                ? '${active.length} 集${active.first.stateLabel}'
+                : '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
           : castDevice != null
           ? '正在處理背景工作'
           : '下載已完成或暫停';
