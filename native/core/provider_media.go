@@ -53,6 +53,8 @@ func (d *Downloader) providerBaseURL(source string) string {
 		fallback = tinyAVideoBaseURL
 	case sourceGimyAnime:
 		fallback = gimyAnimeBaseURL
+	case sourceJanime:
+		fallback = janimeBaseURL
 	case sourceXiaoyakankan:
 		fallback = xiaoyakankanBaseURL
 	case sourceAVJoy:
@@ -98,6 +100,8 @@ func providerSourceForURL(raw string) string {
 		return sourceDramaq
 	case host == "gimy.tw" || host == "www.gimy.tw":
 		return sourceGimyAnime
+	case host == "janime.cc" || host == "www.janime.cc":
+		return sourceJanime
 	case host == "tw.xiaoyakankan.com" || host == "xiaoyakankan.com":
 		return sourceXiaoyakankan
 	case host == "chinaq.fun":
@@ -109,7 +113,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)

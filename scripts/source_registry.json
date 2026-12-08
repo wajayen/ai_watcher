@@ -165,6 +165,18 @@
       ]
     },
     {
+      "id": "janime",
+      "name": "簡愛動漫",
+      "description": "新番 · 連載 · 劇場版 · OVA",
+      "group": "anime",
+      "entryName": "簡愛動漫",
+      "status": "active",
+      "aliases": [
+        "janime",
+        "janime.cc"
+      ]
+    },
+    {
       "id": "avbebe",
       "name": "AVBebe",
       "description": "成人影片",

@@ -73,6 +73,8 @@ func validNativeCategory(source, category string) bool {
 		return validDramaqCategory(category)
 	case sourceGimyAnime:
 		return validGimyAnimeCategory(category)
+	case sourceJanime:
+		return validJanimeCategory(category)
 	case sourceXiaoyakankan:
 		return validXiaoyaCategory(category)
 	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy:
