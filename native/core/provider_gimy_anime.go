@@ -43,6 +43,10 @@ func validGimyAnimeCategory(category string) bool {
 
 func newGimyAnimeAdapter() nativeProviderAdapter {
 	return nativeProviderAdapter{
+		pagedSearch: true,
+		search: func(ctx context.Context, engine *nativeEngine, query string, page int) (nativeProviderSearchPage, error) {
+			return engine.downloader.searchGimyAnime(ctx, query, page)
+		},
 		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
 			return append([]nativeCategory{}, gimyAnimeCategories...), nil
 		},

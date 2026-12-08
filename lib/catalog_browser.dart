@@ -341,7 +341,9 @@ class CatalogBrowser {
             ? entry.items.map((item) => item.id).toSet()
             : const <String>{};
         final advanced =
-            !more || result.items.any((item) => !previousIds.contains(item.id));
+            !more ||
+            result.page > page ||
+            result.items.any((item) => !previousIds.contains(item.id));
         final items = <String, Drama>{
           if (more)
             for (final item in entry.items) item.id: item,

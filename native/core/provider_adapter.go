@@ -13,6 +13,7 @@ type nativeProviderCatalogPage struct {
 }
 
 type nativeProviderSearchPage struct {
+	Page    int
 	Items   []Drama
 	HasMore bool
 	Warning string

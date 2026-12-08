@@ -550,6 +550,9 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 			for _, drama := range searchItems {
 				result.Items = append(result.Items, drama)
 			}
+			if searchPage.Page >= page {
+				result.Page = searchPage.Page
+			}
 			result.HasMore = searchPage.HasMore
 			result.Warning = joinNativeWarnings(result.Warning, searchPage.Warning)
 			if searchPage.Limited && result.Warning == "" {
