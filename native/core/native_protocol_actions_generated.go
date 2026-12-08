@@ -65,6 +65,7 @@ var nativeProtocolSourceScope = map[string]string{
 }
 
 var nativeProtocolChapterActions = map[string]bool{
+	"localPlayback": true,
 	"preload": true,
 	"prepareHandoff": true,
 	"resolve": true,

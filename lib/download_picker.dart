@@ -27,7 +27,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
   late final _selected = widget.detail.episodes
       .where((episode) => widget.preferences.includeVip || !episode.vip)
       .take(500)
-      .map((episode) => episode.number)
+      .map((episode) => episode.identity)
       .toSet();
   late int _quality = widget.preferences.quality;
 
@@ -35,7 +35,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
     final choices = episodes.toList();
     setState(() {
       _selected.clear();
-      _selected.addAll(choices.take(500).map((episode) => episode.number));
+      _selected.addAll(choices.take(500).map((episode) => episode.identity));
     });
     if (choices.length > 500) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -45,14 +45,14 @@ class _DownloadPickerState extends State<DownloadPicker> {
   }
 
   void _toggle(Episode episode) {
-    if (!_selected.contains(episode.number) && _selected.length >= 500) {
+    if (!_selected.contains(episode.identity) && _selected.length >= 500) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('一次最多加入 500 集，請分批下載')));
       return;
     }
     setState(() {
-      if (!_selected.remove(episode.number)) _selected.add(episode.number);
+      if (!_selected.remove(episode.identity)) _selected.add(episode.identity);
     });
   }
 
@@ -60,7 +60,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
   Widget build(BuildContext context) {
     final episodes = widget.detail.episodes;
     final hasVip = episodes.any(
-      (episode) => episode.vip && _selected.contains(episode.number),
+      (episode) => episode.vip && _selected.contains(episode.identity),
     );
     return Scaffold(
       appBar: AppBar(
@@ -170,7 +170,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
                               episodes
                                   .where(
                                     (episode) =>
-                                        _selected.contains(episode.number),
+                                        _selected.contains(episode.identity),
                                   )
                                   .toList(),
                               _quality,

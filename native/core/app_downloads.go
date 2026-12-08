@@ -71,8 +71,12 @@ type nativeDownloads struct {
 	resolve     func(context.Context, nativeDownloadJob) (providerMedia, error)
 }
 
-func nativeDownloadID(drama string, episode int) string {
-	hash := sha256.Sum256([]byte(drama + "\x00" + strconv.Itoa(episode)))
+func nativeDownloadID(drama string, episode int, chapterIDs ...string) string {
+	identity := strconv.Itoa(episode)
+	if len(chapterIDs) > 0 && chapterIDs[0] != "" {
+		identity = "chapter\x00" + chapterIDs[0]
+	}
+	hash := sha256.Sum256([]byte(drama + "\x00" + identity))
 	return hex.EncodeToString(hash[:16])
 }
 
@@ -126,7 +130,7 @@ func (manager *nativeDownloads) load() error {
 	}
 	seen := map[string]bool{}
 	for _, record := range records {
-		if record == nil || record.Index < 1 || record.ID != nativeDownloadID(record.Drama.ID, record.Index) || seen[record.ID] {
+		if record == nil || record.Index < 1 || (record.ID != nativeDownloadID(record.Drama.ID, record.Index) && record.ID != nativeDownloadID(record.Drama.ID, record.Index, record.Chapter.ID)) || seen[record.ID] {
 			return errors.New("下载记录条目无效，原索引和文件已保留")
 		}
 		seen[record.ID] = true
@@ -251,7 +255,7 @@ func (manager *nativeDownloads) enqueueContext(ctx context.Context, input native
 		if !nativeChapterAvailable(input.Drama, entry.Chapter) {
 			return 0, errNativeBuildSource
 		}
-		if entry.Index < 1 || entry.Index > 100000 {
+		if entry.Index < 1 || entry.Index > 2147483647 || len(entry.Chapter.ID) > 2048 {
 			return 0, errors.New("下载集数无效")
 		}
 	}
@@ -280,8 +284,10 @@ func (manager *nativeDownloads) enqueueContext(ctx context.Context, input native
 			rollback()
 			return 0, err
 		}
-		id := nativeDownloadID(input.Drama.ID, entry.Index)
-		if existing := manager.jobs[id]; existing != nil {
+		id := nativeDownloadID(input.Drama.ID, entry.Index, entry.Chapter.ID)
+		existing := manager.findEpisodeLocked(input.Drama.ID, entry.Index, entry.Chapter)
+		if existing != nil {
+			id = existing.ID
 			if input.Force {
 				if _, changed := previous[id]; !changed {
 					previous[id] = *existing
@@ -538,13 +544,25 @@ func (manager *nativeDownloads) transfer(ctx context.Context, job nativeDownload
 	return nativeDownloadResult{}, err
 }
 
-func (manager *nativeDownloads) localPlan(drama string, index int) (nativePlan, bool, error) {
+func (manager *nativeDownloads) localPlan(drama string, index int, chapters ...Chapter) (nativePlan, bool, error) {
 	if !nativeDramaAvailable(nativeDrama{ID: drama}) {
 		return nativePlan{}, false, errNativeBuildSource
 	}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	record := manager.jobs[nativeDownloadID(drama, index)]
+	var record *nativeDownloadRecord
+	if len(chapters) > 0 {
+		record = manager.findEpisodeLocked(drama, index, chapters[0])
+	} else {
+		for _, candidate := range manager.jobs {
+			if candidate.Drama.ID == drama && candidate.Index == index {
+				if record != nil {
+					return nativePlan{}, false, nil
+				}
+				record = candidate
+			}
+		}
+	}
 	if record == nil {
 		return nativePlan{}, false, nil
 	}
@@ -584,4 +602,27 @@ func (manager *nativeDownloads) close() {
 
 func nativeDownloadError(status int) error {
 	return fmt.Errorf("媒体服务器返回 HTTP %d，请稍后重试", status)
+}
+
+func (manager *nativeDownloads) findEpisodeLocked(drama string, index int, chapter Chapter) *nativeDownloadRecord {
+	if chapter.ID == "" {
+		record := manager.jobs[nativeDownloadID(drama, index)]
+		if record != nil && record.Chapter.ID == "" {
+			return record
+		}
+		return nil
+	}
+	if record := manager.jobs[nativeDownloadID(drama, index, chapter.ID)]; record != nil && record.Chapter.ID == chapter.ID {
+		return record
+	}
+	var best *nativeDownloadRecord
+	for _, record := range manager.jobs {
+		if record.Drama.ID != drama || record.Chapter.ID != chapter.ID {
+			continue
+		}
+		if best == nil || record.State == "completed" && best.State != "completed" || (record.State == "completed") == (best.State == "completed") && record.ID < best.ID {
+			best = record
+		}
+	}
+	return best
 }

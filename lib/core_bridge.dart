@@ -725,6 +725,7 @@ class NativeRepository extends AppRepository {
     final result = await _call({
       'action': NativeAction.localPlayback,
       'drama': drama.toJson(),
+      'chapter': episode.raw,
       'index': episode.number,
     });
     if ((result['url'] as String? ?? '').isEmpty) return null;

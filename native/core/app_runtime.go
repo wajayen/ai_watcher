@@ -701,7 +701,7 @@ func (engine *nativeEngine) nativeResolve(ctx context.Context, input nativeInput
 		return nativePlan{}, errors.New("剧集信息无效")
 	}
 	if !input.Force && engine.downloads != nil {
-		if plan, found, err := engine.downloads.localPlan(input.Drama.ID, input.Index); found || err != nil {
+		if plan, found, err := engine.downloads.localPlan(input.Drama.ID, input.Index, input.Chapter); found || err != nil {
 			if input.Action != "prepareHandoff" || !errors.Is(err, errNativeLocalFile) {
 				return plan, err
 			}

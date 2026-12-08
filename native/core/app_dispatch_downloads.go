@@ -29,7 +29,7 @@ func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nati
 	case "controlDownloads":
 		return true, true, engine.downloads.control(input.JobID, input.Command)
 	case "localPlayback":
-		plan, _, err := engine.downloads.localPlan(input.Drama.ID, input.Index)
+		plan, _, err := engine.downloads.localPlan(input.Drama.ID, input.Index, input.Chapter)
 		return plan, true, err
 	default:
 		return nil, false, nil

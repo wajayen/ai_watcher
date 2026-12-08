@@ -53,7 +53,8 @@
     "lan": [],
     "localPlayback": [
       "drama",
-      "downloadDrama"
+      "downloadDrama",
+      "chapter"
     ],
     "metadata": [
       "drama"

@@ -260,6 +260,7 @@ class Episode {
       vip = raw['vip'] == true;
   final Map<String, dynamic> raw;
   final String id;
+  String get identity => id.isNotEmpty ? 'id:$id' : 'number:$number';
   final String title;
   final int number;
   final bool vip;

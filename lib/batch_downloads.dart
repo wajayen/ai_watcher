@@ -16,16 +16,16 @@ class BatchDownloadItem {
   String? error;
   int added = 0;
   int existing = 0;
-  final _submitted = <int>{};
+  final _submitted = <String>{};
 
   List<Episode> episodes(bool includeVip) => {
     for (final episode in detail?.episodes ?? <Episode>[])
-      if (includeVip || !episode.vip) episode.number: episode,
+      if (includeVip || !episode.vip) episode.identity: episode,
   }.values.toList()..sort((a, b) => a.number.compareTo(b.number));
 
   List<Episode> pending(bool includeVip) => episodes(
     includeVip,
-  ).where((episode) => !_submitted.contains(episode.number)).toList();
+  ).where((episode) => !_submitted.contains(episode.identity)).toList();
 }
 
 class BatchDownloads extends ChangeNotifier {
@@ -204,7 +204,7 @@ class BatchDownloads extends ChangeNotifier {
             }
             item.added += count;
             item.existing += chunk.length - count;
-            item._submitted.addAll(chunk.map((episode) => episode.number));
+            item._submitted.addAll(chunk.map((episode) => episode.identity));
             _notify();
           } catch (error) {
             if (_valid) item.error = error.toString();
