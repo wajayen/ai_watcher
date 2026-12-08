@@ -207,20 +207,24 @@ extension MediaMergeOperations on MediaLibrary {
     for (final job in jobs) {
       _check();
       final plan = await repository.localPlayback(job.drama, job.episode);
-      _check();
-      if (plan == null || !plan.local) {
-        throw AppFailure('第 ${job.episode.number} 集沒有完整的本機檔案');
+      try {
+        _check();
+        if (plan == null || !plan.local) {
+          throw AppFailure('第 ${job.episode.number} 集沒有完整的本機檔案');
+        }
+        final stat = await File(plan.url).stat();
+        sources.add([
+          job.id,
+          _sourceVersion(job),
+          job.episode.number,
+          path.basename(plan.url),
+          stat.size,
+          stat.modified.microsecondsSinceEpoch,
+          _mergeDigest(plan.decryptionKey),
+        ]);
+      } finally {
+        if (plan != null) await repository.release(plan.session);
       }
-      final stat = await File(plan.url).stat();
-      sources.add([
-        job.id,
-        _sourceVersion(job),
-        job.episode.number,
-        path.basename(plan.url),
-        stat.size,
-        stat.modified.microsecondsSinceEpoch,
-        _mergeDigest(plan.decryptionKey),
-      ]);
     }
     final fingerprint = _mergeDigest(['merge-v3', sources]);
     final checkpointFile = File(path.join(temporary.path, 'checkpoint.json'));

@@ -61,6 +61,7 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
+	readers        map[string]string
 	onlyUnmetered  bool
 	onlyCharging   bool
 	minFreeMiB     int
@@ -309,6 +310,10 @@ func (manager *nativeDownloads) enqueueContext(ctx context.Context, input native
 		id := nativeDownloadID(input.Drama.ID, entry.Index, entry.Chapter.ID)
 		existing := manager.findEpisodeLocked(input.Drama.ID, entry.Index, entry.Chapter)
 		if existing != nil {
+			if input.Force && manager.hasReadersLocked(existing.ID) {
+				rollback()
+				return 0, errors.New("分集正在讀取，請結束播放或分享後再修復")
+			}
 			id = existing.ID
 			if input.Force {
 				if _, changed := previous[id]; !changed {
@@ -364,6 +369,9 @@ func (manager *nativeDownloads) controlExpected(id, action, version string) erro
 	}
 	if manager.closed || manager.moving {
 		return errors.New("下载目录正在迁移或队列已关闭，请稍后重试")
+	}
+	if action == "remove" && manager.hasReadersLocked(id) {
+		return errors.New("分集正在播放或分享，請結束後再刪除")
 	}
 	if action == "remove" && manager.mediaBusy {
 		return errors.New("请等待合并或导出完成后再删除分集")
@@ -636,7 +644,19 @@ func (manager *nativeDownloads) localPlan(drama string, index int, chapters ...C
 	if mimeType == "" {
 		mimeType = nativeMediaTypeFromAddress(record.File)
 	}
-	return nativePlan{MimeType: mimeType, URL: path, Key: record.Key, Local: true, Quality: record.ActualQuality,
+	if len(manager.readers) >= 256 {
+		return nativePlan{}, true, errors.New("本機讀取工作較多，請結束其他播放後重試")
+	}
+	token, err := nativeLANRandom(16)
+	if err != nil {
+		return nativePlan{}, true, err
+	}
+	if manager.readers == nil {
+		manager.readers = map[string]string{}
+	}
+	session := "local-read:" + token
+	manager.readers[session] = record.ID
+	return nativePlan{Session: session, MimeType: mimeType, URL: path, Key: record.Key, Local: true, Quality: record.ActualQuality,
 		Qualities: []int{}, Headers: map[string]string{}, RouteCount: 1}, true, nil
 }
 
@@ -685,4 +705,19 @@ func (manager *nativeDownloads) findEpisodeLocked(drama string, index int, chapt
 		}
 	}
 	return best
+}
+
+func (manager *nativeDownloads) hasReadersLocked(id string) bool {
+	for _, job := range manager.readers {
+		if job == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (manager *nativeDownloads) releaseRead(session string) {
+	manager.mu.Lock()
+	delete(manager.readers, session)
+	manager.mu.Unlock()
 }

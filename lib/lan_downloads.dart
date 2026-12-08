@@ -6,12 +6,18 @@ class _LanDownloadShare {
   final PlaybackPlan plan;
   final LanConnection remote;
   final String host, source;
+  int transfers = 0;
+  bool closing = false;
+  bool released = false;
   DateTime used = DateTime.now();
 }
 
 extension LanDownloads on LanController {
   Future<void> _closeDownloadShares() async {
+    final shares = _downloadShares.values.toList();
     _downloadShares.clear();
+    _downloadShareExpiry?.cancel();
+    _downloadShareExpiry = null;
     _remoteDownloadTokens.clear();
     _downloadAvoidUntil.clear();
     _downloadRenewal?.cancel();
@@ -20,6 +26,10 @@ extension LanDownloads on LanController {
     _downloadServer = null;
     _downloadServerStarting = null;
     await server?.close(force: true);
+    for (final share in shares) {
+      share.closing = true;
+      await _disposeDownloadShare(share);
+    }
   }
 
   Future<Map<String, dynamic>> _shareDownload(
@@ -47,59 +57,68 @@ extension LanDownloads on LanController {
     final plan = await repository.localPlayback(job.drama, job.episode);
     if (plan == null || !plan.local || plan.url.isEmpty)
       return {'found': false};
-    final file = File(plan.url);
-    if (!await file.exists()) return {'found': false};
-    _downloadServerStarting ??= HttpServer.bind(
-      InternetAddress.anyIPv6,
-      0,
-      v6Only: false,
-    );
-    HttpServer server;
+    var adopted = false;
     try {
-      server = await _downloadServerStarting!;
-    } catch (_) {
-      _downloadServerStarting = null;
-      rethrow;
+      final file = File(plan.url);
+      if (!await file.exists()) return {'found': false};
+      _downloadServerStarting ??= HttpServer.bind(
+        InternetAddress.anyIPv6,
+        0,
+        v6Only: false,
+      );
+      HttpServer server;
+      try {
+        server = await _downloadServerStarting!;
+      } catch (_) {
+        _downloadServerStarting = null;
+        rethrow;
+      }
+      if (run != _run || !receiving || connection != remote) {
+        if (!identical(server, _downloadServer))
+          await server.close(force: true);
+        throw StateError('裝置連線已變更');
+      }
+      if (_downloadServer == null) {
+        _downloadServer = server;
+        server.listen((request) => unawaited(_serveDownload(request)));
+      }
+      if (run != _run || !receiving || connection != remote) {
+        await _closeDownloadShares();
+        _downloadServerStarting = null;
+        throw StateError('裝置連線已變更');
+      }
+      await _expireDownloadShares();
+      if (_downloadShares.length >= 8) throw StateError('區網分享已達上限，請稍後重試');
+      final token = lanID();
+      _downloadShares[token] = _LanDownloadShare(
+        file,
+        plan,
+        remote,
+        host,
+        job.drama.source,
+      );
+      adopted = true;
+      _downloadShareExpiry ??= Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => unawaited(_expireDownloadShares()),
+      );
+      return {
+        'found': true,
+        'token': token,
+        'port': server.port,
+        'file': file.uri.pathSegments.last,
+        'mimeType': plan.mimeType,
+        'decryptionKey': plan.decryptionKey,
+        'quality': plan.quality,
+      };
+    } finally {
+      if (!adopted) await repository.release(plan.session);
     }
-    if (run != _run || !receiving || connection != remote) {
-      if (!identical(server, _downloadServer)) await server.close(force: true);
-      throw StateError('裝置連線已變更');
-    }
-    if (_downloadServer == null) {
-      _downloadServer = server;
-      server.listen((request) => unawaited(_serveDownload(request)));
-    }
-    if (run != _run || !receiving || connection != remote) {
-      await _closeDownloadShares();
-      _downloadServerStarting = null;
-      throw StateError('裝置連線已變更');
-    }
-    _downloadShares.removeWhere(
-      (_, share) =>
-          DateTime.now().difference(share.used) > const Duration(minutes: 10),
-    );
-    if (_downloadShares.length >= 8) throw StateError('區網分享已達上限，請稍後重試');
-    final token = lanID();
-    _downloadShares[token] = _LanDownloadShare(
-      file,
-      plan,
-      remote,
-      host,
-      job.drama.source,
-    );
-    return {
-      'found': true,
-      'token': token,
-      'port': server.port,
-      'file': file.uri.pathSegments.last,
-      'mimeType': plan.mimeType,
-      'decryptionKey': plan.decryptionKey,
-      'quality': plan.quality,
-    };
   }
 
   Future<void> _serveDownload(HttpRequest request) async {
     final response = request.response;
+    _LanDownloadShare? reading;
     try {
       final parts = request.uri.pathSegments;
       final share = parts.length == 2 ? _downloadShares[parts[0]] : null;
@@ -120,6 +139,8 @@ extension LanDownloads on LanController {
         response.statusCode = HttpStatus.forbidden;
         return;
       }
+      share.transfers++;
+      reading = share;
       final name = parts[1];
       final entry = share.file.uri.pathSegments.last;
       final hls = entry.endsWith('.m3u8');
@@ -189,6 +210,10 @@ extension LanDownloads on LanController {
       } catch (_) {}
     } finally {
       await response.close().catchError((Object _) {});
+      if (reading != null) {
+        reading.transfers--;
+        if (reading.closing) await _disposeDownloadShare(reading);
+      }
     }
   }
 
@@ -300,6 +325,33 @@ extension LanDownloads on LanController {
       }
     } finally {
       _renewingDownloads = false;
+    }
+  }
+
+  Future<void> _disposeDownloadShare(_LanDownloadShare share) async {
+    if (share.released || share.transfers > 0) return;
+    share.released = true;
+    await repository.release(share.plan.session);
+  }
+
+  Future<void> _releaseDownloadShare(String token) async {
+    final share = _downloadShares.remove(token);
+    if (share == null) return;
+    share.closing = true;
+    await _disposeDownloadShare(share);
+  }
+
+  Future<void> _expireDownloadShares() async {
+    final expired = _downloadShares.entries
+        .where(
+          (entry) =>
+              DateTime.now().difference(entry.value.used) >
+              const Duration(minutes: 10),
+        )
+        .map((entry) => entry.key)
+        .toList();
+    for (final token in expired) {
+      await _releaseDownloadShare(token);
     }
   }
 }

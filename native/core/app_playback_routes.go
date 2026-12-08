@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -146,6 +147,10 @@ func (engine *nativeEngine) nativeNextPlayback(ctx context.Context, session stri
 }
 
 func (engine *nativeEngine) nativeReleasePlayback(session string) {
+	if strings.HasPrefix(session, "local-read:") {
+		engine.downloads.releaseRead(session)
+		return
+	}
 	engine.mu.Lock()
 	choice, exists := engine.playbacks[session]
 	delete(engine.playbacks, session)

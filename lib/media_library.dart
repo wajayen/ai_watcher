@@ -412,42 +412,46 @@ class MediaLibrary extends ChangeNotifier {
   ) async {
     _check();
     final plan = await repository.localPlayback(job.drama, job.episode);
-    _check();
-    if (plan == null || !plan.local) {
-      throw AppFailure('第 ${job.episode.number} 集尚未完整下載');
+    try {
+      _check();
+      if (plan == null || !plan.local) {
+        throw AppFailure('第 ${job.episode.number} 集尚未完整下載');
+      }
+      status = '讀取第 ${job.episode.number} 集';
+      notifyListeners();
+      final input = <String>[];
+      if (plan.decryptionKey.isNotEmpty) {
+        input.addAll(['-decryption_key', plan.decryptionKey]);
+      }
+      if (path.extension(plan.url).toLowerCase() == '.m3u8') {
+        input.addAll(['-allowed_extensions', 'ALL', '-extension_picky', '0']);
+      }
+      await executor.run([
+        ...input,
+        '-i',
+        plan.url,
+        '-map',
+        '0:v:0',
+        '-map',
+        '0:a:0?',
+        '-c',
+        'copy',
+        '-map_metadata',
+        '-1',
+        '-avoid_negative_ts',
+        'make_zero',
+        destination,
+      ]);
+      _check();
+      final probe = await executor.probe(destination);
+      _check();
+      verifyMediaDuration(probe, 0);
+      progress = base + weight;
+      notifyListeners();
+      return probe;
+    } finally {
+      if (plan != null) await repository.release(plan.session);
     }
-    status = '讀取第 ${job.episode.number} 集';
-    notifyListeners();
-    final input = <String>[];
-    if (plan.decryptionKey.isNotEmpty) {
-      input.addAll(['-decryption_key', plan.decryptionKey]);
-    }
-    if (path.extension(plan.url).toLowerCase() == '.m3u8') {
-      input.addAll(['-allowed_extensions', 'ALL', '-extension_picky', '0']);
-    }
-    await executor.run([
-      ...input,
-      '-i',
-      plan.url,
-      '-map',
-      '0:v:0',
-      '-map',
-      '0:a:0?',
-      '-c',
-      'copy',
-      '-map_metadata',
-      '-1',
-      '-avoid_negative_ts',
-      'make_zero',
-      destination,
-    ]);
-    _check();
-    final probe = await executor.probe(destination);
-    _check();
-    verifyMediaDuration(probe, 0);
-    progress = base + weight;
-    notifyListeners();
-    return probe;
   }
 
   String _sourceVersion(DownloadJob job) =>

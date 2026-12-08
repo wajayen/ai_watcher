@@ -177,6 +177,11 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) er
 	manager := engine.downloads
 	engine.mu.Lock()
 	manager.mu.Lock()
+	if len(manager.readers) > 0 {
+		manager.mu.Unlock()
+		engine.mu.Unlock()
+		return errors.New("下載檔案正在播放或區網分享，請結束後再搬移目錄")
+	}
 	if manager.loadErr != nil || manager.closed || manager.moving || engine.work["media"] || engine.work["mergeQueue"] || engine.work["mergeCleanup"] || engine.work["storage"] {
 		manager.mu.Unlock()
 		engine.mu.Unlock()

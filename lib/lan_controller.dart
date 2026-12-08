@@ -66,6 +66,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   final Map<String, LanConnection> _remoteDownloadTokens = {};
   final Map<String, DateTime> _downloadAvoidUntil = {};
   Timer? _downloadRenewal;
+  Timer? _downloadShareExpiry;
   bool _renewingDownloads = false;
   HttpServer? _downloadServer;
   Future<HttpServer>? _downloadServerStarting;
@@ -816,7 +817,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           share.used = DateTime.now();
           result = {};
         } else if (path == 'media/release') {
-          _downloadShares.remove(lanText(body['token'], 32));
+          await _releaseDownloadShare(lanText(body['token'], 32));
           result = {};
         } else if (path is String && path.startsWith('play/')) {
           result = await _receivePlayback(path, body, remote);
