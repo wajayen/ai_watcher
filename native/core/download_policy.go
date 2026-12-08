@@ -20,6 +20,7 @@ type nativeDownloadEnvironment struct {
 }
 
 type nativeDownloadPolicySnapshot struct {
+	input       nativeDownloadEnvironment
 	root        string
 	environment nativeDownloadEnvironment
 	free        int64
@@ -83,10 +84,11 @@ func (manager *nativeDownloads) waitingReason(job *nativeDownloadRecord, now tim
 		return "retry"
 	}
 	snapshot := manager.policySnapshot
-	if snapshot.root != manager.root || snapshot.observed.IsZero() || now.Sub(snapshot.observed) > 10*time.Second || !snapshot.environment.observed.Equal(manager.environment.observed) {
+	if snapshot.root != manager.root || snapshot.observed.IsZero() || now.Sub(snapshot.observed) > 10*time.Second || !nativeDownloadEnvironmentEqual(snapshot.input, manager.environment) {
 		return "conditions"
 	}
 	environment := snapshot.environment
+	environment.observed = manager.environment.observed
 	if runtime.GOOS == "android" && now.Sub(environment.observed) > 30*time.Second {
 		environment.NetworkKnown = false
 		environment.ChargingKnown = false
@@ -163,10 +165,10 @@ func (manager *nativeDownloads) refreshDownloadPolicy() {
 	}
 	root, environment := manager.root, manager.environment
 	manager.mu.Unlock()
-	snapshot := nativeDownloadPolicySnapshot{root: root, environment: nativePlatformDownloadEnvironment(environment), free: nativeFreeSpace(root), observed: time.Now()}
+	snapshot := nativeDownloadPolicySnapshot{input: environment, root: root, environment: nativePlatformDownloadEnvironment(environment), free: nativeFreeSpace(root), observed: time.Now()}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	if manager.closed || manager.root != root || !manager.environment.observed.Equal(environment.observed) {
+	if manager.closed || manager.root != root || !nativeDownloadEnvironmentEqual(manager.environment, environment) {
 		return
 	}
 	manager.policySnapshot = snapshot
@@ -198,4 +200,9 @@ func (engine *nativeEngine) updateDownloadEnvironment(environment nativeDownload
 	manager.scheduleLocked()
 	manager.mu.Unlock()
 	return true
+}
+
+func nativeDownloadEnvironmentEqual(left, right nativeDownloadEnvironment) bool {
+	left.observed, right.observed = time.Time{}, time.Time{}
+	return left == right
 }
