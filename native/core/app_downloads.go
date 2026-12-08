@@ -151,6 +151,9 @@ func (manager *nativeDownloads) load() error {
 		if record == nil || record.Index < 1 || (record.ID != nativeDownloadID(record.Drama.ID, record.Index) && record.ID != nativeDownloadID(record.Drama.ID, record.Index, record.Chapter.ID)) || seen[record.ID] {
 			return errors.New("下载记录条目无效，原索引和文件已保留")
 		}
+		if record.RetryCount < 0 || record.RetryCount > 3 || record.RetryAt < 0 {
+			return errors.New("下载重试记录无效，原索引和文件已保留")
+		}
 		seen[record.ID] = true
 		if record.Folder != "" && record.Folder != record.Drama.Source+"/"+record.ID {
 			return errors.New("下载目录记录无效，原文件已保留")
