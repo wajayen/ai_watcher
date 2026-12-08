@@ -41,6 +41,8 @@ func (d *Downloader) providerBaseURL(source string) string {
 		configured, fallback = d.cfg.MvffmURL, mvffmBaseURL
 	case sourceDramasQ:
 		fallback = "https://dramasq.io"
+	case sourceDramaq:
+		fallback = dramaqBaseURL
 	case sourceChinaQ:
 		fallback = "https://chinaq.fun"
 	case sourceAVBebe:
@@ -92,6 +94,8 @@ func providerSourceForURL(raw string) string {
 		return sourceMvffm
 	case host == "dramasq.io":
 		return sourceDramasQ
+	case host == "tw.dramaq.io" || host == "dramaq.io":
+		return sourceDramaq
 	case host == "gimy.tw" || host == "www.gimy.tw":
 		return sourceGimyAnime
 	case host == "tw.xiaoyakankan.com" || host == "xiaoyakankan.com":
@@ -105,7 +109,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)

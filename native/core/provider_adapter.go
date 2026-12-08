@@ -95,6 +95,7 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 		sourceGimyai:        newGimyaiProviderAdapter(),
 		sourceMvffm:         newMvffmProviderAdapter(),
 		sourceDramasQ:       newSeriesQAdapter(sourceDramasQ),
+		sourceDramaq:        newDramaqAdapter(),
 		sourceChinaQ:        newSeriesQAdapter(sourceChinaQ),
 		sourceAVBebe:        avbebeSite.adapter(),
 		source18JAV:         jav18Site.adapter(),

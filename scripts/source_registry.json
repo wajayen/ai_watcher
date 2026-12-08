@@ -127,6 +127,19 @@
       ]
     },
     {
+      "id": "dramaq",
+      "name": "DramaQ",
+      "description": "陸劇 · 台劇 · 韓劇 · 日劇 · 歐美劇",
+      "group": "series",
+      "entryName": "DramaQ",
+      "status": "active",
+      "aliases": [
+        "dramaq",
+        "dramaq.io",
+        "tw.dramaq.io"
+      ]
+    },
+    {
       "id": "chinaq",
       "name": "ChinaQ",
       "description": "陸劇 · 韓劇 · 台劇 · 日劇",
