@@ -453,6 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.repository.catalogUpdates.removeListener(_metadataChanged);
     _categoryGeneration++;
     unawaited(_catalogLoader.cancel());
+    _browser.dispose();
     unawaited(widget.repository.cancelSuggestions());
     _debounce?.cancel();
     _search.dispose();

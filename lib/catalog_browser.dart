@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math';
 
 import 'app_failure.dart';
@@ -54,14 +55,31 @@ class _CatalogEntry {
 class _CatalogSession {
   final entries = <String, _CatalogEntry>{};
   int generation = 0;
+  int inFlight = 0;
+  DateTime touched = DateTime.now();
+  int get itemCount =>
+      entries.values.fold(0, (sum, entry) => sum + entry.items.length);
 }
 
 class CatalogBrowser {
-  CatalogBrowser(this.repository);
+  CatalogBrowser(
+    this.repository, {
+    this.maxSessions = 12,
+    this.maxCachedItems = 6000,
+    this.maxLibraryItemsPerSource = 1000,
+    this.idleLifetime = const Duration(minutes: 20),
+  }) : assert(maxSessions > 0),
+       assert(maxCachedItems > 0),
+       assert(maxLibraryItemsPerSource > 0),
+       assert(idleLifetime > Duration.zero);
   final CatalogRepository repository;
+  final int maxSessions, maxCachedItems, maxLibraryItemsPerSource;
+  final Duration idleLifetime;
   final _menus = <String, List<CatalogCategory>>{};
   final _library = <String, Map<String, Drama>>{};
-  final _sessions = <String, _CatalogSession>{};
+  final _sessions = LinkedHashMap<String, _CatalogSession>();
+  String? _activeKey;
+  bool _closed = false;
   int _generation = 0;
   int _categoryGeneration = 0;
 
@@ -70,16 +88,62 @@ class CatalogBrowser {
     for (final session in _sessions.values) {
       session.generation++;
     }
+    _prune();
     return repository.cancelCatalog();
   }
 
+  void dispose() {
+    _closed = true;
+    _generation++;
+    _categoryGeneration++;
+    for (final session in _sessions.values) {
+      session.generation++;
+    }
+    _sessions.clear();
+    _library.clear();
+    _menus.clear();
+  }
+
+  void _prune() {
+    final cutoff = DateTime.now().subtract(idleLifetime);
+    var count = _sessions.values.fold<int>(
+      0,
+      (sum, session) => sum + session.itemCount,
+    );
+    for (final key in _sessions.keys.toList()) {
+      final session = _sessions[key]!;
+      if (key == _activeKey || session.inFlight > 0) continue;
+      if (session.touched.isBefore(cutoff) ||
+          _sessions.length > maxSessions ||
+          count > maxCachedItems) {
+        count -= session.itemCount;
+        _sessions.remove(key);
+      }
+    }
+    final protected = <String>{
+      for (final entry in _sessions.entries)
+        if (entry.key == _activeKey || entry.value.inFlight > 0)
+          for (final page in entry.value.entries.values)
+            for (final drama in page.items) drama.id,
+    };
+    for (final library in _library.values) {
+      for (final id in library.keys.toList()) {
+        if (library.length <= maxLibraryItemsPerSource) break;
+        if (!protected.contains(id)) library.remove(id);
+      }
+    }
+  }
+
   void _remember(String source, Iterable<Drama> items) {
+    if (_closed) return;
     final library = _library.putIfAbsent(source, () => {});
     for (final drama in items) {
       if (drama.source == source) {
-        library[drama.id] = library[drama.id]?.merge(drama) ?? drama;
+        final previous = library.remove(drama.id);
+        library[drama.id] = previous?.merge(drama) ?? drama;
       }
     }
+    _prune();
   }
 
   void updateDrama(Drama drama) {
@@ -121,6 +185,7 @@ class CatalogBrowser {
     bool force = false,
     bool cacheOnly = false,
   }) async {
+    if (_closed) return null;
     final generation = ++_categoryGeneration;
     final cachedItems = <String, List<Drama>>{};
     final menus = <String, List<CatalogCategory>>{};
@@ -204,6 +269,7 @@ class CatalogBrowser {
     bool cacheOnly = false,
     void Function(CatalogPage)? onCached,
   }) async {
+    if (_closed) throw AppFailure('瀏覽器已關閉');
     if (cacheOnly && (more || force || query.trim().isNotEmpty)) {
       throw AppFailure('快取讀取不能同時搜尋或載入下一頁');
     }
@@ -220,172 +286,185 @@ class CatalogBrowser {
     final key =
         '${group.sources.map((s) => s.id).join(',')}|'
         '${choice?.category.local == false ? category : ''}|$query';
-    final session = _sessions.putIfAbsent(key, _CatalogSession.new);
-    final generation = ++session.generation;
-    final failures = <String, String>{};
-    final previews = <String, List<Drama>>{};
-    final sourceOrder = requests.keys.toList();
-    for (final source in sourceOrder) {
-      session.entries.putIfAbsent(source, _CatalogEntry.new);
-    }
-
-    CatalogPage snapshot({bool pending = false}) {
-      final rows = sourceOrder
-          .map((source) => previews[source] ?? session.entries[source]!.items)
-          .toList();
-      final items = <String, Drama>{};
-      final count = rows.fold<int>(0, (count, row) => max(count, row.length));
-      for (var index = 0; index < count; index++) {
-        for (final row in rows) {
-          if (index < row.length) items[row[index].id] = row[index];
-        }
+    final session = _sessions.remove(key) ?? _CatalogSession();
+    session.touched = DateTime.now();
+    _sessions[key] = session;
+    _activeKey = key;
+    session.inFlight++;
+    _prune();
+    try {
+      final generation = ++session.generation;
+      final failures = <String, String>{};
+      final previews = <String, List<Drama>>{};
+      final sourceOrder = requests.keys.toList();
+      for (final source in sourceOrder) {
+        session.entries.putIfAbsent(source, _CatalogEntry.new);
       }
-      if (choice?.category.local == true) {
-        for (final source in group.sources) {
-          for (final item in _library[source.id]?.values ?? const <Drama>[]) {
-            if (categoryKey(item.category) ==
-                choice!.category.id.substring('local:'.length)) {
-              items.putIfAbsent(item.id, () => item);
+
+      CatalogPage snapshot({bool pending = false}) {
+        final rows = sourceOrder
+            .map((source) => previews[source] ?? session.entries[source]!.items)
+            .toList();
+        final items = <String, Drama>{};
+        final count = rows.fold<int>(0, (count, row) => max(count, row.length));
+        for (var index = 0; index < count; index++) {
+          for (final row in rows) {
+            if (index < row.length) items[row[index].id] = row[index];
+          }
+        }
+        if (choice?.category.local == true) {
+          for (final source in group.sources) {
+            for (final item in _library[source.id]?.values ?? const <Drama>[]) {
+              if (categoryKey(item.category) ==
+                  choice!.category.id.substring('local:'.length)) {
+                items.putIfAbsent(item.id, () => item);
+              }
             }
           }
         }
+        return CatalogPage(
+          items.values.toList(),
+          hasMore: sourceOrder.any(
+            (source) => session.entries[source]!.hasMore,
+          ),
+          page: sourceOrder.fold<int>(
+            1,
+            (page, source) => max(page, session.entries[source]!.page),
+          ),
+          fresh:
+              !pending &&
+              sourceOrder.every((source) => session.entries[source]!.fresh),
+          warning: failures.values.toSet().join('；'),
+        );
       }
-      return CatalogPage(
-        items.values.toList(),
-        hasMore: sourceOrder.any((source) => session.entries[source]!.hasMore),
-        page: sourceOrder.fold<int>(
-          1,
-          (page, source) => max(page, session.entries[source]!.page),
-        ),
-        fresh:
-            !pending &&
-            sourceOrder.every((source) => session.entries[source]!.fresh),
-        warning: failures.values.toSet().join('；'),
-      );
-    }
 
-    if ((useCache || cacheOnly) && !force && !more && query.isEmpty) {
+      if ((useCache || cacheOnly) && !force && !more && query.isEmpty) {
+        await _each(sourceOrder, (source) async {
+          try {
+            final cached = await repository.cached(
+              source,
+              category: requests[source]!,
+            );
+            if (generation != session.generation || cached.items.isEmpty)
+              return;
+            final entry = session.entries[source]!;
+            entry.items = cached.items;
+            entry.page = cached.page;
+            entry.nextPage = cached.page + 1;
+            entry.hasMore = cached.hasMore || cached.warning.isNotEmpty;
+            entry.fresh = cached.fresh && cached.warning.isEmpty;
+            if (cached.warning.isNotEmpty) failures[source] = cached.warning;
+            _remember(source, cached.items);
+          } catch (error) {
+            if (cacheOnly) failures[source] = error.toString();
+          }
+        });
+        if (generation != session.generation) return snapshot();
+        final cached = snapshot();
+        if (cached.items.isNotEmpty) onCached?.call(cached);
+        if (cacheOnly) return cached;
+        if (cached.fresh && cached.items.isNotEmpty) return cached;
+      }
+
       await _each(sourceOrder, (source) async {
+        if (generation != session.generation) return;
+        final entry = session.entries[source]!;
+        if (more && !entry.hasMore) return;
+        if (useCache && !force && !more && entry.fresh) return;
+        final page = more ? entry.nextPage : 1;
+        final progressive =
+            !more &&
+            query.isEmpty &&
+            onCached != null &&
+            SourceSite.byId(source).groupId == 'movie';
+        var finished = false;
+        var polling = false;
+        final previewTimer = progressive && entry.items.isEmpty
+            ? Timer.periodic(const Duration(milliseconds: 250), (_) async {
+                if (polling || finished || generation != session.generation) {
+                  return;
+                }
+                polling = true;
+                try {
+                  final preview = await repository.catalogPreview(
+                    source,
+                    category: requests[source]!,
+                  );
+                  if (!finished &&
+                      generation == session.generation &&
+                      preview.length > (previews[source]?.length ?? 0)) {
+                    previews[source] = preview;
+                    onCached(snapshot(pending: true));
+                  }
+                } catch (_) {
+                } finally {
+                  polling = false;
+                }
+              })
+            : null;
         try {
-          final cached = await repository.cached(
+          final result = await repository.catalog(
             source,
             category: requests[source]!,
+            query: query,
+            page: page,
+            force: force,
           );
-          if (generation != session.generation || cached.items.isEmpty) return;
-          final entry = session.entries[source]!;
-          entry.items = cached.items;
-          entry.page = cached.page;
-          entry.nextPage = cached.page + 1;
-          entry.hasMore = cached.hasMore || cached.warning.isNotEmpty;
-          entry.fresh = cached.fresh && cached.warning.isEmpty;
-          if (cached.warning.isNotEmpty) failures[source] = cached.warning;
-          _remember(source, cached.items);
+          if (generation != session.generation) return;
+          previews.remove(source);
+          final previousIds = more
+              ? entry.items.map((item) => item.id).toSet()
+              : const <String>{};
+          final advanced =
+              !more ||
+              result.page > page ||
+              result.items.any((item) => !previousIds.contains(item.id));
+          final items = <String, Drama>{
+            if (more)
+              for (final item in entry.items) item.id: item,
+            for (final item in result.items) item.id: item,
+          };
+          entry.items = items.values.toList();
+          entry.page = result.page;
+          entry.nextPage = result.warning.isEmpty ? result.page + 1 : page;
+          entry.hasMore =
+              (query.isEmpty
+                  ? repository.sourceCapabilities(source).catalogPaged
+                  : repository.sourceSearch(source).paged) &&
+              ((result.hasMore && advanced) || result.warning.isNotEmpty);
+          entry.fresh = result.fresh && result.warning.isEmpty;
+          if (query.isEmpty) _remember(source, result.items);
+          if (result.warning.isNotEmpty) {
+            failures[source] = result.warning;
+          } else {
+            failures.remove(source);
+          }
+          if (progressive && entry.items.isNotEmpty) {
+            onCached(snapshot(pending: true));
+          }
         } catch (error) {
-          if (cacheOnly) failures[source] = error.toString();
+          if (generation != session.generation) return;
+          final preview = previews.remove(source);
+          if (preview != null) entry.items = preview;
+          entry.nextPage = page;
+          entry.hasMore = query.isEmpty
+              ? repository.sourceCapabilities(source).catalogPaged
+              : repository.sourceSearch(source).paged;
+          entry.fresh = false;
+          failures[source] = error.toString();
+        } finally {
+          finished = true;
+          previewTimer?.cancel();
         }
       });
-      if (generation != session.generation) return snapshot();
-      final cached = snapshot();
-      if (cached.items.isNotEmpty) onCached?.call(cached);
-      if (cacheOnly) return cached;
-      if (cached.fresh && cached.items.isNotEmpty) return cached;
-    }
-
-    await _each(sourceOrder, (source) async {
-      if (generation != session.generation) return;
-      final entry = session.entries[source]!;
-      if (more && !entry.hasMore) return;
-      if (useCache && !force && !more && entry.fresh) return;
-      final page = more ? entry.nextPage : 1;
-      final progressive =
-          !more &&
-          query.isEmpty &&
-          onCached != null &&
-          SourceSite.byId(source).groupId == 'movie';
-      var finished = false;
-      var polling = false;
-      final previewTimer = progressive && entry.items.isEmpty
-          ? Timer.periodic(const Duration(milliseconds: 250), (_) async {
-              if (polling || finished || generation != session.generation) {
-                return;
-              }
-              polling = true;
-              try {
-                final preview = await repository.catalogPreview(
-                  source,
-                  category: requests[source]!,
-                );
-                if (!finished &&
-                    generation == session.generation &&
-                    preview.length > (previews[source]?.length ?? 0)) {
-                  previews[source] = preview;
-                  onCached(snapshot(pending: true));
-                }
-              } catch (_) {
-              } finally {
-                polling = false;
-              }
-            })
-          : null;
-      try {
-        final result = await repository.catalog(
-          source,
-          category: requests[source]!,
-          query: query,
-          page: page,
-          force: force,
-        );
-        if (generation != session.generation) return;
-        previews.remove(source);
-        final previousIds = more
-            ? entry.items.map((item) => item.id).toSet()
-            : const <String>{};
-        final advanced =
-            !more ||
-            result.page > page ||
-            result.items.any((item) => !previousIds.contains(item.id));
-        final items = <String, Drama>{
-          if (more)
-            for (final item in entry.items) item.id: item,
-          for (final item in result.items) item.id: item,
-        };
-        entry.items = items.values.toList();
-        entry.page = result.page;
-        entry.nextPage = result.warning.isEmpty ? result.page + 1 : page;
-        entry.hasMore =
-            (query.isEmpty
-                ? repository.sourceCapabilities(source).catalogPaged
-                : repository.sourceSearch(source).paged) &&
-            ((result.hasMore && advanced) || result.warning.isNotEmpty);
-        entry.fresh = result.fresh && result.warning.isEmpty;
-        if (query.isEmpty) _remember(source, result.items);
-        if (result.warning.isNotEmpty) {
-          failures[source] = result.warning;
-        } else {
-          failures.remove(source);
-        }
-        if (progressive && entry.items.isNotEmpty) {
-          onCached(snapshot(pending: true));
-        }
-      } catch (error) {
-        if (generation != session.generation) return;
-        final preview = previews.remove(source);
-        if (preview != null) entry.items = preview;
-        entry.nextPage = page;
-        entry.hasMore = query.isEmpty
-            ? repository.sourceCapabilities(source).catalogPaged
-            : repository.sourceSearch(source).paged;
-        entry.fresh = false;
-        failures[source] = error.toString();
-      } finally {
-        finished = true;
-        previewTimer?.cancel();
+      final result = snapshot();
+      if (result.items.isEmpty && failures.isNotEmpty) {
+        throw AppFailure(result.warning);
       }
-    });
-    final result = snapshot();
-    if (result.items.isEmpty && failures.isNotEmpty) {
-      throw AppFailure(result.warning);
+      return result;
+    } finally {
+      session.inFlight--;
+      _prune();
     }
-    return result;
   }
 }
