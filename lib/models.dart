@@ -268,12 +268,16 @@ class CatalogPage {
     this.warning = '',
     this.page = 1,
     this.fresh = false,
+    this.pendingSources = const [],
+    this.failedSources = const {},
   });
   final List<Drama> items;
   final bool hasMore;
   final String warning;
   final int page;
   final bool fresh;
+  final List<String> pendingSources;
+  final Map<String, String> failedSources;
   factory CatalogPage.fromJson(Map<String, dynamic> json) => CatalogPage(
     [
       for (final row in json['items'] as List? ?? const [])

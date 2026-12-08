@@ -99,6 +99,15 @@ extension _HomeCatalogView on _HomeScreenState {
             _updateStatus(),
           if (_loading && _items.isNotEmpty)
             const LinearProgressIndicator(minHeight: 2),
+          if (_catalogLoader.pendingSources.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Text(
+                '等待站源：${_catalogLoader.pendingSources.map((id) => SourceSite.byId(id).entryName).join('、')}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           if (_error != null && _items.isNotEmpty)
             Container(
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -123,8 +132,17 @@ extension _HomeCatalogView on _HomeScreenState {
                   TextButton(
                     onPressed: _loading || _loadingMore
                         ? null
-                        : () => _load(more: _failedMore, force: true),
-                    child: const Text('重試'),
+                        : () => _load(
+                            retryFailed:
+                                _catalogLoader.failedSources.isNotEmpty,
+                            more:
+                                _catalogLoader.failedSources.isEmpty &&
+                                _failedMore,
+                            force: true,
+                          ),
+                    child: Text(
+                      _catalogLoader.failedSources.isNotEmpty ? '重試失敗站源' : '重試',
+                    ),
                   ),
                   if (widget.repository.supportsSourceManagement)
                     IconButton(
@@ -153,7 +171,10 @@ extension _HomeCatalogView on _HomeScreenState {
                   ? StatusPanel(
                       title: '暫時無法載入',
                       message: _error!,
-                      onRetry: () => _load(force: true),
+                      onRetry: () => _load(
+                        force: true,
+                        retryFailed: _catalogLoader.failedSources.isNotEmpty,
+                      ),
                       secondaryAction:
                           widget.repository.supportsSourceManagement
                           ? TextButton(

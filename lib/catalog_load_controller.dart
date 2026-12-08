@@ -14,6 +14,10 @@ class CatalogLoadController {
   bool _failedMore = false;
   String _submittedQuery = '';
   String? _error;
+  List<String> _pendingSources = [];
+  Map<String, String> _failedSources = {};
+  List<String> get pendingSources => _pendingSources;
+  Map<String, String> get failedSources => _failedSources;
 
   List<Drama> get items => _items;
   bool get loading => _loading;
@@ -26,6 +30,8 @@ class CatalogLoadController {
   void clearQuery() => _submittedQuery = '';
 
   void reset({bool clearSearch = false, bool? loading}) {
+    _pendingSources = [];
+    _failedSources = {};
     _items = [];
     _hasMore = true;
     _error = null;
@@ -49,6 +55,7 @@ class CatalogLoadController {
   Future<void> cancel() {
     _generation++;
     _loading = _loadingMore = false;
+    _pendingSources = [];
     return browser.cancel();
   }
 
@@ -62,10 +69,13 @@ class CatalogLoadController {
     bool useCache = false,
     bool force = false,
     bool cacheOnly = false,
+    bool retryFailed = false,
   }) async {
     if (more && (_loading || _loadingMore || !_hasMore)) return;
     final generation = ++_generation;
     _error = null;
+    _pendingSources = [];
+    if (!retryFailed) _failedSources = {};
     _failedMore = false;
     _loadingMore = more;
     if (!more) {
@@ -79,8 +89,11 @@ class CatalogLoadController {
       _items = result.items;
       _hasMore = result.hasMore;
       _submittedQuery = query;
-      _loading = cached && !result.fresh;
-      _loadingMore = false;
+      _pendingSources = result.pendingSources;
+      _failedSources = result.failedSources;
+      _loading = !more && cached && !result.fresh;
+      _loadingMore = more && cached;
+      _failedMore = more && result.failedSources.isNotEmpty;
       _error = result.warning.isEmpty ? null : result.warning;
       onChanged();
       onItems(result.items);
@@ -95,12 +108,14 @@ class CatalogLoadController {
         useCache: useCache,
         force: force,
         cacheOnly: cacheOnly,
+        retryFailed: retryFailed,
         onCached: (result) => accept(result, cached: true),
       );
       accept(result);
     } catch (error) {
       if (generation != _generation) return;
       _loading = _loadingMore = false;
+      _pendingSources = [];
       _error = error.toString();
       _failedMore = more;
       onChanged();

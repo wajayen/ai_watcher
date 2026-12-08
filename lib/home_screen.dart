@@ -475,6 +475,7 @@ class _HomeScreenState extends State<HomeScreen> {
     bool useCache = false,
     bool force = false,
     bool cacheOnly = false,
+    bool retryFailed = false,
   }) async {
     if (_showRecommendations) return;
     final group = _group;
@@ -487,6 +488,7 @@ class _HomeScreenState extends State<HomeScreen> {
       useCache: useCache,
       force: force,
       cacheOnly: cacheOnly,
+      retryFailed: retryFailed,
       onChanged: () {
         if (!mounted) return;
         setState(() {

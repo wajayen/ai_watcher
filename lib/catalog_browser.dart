@@ -54,6 +54,9 @@ class _CatalogEntry {
 
 class _CatalogSession {
   final entries = <String, _CatalogEntry>{};
+  final failures = <String, String>{};
+  final failedPages = <String, int>{};
+  final order = <String>[];
   int generation = 0;
   int inFlight = 0;
   DateTime touched = DateTime.now();
@@ -267,6 +270,7 @@ class CatalogBrowser {
     bool force = false,
     bool useCache = false,
     bool cacheOnly = false,
+    bool retryFailed = false,
     void Function(CatalogPage)? onCached,
   }) async {
     if (_closed) throw AppFailure('瀏覽器已關閉');
@@ -294,9 +298,11 @@ class CatalogBrowser {
     _prune();
     try {
       final generation = ++session.generation;
-      final failures = <String, String>{};
+      final failures = session.failures;
       final previews = <String, List<Drama>>{};
       final sourceOrder = requests.keys.toList();
+      final pendingSources = <String>{};
+      if (!more && !retryFailed) session.order.clear();
       for (final source in sourceOrder) {
         session.entries.putIfAbsent(source, _CatalogEntry.new);
       }
@@ -322,10 +328,19 @@ class CatalogBrowser {
             }
           }
         }
+        final knownOrder = session.order.toSet();
+        for (final id in items.keys) {
+          if (knownOrder.add(id)) session.order.add(id);
+        }
         return CatalogPage(
-          items.values.toList(),
+          [
+            for (final id in session.order)
+              if (items.containsKey(id)) items[id]!,
+          ],
           hasMore: sourceOrder.any(
-            (source) => session.entries[source]!.hasMore,
+            (source) =>
+                !failures.containsKey(source) &&
+                session.entries[source]!.hasMore,
           ),
           page: sourceOrder.fold<int>(
             1,
@@ -334,11 +349,22 @@ class CatalogBrowser {
           fresh:
               !pending &&
               sourceOrder.every((source) => session.entries[source]!.fresh),
-          warning: failures.values.toSet().join('；'),
+          warning: failures.entries
+              .map(
+                (entry) =>
+                    '${SourceSite.byId(entry.key).entryName}：${entry.value}',
+              )
+              .join('；'),
+          pendingSources: List.unmodifiable(pendingSources),
+          failedSources: Map.unmodifiable(failures),
         );
       }
 
-      if ((useCache || cacheOnly) && !force && !more && query.isEmpty) {
+      if ((useCache || cacheOnly) &&
+          !force &&
+          !more &&
+          !retryFailed &&
+          query.isEmpty) {
         await _each(sourceOrder, (source) async {
           try {
             final cached = await repository.cached(
@@ -353,7 +379,13 @@ class CatalogBrowser {
             entry.nextPage = cached.page + 1;
             entry.hasMore = cached.hasMore || cached.warning.isNotEmpty;
             entry.fresh = cached.fresh && cached.warning.isEmpty;
-            if (cached.warning.isNotEmpty) failures[source] = cached.warning;
+            if (cached.warning.isNotEmpty) {
+              failures[source] = cached.warning;
+              session.failedPages[source] = 1;
+            } else {
+              failures.remove(source);
+              session.failedPages.remove(source);
+            }
             _remember(source, cached.items);
           } catch (error) {
             if (cacheOnly) failures[source] = error.toString();
@@ -366,12 +398,24 @@ class CatalogBrowser {
         if (cached.fresh && cached.items.isNotEmpty) return cached;
       }
 
-      await _each(sourceOrder, (source) async {
+      final targets = sourceOrder.where((source) {
+        if (retryFailed) return failures.containsKey(source);
+        if (more)
+          return !failures.containsKey(source) &&
+              session.entries[source]!.hasMore;
+        return !(useCache && !force && session.entries[source]!.fresh);
+      }).toList();
+      pendingSources.addAll(targets);
+      if (targets.isNotEmpty) onCached?.call(snapshot(pending: true));
+      await _each(targets, (source) async {
         if (generation != session.generation) return;
         final entry = session.entries[source]!;
-        if (more && !entry.hasMore) return;
-        if (useCache && !force && !more && entry.fresh) return;
-        final page = more ? entry.nextPage : 1;
+        final page = retryFailed
+            ? session.failedPages[source] ?? 1
+            : more
+            ? entry.nextPage
+            : 1;
+        final append = more || (retryFailed && page > 1);
         final progressive =
             !more &&
             query.isEmpty &&
@@ -412,15 +456,15 @@ class CatalogBrowser {
           );
           if (generation != session.generation) return;
           previews.remove(source);
-          final previousIds = more
+          final previousIds = append
               ? entry.items.map((item) => item.id).toSet()
               : const <String>{};
           final advanced =
-              !more ||
+              !append ||
               result.page > page ||
               result.items.any((item) => !previousIds.contains(item.id));
           final items = <String, Drama>{
-            if (more)
+            if (append)
               for (final item in entry.items) item.id: item,
             for (final item in result.items) item.id: item,
           };
@@ -436,11 +480,10 @@ class CatalogBrowser {
           if (query.isEmpty) _remember(source, result.items);
           if (result.warning.isNotEmpty) {
             failures[source] = result.warning;
+            session.failedPages[source] = page;
           } else {
             failures.remove(source);
-          }
-          if (progressive && entry.items.isNotEmpty) {
-            onCached(snapshot(pending: true));
+            session.failedPages.remove(source);
           }
         } catch (error) {
           if (generation != session.generation) return;
@@ -452,12 +495,20 @@ class CatalogBrowser {
               : repository.sourceSearch(source).paged;
           entry.fresh = false;
           failures[source] = error.toString();
+          session.failedPages[source] = page;
         } finally {
           finished = true;
           previewTimer?.cancel();
+          pendingSources.remove(source);
+          if (generation == session.generation && !_closed) {
+            onCached?.call(snapshot(pending: pendingSources.isNotEmpty));
+          }
         }
       });
+      if (generation != session.generation) return snapshot();
       final result = snapshot();
+      final currentIDs = result.items.map((item) => item.id).toSet();
+      session.order.removeWhere((id) => !currentIDs.contains(id));
       if (result.items.isEmpty && failures.isNotEmpty) {
         throw AppFailure(result.warning);
       }
