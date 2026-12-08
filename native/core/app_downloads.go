@@ -25,6 +25,7 @@ type nativeDownloadEpisode struct {
 }
 
 type nativeDownloadJob struct {
+	MimeType      string      `json:"mimeType,omitempty"`
 	ID            string      `json:"id"`
 	Drama         nativeDrama `json:"drama"`
 	Chapter       Chapter     `json:"chapter"`
@@ -49,9 +50,10 @@ type nativeDownloadRecord struct {
 }
 
 type nativeDownloadResult struct {
-	file    string
-	key     string
-	quality int
+	mimeType string
+	file     string
+	key      string
+	quality  int
 }
 
 type nativeDownloads struct {
@@ -506,6 +508,7 @@ func (manager *nativeDownloads) run(ctx context.Context, job nativeDownloadJob) 
 	case err == nil:
 		record.State, record.Progress = "completed", 1
 		record.File, record.Key, record.ActualQuality = result.file, result.key, result.quality
+		record.MimeType = result.mimeType
 		record.Revision++
 		record.Error = ""
 	case record.State == "downloading":
@@ -582,7 +585,11 @@ func (manager *nativeDownloads) localPlan(drama string, index int, chapters ...C
 		_ = manager.saveLocked()
 		return nativePlan{}, true, errNativeLocalFile
 	}
-	return nativePlan{URL: path, Key: record.Key, Local: true, Quality: record.ActualQuality,
+	mimeType := nativeNormalizeMediaType(record.MimeType)
+	if mimeType == "" {
+		mimeType = nativeMediaTypeFromAddress(record.File)
+	}
+	return nativePlan{MimeType: mimeType, URL: path, Key: record.Key, Local: true, Quality: record.ActualQuality,
 		Qualities: []int{}, Headers: map[string]string{}, RouteCount: 1}, true, nil
 }
 

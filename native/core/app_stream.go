@@ -93,7 +93,10 @@ func (stream *nativeStreamServer) nativeOpen(media providerMedia) (string, strin
 	}
 	stream.sessions[token] = session
 	stream.mu.Unlock()
-	entry := nativeStreamAsset{address: media.URL, contentType: "video/mp4"}
+	entry := nativeStreamAsset{address: media.URL, contentType: nativeMediaMIME(media)}
+	if entry.contentType == "" {
+		entry.contentType = "video/mp4"
+	}
 	if parsed, err := url.Parse(media.URL); err == nil && strings.HasSuffix(strings.ToLower(parsed.Path), ".m3u8") {
 		entry.contentType = "application/vnd.apple.mpegurl"
 	}
@@ -129,6 +132,12 @@ func (stream *nativeStreamServer) nativeAsset(token string, session *nativeStrea
 		extension = ".key"
 	case "video/mp4":
 		extension = ".mp4"
+	case "video/x-matroska":
+		extension = ".mkv"
+	case "video/mp2t":
+		extension = ".ts"
+	case "video/webm":
+		extension = ".webm"
 	}
 	id := hex.EncodeToString(digest[:12]) + extension
 	session.mu.Lock()

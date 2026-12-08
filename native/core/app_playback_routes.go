@@ -60,7 +60,8 @@ func (engine *nativeEngine) nativeOpenPlayback(ctx context.Context, choice nativ
 	if choice.index < 0 || choice.index >= len(choice.media) {
 		return nativePlan{}, errors.New("该集没有其他可用的播放线路")
 	}
-	media := choice.media[choice.index]
+	media := engine.downloader.prepareMediaType(ctx, choice.media[choice.index])
+	choice.media[choice.index] = media
 	var err error
 	if !isProviderHTTPMediaURL(media.URL) {
 		return nativePlan{}, errors.New("站源未返回有效的播放地址")
@@ -70,6 +71,7 @@ func (engine *nativeEngine) nativeOpenPlayback(ctx context.Context, choice nativ
 		return nativePlan{}, errors.New("无法初始化播放会话")
 	}
 	plan := nativePlan{
+		MimeType:   media.MimeType,
 		DurationMS: media.Duration.Milliseconds(),
 		DanmakuID:  choice.danmakuVideo,
 		URL:        media.URL, Headers: map[string]string{"User-Agent": userAgent, "Referer": media.Referer},

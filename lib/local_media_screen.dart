@@ -393,7 +393,15 @@ class _LocalFileRepository extends AppRepository {
     if (!await File(file).exists() || await File(file).length() == 0) {
       throw AppFailure('本機成品檔案不存在，請重新產生。', code: 'local_media');
     }
-    return PlaybackPlan(url: file, local: true);
+    return PlaybackPlan(
+      url: file,
+      local: true,
+      mimeType: path.extension(file).toLowerCase() == '.mkv'
+          ? 'video/x-matroska'
+          : path.extension(file).toLowerCase() == '.m3u8'
+          ? 'application/vnd.apple.mpegurl'
+          : 'video/mp4',
+    );
   }
 
   @override

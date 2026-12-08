@@ -446,7 +446,7 @@ class CastController extends ChangeNotifier {
       });
       notifyListeners();
       var mediaUrl = plan.url;
-      var mediaType = CastPlaybackFormat.fromUrl(plan.url);
+      var mediaType = CastPlaybackFormat.fromPlan(plan);
       var mediaHeaders = plan.headers;
       var startPosition = position;
       final mediaDuration = plan.duration > Duration.zero

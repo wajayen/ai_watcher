@@ -1,7 +1,25 @@
 import 'package:dart_cast/dart_cast.dart';
 
+import 'models.dart';
+import 'app_failure.dart';
+
 class CastPlaybackFormat {
   const CastPlaybackFormat._();
+
+  static CastMediaType fromPlan(PlaybackPlan plan) {
+    final mime = plan.mimeType.split(';').first.trim().toLowerCase();
+    return switch (mime) {
+      'application/vnd.apple.mpegurl' ||
+      'application/x-mpegurl' ||
+      'audio/mpegurl' ||
+      'audio/x-mpegurl' => CastMediaType.hls,
+      'video/mp4' || 'application/mp4' => CastMediaType.mp4,
+      'video/x-matroska' || 'video/matroska' => CastMediaType.mkv,
+      'video/mp2t' => CastMediaType.mpegTs,
+      '' || 'application/octet-stream' => fromUrl(plan.url),
+      _ => throw AppFailure('此媒體格式目前不支援直接投放'),
+    };
+  }
 
   static CastMediaType fromUrl(String rawUrl) {
     final path = Uri.tryParse(rawUrl)?.path.toLowerCase() ?? '';

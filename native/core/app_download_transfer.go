@@ -38,13 +38,14 @@ type nativeDownloadFileState struct {
 }
 
 func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDownloadJob, media providerMedia) (nativeDownloadResult, error) {
+	media = manager.engine.downloader.prepareMediaType(ctx, media)
 	ctx = providerMediaContext(ctx, media.credentials)
 	bundle := nativeDownloadBundle{quality: media.Quality, playlists: map[string][]byte{}}
-	parsed, err := url.Parse(media.URL)
+	_, err := url.Parse(media.URL)
 	if err != nil || !isProviderHTTPMediaURL(media.URL) {
 		return nativeDownloadResult{}, errors.New("下载地址无效")
 	}
-	hls := media.Playlist != "" || strings.HasSuffix(strings.ToLower(parsed.Path), ".m3u8")
+	hls := nativeMediaMIME(media) == "application/vnd.apple.mpegurl"
 	entry := "media.mp4"
 	if hls {
 		bundle, err = manager.downloadBundle(ctx, media, job.Quality)
@@ -119,7 +120,7 @@ func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDow
 		}
 	}
 	manager.progress(job.ID, completedBytes, completedBytes, 1)
-	return nativeDownloadResult{file: entry, key: hex.EncodeToString(media.CENCKey), quality: bundle.quality}, nil
+	return nativeDownloadResult{mimeType: media.MimeType, file: entry, key: hex.EncodeToString(media.CENCKey), quality: bundle.quality}, nil
 }
 
 func nativeDownloadValidator(header http.Header) string {

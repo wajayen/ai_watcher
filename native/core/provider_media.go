@@ -9,6 +9,7 @@ import (
 )
 
 type providerMedia struct {
+	MimeType    string
 	credentials *providerMediaCredentials
 	URL         string
 	Referer     string

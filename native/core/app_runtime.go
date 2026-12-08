@@ -177,6 +177,7 @@ type nativeCatalogResult struct {
 }
 
 type nativePlan struct {
+	MimeType        string            `json:"mimeType,omitempty"`
 	DurationMS      int64             `json:"durationMs,omitempty"`
 	ExpiresAt       int64             `json:"expiresAt,omitempty"`
 	PrefetchedBytes int64             `json:"prefetchedBytes,omitempty"`

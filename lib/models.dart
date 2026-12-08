@@ -314,6 +314,7 @@ class CatalogPage {
 class PlaybackPlan {
   const PlaybackPlan({
     required this.url,
+    this.mimeType = '',
     this.headers = const {},
     this.decryptionKey = '',
     this.quality = 0,
@@ -328,6 +329,7 @@ class PlaybackPlan {
     this.local = false,
   });
   final String url;
+  final String mimeType;
   final Map<String, String> headers;
   final String decryptionKey;
   final int quality;
@@ -344,6 +346,7 @@ class PlaybackPlan {
   bool get hasAlternative => session.isNotEmpty && routeIndex + 1 < routeCount;
   factory PlaybackPlan.fromJson(Map<String, dynamic> json) => PlaybackPlan(
     url: json['url'] as String? ?? '',
+    mimeType: json['mimeType'] as String? ?? '',
     local: json['local'] == true,
     headers: (json['headers'] as Map? ?? {}).map(
       (key, value) => MapEntry(key.toString(), value.toString()),
