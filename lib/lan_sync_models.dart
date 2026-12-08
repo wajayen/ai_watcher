@@ -244,6 +244,7 @@ Map<String, dynamic>? lanProgress(WatchEntry? entry) => entry == null
     ? null
     : {
         'episode': entry.episode,
+        if (entry.episodeId.isNotEmpty) 'episodeId': entry.episodeId,
         'position': (entry.position * 1000).round() / 1000,
         'duration': (entry.duration * 1000).round() / 1000,
         'updatedAt': entry.updatedAt.toUtc().toIso8601String(),
@@ -267,10 +268,24 @@ void _validateCell(String field, LanCell cell) {
       final episode = progress['episode'];
       final position = progress['position'];
       final duration = progress['duration'];
-      if (progress.length != 4 ||
+      final episodeId = progress['episodeId'];
+      final validKeys = {
+        'episode',
+        'episodeId',
+        'position',
+        'duration',
+        'updatedAt',
+      };
+      if (!progress.keys.every(validKeys.contains) ||
+          progress.length != (progress.containsKey('episodeId') ? 5 : 4) ||
+          episodeId != null &&
+              (episodeId is! String ||
+                  episodeId.isEmpty ||
+                  episodeId.length > 2048 ||
+                  episodeId.contains(RegExp(r'[\x00-\x1f]'))) ||
           episode is! int ||
           episode < 1 ||
-          episode > 1000000 ||
+          episode > 2147483647 ||
           position is! num ||
           !position.isFinite ||
           position < 0 ||
