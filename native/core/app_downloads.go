@@ -456,15 +456,15 @@ func (manager *nativeDownloads) scheduleLocked() {
 	if manager.closed || manager.moving {
 		return
 	}
-	if manager.persistence != nil && manager.persistence.err != nil {
-		return
-	}
 	manager.applyDownloadPolicyLocked()
 	if manager.policyDirty {
 		if err := manager.saveLocked(); err != nil {
 			return
 		}
 		manager.policyDirty = false
+	}
+	if manager.persistence != nil && manager.persistence.err != nil {
+		return
 	}
 	for len(manager.active) < max(1, manager.concurrency) {
 		var next *nativeDownloadRecord
