@@ -49,8 +49,6 @@ func (d *Downloader) providerBaseURL(source string) string {
 		fallback = jav18BaseURL
 	case sourceTinyAVideo:
 		fallback = tinyAVideoBaseURL
-	case sourceAGE:
-		fallback = ageBaseURL
 	case sourceGimyAnime:
 		fallback = gimyAnimeBaseURL
 	case sourceXiaoyakankan:
@@ -94,8 +92,6 @@ func providerSourceForURL(raw string) string {
 		return sourceMvffm
 	case host == "dramasq.io":
 		return sourceDramasQ
-	case host == "www.agedm.io" || host == "agedm.io":
-		return sourceAGE
 	case host == "gimy.tw" || host == "www.gimy.tw":
 		return sourceGimyAnime
 	case host == "tw.xiaoyakankan.com" || host == "xiaoyakankan.com":
@@ -109,7 +105,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceAGE {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)
@@ -169,7 +165,7 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 	if chapter.Source == "" {
 		chapter.Source = sourceFromDramaID(task.DramaID)
 	}
-	if chapter.Source == "missav" || strings.HasPrefix(task.DramaID, "missav:") {
+	if chapter.Source == "missav" || strings.HasPrefix(task.DramaID, "missav:") || chapter.Source == "agedm" || strings.HasPrefix(task.DramaID, "agedm:") {
 		return providerMedia{}, fmt.Errorf("該站源已移除")
 	}
 	adapter, hasAdapter := nativeProviderForSource(chapter.Source)

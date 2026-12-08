@@ -106,8 +106,6 @@ func canonicalProviderSource(source string) string {
 		return source18JAV
 	case "tinyavideo", "tinyavideo.com", "www.tinyavideo.com":
 		return sourceTinyAVideo
-	case "agedm", "agedm.io", "www.agedm.io":
-		return sourceAGE
 	case "gimy-anime", "gimy.tw", "www.gimy.tw":
 		return sourceGimyAnime
 	case "xiaoyakankan", "xiaoyakankan.com", "tw.xiaoyakankan.com":

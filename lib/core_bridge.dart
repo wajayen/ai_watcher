@@ -10,7 +10,6 @@ import 'danmaku_models.dart';
 import 'background_downloads.dart';
 import 'local_store.dart';
 import 'lan_controller.dart';
-import 'age_media_resolver.dart';
 import 'app_build.dart';
 import 'source_status.dart';
 import 'ranking_models.dart';
@@ -25,25 +24,6 @@ class NativeRepository extends AppRepository {
   NativeRepository({this.background = false});
   final bool background;
   final _transport = NativeCoreTransport();
-  final _ageResolvers = <String, AgeMediaResolver>{};
-
-  Future<PlaybackPlan> _agePlan(
-    Drama drama,
-    Episode episode,
-    String owner,
-  ) async {
-    _authorize(drama.source);
-    if (background) throw AppFailure('AGE 需要在前景解析播放');
-    final epoch = access?.profileEpoch;
-    final plan = await (_ageResolvers[owner] ??= AgeMediaResolver()).resolve(
-      drama,
-      episode,
-    );
-    if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
-    _authorize(drama.source);
-    return plan;
-  }
-
   LocalStore? access;
   final _readOwner = DateTime.now().microsecondsSinceEpoch.toString();
   int _readSequence = 0;
@@ -102,7 +82,6 @@ class NativeRepository extends AppRepository {
     Episode episode, {
     int quality = 0,
   }) async {
-    if (drama.source == 'agedm') return _agePlan(drama, episode, 'handoff');
     final data = await _read('handoff', {
       'action': NativeAction.prepareHandoff,
       'drama': drama.toJson(),
@@ -116,7 +95,6 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<void> cancelHandoff() async {
-    await _ageResolvers['handoff']?.cancel();
     await _cancelReads('handoff');
   }
 
@@ -186,7 +164,6 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<void> cancelPreload() async {
-    await _ageResolvers['preload']?.cancel();
     await _cancelReads('preload');
   }
 
@@ -207,7 +184,6 @@ class NativeRepository extends AppRepository {
       if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
       if (shared != null) return shared;
     }
-    if (drama.source == 'agedm') return _agePlan(drama, episode, 'preload');
     return PlaybackPlan.fromJson(
       await _read('preload', {
         'action': NativeAction.preload,
@@ -642,7 +618,6 @@ class NativeRepository extends AppRepository {
         : null;
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
     if (shared != null) return shared;
-    if (drama.source == 'agedm') return _agePlan(drama, episode, 'playback');
     return PlaybackPlan.fromJson(
       await _call({
         'action': NativeAction.resolve,
@@ -666,7 +641,6 @@ class NativeRepository extends AppRepository {
       );
   @override
   Future<void> cancelPlayback() async {
-    await _ageResolvers['playback']?.cancel();
     await _call({
       'action': NativeAction.cancelPlayback,
       'sequence': ++_playbackSequence,
@@ -816,7 +790,6 @@ class NativeRepository extends AppRepository {
     Episode episode, {
     int quality = 0,
   }) async {
-    if (drama.source == 'agedm') return _agePlan(drama, episode, 'playback');
     return PlaybackPlan.fromJson(
       await _call({
         'action': NativeAction.resolve,
@@ -832,8 +805,7 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<void> release(String session) async {
-    if (session.startsWith('lan-media:') || session.startsWith('age-web:'))
-      return;
+    if (session.startsWith('lan-media:')) return;
     if (session.isEmpty) {
       return;
     }

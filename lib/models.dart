@@ -54,7 +54,7 @@ class SourceSite {
     'huangguo-video' || 'huangguoai' || 'cloudfront' => 'huangguo',
     'gimyai' || 'mvffm' => 'movie',
     'dramasq' || 'chinaq' => 'series',
-    'gimy-anime' || 'agedm' => 'anime',
+    'gimy-anime' => 'anime',
     'avbebe' || '18jav' || 'tinyavideo' || 'avjoy' || 'xiaoyakankan' => 'adult',
     _ => id,
   };
@@ -87,7 +87,6 @@ class SourceSite {
     SourceSite('mvffm', 'Movieffm', '線上電影'),
     SourceSite('dramasq', 'DramasQ', '台劇 · 陸劇 · 韓劇 · 日劇 · 美劇'),
     SourceSite('chinaq', 'ChinaQ', '陸劇 · 韓劇 · 台劇 · 日劇'),
-    SourceSite('agedm', 'AGE 動漫', '動漫目錄 · 線上搜尋'),
     SourceSite('gimy-anime', 'Gimy 動漫', '港台 · 日韓 · 大陸 · 歐美 · 海外動漫'),
     SourceSite('avbebe', 'AVBebe', '成人影片'),
     SourceSite('18jav', '18JAV', '成人影片'),
@@ -95,7 +94,7 @@ class SourceSite {
     SourceSite('avjoy', 'AVJoy', '成人影片'),
     SourceSite('xiaoyakankan', '小鴨看看', '福利影片 · 多線路'),
   ];
-  static const retiredIDs = {'missav'};
+  static const retiredIDs = {'missav', 'agedm'};
   static const values = allSourcesEnabled ? knownValues : [hongguo];
   static bool isAvailable(String id) => values.any((site) => site.id == id);
   static SourceSite byId(String id) =>
