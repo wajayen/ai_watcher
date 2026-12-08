@@ -9,6 +9,7 @@ import 'models.dart';
 import 'danmaku_models.dart';
 import 'background_downloads.dart';
 import 'local_store.dart';
+import 'lan_controller.dart';
 import 'app_build.dart';
 import 'source_status.dart';
 import 'ranking_models.dart';
@@ -168,16 +169,28 @@ class NativeRepository extends AppRepository {
     Episode episode, {
     int quality = 0,
     bool online = false,
-  }) async => PlaybackPlan.fromJson(
-    await _read('preload', {
-      'action': NativeAction.preload,
-      'drama': drama.toJson(),
-      'chapter': episode.raw,
-      'index': episode.number,
-      'quality': quality,
-      'force': online || access?.canDownload == false,
-    }),
-  );
+  }) async {
+    if (!online && !background && LanController.current?.connection != null) {
+      _authorize(drama.source);
+      final epoch = access?.profileEpoch;
+      final lan = LanController.current;
+      final shared = identical(lan?.repository, this)
+          ? await lan?.downloadedPlayback(drama, episode)
+          : null;
+      if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
+      if (shared != null) return shared;
+    }
+    return PlaybackPlan.fromJson(
+      await _read('preload', {
+        'action': NativeAction.preload,
+        'drama': drama.toJson(),
+        'chapter': episode.raw,
+        'index': episode.number,
+        'quality': quality,
+        'force': online || access?.canDownload == false,
+      }),
+    );
+  }
 
   @override
   Future<DanmakuPage> danmaku(
@@ -592,16 +605,27 @@ class NativeRepository extends AppRepository {
     Drama drama,
     Episode episode, {
     int quality = 0,
-  }) async => PlaybackPlan.fromJson(
-    await _call({
-      'action': NativeAction.resolve,
-      'drama': drama.toJson(),
-      'chapter': episode.raw,
-      'index': episode.number,
-      'quality': quality,
-      'sequence': ++_playbackSequence,
-    }),
-  );
+  }) async {
+    _authorize(drama.source);
+    final epoch = access?.profileEpoch;
+    final lan = background ? null : LanController.current;
+    final shared = identical(lan?.repository, this)
+        ? await lan?.downloadedPlayback(drama, episode)
+        : null;
+    if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
+    if (shared != null) return shared;
+    return PlaybackPlan.fromJson(
+      await _call({
+        'action': NativeAction.resolve,
+        'drama': drama.toJson(),
+        'chapter': episode.raw,
+        'index': episode.number,
+        'quality': quality,
+        'sequence': ++_playbackSequence,
+      }),
+    );
+  }
+
   @override
   Future<PlaybackPlan> fallback(PlaybackPlan current) async =>
       PlaybackPlan.fromJson(
@@ -775,6 +799,7 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<void> release(String session) async {
+    if (session.startsWith('lan-media:')) return;
     if (session.isEmpty) {
       return;
     }

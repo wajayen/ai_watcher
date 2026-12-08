@@ -48,6 +48,7 @@ type nativeLANConfig struct {
 }
 
 type nativeLANInput struct {
+	TimeoutMS  int             `json:"timeoutMs"`
 	Generation string          `json:"generation"`
 	Config     nativeLANConfig `json:"config"`
 	DeviceID   string          `json:"deviceId"`

@@ -30,7 +30,11 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 	if !nativeLANPath(input.Path) || len(input.Payload) > nativeLANLimit-16384 || !nativeLANID.MatchString(input.RequestID) {
 		return nil, errors.New("设备请求无效")
 	}
-	ctx, cancel := context.WithTimeout(parent, 55*time.Second)
+	timeout := 55 * time.Second
+	if input.TimeoutMS > 0 {
+		timeout = time.Duration(max(1000, min(input.TimeoutMS, 55000))) * time.Millisecond
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	link.mu.Lock()
 	select {
@@ -151,7 +155,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 
 func nativeLANPath(path string) bool {
 	switch path {
-	case "hello", "pair", "status", "sync/summary", "sync/records", "sync/begin",
+	case "hello", "pair", "status", "media/prepare", "media/release", "sync/summary", "sync/records", "sync/begin",
 		"sync/chunk", "sync/commit", "sync/cancel", "sync/receipt",
 		"play/prepare", "play/start", "play/status", "play/cancel":
 		return true

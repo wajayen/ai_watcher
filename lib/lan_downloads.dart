@@ -1,0 +1,241 @@
+part of 'lan_controller.dart';
+
+class _LanDownloadShare {
+  _LanDownloadShare(this.file, this.plan, this.remote, this.host, this.source);
+  final File file;
+  final PlaybackPlan plan;
+  final LanConnection remote;
+  final String host, source;
+  DateTime used = DateTime.now();
+}
+
+extension LanDownloads on LanController {
+  Future<void> _closeDownloadShares() async {
+    _downloadShares.clear();
+    final server = _downloadServer;
+    _downloadServer = null;
+    _downloadServerStarting = null;
+    await server?.close(force: true);
+  }
+
+  Future<Map<String, dynamic>> _shareDownload(
+    Map<String, dynamic> body,
+    LanConnection remote,
+    String host,
+  ) async {
+    final intent = LanPlaybackIntent.fromJson(body['intent']);
+    if (!store.canDownload ||
+        !repository.supportsDownloads ||
+        !store.allowsSource(intent.drama.source) ||
+        !remote.sources.contains(intent.drama.source))
+      return {'found': false};
+    final run = _run;
+    final jobs = await repository.downloads();
+    final job = jobs
+        .where(
+          (job) =>
+              job.completed &&
+              job.drama.id == intent.drama.id &&
+              intent.matchesEpisode(job.episode),
+        )
+        .firstOrNull;
+    if (job == null) return {'found': false};
+    final plan = await repository.localPlayback(job.drama, job.episode);
+    if (plan == null || !plan.local || plan.url.isEmpty)
+      return {'found': false};
+    final file = File(plan.url);
+    if (!await file.exists()) return {'found': false};
+    _downloadServerStarting ??= HttpServer.bind(
+      InternetAddress.anyIPv6,
+      0,
+      v6Only: false,
+    );
+    final server = await _downloadServerStarting!;
+    if (_downloadServer == null) {
+      _downloadServer = server;
+      server.listen((request) => unawaited(_serveDownload(request)));
+    }
+    if (run != _run || !receiving || connection != remote) {
+      await _closeDownloadShares();
+      _downloadServerStarting = null;
+      throw StateError('裝置連線已變更');
+    }
+    _downloadShares.removeWhere(
+      (_, share) =>
+          DateTime.now().difference(share.used) > const Duration(minutes: 10),
+    );
+    while (_downloadShares.length >= 8) {
+      _downloadShares.remove(_downloadShares.keys.first);
+    }
+    final token = lanID();
+    _downloadShares[token] = _LanDownloadShare(
+      file,
+      plan,
+      remote,
+      host,
+      job.drama.source,
+    );
+    return {
+      'found': true,
+      'token': token,
+      'port': server.port,
+      'file': file.uri.pathSegments.last,
+      'mimeType': plan.mimeType,
+      'decryptionKey': plan.decryptionKey,
+      'quality': plan.quality,
+    };
+  }
+
+  Future<void> _serveDownload(HttpRequest request) async {
+    final response = request.response;
+    try {
+      final parts = request.uri.pathSegments;
+      final share = parts.length == 2 ? _downloadShares[parts[0]] : null;
+      if (share == null ||
+          !receiving ||
+          connection != share.remote ||
+          !store.canDownload ||
+          !store.allowsSource(share.source) ||
+          request.connectionInfo?.remoteAddress.address.replaceFirst(
+                '::ffff:',
+                '',
+              ) !=
+              share.host.replaceFirst('::ffff:', '') ||
+          request.headers.value('origin') != null ||
+          request.uri.hasQuery ||
+          !{'GET', 'HEAD'}.contains(request.method) ||
+          DateTime.now().difference(share.used) > const Duration(minutes: 10)) {
+        response.statusCode = HttpStatus.forbidden;
+        return;
+      }
+      final name = parts[1];
+      final entry = share.file.uri.pathSegments.last;
+      final hls = entry.endsWith('.m3u8');
+      if (name != entry &&
+          (!hls ||
+              !RegExp(
+                r'^[a-f0-9]{16,64}\.(m3u8|ts|mp4|m4s|aac|m4a|vtt|key)$',
+              ).hasMatch(name))) {
+        response.statusCode = HttpStatus.notFound;
+        return;
+      }
+      final file = File.fromUri(share.file.uri.resolve(name));
+      final resolved = await file.resolveSymbolicLinks();
+      if (File(resolved).parent.path !=
+          await share.file.parent.resolveSymbolicLinks()) {
+        response.statusCode = HttpStatus.forbidden;
+        return;
+      }
+      final size = await file.length();
+      share.used = DateTime.now();
+      response.headers.set('Cache-Control', 'no-store');
+      response.headers.set('Accept-Ranges', 'bytes');
+      response.headers.contentType = ContentType.parse(
+        name.endsWith('.m3u8')
+            ? 'application/vnd.apple.mpegurl'
+            : name.endsWith('.key')
+            ? 'application/octet-stream'
+            : name.endsWith('.ts')
+            ? 'video/mp2t'
+            : name == entry && share.plan.mimeType.isNotEmpty
+            ? share.plan.mimeType
+            : 'application/octet-stream',
+      );
+      var start = 0;
+      var end = size - 1;
+      final range = request.headers.value('range');
+      if (range != null) {
+        final match = RegExp(r'^bytes=(\d*)-(\d*)$').firstMatch(range);
+        if (match == null ||
+            size == 0 ||
+            (match[1]!.isEmpty && match[2]!.isEmpty)) {
+          response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+          response.headers.set('Content-Range', 'bytes */$size');
+          return;
+        }
+        if (match[1]!.isEmpty) {
+          start = max(0, size - (int.tryParse(match[2]!) ?? 0));
+        } else {
+          start = int.tryParse(match[1]!) ?? size;
+          if (match[2]!.isNotEmpty)
+            end = min(end, int.tryParse(match[2]!) ?? -1);
+        }
+        if (start >= size || end < start) {
+          response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+          response.headers.set('Content-Range', 'bytes */$size');
+          return;
+        }
+        response.statusCode = HttpStatus.partialContent;
+        response.headers.set('Content-Range', 'bytes $start-$end/$size');
+      }
+      response.contentLength = max(0, end - start + 1);
+      if (request.method == 'GET')
+        await response.addStream(file.openRead(start, end + 1));
+    } catch (_) {
+      try {
+        response.statusCode = HttpStatus.notFound;
+      } catch (_) {}
+    } finally {
+      await response.close().catchError((Object _) {});
+    }
+  }
+
+  Future<PlaybackPlan?> downloadedPlayback(Drama drama, Episode episode) async {
+    final remote = connection;
+    if (remote == null ||
+        !receiving ||
+        !store.canDownload ||
+        !store.allowsSource(drama.source) ||
+        !remote.sources.contains(drama.source))
+      return null;
+    try {
+      final data = await _request('media/prepare', {
+        'intent': LanPlaybackIntent(
+          drama: drama,
+          episodeID: episode.id,
+          episode: episode.number,
+          position: 0,
+        ).toJson(),
+      }, timeoutMs: 4000);
+      if (data['found'] != true) return null;
+      final token = lanText(data['token'], 32);
+      final file = lanText(data['file'], 128);
+      final port = data['port'];
+      if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(token) ||
+          port is! int ||
+          port < 1 ||
+          port > 65535 ||
+          !RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(file))
+        return null;
+      final peer = Uri.parse('https://${remote.address}');
+      final url = Uri(
+        scheme: 'http',
+        host: peer.host,
+        port: port,
+        pathSegments: [token, file],
+      );
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 2);
+      try {
+        final request = await client
+            .headUrl(url)
+            .timeout(const Duration(seconds: 2));
+        final response = await request.close().timeout(
+          const Duration(seconds: 2),
+        );
+        if (response.statusCode != 200) return null;
+      } finally {
+        client.close(force: true);
+      }
+      return PlaybackPlan(
+        url: url.toString(),
+        mimeType: lanText(data['mimeType'], 128, empty: true),
+        decryptionKey: lanText(data['decryptionKey'], 128, empty: true),
+        quality: intValue(data['quality']),
+        session: 'lan-media:$token',
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}

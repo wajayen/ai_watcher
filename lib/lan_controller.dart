@@ -18,6 +18,7 @@ export 'lan_sync_models.dart';
 
 part 'lan_sync.dart';
 part 'lan_playback.dart';
+part 'lan_downloads.dart';
 
 class LanController extends ChangeNotifier with WidgetsBindingObserver {
   LanController(this.repository, this.store, {required this.kind}) {
@@ -61,6 +62,9 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   nsd.Discovery? _discovery;
   nsd.Registration? _registration;
   final Map<String, LanPeer> _manualPeers = {};
+  final Map<String, _LanDownloadShare> _downloadShares = {};
+  HttpServer? _downloadServer;
+  Future<HttpServer>? _downloadServerStarting;
   List<LanPeer> _peers = [];
   final Set<String> _syncRequests = {};
   final Set<String> _playRequests = {};
@@ -303,6 +307,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       pushMessage = '';
       playbackHost = null;
     }
+    await _closeDownloadShares();
     final oldGeneration = _generation;
     _generation = '';
     connection = null;
@@ -366,7 +371,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
               'pin': local!.pin,
               'kind': kind,
               'v': '1',
-              'caps': 'sync,play',
+              'caps': 'sync,play,downloads',
             }.entries)
               entry.key: Uint8List.fromList(utf8.encode(entry.value)),
           },
@@ -792,6 +797,15 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             }
           });
           result = await completer.future;
+        } else if (path == 'media/prepare') {
+          result = await _shareDownload(
+            body,
+            remote,
+            lanText(event['host'], 128),
+          );
+        } else if (path == 'media/release') {
+          _downloadShares.remove(lanText(body['token'], 32));
+          result = {};
         } else if (path is String && path.startsWith('play/')) {
           result = await _receivePlayback(path, body, remote);
         } else {
@@ -815,6 +829,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     String path,
     Map<String, dynamic> payload, {
     String owner = '',
+    int timeoutMs = 0,
   }) async {
     final remote = connection;
     if (remote == null || !receiving) throw StateError('請先連線裝置');
@@ -833,6 +848,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         'address': remote.address,
         'token': remote.token,
         'path': path,
+        if (timeoutMs > 0) 'timeoutMs': timeoutMs,
         'payload': payload,
         'requestId': request,
       });
