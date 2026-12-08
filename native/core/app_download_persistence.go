@@ -97,16 +97,13 @@ func (manager *nativeDownloads) writeDownloadSnapshots(state *nativeDownloadPers
 				err = nativeDownloadWrite(filepath.Join(snapshot.root, "index.json"), data)
 			}
 			manager.mu.Lock()
-			recovered := state.err != nil && err == nil
 			state.attempted, state.err = snapshot.version, err
 			if err == nil {
 				state.saved = snapshot.version
 			}
 			close(state.changed)
 			state.changed = make(chan struct{})
-			if recovered {
-				manager.scheduleLocked()
-			}
+			manager.scheduleLocked()
 			manager.mu.Unlock()
 		}
 	}

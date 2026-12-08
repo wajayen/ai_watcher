@@ -463,7 +463,7 @@ func (manager *nativeDownloads) scheduleLocked() {
 		}
 		manager.policyDirty = false
 	}
-	if manager.persistence != nil && manager.persistence.err != nil {
+	if manager.persistence != nil && (manager.persistence.err != nil || manager.persistence.saved < manager.persistence.version) {
 		return
 	}
 	for len(manager.active) < max(1, manager.concurrency) {
