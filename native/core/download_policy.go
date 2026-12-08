@@ -19,6 +19,13 @@ type nativeDownloadEnvironment struct {
 	observed      time.Time
 }
 
+type nativeDownloadPolicySnapshot struct {
+	root        string
+	environment nativeDownloadEnvironment
+	free        int64
+	observed    time.Time
+}
+
 type nativeDownloadFailure struct {
 	code       string
 	retryable  bool
@@ -71,12 +78,16 @@ func downloadWaitingLabel(reason string) string {
 	}
 }
 
-func (manager *nativeDownloads) waitingReason(job *nativeDownloadRecord) string {
-	if job.RetryAt > time.Now().UnixMilli() {
+func (manager *nativeDownloads) waitingReason(job *nativeDownloadRecord, now time.Time) string {
+	if job.RetryAt > now.UnixMilli() {
 		return "retry"
 	}
-	environment := nativePlatformDownloadEnvironment(manager.environment)
-	if runtime.GOOS == "android" && time.Since(environment.observed) > 30*time.Second {
+	snapshot := manager.policySnapshot
+	if snapshot.root != manager.root || snapshot.observed.IsZero() || now.Sub(snapshot.observed) > 10*time.Second || !snapshot.environment.observed.Equal(manager.environment.observed) {
+		return "conditions"
+	}
+	environment := snapshot.environment
+	if runtime.GOOS == "android" && now.Sub(environment.observed) > 30*time.Second {
 		environment.NetworkKnown = false
 		environment.ChargingKnown = false
 	}
@@ -104,7 +115,7 @@ func (manager *nativeDownloads) waitingReason(job *nativeDownloadRecord) string 
 		minimum = max(minimum+32*1024*1024, 32*1024*1024)
 	}
 	if minimum > 0 {
-		free := nativeFreeSpace(manager.root)
+		free := snapshot.free
 		if free >= 0 && free < minimum {
 			return "storage"
 		}
@@ -116,11 +127,12 @@ func (manager *nativeDownloads) waitingReason(job *nativeDownloadRecord) string 
 }
 
 func (manager *nativeDownloads) applyDownloadPolicyLocked() {
+	now := time.Now()
 	for id, job := range manager.jobs {
 		if !nativeDownloadAvailable(job.nativeDownloadJob) || (job.State != "queued" && job.State != "downloading" && job.State != "waiting") {
 			continue
 		}
-		reason := manager.waitingReason(job)
+		reason := manager.waitingReason(job, now)
 		if reason != "" {
 			if job.State != "waiting" || job.StopReason != reason {
 				job.State, job.StopReason = "waiting", reason
@@ -136,17 +148,43 @@ func (manager *nativeDownloads) applyDownloadPolicyLocked() {
 	}
 }
 
+func (manager *nativeDownloads) requestPolicyRefresh() {
+	select {
+	case manager.policyWake <- struct{}{}:
+	default:
+	}
+}
+
+func (manager *nativeDownloads) refreshDownloadPolicy() {
+	manager.mu.Lock()
+	if manager.closed {
+		manager.mu.Unlock()
+		return
+	}
+	root, environment := manager.root, manager.environment
+	manager.mu.Unlock()
+	snapshot := nativeDownloadPolicySnapshot{root: root, environment: nativePlatformDownloadEnvironment(environment), free: nativeFreeSpace(root), observed: time.Now()}
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	if manager.closed || manager.root != root || !manager.environment.observed.Equal(environment.observed) {
+		return
+	}
+	manager.policySnapshot = snapshot
+	manager.scheduleLocked()
+}
+
 func (manager *nativeDownloads) watchDownloadPolicy() {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
+	manager.refreshDownloadPolicy()
 	for {
 		select {
 		case <-manager.policyStop:
 			return
+		case <-manager.policyWake:
+			manager.refreshDownloadPolicy()
 		case <-ticker.C:
-			manager.mu.Lock()
-			manager.scheduleLocked()
-			manager.mu.Unlock()
+			manager.refreshDownloadPolicy()
 		}
 	}
 }
@@ -156,6 +194,7 @@ func (engine *nativeEngine) updateDownloadEnvironment(environment nativeDownload
 	manager := engine.downloads
 	manager.mu.Lock()
 	manager.environment = environment
+	manager.requestPolicyRefresh()
 	manager.scheduleLocked()
 	manager.mu.Unlock()
 	return true

@@ -61,6 +61,8 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
+	policySnapshot nativeDownloadPolicySnapshot
+	policyWake     chan struct{}
 	readers        map[string]string
 	onlyUnmetered  bool
 	onlyCharging   bool
@@ -119,6 +121,7 @@ func newNativeDownloads(engine *nativeEngine) *nativeDownloads {
 	manager.concurrency, manager.bySource = settings.DownloadConcurrency, settings.DownloadBySource
 	manager.onlyUnmetered, manager.onlyCharging, manager.minFreeMiB = settings.DownloadOnlyUnmetered, settings.DownloadOnlyCharging, settings.DownloadMinFreeMiB
 	manager.policyStop = make(chan struct{})
+	manager.policyWake = make(chan struct{}, 1)
 	manager.resolve = func(ctx context.Context, job nativeDownloadJob) (providerMedia, error) {
 		return engine.downloader.resolveProviderMedia(ctx, Task{
 			DramaID: job.Drama.ID, DramaTitle: job.Drama.Title, Chapter: job.Chapter, Index: job.Index})
@@ -425,7 +428,7 @@ func (manager *nativeDownloads) controlExpected(id, action, version string) erro
 			}
 			job.Archived = action == "archive"
 		case "pause":
-			if job.State == "queued" || job.State == "downloading" {
+			if job.State == "queued" || job.State == "downloading" || job.State == "waiting" {
 				job.State = "paused"
 				job.StopReason = "user"
 				cancelIDs = append(cancelIDs, id)

@@ -218,6 +218,7 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) er
 			manager.jobs[id].State = state
 		}
 		manager.moving = false
+		manager.requestPolicyRefresh()
 		delete(engine.work, "storage")
 		manager.mu.Unlock()
 		engine.mu.Unlock()
@@ -232,6 +233,7 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) er
 		engine.mu.Lock()
 		manager.mu.Lock()
 		manager.moving = false
+		manager.requestPolicyRefresh()
 		delete(engine.work, "storage")
 		manager.mu.Unlock()
 		engine.mu.Unlock()

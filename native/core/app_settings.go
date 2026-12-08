@@ -145,6 +145,7 @@ func (engine *nativeEngine) applyResourceSettings(settings nativeResourceSetting
 		engine.downloads.concurrency = settings.DownloadConcurrency
 		engine.downloads.bySource = settings.DownloadBySource
 		engine.downloads.onlyUnmetered, engine.downloads.onlyCharging, engine.downloads.minFreeMiB = settings.DownloadOnlyUnmetered, settings.DownloadOnlyCharging, settings.DownloadMinFreeMiB
+		engine.downloads.requestPolicyRefresh()
 		engine.downloads.scheduleLocked()
 		engine.downloads.mu.Unlock()
 	}
