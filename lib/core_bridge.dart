@@ -683,9 +683,18 @@ class NativeRepository extends AppRepository {
   @override
   bool get supportsDownloads => access?.canDownload ?? true;
 
+  String _downloadSaveWarning = '';
+  bool _downloadSavePending = false;
+  @override
+  String get downloadSaveWarning => _downloadSaveWarning;
+  @override
+  bool get downloadSavePending => _downloadSavePending;
+
   @override
   Future<List<DownloadJob>> downloads() async {
     final result = await _call({'action': NativeAction.downloads});
+    _downloadSaveWarning = result['warning'] as String? ?? '';
+    _downloadSavePending = result['saving'] == true;
     return (result['jobs'] as List? ?? [])
         .whereType<Map>()
         .map((value) => DownloadJob.fromJson(Map<String, dynamic>.from(value)))

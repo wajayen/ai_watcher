@@ -61,6 +61,7 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
+	persistence    *nativeDownloadPersistence
 	policySnapshot nativeDownloadPolicySnapshot
 	policyWake     chan struct{}
 	readers        map[string]string
@@ -217,29 +218,6 @@ func nativeDownloadWrite(path string, data []byte) error {
 		return closeErr
 	}
 	return os.Rename(temporary, path)
-}
-
-func (manager *nativeDownloads) saveLocked() error {
-	if manager.loadErr != nil {
-		return manager.loadErr
-	}
-	records := make([]nativeDownloadRecord, 0, len(manager.jobs))
-	for _, job := range manager.jobs {
-		records = append(records, *job)
-	}
-	sort.Slice(records, func(i, j int) bool { return records[i].Created < records[j].Created })
-	data, err := json.Marshal(records)
-	if err != nil {
-		return err
-	}
-	if len(data) > 32<<20 {
-		return errors.New("下载记录超过保存上限，原索引已保留")
-	}
-	if err = nativeDownloadWrite(filepath.Join(manager.root, "index.json"), data); err != nil {
-		return errors.New("保存下载记录失败，请检查剩余存储空间")
-	}
-	manager.lastSaved = time.Now()
-	return nil
 }
 
 func (manager *nativeDownloads) snapshot() ([]nativeDownloadJob, error) {
@@ -478,6 +456,9 @@ func (manager *nativeDownloads) scheduleLocked() {
 	if manager.closed || manager.moving {
 		return
 	}
+	if manager.persistence != nil && manager.persistence.err != nil {
+		return
+	}
 	manager.applyDownloadPolicyLocked()
 	if manager.policyDirty {
 		if err := manager.saveLocked(); err != nil {
@@ -681,6 +662,18 @@ func (manager *nativeDownloads) close() {
 	_ = manager.saveLocked()
 	manager.mu.Unlock()
 	manager.workers.Wait()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := manager.flushDownloads(ctx); err != nil && manager.engine != nil {
+		manager.engine.downloader.recordDiagnostic(diagnosticEvent{Level: "error", Event: "download_save", Message: err.Error()})
+	}
+	manager.mu.Lock()
+	state := manager.persistence
+	manager.mu.Unlock()
+	if state != nil {
+		state.stopOnce.Do(func() { close(state.stop) })
+		<-state.done
+	}
 }
 
 func nativeDownloadError(status int) error {

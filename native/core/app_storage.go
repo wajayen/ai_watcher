@@ -239,6 +239,9 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) er
 		engine.mu.Unlock()
 	}()
 	manager.workers.Wait()
+	if err := manager.flushDownloads(ctx); err != nil {
+		return err
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

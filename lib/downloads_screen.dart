@@ -720,6 +720,16 @@ class _DownloadsScreenState extends State<DownloadsScreen>
               ],
             ),
           ),
+        if (widget.repository.downloadSaveWarning.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              widget.repository.downloadSaveWarning,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          )
+        else if (widget.repository.downloadSavePending)
+          const Padding(padding: EdgeInsets.all(12), child: Text('下載索引正在保存')),
         if (_error != null && _jobs.isNotEmpty)
           Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
         Expanded(

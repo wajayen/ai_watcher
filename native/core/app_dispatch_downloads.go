@@ -8,6 +8,9 @@ func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nati
 		return engine.updateDownloadEnvironment(input.DownloadEnvironment), true, nil
 	case "controlDownloadBatch":
 		value, err := engine.downloads.controlBatchExpected(ctx, input.JobIDs, input.Command, input.ExpectedVersions)
+		if err == nil {
+			err = engine.downloads.flushDownloads(ctx)
+		}
 		return value, true, err
 	case "downloadDirectory":
 		engine.downloads.mu.Lock()
@@ -24,12 +27,20 @@ func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nati
 		return map[string]int{"count": count}, true, err
 	case "downloads":
 		jobs, err := engine.downloads.snapshot()
-		return map[string]any{"jobs": jobs}, true, err
+		pending, warning := engine.downloads.downloadSaveStatus()
+		return map[string]any{"jobs": jobs, "saving": pending, "warning": warning}, true, err
 	case "enqueueDownloads":
 		added, err := engine.downloads.enqueueContext(ctx, input)
+		if err == nil {
+			err = engine.downloads.flushDownloads(ctx)
+		}
 		return map[string]int{"added": added}, true, err
 	case "controlDownloads":
-		return true, true, engine.downloads.control(input.JobID, input.Command)
+		err := engine.downloads.control(input.JobID, input.Command)
+		if err == nil {
+			err = engine.downloads.flushDownloads(ctx)
+		}
+		return true, true, err
 	case "localPlayback":
 		plan, _, err := engine.downloads.localPlan(input.Drama.ID, input.Index, input.Chapter)
 		return plan, true, err
