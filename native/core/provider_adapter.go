@@ -99,6 +99,7 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 		source18JAV:         jav18Site.adapter(),
 		sourceTinyAVideo:    tinyAVideoSite.adapter(),
 		sourceAVJoy:         avJoySite.adapter(),
+		sourceXiaoyakankan:  newXiaoyakankanAdapter(),
 	}
 	for source, adapter := range adapters {
 		adapter.source = source

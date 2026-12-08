@@ -86,3 +86,5 @@ py -3 scripts/smoke_android.py dist/android/watcher-0.4.31-arm64-v8a.apk
 - [x] 區網已下載影片優先播放：沿用裝置互聯探索與配對，播放與下一集預載先查詢已連線裝置的完整下載，以短效連結串流 MP4／HLS，支援進度拖曳；服務不可用時回到本機或站源。雙方需開啟互聯並保持服務在前景，沿用目前使用者站源及下載權限。
 
 - [x] 成人分類四站（AVBebe、18JAV、TinyAVideo、AVJoy）接入網站關鍵字搜尋，不再僅篩選已載入影片；AVBebe／18JAV／TinyAVideo 支援搜尋分頁，AVJoy 使用網站搜尋結果單頁。
+
+- [x] 成人分類新增「小鴨看看」福利站源（tw.xiaoyakankan.com/cat/15.html），支援分類分頁、詳情分集及多條 HLS／MP4 直連播放，沿用下載與投放功能。網站搜尋導向 Google，目前僅提供已載入影片篩選。Android／Windows 已編譯，實機播放待集中驗證。

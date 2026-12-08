@@ -49,6 +49,8 @@ func (d *Downloader) providerBaseURL(source string) string {
 		fallback = jav18BaseURL
 	case sourceTinyAVideo:
 		fallback = tinyAVideoBaseURL
+	case sourceXiaoyakankan:
+		fallback = xiaoyakankanBaseURL
 	case sourceAVJoy:
 		fallback = avJoyBaseURL
 	default:
@@ -88,6 +90,8 @@ func providerSourceForURL(raw string) string {
 		return sourceMvffm
 	case host == "dramasq.io":
 		return sourceDramasQ
+	case host == "tw.xiaoyakankan.com" || host == "xiaoyakankan.com":
+		return sourceXiaoyakankan
 	case host == "chinaq.fun":
 		return sourceChinaQ
 	default:
@@ -97,7 +101,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceChinaQ {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceChinaQ || source == sourceXiaoyakankan {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)

@@ -69,6 +69,8 @@ func validNativeCategory(source, category string) bool {
 		return validMvffmCategory(category)
 	case sourceDramasQ, sourceChinaQ:
 		return category == "tw" || category == "cn" || category == "kr" || category == "jp" || source == sourceDramasQ && category == "us"
+	case sourceXiaoyakankan:
+		return validXiaoyaCategory(category)
 	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy:
 		_, valid := directVideoCategoryPath(source, category)
 		return valid
