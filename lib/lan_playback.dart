@@ -176,12 +176,7 @@ extension LanPlayback on LanController {
         if (pending.cancelled || _preparedPlayback != pending || _run != run)
           return;
         final selected = jobs
-            .where(
-              (job) =>
-                  job.episode.number == pending.intent.episode &&
-                  (pending.intent.episodeID.isEmpty ||
-                      job.episode.id == pending.intent.episodeID),
-            )
+            .where((job) => pending.intent.matchesEpisode(job.episode))
             .firstOrNull;
         if (selected != null) {
           try {
@@ -215,10 +210,7 @@ extension LanPlayback on LanController {
       if (detail.drama.id != pending.intent.drama.id)
         throw StateError('接收端劇目身分不一致');
       final index = detail.episodes.indexWhere(
-        (episode) =>
-            episode.number == pending.intent.episode &&
-            (pending.intent.episodeID.isEmpty ||
-                episode.id == pending.intent.episodeID),
+        (episode) => pending.intent.matchesEpisode(episode),
       );
       if (index < 0) throw StateError('接收端尚未取得此分集，請更新劇目後重試');
       plan ??= await repository.prepareHandoff(

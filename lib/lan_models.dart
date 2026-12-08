@@ -153,12 +153,12 @@ class LanPlaybackIntent {
   factory LanPlaybackIntent.fromJson(Object? value) {
     final row = lanMap(value);
     final drama = lanDrama(row['drama']);
-    final episodeID = lanText(row['episodeId'], 1024, empty: true);
+    final episodeID = lanText(row['episodeId'], 2048, empty: true);
     final episode = row['episode'];
     final position = row['position'];
     if (episode is! int ||
         episode < 1 ||
-        episode > 1000000 ||
+        episode > 2147483647 ||
         position is! num ||
         !position.isFinite ||
         position < 0 ||
@@ -182,7 +182,12 @@ class LanPlaybackIntent {
     'position': position,
     'playing': playing,
   };
-  String get identity => lanHash([drama.id, episodeID, episode]);
+  String get identity =>
+      lanHash([drama.id, episodeID.isNotEmpty ? episodeID : 'number:$episode']);
+
+  bool matchesEpisode(Episode candidate) => episodeID.isNotEmpty
+      ? candidate.id == episodeID
+      : candidate.number == episode;
 }
 
 class LanIncomingPlayback {
