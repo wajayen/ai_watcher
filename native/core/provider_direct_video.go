@@ -55,6 +55,10 @@ var (
 
 func (site directVideoSite) adapter() nativeProviderAdapter {
 	return nativeProviderAdapter{
+		pagedSearch: site.id != sourceAVJoy,
+		search: func(ctx context.Context, engine *nativeEngine, query string, page int) (nativeProviderSearchPage, error) {
+			return site.searchPage(ctx, engine.downloader, query, page)
+		},
 		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
 			categories := []nativeCategory{{ID: "latest", Name: "最新影片"}}
 			for _, category := range directVideoCategories[site.id] {

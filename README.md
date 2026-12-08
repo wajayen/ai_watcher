@@ -84,3 +84,5 @@ py -3 scripts/smoke_android.py dist/android/watcher-0.4.31-arm64-v8a.apk
 本專案的原始引用來源為 [enginJie/guoapp](https://github.com/enginJie/guoapp)。本 README 描述觀影者目前原始碼中的功能，不沿用原專案的功能說明。
 
 - [x] 區網已下載影片優先播放：沿用裝置互聯探索與配對，播放與下一集預載先查詢已連線裝置的完整下載，以短效連結串流 MP4／HLS，支援進度拖曳；服務不可用時回到本機或站源。雙方需開啟互聯並保持服務在前景，沿用目前使用者站源及下載權限。
+
+- [x] 成人分類四站（AVBebe、18JAV、TinyAVideo、AVJoy）接入網站關鍵字搜尋，不再僅篩選已載入影片；AVBebe／18JAV／TinyAVideo 支援搜尋分頁，AVJoy 使用網站搜尋結果單頁。

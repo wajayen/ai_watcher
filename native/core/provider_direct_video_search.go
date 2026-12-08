@@ -1,0 +1,140 @@
+package core
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"golang.org/x/net/html"
+)
+
+func (site directVideoSite) searchAddress(query string, page int) string {
+	target, _ := url.Parse(site.base)
+	values := url.Values{}
+	switch site.id {
+	case sourceAVBebe:
+		target.Path = "/"
+		if page > 1 {
+			target.Path = "/page/" + strconv.Itoa(page)
+		}
+		values.Set("s", query)
+	case source18JAV:
+		target.Path = "/search/" + query + "/"
+		target.RawPath = "/search/" + url.PathEscape(query) + "/"
+		if page > 1 {
+			values.Set("mode", "async")
+			values.Set("function", "get_block")
+			values.Set("block_id", "list_videos_videos_list_search_result")
+			values.Set("from_videos", strconv.Itoa(page))
+			values.Set("from_albums", strconv.Itoa(page))
+		}
+	case sourceTinyAVideo:
+		target.Path = "/search"
+		values.Set("fulltext", query)
+		if page > 1 {
+			values.Set("page", strconv.Itoa(page-1))
+		}
+	case sourceAVJoy:
+		target.Path = "/search/videos/" + query
+		target.RawPath = "/search/videos/" + url.PathEscape(query)
+	}
+	target.RawQuery = values.Encode()
+	return target.String()
+}
+
+func (site directVideoSite) searchPage(ctx context.Context, d *Downloader, query string, page int) (nativeProviderSearchPage, error) {
+	query = strings.TrimSpace(query)
+	if query == "" || len([]rune(query)) > 128 || page < 1 || page > 10000 {
+		return nativeProviderSearchPage{}, errors.New("搜尋關鍵字或頁碼無效")
+	}
+	if site.id == sourceAVJoy && page > 1 {
+		return nativeProviderSearchPage{Items: []Drama{}}, nil
+	}
+	address := site.searchAddress(query, page)
+	body, err := d.fetchProviderText(ctx, address, site.base+"/")
+	if err != nil {
+		return nativeProviderSearchPage{}, err
+	}
+	document, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		return nativeProviderSearchPage{}, errors.New("搜尋頁無法解析")
+	}
+	var scope *html.Node
+	var visit func(*html.Node)
+	visit = func(node *html.Node) {
+		if scope != nil {
+			return
+		}
+		if node.Type == html.ElementNode {
+			for _, attr := range node.Attr {
+				if (site.id == sourceAVBebe && attr.Key == "class" && directVideoClass(attr.Val, "jeg_posts_wrap")) ||
+					(site.id == source18JAV && attr.Key == "id" && attr.Val == "list_videos_videos_list_search_result") ||
+					(site.id == sourceTinyAVideo && attr.Key == "class" && directVideoClass(attr.Val, "view-id-search")) ||
+					(site.id == sourceAVJoy && attr.Key == "class" && directVideoClass(attr.Val, "content-left")) {
+					scope = node
+					return
+				}
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			visit(child)
+		}
+	}
+	visit(document)
+	if scope == nil {
+		return nativeProviderSearchPage{}, errors.New("未找到搜尋結果區塊，請稍後重試")
+	}
+	var fragment bytes.Buffer
+	if err := html.Render(&fragment, scope); err != nil {
+		return nativeProviderSearchPage{}, errors.New("搜尋結果無法解析")
+	}
+	items := site.parseCatalog(fragment.String())
+	more := false
+	if len(items) > 0 {
+		switch site.id {
+		case sourceAVBebe, sourceTinyAVideo:
+			next, _ := url.Parse(site.searchAddress(query, page+1))
+			base, _ := url.Parse(address)
+			for _, link := range reDirectVideoLink.FindAllStringSubmatch(body, -1) {
+				opening, _, _ := strings.Cut(link[0], ">")
+				candidate, err := url.Parse(extractAttr(opening+">", "href"))
+				if err != nil {
+					continue
+				}
+				candidate = base.ResolveReference(candidate)
+				if providerMediaOrigin(candidate) == providerMediaOrigin(next) &&
+					strings.TrimRight(candidate.Path, "/") == strings.TrimRight(next.Path, "/") &&
+					candidate.Query().Encode() == next.Query().Encode() {
+					more = true
+					break
+				}
+			}
+		case source18JAV:
+			for _, link := range reDirectVideoLink.FindAllStringSubmatch(body, -1) {
+				opening, _, _ := strings.Cut(link[0], ">")
+				if extractAttr(opening+">", "data-block-id") != "list_videos_videos_list_search_result" {
+					continue
+				}
+				for _, parameter := range strings.Split(extractAttr(opening+">", "data-parameters"), ";") {
+					key, value, ok := strings.Cut(parameter, ":")
+					if ok && key == "from_videos+from_albums" && value == strconv.Itoa(page+1) {
+						more = true
+					}
+				}
+			}
+		}
+	}
+	return nativeProviderSearchPage{Items: items, HasMore: more}, nil
+}
+
+func directVideoClass(value, name string) bool {
+	for _, field := range strings.Fields(value) {
+		if field == name {
+			return true
+		}
+	}
+	return false
+}
