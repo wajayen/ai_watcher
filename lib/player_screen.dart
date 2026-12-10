@@ -1415,8 +1415,10 @@ class _PlayerScreenState extends State<PlayerScreen>
     _saveTimer?.cancel();
     _healthTimer?.cancel();
     _errorTimer?.cancel();
-    await _saveProgress(flush: true, strict: true);
-    await _player.pause();
+    await Future.wait([
+      _saveProgress(flush: true, strict: true),
+      _player.pause(),
+    ]);
     await _loader.close();
     await _preloader.close();
     await _playbackSession.pendingOperations.catchError((Object _) {});
