@@ -61,6 +61,7 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
+	quiescing      bool
 	fileWorkers    sync.WaitGroup
 	removals       map[string]bool
 	persistence    *nativeDownloadPersistence
@@ -267,7 +268,7 @@ func (manager *nativeDownloads) enqueueContext(ctx context.Context, input native
 	}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	if manager.closed || manager.moving {
+	if manager.closed || manager.moving || manager.quiescing {
 		return 0, errors.New("下载目录正在迁移或队列已关闭，请稍后重试")
 	}
 	if manager.loadErr != nil {
@@ -454,7 +455,7 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 }
 
 func (manager *nativeDownloads) scheduleLocked() {
-	if manager.closed || manager.moving {
+	if manager.closed || manager.moving || manager.quiescing {
 		return
 	}
 	manager.applyDownloadPolicyLocked()

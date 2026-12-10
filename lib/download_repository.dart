@@ -3,6 +3,7 @@ import 'download_collections.dart';
 import 'models.dart';
 
 mixin DownloadRepository {
+  Future<void> prepareExit() async {}
   String get downloadSaveWarning => '';
   bool get downloadSavePending => false;
   Future<Map<String, dynamic>> storage() async => {};

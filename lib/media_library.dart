@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 
 import 'background_downloads.dart';
+import 'app_shutdown.dart';
 import 'core_bridge.dart';
 import 'local_store.dart';
 import 'media_pipeline.dart';
@@ -131,6 +132,7 @@ class MediaLibrary extends ChangeNotifier {
   }) : executor = executor ?? FFmpegExecutor() {
     _observedEpoch = store.profileEpoch;
     store.addListener(_accessChanged);
+    ShutdownCoordinator.current.register(this, 20, close);
   }
   final AppRepository repository;
   final LocalStore store;
@@ -160,6 +162,8 @@ class MediaLibrary extends ChangeNotifier {
   }
 
   Timer? _timer;
+  Completer<void>? _taskIdle;
+  Future<void>? _closing;
   MediaLibrary? _automatic;
   String? root;
   List<LocalMediaItem> _items = [];
@@ -363,6 +367,7 @@ class MediaLibrary extends ChangeNotifier {
     _taskEpoch = store.profileEpoch;
     _taskSources = sources;
     busy = true;
+    final idle = _taskIdle = Completer<void>();
     status = name;
     error = '';
     progress = 0;
@@ -411,6 +416,7 @@ class MediaLibrary extends ChangeNotifier {
         } catch (_) {}
       }
       busy = false;
+      idle.complete();
       _taskEpoch = null;
       _taskSources = const {};
       notifyListeners();
@@ -634,7 +640,26 @@ class MediaLibrary extends ChangeNotifier {
     _merges?.dispose();
     store.removeListener(_accessChanged);
     _automatic?.dispose();
-    unawaited(executor.cancel());
+    unawaited(
+      close()
+          .then((_) => ShutdownCoordinator.current.unregister(this))
+          .catchError((Object _) {}),
+    );
     super.dispose();
+  }
+
+  Future<void> close() =>
+      _closing ??= _close().catchError((Object error, StackTrace stack) {
+        _closing = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+  Future<void> _close() async {
+    _suspended = true;
+    _timer?.cancel();
+    _merges?._timer?.cancel();
+    await cancel();
+    await _taskIdle?.future;
+    await _merges?.close();
+    await _automatic?.close();
   }
 }

@@ -21,6 +21,7 @@ import 'lan_controller.dart';
 import 'player_screen.dart';
 import 'native_worker.dart';
 import 'app_diagnostics.dart';
+import 'app_shutdown.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,29 +67,103 @@ class AppBootstrap extends StatefulWidget {
 }
 
 class _AppBootstrapState extends State<AppBootstrap>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, WindowListener {
   final repository = NativeRepository();
   final navigator = GlobalKey<NavigatorState>();
   LocalStore? store;
   Object? error;
   AppDevice device = const AppDevice();
+  bool _windowClosing = false, _shutdownDone = false;
+
+  Future<void> _shutdownResources() async {
+    await CastController.current.stop();
+    await MediaLibrary.current?.close();
+    await LanController.current?.close();
+    await store?.flush();
+    await repository.prepareExit();
+    await NativeRequestPool.current.drain();
+    await repository.prepareExit();
+    store?.dispose();
+    await store?.closed;
+    await NativeRequestPool.current.close();
+    _shutdownDone = true;
+  }
+
+  @override
+  void onWindowClose() async {
+    if (!Platform.isWindows || _windowClosing) return;
+    _windowClosing = true;
+    MediaLibrary.current?.suspended = true;
+    try {
+      await ShutdownCoordinator.current.close();
+      await windowManager.destroy();
+    } catch (failure) {
+      _windowClosing = false;
+      if (!mounted) return;
+      await showDialog<void>(
+        context: navigator.currentContext!,
+        barrierDismissible: false,
+        builder: (context) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: const Text('尚未安全關閉'),
+            content: Text('資料保存或資源釋放尚未完成：$failure'),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  onWindowClose();
+                },
+                child: const Text('重試關閉'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    windowManager.removeListener(this);
+    ShutdownCoordinator.current.unregister(this);
     WidgetsBinding.instance.removeObserver(this);
+    final link = LanController.current;
+    final library = MediaLibrary.current;
+    final localStore = store;
+    if (!_shutdownDone) {
+      unawaited(() async {
+        try {
+          await ShutdownCoordinator.current.settle();
+          await library?.close();
+          await link?.close();
+          await localStore?.flush();
+          localStore?.dispose();
+          await localStore?.closed;
+          await NativeRequestPool.current.drain();
+          await NativeRequestPool.current.close();
+        } catch (failure) {
+          AppDiagnostics.record('foreground_close_failed', message: failure);
+        }
+      }());
+    }
     CastController.current.dispose();
     LanController.current?.dispose();
     LanController.current = null;
     MediaLibrary.current?.dispose();
     MediaLibrary.current = null;
-    unawaited(NativeRequestPool.current.close());
-    store?.dispose();
+    if (_shutdownDone) store?.dispose();
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
+    if (Platform.isWindows) {
+      ShutdownCoordinator.current.register(this, 100, _shutdownResources);
+      windowManager.addListener(this);
+      unawaited(windowManager.setPreventClose(true));
+    }
     WidgetsBinding.instance.addObserver(this);
     _initialize();
   }
@@ -145,7 +220,8 @@ class _AppBootstrapState extends State<AppBootstrap>
           LanController.current = link;
           link.openPlayback = (request) async {
             final epoch = request.profileEpoch;
-            if (request.cancelled ||
+            if (ShutdownCoordinator.current.active.value ||
+                request.cancelled ||
                 !mounted ||
                 store!.locked ||
                 !link.receiving ||
@@ -262,7 +338,31 @@ class DuanjuApp extends StatelessWidget {
                   ): ActivateIntent(),
                   SingleActivator(LogicalKeyboardKey.goBack): DismissIntent(),
                 },
-                child: FocusTraversalGroup(child: child!),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: ShutdownCoordinator.current.active,
+                  builder: (_, closing, _) => Stack(
+                    children: [
+                      AbsorbPointer(
+                        absorbing: closing,
+                        child: FocusTraversalGroup(child: child!),
+                      ),
+                      if (closing)
+                        const Positioned.fill(
+                          child: ColoredBox(
+                            color: Color(0x99000000),
+                            child: Center(
+                              child: Card(
+                                child: Padding(
+                                  padding: EdgeInsets.all(24),
+                                  child: Text('正在保存資料並關閉應用…'),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

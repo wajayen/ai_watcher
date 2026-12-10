@@ -247,7 +247,7 @@ class DownloadTaskHandler extends TaskHandler {
 
   Future<void> _release(bool isTimeout) async {
     try {
-      await library?.cancel();
+      await library?.close();
       if (isTimeout) {
         await repository.controlDownloads('pauseAll');
         await FFmpegKit.cancel();

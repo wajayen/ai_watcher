@@ -218,6 +218,7 @@ type nativeEngine struct {
 	catalogSaveVersion       uint64
 	catalogSaveResultVersion uint64
 	catalogWriter            nativeCatalogWriter
+	exiting                  bool
 	sourceSaveError          error
 	covers                   *nativeCoverCache
 	stream                   *nativeStreamServer

@@ -23,12 +23,21 @@ class PlaybackPreloader extends ChangeNotifier {
   final Map<String, PlaybackPlan> _ready = {};
   final Map<String, DateTime> _expiries = {};
   Timer? _delay;
+  Future<void> _releases = Future<void>.value();
+  final _unreleased = <String, PlaybackPlan>{};
+  Completer<void>? _inFlight;
   DateTime _retryAt = DateTime(2000);
   int _generation = 0;
   bool _closed = false, loading = false;
   String error = '';
-  void _release(PlaybackPlan plan) =>
-      unawaited(repository.release(plan.session).catchError((Object _) {}));
+  void _release(PlaybackPlan plan) {
+    _unreleased[plan.session] = plan;
+    _releases = _releases.catchError((Object _) {}).then((_) async {
+      await repository.release(plan.session);
+      _unreleased.remove(plan.session);
+    });
+    unawaited(_releases.catchError((Object _) {}));
+  }
 
   String get status {
     if (_ready.isNotEmpty) {
@@ -99,6 +108,7 @@ class PlaybackPreloader extends ChangeNotifier {
       () async {
         _delay = null;
         loading = true;
+        final idle = _inFlight = Completer<void>();
         notifyListeners();
         try {
           for (final episode in missing) {
@@ -112,7 +122,7 @@ class PlaybackPreloader extends ChangeNotifier {
                 online: online,
               );
               if (_closed || ticket != _generation) {
-                if (plan != null) await repository.release(plan.session);
+                if (plan != null) _release(plan);
                 return;
               }
               if (plan == null || plan.url.isEmpty) {
@@ -144,6 +154,7 @@ class PlaybackPreloader extends ChangeNotifier {
             }
           }
         } finally {
+          idle.complete();
           if (!_closed && ticket == _generation) {
             loading = false;
             notifyListeners();
@@ -214,5 +225,17 @@ class PlaybackPreloader extends ChangeNotifier {
     _closed = true;
     clear();
     super.dispose();
+  }
+
+  Future<void> close() async {
+    _closed = true;
+    clear();
+    await repository.cancelPreload();
+    await _inFlight?.future;
+    await _releases.catchError((Object _) {});
+    for (final plan in _unreleased.values.toList()) {
+      await repository.release(plan.session);
+      _unreleased.remove(plan.session);
+    }
   }
 }

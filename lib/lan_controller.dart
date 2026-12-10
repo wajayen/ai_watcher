@@ -975,12 +975,20 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _timer?.cancel();
     _gather?.cancel();
     _urgent?.cancel();
-    unawaited(
-      _lifecycle
-          .catchError((Object _) {})
-          .then((_) => _stop())
-          .catchError((Object _) {}),
-    );
+    unawaited(close().catchError((Object _) {}));
     super.dispose();
+  }
+
+  Future<void>? _closingLink;
+  Future<void> close() => _closingLink ??= _closeLink();
+  Future<void> _closeLink() async {
+    _disposed = true;
+    _timer?.cancel();
+    _gather?.cancel();
+    _urgent?.cancel();
+    _run++;
+    _syncTicket++;
+    await _lifecycle.catchError((Object _) {});
+    await _stop();
   }
 }

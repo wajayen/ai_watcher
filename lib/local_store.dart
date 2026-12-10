@@ -1097,4 +1097,9 @@ class LocalStore extends ChangeNotifier {
     unawaited(_closing!.catchError((Object _) {}));
     super.dispose();
   }
+
+  Future<void> flush() async {
+    await ready;
+    await _writes.catchError((Object _) {});
+  }
 }

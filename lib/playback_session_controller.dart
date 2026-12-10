@@ -16,8 +16,11 @@ class PlaybackSessionController {
   }
 
   Future<void> releaseCurrent(Future<void> Function(String) release) async {
-    final plan = detach();
-    if (plan != null) await release(plan.session);
+    final plan = _plan;
+    if (plan != null) {
+      await release(plan.session);
+      if (identical(_plan, plan)) _plan = null;
+    }
   }
 
   int get generation => _generation;

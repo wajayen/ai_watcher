@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app_layout.dart';
+import 'app_shutdown.dart';
 import 'app_diagnostics.dart';
 import 'app_theme.dart';
 import 'cast_controller.dart';
@@ -145,6 +146,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   void initState() {
     super.initState();
+    ShutdownCoordinator.current.register(this, 10, _shutdownPlayer);
     WidgetsBinding.instance.addObserver(this);
     _index = widget.initialIndex;
     _profileEpoch = widget.handoff?.profileEpoch ?? widget.store.profileEpoch;
@@ -791,7 +793,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _syncDanmaku();
   }
 
-  Future<void> _saveProgress({bool flush = false}) async {
+  Future<void> _saveProgress({bool flush = false, bool strict = false}) async {
     if (_openedIndex < 0 || widget.store.profileEpoch != _profileEpoch) {
       return;
     }
@@ -839,6 +841,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (mounted && !_closed && _saveWarning == null) {
         setState(() => _saveWarning = '觀看進度尚未儲存，請檢查儲存空間後重試。');
       }
+      if (strict) rethrow;
     }
   }
 
@@ -1371,20 +1374,13 @@ class _PlayerScreenState extends State<PlayerScreen>
     _interactions.dispose();
     _playerFocus.dispose();
     _menuRevision.dispose();
-    unawaited(_saveProgress(flush: true));
     _events.dispose();
-    unawaited(_loader.close().catchError((Object _) {}));
     unawaited(
-      _playbackSession.pendingOperations.catchError((Object _) {}).then((
-        _,
-      ) async {
-        await _interactions.pendingRates.catchError((Object _) {});
-        try {
-          await _player.dispose();
-        } finally {
-          await _playbackSession.releaseCurrent(widget.repository.release);
-        }
-      }),
+      _shutdownPlayer()
+          .then((_) => ShutdownCoordinator.current.unregister(this))
+          .catchError((Object error) {
+            AppDiagnostics.record('player_close_failed', message: error);
+          }),
     );
     if (Platform.isWindows) {
       unawaited(windowManager.setFullScreen(false));
@@ -1397,6 +1393,41 @@ class _PlayerScreenState extends State<PlayerScreen>
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
     super.dispose();
+  }
+
+  Future<void>? _closingPlayer;
+  bool _playerDisposed = false;
+  Future<void> _shutdownPlayer() => _closingPlayer ??= _drainPlayer()
+      .catchError((Object error, StackTrace stack) {
+        _closingPlayer = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+
+  Future<void> _drainPlayer() async {
+    if (_playerDisposed) {
+      await _playbackSession.releaseCurrent(widget.repository.release);
+      return;
+    }
+    _closed = true;
+    _acceptErrors = false;
+    _playIntent = false;
+    _playbackSession.invalidate();
+    _saveTimer?.cancel();
+    _healthTimer?.cancel();
+    _errorTimer?.cancel();
+    await _saveProgress(flush: true, strict: true);
+    await _player.pause();
+    await _loader.close();
+    await _preloader.close();
+    await _playbackSession.pendingOperations.catchError((Object _) {});
+    await _interactions.pendingRates.catchError((Object _) {});
+    _openedIndex = -1;
+    _playerDisposed = true;
+    try {
+      await _player.dispose();
+    } finally {
+      await _playbackSession.releaseCurrent(widget.repository.release);
+    }
   }
 
   @override

@@ -40,6 +40,7 @@ var nativeProtocolActions = map[string]struct{}{
 	"workLease": {},
 	"diagnostics": {},
 	"updateDownloadEnvironment": {},
+	"prepareExit": {},
 }
 
 var nativeProtocolSourceScope = map[string]string{

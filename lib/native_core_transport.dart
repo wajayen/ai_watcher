@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'app_failure.dart';
+import 'app_shutdown.dart';
 import 'app_diagnostics.dart';
 import 'native_protocol.dart';
 import 'native_worker.dart';
@@ -59,12 +60,27 @@ class NativeCoreTransport {
     Map<String, dynamic> input,
   ) async {
     final action = input['action'] as String;
+    if (ShutdownCoordinator.current.active.value &&
+        !{
+          NativeAction.release,
+          NativeAction.cancelRead,
+          NativeAction.cancelPlayback,
+          NativeAction.workLease,
+          NativeAction.prepareExit,
+          NativeAction.lan,
+          NativeAction.downloads,
+          NativeAction.downloadDirectory,
+          NativeAction.diagnostics,
+        }.contains(action)) {
+      throw AppFailure('應用正在關閉，已停止接受新工作', code: 'app_closing');
+    }
     try {
       final encoded = await NativeRequestPool.current.request(
         NativeProtocol.encodeRequest(input),
         timeout: _timeoutFor(action),
         onAbandonedResult: (encoded) => _releaseAbandoned(input, encoded),
         control:
+            action == NativeAction.prepareExit ||
             action == NativeAction.cancelRead ||
             action == NativeAction.updateDownloadEnvironment ||
             (action == NativeAction.cached &&

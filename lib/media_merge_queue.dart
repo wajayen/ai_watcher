@@ -393,6 +393,7 @@ class MergeQueue {
       _find(job.id)?.active == true;
 
   Future<void> _pump() async {
+    final idle = _pumpIdle = Completer<void>();
     _pumping = true;
     try {
       while (!_disposed &&
@@ -439,6 +440,7 @@ class MergeQueue {
     } finally {
       _pumping = false;
       _running = null;
+      idle.complete();
     }
   }
 
@@ -497,5 +499,12 @@ class MergeQueue {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+  }
+
+  Completer<void>? _pumpIdle;
+  Future<void> close() async {
+    _timer?.cancel();
+    await _pumpIdle?.future;
+    await _writes.catchError((Object _) {});
   }
 }

@@ -160,6 +160,7 @@ class NativeRequestPool {
     if (request.worker == null) {
       (request.control ? _controls : _queue).remove(request);
       _pending.remove(request.id);
+      if (!request.finished.isCompleted) request.finished.complete();
       _pump();
     }
   }
@@ -178,6 +179,7 @@ class NativeRequestPool {
   }) {
     if (_pending.remove(request.id) == null) return;
     request.timer?.cancel();
+    if (!request.finished.isCompleted) request.finished.complete();
     if (identical(request.worker?.current, request))
       request.worker!.current = null;
     if (!request.completer.isCompleted) {
@@ -205,6 +207,14 @@ class NativeRequestPool {
     }
     _responses.close();
   }
+
+  Future<void> drain() async {
+    while (_pending.isNotEmpty) {
+      await Future.wait(
+        _pending.values.map((request) => request.finished.future).toList(),
+      );
+    }
+  }
 }
 
 class _PendingRequest {
@@ -214,6 +224,7 @@ class _PendingRequest {
   final bool control;
   final Future<void> Function(String)? onAbandonedResult;
   final completer = Completer<String>();
+  final finished = Completer<void>();
   Timer? timer;
   _NativeWorker? worker;
   bool dispatched = false;

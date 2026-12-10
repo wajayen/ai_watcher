@@ -110,6 +110,9 @@
     "diagnostics": [],
     "updateDownloadEnvironment": [
       "unrestricted"
+    ],
+    "prepareExit": [
+      "unrestricted"
     ]
   },
   "unrestrictedCommands": {

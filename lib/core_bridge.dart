@@ -24,6 +24,11 @@ class NativeRepository extends AppRepository {
   NativeRepository({this.background = false});
   final bool background;
   final _transport = NativeCoreTransport();
+  @override
+  Future<void> prepareExit() async {
+    await _call({'action': NativeAction.prepareExit});
+  }
+
   LocalStore? access;
   final _readOwner = DateTime.now().microsecondsSinceEpoch.toString();
   int _readSequence = 0;
