@@ -75,18 +75,41 @@ class _AppBootstrapState extends State<AppBootstrap>
   Object? error;
   AppDevice device = const AppDevice();
   bool _windowClosing = false, _shutdownDone = false;
+  final _shutdownSteps = ShutdownSteps(
+    onStage: (label) => ShutdownCoordinator.current.stage.value = label,
+  );
 
   Future<void> _shutdownResources() async {
-    await CastController.current.stop();
-    await MediaLibrary.current?.close();
-    await LanController.current?.close();
-    await store?.flush();
-    await repository.prepareExit();
-    await NativeRequestPool.current.drain();
-    await repository.prepareExit();
-    store?.dispose();
-    await store?.closed;
-    await NativeRequestPool.current.close();
+    await _shutdownSteps.run('cast', '正在停止投放', CastController.current.stop);
+    await _shutdownSteps.run('media', '正在等待媒體工作', () async {
+      await MediaLibrary.current?.close();
+    });
+    await _shutdownSteps.run('lan', '正在關閉區網連線', () async {
+      await LanController.current?.close();
+    });
+    await _shutdownSteps.run('store', '正在保存本機資料', () async {
+      await store?.flush();
+    });
+    await _shutdownSteps.run('native', '正在保存下載與站源索引', repository.prepareExit);
+    await _shutdownSteps.run(
+      'drain',
+      '正在等待原生請求結束',
+      NativeRequestPool.current.drain,
+    );
+    await _shutdownSteps.run(
+      'native-final',
+      '正在確認原生資料已保存',
+      repository.prepareExit,
+    );
+    await _shutdownSteps.run('database', '正在關閉資料庫', () async {
+      store?.dispose();
+      await store?.closed;
+    });
+    await _shutdownSteps.run(
+      'workers',
+      '正在釋放原生工作程序',
+      NativeRequestPool.current.close,
+    );
     _shutdownDone = true;
   }
 
@@ -99,7 +122,6 @@ class _AppBootstrapState extends State<AppBootstrap>
       await ShutdownCoordinator.current.close();
       await windowManager.destroy();
     } catch (failure) {
-      _windowClosing = false;
       if (!mounted) return;
       await showDialog<void>(
         context: navigator.currentContext!,
@@ -113,6 +135,7 @@ class _AppBootstrapState extends State<AppBootstrap>
               TextButton(
                 onPressed: () {
                   Navigator.pop(context);
+                  _windowClosing = false;
                   onWindowClose();
                 },
                 child: const Text('重試關閉'),
@@ -161,7 +184,12 @@ class _AppBootstrapState extends State<AppBootstrap>
   void initState() {
     super.initState();
     if (Platform.isWindows) {
-      ShutdownCoordinator.current.register(this, 100, _shutdownResources);
+      ShutdownCoordinator.current.register(
+        this,
+        100,
+        _shutdownResources,
+        label: '正在保存資料並釋放服務',
+      );
       windowManager.addListener(this);
       unawaited(windowManager.setPreventClose(true));
     }
@@ -230,7 +258,7 @@ class _AppBootstrapState extends State<AppBootstrap>
           LanController.current = link;
           link.openPlayback = (request) async {
             final epoch = request.profileEpoch;
-            if (ShutdownCoordinator.current.active.value ||
+            if (ShutdownCoordinator.current.requested ||
                 request.cancelled ||
                 !mounted ||
                 store!.locked ||
@@ -357,14 +385,18 @@ class DuanjuApp extends StatelessWidget {
                         child: FocusTraversalGroup(child: child!),
                       ),
                       if (closing)
-                        const Positioned.fill(
+                        Positioned.fill(
                           child: ColoredBox(
                             color: Color(0x99000000),
                             child: Center(
                               child: Card(
                                 child: Padding(
                                   padding: EdgeInsets.all(24),
-                                  child: Text('正在保存資料並關閉應用…'),
+                                  child: ValueListenableBuilder<String>(
+                                    valueListenable:
+                                        ShutdownCoordinator.current.stage,
+                                    builder: (_, stage, _) => Text('$stage…'),
+                                  ),
                                 ),
                               ),
                             ),

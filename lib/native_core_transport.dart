@@ -60,7 +60,7 @@ class NativeCoreTransport {
     Map<String, dynamic> input,
   ) async {
     final action = input['action'] as String;
-    if (ShutdownCoordinator.current.active.value &&
+    if (ShutdownCoordinator.current.requested &&
         !{
           NativeAction.release,
           NativeAction.cancelRead,

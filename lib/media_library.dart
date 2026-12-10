@@ -132,7 +132,7 @@ class MediaLibrary extends ChangeNotifier {
   }) : executor = executor ?? FFmpegExecutor() {
     _observedEpoch = store.profileEpoch;
     store.addListener(_accessChanged);
-    ShutdownCoordinator.current.register(this, 20, close);
+    ShutdownCoordinator.current.register(this, 20, close, label: '正在等待媒體合併與匯出');
   }
   final AppRepository repository;
   final LocalStore store;

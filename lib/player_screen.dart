@@ -146,7 +146,12 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   void initState() {
     super.initState();
-    ShutdownCoordinator.current.register(this, 10, _shutdownPlayer);
+    ShutdownCoordinator.current.register(
+      this,
+      10,
+      _shutdownPlayer,
+      label: '正在保存進度並停止播放',
+    );
     WidgetsBinding.instance.addObserver(this);
     _index = widget.initialIndex;
     _profileEpoch = widget.handoff?.profileEpoch ?? widget.store.profileEpoch;
@@ -1396,6 +1401,9 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Future<void>? _closingPlayer;
+  final _shutdownSteps = ShutdownSteps(
+    onStage: (label) => ShutdownCoordinator.current.stage.value = label,
+  );
   bool _playerDisposed = false;
   Future<void> _shutdownPlayer() => _closingPlayer ??= _drainPlayer()
       .catchError((Object error, StackTrace stack) {
@@ -1405,7 +1413,11 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Future<void> _drainPlayer() async {
     if (_playerDisposed) {
-      await _playbackSession.releaseCurrent(widget.repository.release);
+      await _shutdownSteps.run(
+        'session',
+        '正在回收播放會話',
+        () => _playbackSession.releaseCurrent(widget.repository.release),
+      );
       return;
     }
     _closed = true;
@@ -1416,19 +1428,37 @@ class _PlayerScreenState extends State<PlayerScreen>
     _healthTimer?.cancel();
     _errorTimer?.cancel();
     await Future.wait([
-      _saveProgress(flush: true, strict: true),
-      _player.pause(),
+      _shutdownSteps.run(
+        'progress',
+        '正在保存觀看進度',
+        () => _saveProgress(flush: true, strict: true),
+      ),
+      _shutdownSteps.run('pause', '正在暫停播放器', _player.pause),
     ]);
-    await _loader.close();
-    await _preloader.close();
-    await _playbackSession.pendingOperations.catchError((Object _) {});
-    await _interactions.pendingRates.catchError((Object _) {});
+    await _shutdownSteps.run('loader', '正在取消播放解析', _loader.close);
+    await _shutdownSteps.run('preloader', '正在回收預載資源', _preloader.close);
+    await _shutdownSteps.run(
+      'playback',
+      '正在等待播放操作',
+      () => _playbackSession.pendingOperations.catchError((Object _) {}),
+    );
+    await _shutdownSteps.run(
+      'rates',
+      '正在等待播放速度設定',
+      () => _interactions.pendingRates.catchError((Object _) {}),
+    );
     _openedIndex = -1;
-    _playerDisposed = true;
     try {
-      await _player.dispose();
+      await _shutdownSteps.run('player', '正在釋放播放器', _player.dispose);
+      _playerDisposed = true;
     } finally {
-      await _playbackSession.releaseCurrent(widget.repository.release);
+      if (_playerDisposed) {
+        await _shutdownSteps.run(
+          'session',
+          '正在回收播放會話',
+          () => _playbackSession.releaseCurrent(widget.repository.release),
+        );
+      }
     }
   }
 

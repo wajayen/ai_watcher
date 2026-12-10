@@ -1,20 +1,87 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import 'app_diagnostics.dart';
+
+class ShutdownSteps {
+  ShutdownSteps({this.onStage});
+  final void Function(String)? onStage;
+  final _pending = <Object, Future<void>>{};
+  final _completed = <Object>{};
+
+  void reset(Object key) {
+    _completed.remove(key);
+  }
+
+  Future<void> run(
+    Object key,
+    String label,
+    Future<void> Function() operation, {
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    if (_completed.contains(key)) return;
+    onStage?.call(label);
+    final pending = _pending.putIfAbsent(key, () {
+      final clock = Stopwatch()..start();
+      return Future<void>.sync(operation).then(
+        (_) {
+          _completed.add(key);
+          _pending.remove(key);
+          AppDiagnostics.record(
+            'shutdown_step_complete',
+            stage: label,
+            durationMs: clock.elapsedMilliseconds,
+          );
+        },
+        onError: (Object error, StackTrace stack) {
+          _pending.remove(key);
+          AppDiagnostics.record(
+            'shutdown_step_failed',
+            stage: label,
+            durationMs: clock.elapsedMilliseconds,
+            message: error,
+          );
+          Error.throwWithStackTrace(error, stack);
+        },
+      );
+    });
+    await pending.timeout(
+      timeout,
+      onTimeout: () {
+        AppDiagnostics.record(
+          'shutdown_step_waiting',
+          stage: label,
+          code: 'shutdown_timeout',
+        );
+        throw TimeoutException('$label 尚未完成；重試會繼續等待原工作，不會重複啟動。', timeout);
+      },
+    );
+  }
+}
 
 class ShutdownCoordinator {
   static final current = ShutdownCoordinator();
   final active = ValueNotifier(false);
-  final _participants = <Object, (int, Future<void> Function())>{};
-  final _completed = <Object>{};
+  final stage = ValueNotifier('正在準備關閉');
+  bool requested = false;
+  final _participants = <Object, (int, String, Future<void> Function())>{};
+  late final _steps = ShutdownSteps(onStage: (label) => stage.value = label);
   Future<void>? _closing;
+  Future<void>? _settling;
 
-  void register(Object owner, int phase, Future<void> Function() close) {
-    _participants[owner] = (phase, close);
-    _completed.remove(owner);
+  void register(
+    Object owner,
+    int phase,
+    Future<void> Function() close, {
+    String label = '正在釋放應用資源',
+  }) {
+    _participants[owner] = (phase, label, close);
+    _steps.reset(owner);
   }
 
   void unregister(Object owner) {
     _participants.remove(owner);
-    _completed.remove(owner);
   }
 
   Future<void> close() =>
@@ -25,17 +92,25 @@ class ShutdownCoordinator {
       });
 
   Future<void> _close() async {
+    requested = true;
     active.value = true;
     await settle();
   }
 
-  Future<void> settle() async {
+  Future<void> settle() => _settling ??= _settle().whenComplete(() {
+    _settling = null;
+  });
+
+  Future<void> _settle() async {
     final entries = _participants.entries.toList()
       ..sort((a, b) => a.value.$1.compareTo(b.value.$1));
     for (final entry in entries) {
-      if (_completed.contains(entry.key)) continue;
-      await entry.value.$2();
-      _completed.add(entry.key);
+      await _steps.run(
+        entry.key,
+        entry.value.$2,
+        entry.value.$3,
+        timeout: const Duration(seconds: 90),
+      );
     }
   }
 }
