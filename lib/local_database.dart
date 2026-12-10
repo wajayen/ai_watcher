@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
@@ -30,7 +31,53 @@ class LocalDatabase {
 
   static Future<LocalDatabase> open() async {
     final directory = await getApplicationSupportDirectory();
-    return openInBackground(p.join(directory.path, 'watcher-local.sqlite'));
+    final pointer = File(p.join(directory.path, 'watcher-local.active.json'));
+    var name = 'watcher-local.sqlite';
+    if (await pointer.exists()) {
+      if (await pointer.length() > 1024) throw const FormatException('資料庫索引無效');
+      final data = jsonDecode(await pointer.readAsString()) as Map;
+      final candidate = data['file'];
+      if (data['schema'] != 1 ||
+          candidate is! String ||
+          !RegExp(
+            r'^watcher-local-recovered-[a-zA-Z0-9_-]+\.sqlite$',
+          ).hasMatch(candidate)) {
+        throw const FormatException('資料庫索引無效');
+      }
+      name = candidate;
+      if (!await File(p.join(directory.path, name)).exists()) {
+        throw StateError('還原資料庫遺失，原始資料已保留');
+      }
+    }
+    return openInBackground(p.join(directory.path, name));
+  }
+
+  static Future<LocalDatabase> recover(Map<String, Object> values) async {
+    final directory = await getApplicationSupportDirectory();
+    final file = await File(
+      p.join(
+        directory.path,
+        'watcher-local-recovered-${DateTime.now().microsecondsSinceEpoch}-$pid.sqlite',
+      ),
+    ).create(exclusive: true);
+    final database = await openInBackground(file.path);
+    try {
+      await database.commit(values, replace: true);
+      if (!mapEquals(await database.readValues(), values)) {
+        throw StateError('還原資料核對失敗，未切換資料庫');
+      }
+      final pointer = File(p.join(directory.path, 'watcher-local.active.json'));
+      final pending = File('${file.path}.active');
+      await pending.writeAsString(
+        jsonEncode({'schema': 1, 'file': p.basename(file.path)}),
+        flush: true,
+      );
+      await pending.rename(pointer.path);
+      return database;
+    } catch (_) {
+      await database.close();
+      rethrow;
+    }
   }
 
   static LocalDatabase openAt(String path) =>

@@ -19,7 +19,11 @@ part 'local_store_sync.dart';
 
 class LocalStore extends ChangeNotifier {
   LocalStore(SharedPreferences preferences)
-    : this._(preferences, LocalDatabase.open);
+    : this._(
+        preferences,
+        LocalDatabase.open,
+        rebuildDatabase: LocalDatabase.recover,
+      );
 
   @visibleForTesting
   LocalStore.forTesting(
@@ -29,14 +33,16 @@ class LocalStore extends ChangeNotifier {
 
   LocalStore._(
     this.preferences,
-    Future<LocalDatabase> Function()? openDatabase,
-  ) {
+    Future<LocalDatabase> Function()? openDatabase, {
+    this.rebuildDatabase,
+  }) {
     _initialize();
     ready = openDatabase == null
         ? Future<void>.value()
         : _initializeDatabase(openDatabase);
   }
 
+  final Future<LocalDatabase> Function(Map<String, Object>)? rebuildDatabase;
   final SharedPreferences preferences;
   late final Future<void> ready;
   LocalDatabase? _database;
@@ -935,7 +941,10 @@ class LocalStore extends ChangeNotifier {
     return data;
   }
 
-  Future<void> _installBackup(Map<String, dynamic> data) async {
+  Future<void> _installBackup(
+    Map<String, dynamic> data, {
+    bool recovering = false,
+  }) async {
     final profiles = _readProfiles(data['profiles']);
     final values = <String, Object>{
       'profiles': jsonEncode(
@@ -988,7 +997,17 @@ class LocalStore extends ChangeNotifier {
         ),
       });
     }
-    await _commit(values, replace: true);
+    if (recovering && rebuildDatabase != null) {
+      final rebuilt = await rebuildDatabase!(values);
+      final previous = _database;
+      _database = rebuilt;
+      _snapshot = LocalSnapshot.fromValues(preferences, rebuilt, values);
+      try {
+        await previous?.close();
+      } catch (_) {}
+    } else {
+      await _commit(values, replace: true);
+    }
     _profiles = profiles;
     _current = profiles.firstWhere((profile) => profile.admin).id;
     _configurationError = null;
@@ -1034,18 +1053,23 @@ class LocalStore extends ChangeNotifier {
         if (!verifier.protected) throw StateError('無法驗證管理員身分，請使用包含管理員密碼的備份還原');
         await _checkPin(verifier, pin);
         _snapshot ??= LocalSnapshot.empty(preferences, _database);
-        await _installBackup(data);
+        await _installBackup(data, recovering: true);
       });
 
   String exportRecoveryData() {
     if (_configurationError == null) throw StateError('請從設定中匯出備份');
+    final snapshotValues = _snapshot?.values ?? const <String, Object>{};
     return jsonEncode({
       'app': 'zhenguojian',
       'recovery': true,
-      'values': {
-        if (_snapshot != null) ..._snapshot!.values,
+      'rawSnapshots': {
         for (final key in preferences.getKeys())
-          if (LocalSnapshot.owns(key) && !_snapshot!.values.containsKey(key))
+          if (key.startsWith('localSnapshot.')) key: preferences.get(key),
+      },
+      'values': {
+        ...snapshotValues,
+        for (final key in preferences.getKeys())
+          if (LocalSnapshot.owns(key) && !snapshotValues.containsKey(key))
             key: preferences.get(key),
       },
     });

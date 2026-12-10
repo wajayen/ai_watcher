@@ -36,6 +36,18 @@ class BackgroundDownloads {
     }
   }
 
+  static Future<void> stopForRecovery() async {
+    if (!Platform.isAndroid || !await FlutterForegroundTask.isRunningService)
+      return;
+    final result = await FlutterForegroundTask.stopService();
+    if (result is ServiceRequestFailure) throw AppFailure('請先停止背景工作再還原資料');
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (await FlutterForegroundTask.isRunningService) {
+      if (DateTime.now().isAfter(deadline)) throw AppFailure('背景工作尚未停止，請稍後再還原');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
   static const _castDeliveryKey = 'watcher.cast.delivery';
   static final _castPreferences = SharedPreferencesAsync();
   static Future<void>? _preparation;

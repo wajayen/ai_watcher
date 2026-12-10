@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'local_profiles.dart';
+import 'background_downloads.dart';
 import 'local_store.dart';
 import 'models.dart';
 import 'app_build.dart';
@@ -75,6 +76,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
           builder: (_) => const _PasswordDialog(name: '管理員（原設定或備份中的密碼）'),
         );
         if (pin == null || !mounted) return;
+        await BackgroundDownloads.stopForRecovery();
         await widget.store.recoverBackup(content, pin: pin);
       }
     } catch (error) {
