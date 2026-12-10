@@ -91,6 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         native = {'unavailable': AppDiagnostics.sanitize(error)};
       }
       final background = await BackgroundWorkMonitor.read();
+      final backgroundTasks = await BackgroundWorkMonitor.readAll();
       if (!mounted ||
           widget.store.profileEpoch != epoch ||
           !widget.store.profile.admin ||
@@ -99,6 +100,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final content = const JsonEncoder.withIndent('  ').convert({
         ...AppDiagnostics.report(native),
         'backgroundWork': background.toJson(),
+        'backgroundTasks': backgroundTasks
+            .map((task) => task.toJson())
+            .toList(),
       });
       final saved = await FilePicker.saveFile(
         fileName:

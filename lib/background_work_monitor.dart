@@ -9,6 +9,7 @@ import 'app_failure.dart';
 
 class BackgroundWorkSnapshot {
   const BackgroundWorkSnapshot({
+    this.task = 'export',
     this.phase = 'unknown',
     this.failures = 0,
     this.retryAt,
@@ -16,6 +17,8 @@ class BackgroundWorkSnapshot {
     this.issue,
   });
   final String phase;
+  final String task;
+  String get taskLabel => BackgroundWorkMonitor.names[task] ?? '先前背景工作';
   final int failures;
   final DateTime? retryAt, updatedAt;
   final Map<String, dynamic>? issue;
@@ -28,6 +31,7 @@ class BackgroundWorkSnapshot {
   };
   Map<String, dynamic> toJson() => {
     'schema': 1,
+    'task': task,
     'phase': phase,
     'failures': failures,
     'retryAt': retryAt?.toUtc().toIso8601String(),
@@ -37,22 +41,77 @@ class BackgroundWorkSnapshot {
 }
 
 class BackgroundWorkMonitor {
-  static final current = BackgroundWorkMonitor();
+  BackgroundWorkMonitor({this.task = 'export'})
+    : _snapshot = BackgroundWorkSnapshot(task: task);
+  static const names = <String, String>{
+    'initialize': '初始化背景服務',
+    'environment': '下載條件',
+    'downloads': '下載監控',
+    'export': '自動匯出',
+    'notification': '背景通知',
+  };
+  static final _tasks = <String, BackgroundWorkMonitor>{};
+  static BackgroundWorkMonitor forTask(String task) {
+    if (!names.containsKey(task)) throw ArgumentError.value(task);
+    return _tasks.putIfAbsent(task, () => BackgroundWorkMonitor(task: task));
+  }
+
+  static BackgroundWorkMonitor get current => forTask('export');
+  static Future<void> settleAll() async {
+    await Future.wait(_tasks.values.map((monitor) => monitor.settled).toList());
+    await Future.wait(_tasks.values.map((monitor) => monitor.flushed).toList());
+  }
+
+  final String task;
   static const _key = 'watcher.background.status';
   static final _preferences = SharedPreferencesAsync();
   Future<void>? _loaded, _running;
   Future<void> _writes = Future<void>.value();
-  BackgroundWorkSnapshot _snapshot = const BackgroundWorkSnapshot();
+  BackgroundWorkSnapshot _snapshot;
   String _stage = '初始化背景工作';
   bool _savedReady = false;
   BackgroundWorkSnapshot get snapshot => _snapshot;
+  bool get running => _running != null;
   Future<void> get settled => _running ?? Future<void>.value();
   Future<void> get flushed => _writes;
 
   static Future<BackgroundWorkSnapshot> read() async {
+    final snapshots = await readAll();
+    final issues = snapshots
+        .where((item) => {'waiting', 'blocked'}.contains(item.phase))
+        .toList();
+    final candidates = issues.isNotEmpty ? issues : snapshots;
+    candidates.sort(
+      (a, b) => (b.updatedAt ?? DateTime(2000)).compareTo(
+        a.updatedAt ?? DateTime(2000),
+      ),
+    );
+    return candidates.first;
+  }
+
+  static Future<List<BackgroundWorkSnapshot>> readAll() async {
+    final tasks = Platform.isAndroid ? names.keys : ['export'];
+    final snapshots = await Future.wait(tasks.map((task) => _read(task)));
+    if (snapshots.every((item) => item.phase == 'unknown')) {
+      final previous = await _read('legacy');
+      if (previous.issue != null)
+        snapshots.add(
+          BackgroundWorkSnapshot(
+            task: 'legacy',
+            updatedAt: previous.updatedAt,
+            issue: previous.issue,
+          ),
+        );
+    }
+    return snapshots;
+  }
+
+  static Future<BackgroundWorkSnapshot> _read(String task) async {
     try {
-      final raw = await _preferences.getString(_key);
-      if (raw == null) return const BackgroundWorkSnapshot();
+      final raw = await _preferences.getString(
+        task == 'legacy' ? _key : '$_key.$task',
+      );
+      if (raw == null) return BackgroundWorkSnapshot(task: task);
       if (raw.length > 16384) throw const FormatException();
       final data = jsonDecode(raw) as Map;
       if (data['schema'] != 1 ||
@@ -71,6 +130,7 @@ class BackgroundWorkMonitor {
         };
       }
       return BackgroundWorkSnapshot(
+        task: task,
         phase: data['phase'] as String,
         failures: data['failures'] as int,
         issue: issue,
@@ -78,12 +138,15 @@ class BackgroundWorkMonitor {
         updatedAt: DateTime.tryParse(data['updatedAt']?.toString() ?? ''),
       );
     } catch (_) {
-      return const BackgroundWorkSnapshot(issue: {'message': '背景狀態記錄無法讀取'});
+      return BackgroundWorkSnapshot(
+        task: task,
+        issue: const {'message': '背景狀態記錄無法讀取'},
+      );
     }
   }
 
   Future<void> _load() => _loaded ??= (() async {
-    _snapshot = await read();
+    _snapshot = await _read(task);
   })();
 
   Future<T> step<T>(String stage, Future<T> Function() action) async {
@@ -95,7 +158,7 @@ class BackgroundWorkMonitor {
     final content = jsonEncode(_snapshot.toJson());
     return _writes = _writes.then((_) async {
       try {
-        await _preferences.setString(_key, content);
+        await _preferences.setString('$_key.$task', content);
       } catch (error) {
         AppDiagnostics.record(
           'background_status_save_failed',
@@ -128,6 +191,7 @@ class BackgroundWorkMonitor {
       if (cancelled?.call() ?? false) return;
       final recovered = _snapshot.failures > 0;
       _snapshot = BackgroundWorkSnapshot(
+        task: task,
         phase: 'ready',
         updatedAt: DateTime.now(),
         issue: _snapshot.issue,
@@ -167,6 +231,7 @@ class BackgroundWorkMonitor {
       final retry = retryable && failures <= 3;
       final now = DateTime.now();
       _snapshot = BackgroundWorkSnapshot(
+        task: task,
         phase: retry ? 'waiting' : 'blocked',
         failures: failures,
         updatedAt: now,
@@ -195,6 +260,7 @@ class BackgroundWorkMonitor {
     await _load();
     _savedReady = false;
     _snapshot = BackgroundWorkSnapshot(
+      task: task,
       phase: 'pending',
       updatedAt: DateTime.now(),
       issue: _snapshot.issue,

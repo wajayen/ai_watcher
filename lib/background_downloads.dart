@@ -20,10 +20,14 @@ void downloadServiceEntry() {
 }
 
 class BackgroundDownloads {
-  static Future<void> retryWork() async {
+  static Future<void> retryWork({String? task}) async {
+    if (task != null && !BackgroundWorkMonitor.names.containsKey(task)) return;
     if (Platform.isAndroid) {
       await ensureStarted();
-      FlutterForegroundTask.sendDataToTask({'action': 'retryBackground'});
+      FlutterForegroundTask.sendDataToTask({
+        'action': 'retryBackground',
+        'task': task,
+      });
     } else {
       await BackgroundWorkMonitor.current.retry();
       MediaLibrary.current?.retryAutomatic();
@@ -169,7 +173,12 @@ class BackgroundDownloads {
 }
 
 class DownloadTaskHandler extends TaskHandler {
-  final _monitor = BackgroundWorkMonitor.current;
+  final _monitor = BackgroundWorkMonitor.forTask('initialize');
+  final _environment = BackgroundWorkMonitor.forTask('environment');
+  final _downloads = BackgroundWorkMonitor.forTask('downloads');
+  final _export = BackgroundWorkMonitor.forTask('export');
+  final _notification = BackgroundWorkMonitor.forTask('notification');
+  String _lastStatus = '正在準備背景工作';
   final repository = NativeRepository(background: true);
   MediaLibrary? library;
   LocalStore? _store;
@@ -179,6 +188,8 @@ class DownloadTaskHandler extends TaskHandler {
     release: _release,
   );
   int _idle = 0;
+  bool _idleStopRequested = false;
+  bool get _stopping => _lifecycle.stopping || _idleStopRequested;
   Future<void>? _cycling;
 
   @override
@@ -190,21 +201,28 @@ class DownloadTaskHandler extends TaskHandler {
 
   Future<void> _performCycle() async {
     if (_lifecycle.stopping) return;
-    await _monitor.run(() async {
-      if (_lifecycle.ready) {
-        await _lifecycle.update();
-      } else {
-        await _lifecycle.start();
-      }
-    }, cancelled: () => _lifecycle.stopping);
-    final status = _monitor.snapshot;
-    if (!_lifecycle.stopping && {'waiting', 'blocked'}.contains(status.phase)) {
-      try {
-        await _notify('${status.label} · ${status.issue?['stage'] ?? ''}');
-      } catch (error) {
-        AppDiagnostics.record('background_notification_failed', message: error);
-      }
+    if (!_lifecycle.ready) {
+      await _monitor.run(_lifecycle.start, cancelled: () => _stopping);
+    } else {
+      await _lifecycle.update();
     }
+    if (!_stopping) unawaited(_updateNotification());
+  }
+
+  Future<void> _updateNotification() async {
+    final failures = BackgroundWorkMonitor.names.keys
+        .map(BackgroundWorkMonitor.forTask)
+        .where(
+          (monitor) => {'waiting', 'blocked'}.contains(monitor.snapshot.phase),
+        )
+        .toList();
+    final text = failures.isEmpty
+        ? _lastStatus
+        : '${failures.first.snapshot.taskLabel}：${failures.first.snapshot.label}';
+    await _notification.run(
+      () => _notification.step('更新背景通知', () => _notify(text)),
+      cancelled: () => _stopping,
+    );
   }
 
   Future<void> _notify(String text) async {
@@ -242,49 +260,68 @@ class DownloadTaskHandler extends TaskHandler {
   }
 
   Future<void> _performUpdate() async {
-    await _monitor.step('檢查下載條件', repository.refreshDownloadEnvironment);
-    if (library != null)
-      await _monitor.step(
-        '自動匯出媒體',
-        () => library!.maybeExport(reportFailure: true),
+    if (_stopping) return;
+    unawaited(
+      _environment.run(
+        () =>
+            _environment.step('檢查下載條件', repository.refreshDownloadEnvironment),
+        cancelled: () => _stopping,
+      ),
+    );
+    unawaited(
+      _downloads.run(() async {
+        final jobs = await _downloads.step('讀取下載工作', repository.downloads);
+        if (_stopping) return;
+        final active = jobs.where((job) => job.active).toList();
+        final work = await _downloads.step(
+          '檢查背景工作',
+          () => repository.workLease('', ''),
+        );
+        if (_stopping) return;
+        final castDevice = await _downloads.step(
+          '讀取投放狀態',
+          () => BackgroundDownloads._castPreferences.getString(
+            BackgroundDownloads._castDeliveryKey,
+          ),
+        );
+        if (_stopping) return;
+        final bytes = active.fold<int>(0, (total, job) => total + job.bytes);
+        _lastStatus =
+            BackgroundDownloads._castNotification(castDevice) ??
+            (work > 0
+                ? '正在更新站源或處理本機媒體'
+                : active.isNotEmpty
+                ? active.every((job) => job.state == 'waiting')
+                      ? '${active.length} 集${active.first.stateLabel}'
+                      : '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
+                : '下載已完成或暫停');
+        _idle = active.isEmpty && work == 0 && castDevice == null
+            ? _idle + 1
+            : 0;
+        final fault = BackgroundWorkMonitor.names.keys
+            .map(BackgroundWorkMonitor.forTask)
+            .any(
+              (monitor) =>
+                  {'waiting', 'blocked'}.contains(monitor.snapshot.phase),
+            );
+        if (_idle >= 5 && !fault && library?.busy != true && !_export.running) {
+          _idleStopRequested = true;
+          unawaited(FlutterForegroundTask.stopService());
+        }
+      }, cancelled: () => _stopping),
+    );
+    final worker = library;
+    if (worker != null) {
+      unawaited(
+        _export.run(
+          () => _export.step(
+            '自動匯出媒體',
+            () => worker.maybeExport(reportFailure: true),
+          ),
+          cancelled: () => _stopping,
+        ),
       );
-    final jobs = await _monitor.step('讀取下載工作', repository.downloads);
-    final active = jobs.where((job) => job.active).toList();
-    final work = await _monitor.step(
-      '檢查背景工作',
-      () => repository.workLease('', ''),
-    );
-    final castDevice = await _monitor.step(
-      '讀取投放狀態',
-      () => BackgroundDownloads._castPreferences.getString(
-        BackgroundDownloads._castDeliveryKey,
-      ),
-    );
-    if (active.isEmpty && work == 0 && castDevice == null) {
-      _idle++;
-      if (_idle >= 5) {
-        unawaited(FlutterForegroundTask.stopService());
-        return;
-      }
-    } else {
-      _idle = 0;
     }
-    final bytes = active.fold<int>(0, (total, job) => total + job.bytes);
-    final backgroundStatus = work > 0
-        ? '正在更新站源或處理本機媒體'
-        : active.isNotEmpty
-        ? active.every((job) => job.state == 'waiting')
-              ? '${active.length} 集${active.first.stateLabel}'
-              : '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
-        : castDevice != null
-        ? '正在處理背景工作'
-        : '下載已完成或暫停';
-    await _monitor.step(
-      '更新背景通知',
-      () => _notify(
-        BackgroundDownloads._castNotification(castDevice) ?? backgroundStatus,
-      ),
-    );
   }
 
   @override
@@ -302,8 +339,7 @@ class DownloadTaskHandler extends TaskHandler {
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     await _lifecycle.stop(isTimeout: isTimeout);
-    await _monitor.settled;
-    await _monitor.flushed;
+    await BackgroundWorkMonitor.settleAll();
   }
 
   @override
@@ -311,20 +347,28 @@ class DownloadTaskHandler extends TaskHandler {
     if (data is Map &&
         data['action'] == 'retryBackground' &&
         !_lifecycle.stopping) {
-      unawaited(_retryWork());
+      final task = data['task'];
+      if (task == null ||
+          task is String && BackgroundWorkMonitor.names.containsKey(task)) {
+        unawaited(_retryWork(task as String?));
+      }
     }
   }
 
-  Future<void> _retryWork() async {
-    await _monitor.retry();
+  Future<void> _retryWork(String? task) async {
+    final tasks = task == null ? BackgroundWorkMonitor.names.keys : [task];
+    await Future.wait(
+      tasks.map((id) => BackgroundWorkMonitor.forTask(id).retry()),
+    );
     if (_lifecycle.stopping) return;
-    library?.retryAutomatic();
+    if (task == null || task == 'export') library?.retryAutomatic();
     await _cycle();
   }
 
   Future<void> _release(bool isTimeout) async {
     try {
       await library?.close();
+      await _export.settled;
       if (isTimeout) {
         await repository.controlDownloads('pauseAll');
         await FFmpegKit.cancel();
