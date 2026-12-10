@@ -106,19 +106,26 @@ class BackgroundWorkMonitor {
     });
   }
 
-  Future<void> run(Future<void> Function() action) =>
-      _running ??= _run(action).whenComplete(() {
-        _running = null;
-      });
+  Future<void> run(
+    Future<void> Function() action, {
+    bool Function()? cancelled,
+  }) => _running ??= _run(action, cancelled).whenComplete(() {
+    _running = null;
+  });
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<void> _run(
+    Future<void> Function() action,
+    bool Function()? cancelled,
+  ) async {
     await _load();
+    if (cancelled?.call() ?? false) return;
     if (_snapshot.phase == 'blocked' ||
         (_snapshot.retryAt?.isAfter(DateTime.now()) ?? false))
       return;
     _stage = '初始化背景工作';
     try {
       await action();
+      if (cancelled?.call() ?? false) return;
       final recovered = _snapshot.failures > 0;
       _snapshot = BackgroundWorkSnapshot(
         phase: 'ready',
@@ -132,6 +139,10 @@ class BackgroundWorkMonitor {
           AppDiagnostics.record('background_recovered', stage: _stage);
       }
     } catch (error) {
+      if (cancelled?.call() ?? false) {
+        AppDiagnostics.record('background_cancelled', stage: _stage);
+        return;
+      }
       final code = error is AppFailure
           ? error.code
           : error is TimeoutException

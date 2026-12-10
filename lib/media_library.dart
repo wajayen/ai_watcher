@@ -170,6 +170,7 @@ class MediaLibrary extends ChangeNotifier {
   List<LocalMediaItem> _items = [];
   final _skipped = <String>{};
   bool busy = false, _checking = false, _cancelled = false, _suspended = false;
+  int _cancelGeneration = 0;
   bool get suspended => _suspended;
   set suspended(bool value) {
     _suspended = value;
@@ -211,6 +212,7 @@ class MediaLibrary extends ChangeNotifier {
               '自動匯出媒體',
               () => automatic.maybeExport(reportFailure: true),
             ),
+            cancelled: () => automatic.suspended || automatic._disposed,
           ),
         ),
       );
@@ -432,6 +434,7 @@ class MediaLibrary extends ChangeNotifier {
   }
 
   Future<void> cancel() async {
+    _cancelGeneration++;
     _cancelled = true;
     await Future.wait([
       executor.cancel(),
@@ -594,6 +597,8 @@ class MediaLibrary extends ChangeNotifier {
       return;
     }
     _checking = true;
+    final cancellation = _cancelGeneration;
+    final epoch = store.profileEpoch;
     try {
       if (automaticWorker) await store.reload();
       if (!store.autoExport) return;
@@ -615,6 +620,12 @@ class MediaLibrary extends ChangeNotifier {
       }
       if (pending.isNotEmpty) await exportJobs(pending, automatic: true);
     } catch (failure) {
+      if (_disposed ||
+          suspended ||
+          cancellation != _cancelGeneration ||
+          epoch != store.profileEpoch ||
+          !store.canDownload)
+        return;
       if (!reportFailure)
         _retryAfter = DateTime.now().add(const Duration(minutes: 2));
       error = failure.toString();

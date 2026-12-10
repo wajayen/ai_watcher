@@ -196,7 +196,7 @@ class DownloadTaskHandler extends TaskHandler {
       } else {
         await _lifecycle.start();
       }
-    });
+    }, cancelled: () => _lifecycle.stopping);
     final status = _monitor.snapshot;
     if (!_lifecycle.stopping && {'waiting', 'blocked'}.contains(status.phase)) {
       try {
