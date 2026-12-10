@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -14,6 +15,14 @@ def generate():
     ids, aliases = set(), {}
     for source in sources:
         identifier = source['id']
+        if not isinstance(identifier, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]*', identifier):
+            raise ValueError('Invalid source id')
+        if not isinstance(source.get('name'), str) or not source['name'].strip() or not isinstance(source.get('description'), str) or not isinstance(source.get('entryName'), str):
+            raise ValueError('Invalid source metadata: ' + identifier)
+        if source.get('group') != identifier and source.get('group') not in data['groups']:
+            raise ValueError('Invalid source group: ' + identifier)
+        if not isinstance(source.get('aliases'), list) or any(not isinstance(alias, str) for alias in source['aliases']):
+            raise ValueError('Invalid source aliases: ' + identifier)
         if identifier in ids or source['status'] not in {'active', 'experimental', 'retired'}:
             raise ValueError('Invalid source: ' + identifier)
         ids.add(identifier)

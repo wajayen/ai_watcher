@@ -61,6 +61,7 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
+	closeOnce      sync.Once
 	quiescing      bool
 	fileWorkers    sync.WaitGroup
 	removals       map[string]bool
@@ -642,6 +643,10 @@ func (manager *nativeDownloads) localPlan(drama string, index int, chapters ...C
 }
 
 func (manager *nativeDownloads) close() {
+	manager.closeOnce.Do(manager.closeDownloads)
+}
+
+func (manager *nativeDownloads) closeDownloads() {
 	manager.policyStopOnce.Do(func() {
 		if manager.policyStop != nil {
 			close(manager.policyStop)

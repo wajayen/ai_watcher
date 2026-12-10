@@ -19,6 +19,14 @@ def dart_defines(*values):
 
 
 class AppBuildTests(unittest.TestCase):
+    def test_core_identity_and_pinned_version_match_flutter_arguments(self):
+        identity = 'f' * 64
+        variant = BuildVariant(True, ('0.4.50', 40050), identity)
+        self.assertIn('--dart-define=APP_VERSION=0.4.50', variant.flutter_arguments)
+        self.assertIn('--dart-define=CORE_BUILD_ID=' + identity, variant.flutter_arguments)
+        self.assertIn('core.buildVersion=0.4.50', variant.linker_flags)
+        self.assertIn('core.buildIdentity=' + identity, variant.linker_flags)
+
     def test_version_parser_is_shared_by_tags_and_build_numbers(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -98,6 +106,7 @@ class AppBuildTests(unittest.TestCase):
                     self.assertEqual('--all-sources' in native, enabled)
                     self.assertEqual('--all-sources' in package, enabled)
                     self.assertIn('--dart-define=ALL_SOURCES=' + str(enabled).lower(), flutter)
+                    self.assertIn('--dart-define=CORE_BUILD_ID=fixture', flutter)
                     self.assertIn('core.buildAllSources=' + str(enabled).lower(), BuildVariant(enabled).linker_flags)
 
 

@@ -22,13 +22,47 @@ func storageFixture(t *testing.T) (*nativeEngine, string) {
 	if err := os.WriteFile(filepath.Join(manager.root, id, "media.mp4"), []byte("synthetic-video"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	manager.mu.Lock()
 	manager.jobs[id] = &nativeDownloadRecord{nativeDownloadJob: nativeDownloadJob{
 		ID: id, Index: 1, Drama: nativeDrama{ID: "hongguo:70001", Source: "hongguo"},
 		State: "completed", Bytes: 15}, File: "media.mp4"}
-	if err := manager.saveLocked(); err != nil {
+	saveErr := manager.saveLocked()
+	manager.mu.Unlock()
+	if saveErr != nil {
+		t.Fatal(saveErr)
+	}
+	if err := manager.flushDownloads(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	return engine, id
+}
+
+func TestDownloadRemovalRetainsFileUntilIntentIsSaved(t *testing.T) {
+	engine, id := storageFixture(t)
+	manager := engine.downloads
+	index := filepath.Join(manager.root, "index.json")
+	if err := os.Remove(index); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(index, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.removeDownload(context.Background(), id, ""); err == nil {
+		t.Fatal("expected intent persistence failure")
+	}
+	media := filepath.Join(manager.root, id, "media.mp4")
+	if _, err := os.Stat(media); err != nil {
+		t.Fatal("media deleted before intent was saved", err)
+	}
+	if err := os.Remove(index); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.removeDownload(context.Background(), id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(media); !os.IsNotExist(err) {
+		t.Fatal("saved removal intent did not remove media", err)
+	}
 }
 
 func TestDownloadMigrationPreservesMediaAndRestartLocation(t *testing.T) {

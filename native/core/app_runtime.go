@@ -434,6 +434,11 @@ func nativeDispatch(input nativeInput) (any, error) {
 	}
 	nativeState.Lock()
 	if input.Action == "initialize" {
+		nativeProviderAdapterOnce.Do(func() { nativeProviderAdapters = buildNativeProviderAdapters() })
+		if err := validateNativeProviderRegistry(nativeSourceRegistryStatus, nativeProviderAdapters); err != nil {
+			nativeState.Unlock()
+			return nil, err
+		}
 		if nativeState.engine == nil {
 			engine, err := newNativeEngine(input.Directory)
 			if err != nil {

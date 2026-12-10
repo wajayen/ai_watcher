@@ -4,6 +4,16 @@ import "testing"
 
 func TestSourceCapabilitiesConsistent(t *testing.T) {
 	capabilities := nativeSourceCapabilitiesMap()
+	if err := validateNativeProviderRegistry(nativeSourceRegistryStatus, nativeProviderAdapters); err != nil {
+		t.Fatal(err)
+	}
+	for id, stage := range nativeSourceRegistryStatus {
+		if stage == "active" {
+			if _, found := nativeProviderAdapters[id]; !found {
+				t.Fatalf("active source missing adapter: %s", id)
+			}
+		}
+	}
 	search := nativeSourceSearchCapabilities()
 	categories := nativeSourceCategoryCapabilities()
 	for source, adapter := range nativeProviderAdapters {

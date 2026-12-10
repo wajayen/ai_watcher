@@ -89,7 +89,7 @@ func TestNativeDownloadsOriginalBytesPersistenceAndLocalPriority(t *testing.T) {
 	upstream.Close()
 	for _, job := range jobs {
 		plan, err := manager.engine.nativeResolve(context.Background(), nativeInput{Drama: job.Drama, Index: job.Index})
-		if err != nil || !plan.Local || plan.Key != hex.EncodeToString(key) || plan.Quality != 1080 || plan.Session != "" {
+		if err != nil || !plan.Local || plan.Key != hex.EncodeToString(key) || plan.Quality != 1080 || !strings.HasPrefix(plan.Session, "local-read:") {
 			t.Fatalf("download must play locally after restart: %+v, %v", plan, err)
 		}
 		got, err := os.ReadFile(plan.URL)
@@ -98,6 +98,14 @@ func TestNativeDownloadsOriginalBytesPersistenceAndLocalPriority(t *testing.T) {
 		}
 		if job.Bytes != int64(len(data)) || job.Progress != 1 {
 			t.Fatalf("wrong completed progress: %+v", job)
+		}
+		manager.engine.nativeReleasePlayback(plan.Session)
+		manager.engine.nativeReleasePlayback(plan.Session)
+		reopened.mu.Lock()
+		remaining := len(reopened.readers)
+		reopened.mu.Unlock()
+		if remaining != 0 {
+			t.Fatal("local read lease was not released")
 		}
 	}
 	id := nativeDownloadID(input.Drama.ID, 1, input.Entries[0].Chapter.ID)
