@@ -15,6 +15,7 @@ import 'models.dart';
 part 'media_merge_queue.dart';
 part 'media_merge.dart';
 part 'media_exports.dart';
+part 'media_file_commit.dart';
 
 class LocalMediaItem {
   LocalMediaItem({
@@ -221,6 +222,19 @@ class MediaLibrary extends ChangeNotifier {
 
   Future<void> reload({bool duringTask = false}) async {
     if (busy && !duringTask) return;
+    if (!duringTask) await repository.workLease('media', 'start');
+    try {
+      final directory = await repository.downloadDirectory();
+      if (directory.isEmpty) throw AppFailure('無法讀取下載位置');
+      await _recoverMediaCommits(directory);
+      await _reload(duringTask: duringTask);
+    } finally {
+      if (!duringTask) await repository.workLease('media', 'end');
+    }
+  }
+
+  Future<void> _reload({bool duringTask = false}) async {
+    if (busy && !duringTask) return;
     final directory = await repository.downloadDirectory();
     if (directory.isEmpty) throw AppFailure('無法讀取下載位置');
     final file = File(path.join(directory, 'media-library.json'));
@@ -304,7 +318,7 @@ class MediaLibrary extends ChangeNotifier {
     await temporary.rename(target.path);
   }
 
-  Future<void> _save() async {
+  String _mediaContent() {
     final content = jsonEncode({
       'items': _items.map((item) => item.toJson()).toList(),
       'skipped': _skipped.toList(),
@@ -314,7 +328,14 @@ class MediaLibrary extends ChangeNotifier {
     if (utf8.encode(content).length > 16 * 1024 * 1024) {
       throw AppFailure('本機媒體記錄已滿，請先整理成品記錄');
     }
-    await _writeText(File(path.join(root!, 'media-library.json')), content);
+    return content;
+  }
+
+  Future<void> _save() async {
+    await _writeText(
+      File(path.join(root!, 'media-library.json')),
+      _mediaContent(),
+    );
   }
 
   void _check() {
@@ -458,13 +479,15 @@ class MediaLibrary extends ChangeNotifier {
       '${job.created}-${job.bytes}-${job.actualQuality}'
       '${job.revision > 0 ? '-${job.revision}' : ''}';
 
+  Future<Map<File, String>> _exportTexts(DownloadJob job, File target) async =>
+      {
+        File(path.join(target.parent.parent.path, 'tvshow.nfo')):
+            await _showMetadataContent(job.drama, target.parent.parent),
+        File(path.setExtension(target.path, '.nfo')): embyEpisodeNfo(job),
+      };
+
   Future<void> _exportMetadata(DownloadJob job, File target) async {
-    await _writeShowMetadata(job.drama, target.parent.parent);
-    _check();
-    await _writeText(
-      File(path.setExtension(target.path, '.nfo')),
-      embyEpisodeNfo(job),
-    );
+    await _commitMediaFiles(texts: await _exportTexts(job, target));
   }
 
   Future<void> exportJobs(
@@ -507,8 +530,9 @@ class MediaLibrary extends ChangeNotifier {
         );
         final target = File(path.join(root!, relative));
         await target.parent.create(recursive: true);
-        await File(intermediate).rename(target.path);
-        await _exportMetadata(job, target);
+        final texts = await _exportTexts(job, target);
+        final previous = List<LocalMediaItem>.of(_items);
+        final previousSkipped = Set<String>.of(_skipped);
         _items.removeWhere((item) => item.id == id);
         _items.add(
           LocalMediaItem(
@@ -518,14 +542,25 @@ class MediaLibrary extends ChangeNotifier {
             kind: 'export',
             episodes: [job.episode.number],
             duration: probe.duration,
-            bytes: await target.length(),
+            bytes: await File(intermediate).length(),
             created: DateTime.now(),
             jobId: job.id,
             sourceVersion: _sourceVersion(job),
           ),
         );
         _skipped.remove(job.id);
-        await _save();
+        try {
+          await _commitMediaFiles(
+            files: {target: File(intermediate)},
+            texts: texts,
+          );
+        } catch (_) {
+          _items = previous;
+          _skipped
+            ..clear()
+            ..addAll(previousSkipped);
+          rethrow;
+        }
         progress = (i + 1) / jobs.length;
         notifyListeners();
       }
@@ -573,18 +608,21 @@ class MediaLibrary extends ChangeNotifier {
       final item = _items.where((item) => item.id == selected.id).firstOrNull;
       if (item == null) return;
       final file = File(fileFor(item));
-      if (item.merged) {
-        if (await file.parent.exists()) {
-          await file.parent.delete(recursive: true);
-        }
-      } else {
-        if (await file.exists()) await file.delete();
-        final metadata = File(path.setExtension(file.path, '.nfo'));
-        if (await metadata.exists()) await metadata.delete();
-        if (item.jobId.isNotEmpty) _skipped.add(item.jobId);
-      }
+      final previous = List<LocalMediaItem>.of(_items);
+      final previousSkipped = Set<String>.of(_skipped);
+      if (!item.merged && item.jobId.isNotEmpty) _skipped.add(item.jobId);
       _items.removeWhere((entry) => entry.id == item.id);
-      await _save();
+      try {
+        await _commitMediaFiles(
+          files: {file: null, File(path.setExtension(file.path, '.nfo')): null},
+        );
+      } catch (_) {
+        _items = previous;
+        _skipped
+          ..clear()
+          ..addAll(previousSkipped);
+        rethrow;
+      }
     }, sources: {selected.drama.source});
   }
 

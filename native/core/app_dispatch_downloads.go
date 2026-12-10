@@ -36,7 +36,7 @@ func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nati
 		}
 		return map[string]int{"added": added}, true, err
 	case "controlDownloads":
-		err := engine.downloads.control(input.JobID, input.Command)
+		err := engine.downloads.controlContext(ctx, input.JobID, input.Command, "")
 		if err == nil {
 			err = engine.downloads.flushDownloads(ctx)
 		}

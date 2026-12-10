@@ -97,7 +97,7 @@ func (manager *nativeDownloads) controlBatchExpected(ctx context.Context, ids []
 			result.Failures[id] = "原分集校验信息缺失，已保留文件"
 			continue
 		}
-		if err := manager.controlExpected(id, command, expected[id]); err != nil {
+		if err := manager.controlContext(ctx, id, command, expected[id]); err != nil {
 			result.Failures[id] = publicError(err).Error()
 		} else {
 			result.Completed = append(result.Completed, id)

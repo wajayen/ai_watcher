@@ -411,7 +411,6 @@ extension MediaMergeOperations on MediaLibrary {
     final target = File(path.join(root!, relative));
     await target.parent.create(recursive: true);
     _check();
-    await File(output).rename(target.path);
     final item = LocalMediaItem(
       id: id,
       drama: jobs.first.drama,
@@ -419,7 +418,7 @@ extension MediaMergeOperations on MediaLibrary {
       kind: 'merged',
       episodes: jobs.map((job) => job.episode.number).toList(),
       duration: checked.duration,
-      bytes: await target.length(),
+      bytes: await File(output).length(),
       created: DateTime.now(),
       videoTranscodes: plan.videoTranscodes,
       audioTranscodes: plan.audioTranscodes,
@@ -431,7 +430,7 @@ extension MediaMergeOperations on MediaLibrary {
     _items.add(item);
     try {
       _check();
-      await _save();
+      await _commitMediaFiles(files: {target: File(output)});
     } catch (_) {
       _items = previous;
       rethrow;

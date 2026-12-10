@@ -177,7 +177,7 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) er
 	manager := engine.downloads
 	engine.mu.Lock()
 	manager.mu.Lock()
-	if len(manager.readers) > 0 {
+	if len(manager.readers) > 0 || len(manager.removals) > 0 {
 		manager.mu.Unlock()
 		engine.mu.Unlock()
 		return errors.New("下載檔案正在播放或區網分享，請結束後再搬移目錄")
@@ -337,7 +337,7 @@ func (engine *nativeEngine) workLease(id, command string) (int, error) {
 		manager.mu.Lock()
 		defer manager.mu.Unlock()
 		if command == "start" {
-			if engine.work[id] || manager.moving || id == "media" && engine.work["mergeCleanup"] ||
+			if engine.work[id] || manager.moving || len(manager.removals) > 0 || id == "media" && engine.work["mergeCleanup"] ||
 				id == "mergeCleanup" && engine.work["media"] {
 				return 0, errors.New("已有本地任务正在运行，请稍后重试")
 			}

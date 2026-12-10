@@ -44,7 +44,10 @@ extension MediaExportOperations on MediaLibrary {
     return folder;
   }
 
-  Future<void> _writeShowMetadata(Drama drama, Directory showDirectory) async {
+  Future<String> _showMetadataContent(
+    Drama drama,
+    Directory showDirectory,
+  ) async {
     final poster = File(path.join(showDirectory.path, 'poster.jpg'));
     var hasPoster = await poster.exists();
     if (store.exportPosters &&
@@ -60,10 +63,7 @@ extension MediaExportOperations on MediaLibrary {
       }
     }
     _check();
-    await _writeText(
-      File(path.join(showDirectory.path, 'tvshow.nfo')),
-      embyShowNfo(drama, localPoster: hasPoster),
-    );
+    return embyShowNfo(drama, localPoster: hasPoster);
   }
 
   Future<void> _copyOutput(File source, File target, int bytes) async {
@@ -133,7 +133,6 @@ extension MediaExportOperations on MediaLibrary {
       await _decodeOutput(staged.path, checked.duration, base: .4, weight: .55);
       await target.parent.create(recursive: true);
       _check();
-      await staged.rename(target.path);
       final item = LocalMediaItem(
         id: 'special-${source.id}',
         drama: drama,
@@ -147,17 +146,26 @@ extension MediaExportOperations on MediaLibrary {
         decodeVerified: true,
         specialNumber: number,
       );
-      await _writeShowMetadata(drama, target.parent.parent);
-      await _writeText(
-        File(path.setExtension(target.path, '.nfo')),
-        embySpecialNfo(item, number),
+      final showMetadata = await _showMetadataContent(
+        drama,
+        target.parent.parent,
       );
       final previous = List<LocalMediaItem>.of(_items);
       _items.removeWhere((entry) => entry.id == item.id);
       _items.add(item);
       try {
         _check();
-        await _save();
+        await _commitMediaFiles(
+          files: {target: staged},
+          texts: {
+            File(path.join(target.parent.parent.path, 'tvshow.nfo')):
+                showMetadata,
+            File(path.setExtension(target.path, '.nfo')): embySpecialNfo(
+              item,
+              number,
+            ),
+          },
+        );
       } catch (_) {
         _items = previous;
         rethrow;

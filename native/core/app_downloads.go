@@ -61,6 +61,8 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
+	fileWorkers    sync.WaitGroup
+	removals       map[string]bool
 	persistence    *nativeDownloadPersistence
 	policySnapshot nativeDownloadPolicySnapshot
 	policyWake     chan struct{}
@@ -291,6 +293,10 @@ func (manager *nativeDownloads) enqueueContext(ctx context.Context, input native
 		id := nativeDownloadID(input.Drama.ID, entry.Index, entry.Chapter.ID)
 		existing := manager.findEpisodeLocked(input.Drama.ID, entry.Index, entry.Chapter)
 		if existing != nil {
+			if existing.State == "removing" {
+				rollback()
+				return 0, errors.New("分集正在刪除，請稍後重試")
+			}
 			if input.Force && manager.hasReadersLocked(existing.ID) {
 				rollback()
 				return 0, errors.New("分集正在讀取，請結束播放或分享後再修復")
@@ -343,6 +349,15 @@ func (manager *nativeDownloads) control(id, action string) error {
 }
 
 func (manager *nativeDownloads) controlExpected(id, action, version string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	return manager.controlContext(ctx, id, action, version)
+}
+
+func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, version string) error {
+	if action == "remove" {
+		return manager.removeDownload(ctx, id, version)
+	}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	if manager.loadErr != nil {
@@ -434,20 +449,6 @@ func (manager *nativeDownloads) controlExpected(id, action, version string) erro
 			cancel()
 		}
 	}
-	if action == "remove" && manager.active[id] == nil {
-		job := manager.jobs[id]
-		if err := os.RemoveAll(manager.jobDirectory(job.nativeDownloadJob)); err != nil {
-			job.Error = "文件正在使用或无法删除，请退出播放后重试"
-			_ = manager.saveLocked()
-			return errors.New(job.Error)
-		}
-		delete(manager.jobs, id)
-		if err := manager.saveLocked(); err != nil {
-			job.Error = "文件已删除，记录尚未清理，请重试"
-			manager.jobs[id] = job
-			return err
-		}
-	}
 	manager.scheduleLocked()
 	return nil
 }
@@ -524,11 +525,6 @@ func (manager *nativeDownloads) run(ctx context.Context, job nativeDownloadJob) 
 	}
 	switch {
 	case record.State == "removing":
-		if removeErr := os.RemoveAll(manager.jobDirectory(job)); removeErr == nil {
-			delete(manager.jobs, job.ID)
-		} else {
-			record.State, record.Error = "failed", "文件无法删除，请稍后重试"
-		}
 	case err == nil:
 		record.State, record.Progress = "completed", 1
 		record.File, record.Key, record.ActualQuality = result.file, result.key, result.quality
@@ -662,6 +658,7 @@ func (manager *nativeDownloads) close() {
 	_ = manager.saveLocked()
 	manager.mu.Unlock()
 	manager.workers.Wait()
+	manager.fileWorkers.Wait()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := manager.flushDownloads(ctx); err != nil && manager.engine != nil {
