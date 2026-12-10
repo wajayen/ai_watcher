@@ -58,5 +58,5 @@ func (engine *nativeEngine) exportDiagnostics() map[string]any {
 		})
 		logs[name] = text
 	}
-	return map[string]any{"schema": 1, "time": time.Now().UTC(), "os": runtime.GOOS, "arch": runtime.GOARCH, "goVersion": runtime.Version(), "allSources": buildAllSources == "true", "logs": logs, "readIssues": issues, "bytesPerLogLimit": 512 * 1024}
+	return map[string]any{"downloadTransfers": nativeDownloadTransfers.snapshot(), "schema": 1, "time": time.Now().UTC(), "os": runtime.GOOS, "arch": runtime.GOARCH, "goVersion": runtime.Version(), "allSources": buildAllSources == "true", "logs": logs, "readIssues": issues, "bytesPerLogLimit": 512 * 1024}
 }
