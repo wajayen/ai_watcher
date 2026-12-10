@@ -114,7 +114,7 @@ func redactConfiguredString(cfg *Config, value string) string {
 			value = strings.ReplaceAll(value, secret, "[redacted]")
 		}
 	}
-	return redactErrorString(value)
+	return redactErrorString(redactDiagnosticString(value))
 }
 
 func (downloader *Downloader) recordDiagnostic(event diagnosticEvent) {
