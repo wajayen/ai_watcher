@@ -53,5 +53,12 @@ func redactDiagnosticString(input string) string {
 			}
 		}
 	}
+	if strings.Contains(input, "\n") {
+		lines := strings.Split(input, "\n")
+		for index, line := range lines {
+			lines[index] = redactDiagnosticString(line)
+		}
+		return strings.Join(lines, "\n")
+	}
 	return redactDiagnosticText(input)
 }
