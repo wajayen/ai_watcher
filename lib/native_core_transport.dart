@@ -96,9 +96,9 @@ class NativeCoreTransport {
       if (!response.success) {
         throw AppFailure(
           response.error ?? '讀取失敗，請重試',
-          code: response.code ?? '',
+          code: FailurePolicy.canonicalCode(response.code ?? ''),
           source: response.source,
-          operation: response.operation,
+          operation: response.operation ?? action,
           playbackStage: response.playbackStage,
         );
       }
@@ -114,18 +114,7 @@ class NativeCoreTransport {
       rethrow;
     } on NativeRequestTimeout catch (error) {
       if (error.dispatched) _cancelTimedOutRead(input);
-      final read =
-          _cancellableActions.contains(action) ||
-          {
-            'cached',
-            'detail',
-            'downloads',
-            'storage',
-            'sourceStatus',
-            'resourceSettings',
-            'rankingBoards',
-            'rankings',
-          }.contains(action);
+      final read = FailurePolicy.canRepeat(input);
       throw AppFailure(
         !error.dispatched
             ? '請求排隊逾時，尚未執行，請稍後重試'

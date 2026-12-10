@@ -20,6 +20,7 @@ import 'download_collections.dart';
 import 'native_protocol.dart';
 import 'native_core_transport.dart';
 import 'resource_settings.dart';
+import 'app_diagnostics.dart';
 
 class NativeRepository extends AppRepository {
   static final _coverDecoder = CoverDecoder();
@@ -56,18 +57,78 @@ class NativeRepository extends AppRepository {
           ? super.sourceSearch(id)
           : _sourceSearch![id] ?? const SourceSearch());
 
-  Future<void> refreshDownloadEnvironment() async {
+  DateTime? _environmentObservedAt, _environmentDiagnosticAt;
+  DateTime? get downloadEnvironmentObservedAt => _environmentObservedAt;
+
+  Future<void> refreshDownloadEnvironment({bool strict = false}) async {
     if (!Platform.isAndroid) return;
     try {
       final value = await const MethodChannel('watcher/download_environment')
           .invokeMapMethod<String, dynamic>('snapshot')
           .timeout(const Duration(seconds: 3));
-      if (value != null)
+      if (value == null ||
+          value['networkKnown'] is! bool ||
+          value['chargingKnown'] is! bool ||
+          value['networkKnown'] == true &&
+              (value['connected'] is! bool || value['metered'] is! bool) ||
+          value['chargingKnown'] == true && value['charging'] is! bool) {
+        throw AppFailure(
+          '下載條件資料格式無效',
+          code: 'invalid_response',
+          operation: 'downloadEnvironment',
+        );
+      }
+      try {
         await _call({
           'action': NativeAction.updateDownloadEnvironment,
           'downloadEnvironment': value,
         });
-    } catch (_) {}
+      } on AppFailure catch (error) {
+        if (error.code == 'result_uncertain') {
+          throw AppFailure(
+            '下載條件更新尚未確認，將重新取得條件',
+            code: 'environment_unavailable',
+            operation: 'updateDownloadEnvironment',
+            disposition: FailureDisposition.retry,
+            cause: error,
+          );
+        }
+        rethrow;
+      }
+      _environmentObservedAt = DateTime.now();
+      if (value['networkKnown'] != true || value['chargingKnown'] != true) {
+        throw AppFailure(
+          '部分網路或電源條件尚無法確認，正在等候系統更新',
+          code: 'environment_unknown',
+          operation: 'downloadEnvironment',
+        );
+      }
+    } catch (error, stack) {
+      final failure = error is AppFailure
+          ? error
+          : AppFailure(
+              '無法更新網路與電源條件，將有限次重試',
+              code: 'environment_unavailable',
+              operation: 'downloadEnvironment',
+              cause: error,
+              stackTrace: stack,
+            );
+      if (_environmentDiagnosticAt == null ||
+          DateTime.now().difference(_environmentDiagnosticAt!) >=
+              const Duration(seconds: 30)) {
+        _environmentDiagnosticAt = DateTime.now();
+        AppDiagnostics.record(
+          'download_environment_failed',
+          operation: failure.operation,
+          code: failure.code,
+          message: {
+            'error': failure.toString(),
+            'lastObservedAt': _environmentObservedAt?.toUtc().toIso8601String(),
+          },
+        );
+      }
+      if (strict) Error.throwWithStackTrace(failure, stack);
+    }
   }
 
   @override

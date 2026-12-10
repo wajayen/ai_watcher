@@ -27,6 +27,8 @@ class BackgroundWorkSnapshot {
     'waiting' => '等候背景工作重試',
     'blocked' => '背景工作需要手動處理',
     'pending' => '已要求重新檢查背景工作',
+    'conditions' => '等待條件變更',
+    'verify' => '操作結果待確認',
     _ => '尚無背景工作記錄',
   };
   Map<String, dynamic> toJson() => {
@@ -78,7 +80,7 @@ class BackgroundWorkMonitor {
   static Future<BackgroundWorkSnapshot> read() async {
     final snapshots = await readAll();
     final issues = snapshots
-        .where((item) => {'waiting', 'blocked'}.contains(item.phase))
+        .where((item) => {'waiting', 'blocked', 'verify'}.contains(item.phase))
         .toList();
     final candidates = issues.isNotEmpty ? issues : snapshots;
     candidates.sort(
@@ -115,7 +117,14 @@ class BackgroundWorkMonitor {
       if (raw.length > 16384) throw const FormatException();
       final data = jsonDecode(raw) as Map;
       if (data['schema'] != 1 ||
-          !{'ready', 'waiting', 'blocked', 'pending'}.contains(data['phase']) ||
+          !{
+            'ready',
+            'waiting',
+            'blocked',
+            'pending',
+            'conditions',
+            'verify',
+          }.contains(data['phase']) ||
           data['failures'] is! int ||
           data['failures'] < 0 ||
           data['failures'] > 100) {
@@ -125,7 +134,7 @@ class BackgroundWorkMonitor {
       Map<String, dynamic>? issue;
       if (rawIssue is Map) {
         issue = {
-          for (final key in ['stage', 'code', 'message', 'time'])
+          for (final key in ['stage', 'code', 'message', 'time', 'disposition'])
             key: AppDiagnostics.sanitize(rawIssue[key]),
         };
       }
@@ -182,7 +191,7 @@ class BackgroundWorkMonitor {
   ) async {
     await _load();
     if (cancelled?.call() ?? false) return;
-    if (_snapshot.phase == 'blocked' ||
+    if ({'blocked', 'verify'}.contains(_snapshot.phase) ||
         (_snapshot.retryAt?.isAfter(DateTime.now()) ?? false))
       return;
     _stage = '初始化背景工作';
@@ -216,31 +225,34 @@ class BackgroundWorkMonitor {
           : error is FileSystemException
           ? 'storage'
           : 'background_failure';
-      final retryable =
-          error is TimeoutException ||
-          error is SocketException ||
-          {
-            'network',
-            'timeout',
-            'native_worker',
-            'native_overload',
-            'notification',
-            'request_timeout',
-          }.contains(code);
-      final failures = (_snapshot.failures + 1).clamp(1, 100).toInt();
-      final retry = retryable && failures <= 3;
+      final disposition = FailurePolicy.classify(error);
+      if (disposition == FailureDisposition.cancelled) return;
+      final waiting = disposition == FailureDisposition.conditions;
+      final failures = waiting
+          ? _snapshot.failures
+          : (_snapshot.failures + 1).clamp(1, 100).toInt();
+      final retry = disposition == FailureDisposition.retry && failures <= 3;
       final now = DateTime.now();
       _snapshot = BackgroundWorkSnapshot(
         task: task,
-        phase: retry ? 'waiting' : 'blocked',
+        phase: waiting
+            ? 'conditions'
+            : disposition == FailureDisposition.verify
+            ? 'verify'
+            : retry
+            ? 'waiting'
+            : 'blocked',
         failures: failures,
         updatedAt: now,
-        retryAt: retry
+        retryAt: waiting
+            ? now.add(const Duration(seconds: 5))
+            : retry
             ? now.add(Duration(seconds: [5, 15, 45][failures - 1]))
             : null,
         issue: {
           'stage': _stage,
           'code': code,
+          'disposition': disposition.name,
           'message': AppDiagnostics.sanitize(error),
           'time': now.toUtc().toIso8601String(),
         },
@@ -255,9 +267,12 @@ class BackgroundWorkMonitor {
     }
   }
 
-  Future<void> retry() async {
+  Future<void> retry({bool verified = false}) async {
     await settled;
     await _load();
+    if (_snapshot.phase == 'verify' && !verified) {
+      throw AppFailure('請先核對操作結果，再要求重新檢查', code: 'verification_required');
+    }
     _savedReady = false;
     _snapshot = BackgroundWorkSnapshot(
       task: task,

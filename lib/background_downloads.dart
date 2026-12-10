@@ -20,16 +20,17 @@ void downloadServiceEntry() {
 }
 
 class BackgroundDownloads {
-  static Future<void> retryWork({String? task}) async {
+  static Future<void> retryWork({String? task, bool verified = false}) async {
     if (task != null && !BackgroundWorkMonitor.names.containsKey(task)) return;
     if (Platform.isAndroid) {
       await ensureStarted();
       FlutterForegroundTask.sendDataToTask({
         'action': 'retryBackground',
         'task': task,
+        'verified': verified,
       });
     } else {
-      await BackgroundWorkMonitor.current.retry();
+      await BackgroundWorkMonitor.current.retry(verified: verified);
       MediaLibrary.current?.retryAutomatic();
     }
   }
@@ -213,7 +214,8 @@ class DownloadTaskHandler extends TaskHandler {
     final failures = BackgroundWorkMonitor.names.keys
         .map(BackgroundWorkMonitor.forTask)
         .where(
-          (monitor) => {'waiting', 'blocked'}.contains(monitor.snapshot.phase),
+          (monitor) =>
+              {'waiting', 'blocked', 'verify'}.contains(monitor.snapshot.phase),
         )
         .toList();
     final text = failures.isEmpty
@@ -263,8 +265,10 @@ class DownloadTaskHandler extends TaskHandler {
     if (_stopping) return;
     unawaited(
       _environment.run(
-        () =>
-            _environment.step('檢查下載條件', repository.refreshDownloadEnvironment),
+        () => _environment.step(
+          '檢查下載條件',
+          () => repository.refreshDownloadEnvironment(strict: true),
+        ),
         cancelled: () => _stopping,
       ),
     );
@@ -301,8 +305,11 @@ class DownloadTaskHandler extends TaskHandler {
         final fault = BackgroundWorkMonitor.names.keys
             .map(BackgroundWorkMonitor.forTask)
             .any(
-              (monitor) =>
-                  {'waiting', 'blocked'}.contains(monitor.snapshot.phase),
+              (monitor) => {
+                'waiting',
+                'blocked',
+                'verify',
+              }.contains(monitor.snapshot.phase),
             );
         if (_idle >= 5 && !fault && library?.busy != true && !_export.running) {
           _idleStopRequested = true;
@@ -350,19 +357,27 @@ class DownloadTaskHandler extends TaskHandler {
       final task = data['task'];
       if (task == null ||
           task is String && BackgroundWorkMonitor.names.containsKey(task)) {
-        unawaited(_retryWork(task as String?));
+        unawaited(
+          _retryWork(task as String?, verified: data['verified'] == true),
+        );
       }
     }
   }
 
-  Future<void> _retryWork(String? task) async {
-    final tasks = task == null ? BackgroundWorkMonitor.names.keys : [task];
-    await Future.wait(
-      tasks.map((id) => BackgroundWorkMonitor.forTask(id).retry()),
-    );
-    if (_lifecycle.stopping) return;
-    if (task == null || task == 'export') library?.retryAutomatic();
-    await _cycle();
+  Future<void> _retryWork(String? task, {bool verified = false}) async {
+    try {
+      final tasks = task == null ? BackgroundWorkMonitor.names.keys : [task];
+      await Future.wait(
+        tasks.map(
+          (id) => BackgroundWorkMonitor.forTask(id).retry(verified: verified),
+        ),
+      );
+      if (_lifecycle.stopping) return;
+      if (task == null || task == 'export') library?.retryAutomatic();
+      await _cycle();
+    } catch (error) {
+      AppDiagnostics.record('background_retry_failed', message: error);
+    }
   }
 
   Future<void> _release(bool isTimeout) async {

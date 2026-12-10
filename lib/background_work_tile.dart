@@ -37,12 +37,41 @@ class _BackgroundWorkTileState extends State<BackgroundWorkTile> {
 
   Future<void> _retry([String? task]) async {
     if (!widget.allowed()) return;
+    final statuses = await BackgroundWorkMonitor.readAll();
+    if (!mounted || !widget.allowed()) return;
+    final needsVerification = statuses.any(
+      (status) =>
+          (task == null || status.task == task) && status.phase == 'verify',
+    );
+    if (needsVerification) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('核對上次操作結果'),
+          content: const Text('上次操作可能已完成。請先核對下載與本機成品，再重新檢查。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('已核對，重新檢查'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || !widget.allowed()) return;
+    }
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      await BackgroundDownloads.retryWork(task: task);
+      await BackgroundDownloads.retryWork(
+        task: task,
+        verified: needsVerification,
+      );
       if (mounted) setState(() => _message = '已要求重試背景工作；手動暫停的下載會保持暫停。');
       await _refresh();
     } catch (error) {
@@ -63,7 +92,9 @@ class _BackgroundWorkTileState extends State<BackgroundWorkTile> {
     leading: const Icon(Icons.work_history_outlined),
     title: const Text('背景工作狀態'),
     subtitle: Text(
-      _statuses.any((status) => {'waiting', 'blocked'}.contains(status.phase))
+      _statuses.any(
+            (status) => {'waiting', 'blocked', 'verify'}.contains(status.phase),
+          )
           ? '有工作需要處理，其他工作繼續運行'
           : '分別查看背景工作的最近狀態',
     ),
