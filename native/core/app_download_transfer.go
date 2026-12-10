@@ -79,37 +79,9 @@ func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDow
 	if err := nativeDownloadWrite(marker, []byte(hex.EncodeToString(fingerprint[:]))); err != nil {
 		return nativeDownloadResult{}, err
 	}
-	var completedBytes int64
-	for index, asset := range bundle.assets {
-		if err := ctx.Err(); err != nil {
-			return nativeDownloadResult{}, err
-		}
-		target := filepath.Join(directory, asset.name)
-		var size int64
-		if asset.data != nil {
-			err = nativeDownloadWrite(target, asset.data)
-			size = int64(len(asset.data))
-		} else {
-			size, err = manager.downloadFile(ctx, asset.address, media.Referer, target, asset.key, func(received, total int64) {
-				progress := 0.0
-				if total > 0 {
-					progress = min(1, float64(received)/float64(total))
-				}
-				if hls {
-					progress = (float64(index) + progress) / float64(len(bundle.assets))
-				}
-				overallTotal := int64(0)
-				if !hls {
-					overallTotal = total
-				}
-				manager.progress(job.ID, completedBytes+received, overallTotal, progress)
-			})
-		}
-		if err != nil {
-			return nativeDownloadResult{}, err
-		}
-		completedBytes += size
-		manager.progress(job.ID, completedBytes, 0, float64(index+1)/float64(len(bundle.assets)))
+	completedBytes, err := manager.downloadAssets(ctx, job, media, bundle, hls)
+	if err != nil {
+		return nativeDownloadResult{}, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nativeDownloadResult{}, err

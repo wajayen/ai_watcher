@@ -245,6 +245,8 @@ func (stream *nativeStreamServer) nativeServe(writer http.ResponseWriter, reques
 		http.NotFound(writer, request)
 		return
 	}
+	finishForeground := nativeDownloadTransfers.foregroundRequest()
+	defer finishForeground()
 	ctx, cancel := context.WithCancel(providerMediaContext(request.Context(), session.credentials))
 	defer cancel()
 	stop := context.AfterFunc(session.ctx, cancel)
