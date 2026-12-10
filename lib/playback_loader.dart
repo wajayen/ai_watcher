@@ -3,9 +3,11 @@ import 'models.dart';
 import 'playback_repository.dart';
 
 class PlaybackLoader {
-  PlaybackLoader(this.repository);
+  PlaybackLoader(this.repository, {Future<void> Function(String)? release})
+    : _release = release ?? repository.release;
 
   final PlaybackRepository repository;
+  final Future<void> Function(String) _release;
   int _generation = 0;
   bool _closed = false;
 
@@ -55,7 +57,7 @@ class PlaybackLoader {
       }
       final plan = await resolve();
       if (_closed || generation != _generation) {
-        await repository.release(plan.session);
+        await _release(plan.session);
         return null;
       }
       return plan;

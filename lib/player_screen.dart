@@ -20,12 +20,11 @@ import 'danmaku_controller.dart';
 import 'danmaku_overlay.dart';
 import 'local_store.dart';
 import 'models.dart';
-import 'playback_loader.dart';
+import 'playback_controller.dart';
 import 'playback_completion_policy.dart';
 import 'playback_preloader.dart';
 import 'playback_recovery.dart';
 import 'playback_event_coordinator.dart';
-import 'playback_session_controller.dart';
 import 'playback_preferences.dart';
 import 'player_controls.dart';
 import 'player_interactions.dart';
@@ -72,9 +71,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     with WidgetsBindingObserver {
   late final Player _player;
   late final VideoController? _video;
-  late final PlaybackLoader _loader;
+  late final PlaybackController _playback;
   late final CastPlaybackCoordinator _castPlayback;
-  late final PlaybackPreloader _preloader;
+  PlaybackPreloader get _preloader => _playback.preloader;
   bool _preloadEnabled = true;
   late final DanmakuController _danmaku;
   int _seekSequence = 0;
@@ -84,7 +83,6 @@ class _PlayerScreenState extends State<PlayerScreen>
   final _videoPaneKey = GlobalKey();
   final _menuRevision = ValueNotifier<int>(0);
   late final PlaybackEventCoordinator _events;
-  final _recovery = PlaybackRecovery();
   Object _lanIdentity = Object();
   bool _handoffOwned = true;
   double? _lanFirstPosition;
@@ -93,29 +91,28 @@ class _PlayerScreenState extends State<PlayerScreen>
   Timer? _saveTimer;
   Timer? _healthTimer;
   Timer? _errorTimer;
-  final _playbackSession = PlaybackSessionController();
-  late int _index;
+  int get _index => _playback.state.index;
   late final int _profileEpoch;
-  int _openedIndex = -1;
+  int get _openedIndex => _playback.state.openedIndex;
   int _requestedQuality = 0;
-  bool _loading = true;
+  bool get _loading => _playback.state.loading;
   bool _forceOnline = false;
-  bool _localFailure = false;
+  bool get _localFailure => _playback.state.localFailure;
   bool _fullscreen = false;
   bool _automaticFullscreenSuppressed = false;
   bool _panelOpen = false;
   bool _autoAdvance = true;
   bool? _systemFullscreen;
   Orientation? _lastOrientation;
-  bool _closed = false;
+  bool get _closed => _playback.closed;
   bool _acceptErrors = false;
   bool _foreground = true;
   bool _playIntent = true;
   bool _pendingError = false;
-  String _loadingMessage = '正在准备播放';
-  String? _error;
+  String get _loadingMessage => _playback.state.message;
+  String? get _error => _playback.state.error;
   String? _saveWarning;
-  PlaybackPlan? get _plan => _playbackSession.plan;
+  PlaybackPlan? get _plan => _playback.plan;
   double _speed = 1;
   double _aspectRatio = 9 / 16;
   double _resumePosition = 0;
@@ -158,7 +155,6 @@ class _PlayerScreenState extends State<PlayerScreen>
       label: '正在保存進度並停止播放',
     );
     WidgetsBinding.instance.addObserver(this);
-    _index = widget.initialIndex;
     _profileEpoch = widget.handoff?.profileEpoch ?? widget.store.profileEpoch;
     final preferences = widget.store.playbackPreferences;
     _speed = preferences.speed;
@@ -166,16 +162,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     _autoAdvance = preferences.autoAdvance;
     _danmakuEnabled = preferences.danmaku;
     _preloadEnabled = preferences.preload;
-    _loader = PlaybackLoader(widget.repository);
     _castPlayback = CastPlaybackCoordinator(
       widget.repository,
       CastController.current,
-    );
-    _preloader = PlaybackPreloader(
-      widget.repository,
-      onPlanReady: _preloadedEpisodeReady,
-      isPlanInUse: (plan) =>
-          CastController.current.isTransmuxPreparedFor(plan.session),
     );
     CastController.current.addListener(_castPlaybackChanged);
     _danmaku = DanmakuController(widget.repository)
@@ -189,6 +178,19 @@ class _PlayerScreenState extends State<PlayerScreen>
           ),
         );
     _video = widget.videoBuilder == null ? VideoController(_player) : null;
+    _playback = PlaybackController(
+      repository: widget.repository,
+      player: _player,
+      detail: widget.detail,
+      initialIndex: widget.initialIndex,
+      isAllowed: () =>
+          mounted &&
+          widget.store.profileEpoch == _profileEpoch &&
+          !widget.store.locked,
+      onPlanReady: _preloadedEpisodeReady,
+      isPlanInUse: (plan) =>
+          CastController.current.isTransmuxPreparedFor(plan.session),
+    )..addListener(_playbackChanged);
     _interactions = PlayerInteractions(
       player: _player,
       available: () =>
@@ -254,8 +256,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (handoff != null) {
         unawaited(widget.repository.release(handoff.plan.session));
       }
-      _loading = false;
-      _error = '播放接收已取消';
+      _playback.fail('播放接收已取消');
     } else {
       _play(
         _index,
@@ -432,10 +433,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Future<void> _stopForLan() async {
-    final generation = _playbackSession.generation;
-    await _playbackSession.serialize(() async {
+    final generation = _playback.generation;
+    await _playback.serialize(() async {
       if (_closed ||
-          !_playbackSession.isCurrent(generation) ||
+          !_playback.isCurrent(generation) ||
           widget.store.profileEpoch != _profileEpoch) {
         return;
       }
@@ -457,12 +458,12 @@ class _PlayerScreenState extends State<PlayerScreen>
         widget.mediaId != null) {
       return;
     }
-    final generation = _playbackSession.generation;
+    final generation = _playback.generation;
     final index = _index;
     bool current() =>
         mounted &&
         !_closed &&
-        _playbackSession.isCurrent(generation) &&
+        _playback.isCurrent(generation) &&
         index == _index &&
         widget.store.profileEpoch == _profileEpoch;
     _interactions.cancel();
@@ -504,16 +505,16 @@ class _PlayerScreenState extends State<PlayerScreen>
             .casting) {
       return;
     }
-    final generation = _playbackSession.generation;
+    final generation = _playback.generation;
     final index = _index;
     await showCastDialog(
       context,
       controller: CastController.current,
-      onCast: (device) => _playbackSession.serialize(() async {
+      onCast: (device) => _playback.serialize(() async {
         bool current() =>
             mounted &&
             !_closed &&
-            _playbackSession.isCurrent(generation) &&
+            _playback.isCurrent(generation) &&
             _profileEpoch == widget.store.profileEpoch &&
             !widget.store.locked &&
             index == _index &&
@@ -527,10 +528,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           position: Duration(milliseconds: (_currentPosition * 1000).round()),
           fallbackDuration: _player.state.duration,
         );
-        if (!current()) return;
+        if (!await _playback.acceptCast(generation, plan, castPlan)) return;
         _playIntent = false;
         await _player.pause();
-        if (current()) {
+        if (_playback.isCurrent(generation) && index == _index) {
           _notice(
             castPlan.local
                 ? '已使用本機影片投放到 ${device.name}'
@@ -701,11 +702,11 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (!_foreground || (_errorTimer?.isActive ?? false)) {
       return;
     }
-    final ticket = _playbackSession.generation;
+    final ticket = _playback.generation;
     final position = _player.state.position;
     _errorTimer = Timer(const Duration(milliseconds: 900), () {
       if (_closed ||
-          !_playbackSession.isCurrent(ticket) ||
+          !_playback.isCurrent(ticket) ||
           !_foreground ||
           !_acceptErrors) {
         return;
@@ -736,41 +737,22 @@ class _PlayerScreenState extends State<PlayerScreen>
     _errorTimer?.cancel();
     _pendingError = false;
     final position = _currentPosition;
-    final action = current.local
-        ? PlaybackRecoveryAction.stop
-        : _recovery.next(
-            current,
-            credentialsExpired:
-                current.expiresAt > 0 &&
-                current.expiresAt <= DateTime.now().millisecondsSinceEpoch,
-          );
+    final action = _playback.recoveryAction();
     if (action == PlaybackRecoveryAction.stop) {
       _resumePosition = position;
-      final ticket = _playbackSession.generation;
+      final ticket = _playback.generation;
       try {
-        await _playbackSession.serialize(() async {
-          if (_closed || !_playbackSession.isCurrent(ticket)) {
-            return;
-          }
-          try {
-            await _saveProgress();
-            _openedIndex = -1;
-            await _player.stop();
-          } finally {
-            await _playbackSession.releaseCurrent(widget.repository.release);
-          }
-        });
+        await _playback.stopAndRelease(_saveProgress);
       } catch (_) {}
-      if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
-        setState(() {
-          _loading = false;
-          _localFailure = current.local;
-          _error = current.local
+      if (mounted && !_closed && _playback.isCurrent(ticket)) {
+        _playback.fail(
+          current.local
               ? widget.allowOnlineFallback
                     ? '本機影片讀取失敗，請重試或重新下載；也可以手動改為線上播放。'
                     : '本機成品讀取失敗，請重試或重新產生。'
-              : '自動恢復失敗，請檢查網路後重試，也可切換分集或選擇其他畫質。';
-        });
+              : '自動恢復失敗，請檢查網路後重試，也可切換分集或選擇其他畫質。',
+          local: current.local,
+        );
       }
       return;
     }
@@ -855,6 +837,13 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
+  void _playbackChanged() {
+    _acceptErrors =
+        _playback.state.phase == PlaybackPhase.opening ||
+        _playback.state.phase == PlaybackPhase.ready;
+    if (mounted && !_closed) setState(() {});
+  }
+
   Future<void> _play(
     int index, {
     double position = 0,
@@ -865,12 +854,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (_closed ||
         widget.store.profileEpoch != _profileEpoch ||
         index < 0 ||
-        index >= widget.detail.episodes.length) {
+        index >= widget.detail.episodes.length)
       return;
-    }
-    final failedPlan = recoveryAction == PlaybackRecoveryAction.refresh
-        ? _plan
-        : null;
     _interactions.cancel();
     if (widget.handoff != null &&
         handoffPlan == null &&
@@ -891,197 +876,83 @@ class _PlayerScreenState extends State<PlayerScreen>
               )
             : null);
     if (!CastController.current.isCasting) _preloader.clear();
-    final ticket = _playbackSession.begin();
     _seekSequence++;
     _danmaku.setPlan(null);
     _acceptErrors = false;
     _pendingError = false;
     _errorTimer?.cancel();
     _health.reset();
-    if (recoveryAction == null) {
-      _recovery.reset();
-      _playIntent = playWhenReady;
-    }
+    if (recoveryAction == null) _playIntent = playWhenReady;
     _resumePosition = position;
-    setState(() {
-      _index = index;
-      _loading = true;
-      _error = null;
-      _localFailure = false;
-      _loadingMessage = switch (recoveryAction) {
-        PlaybackRecoveryAction.alternative => '正在切換備用線路',
-        PlaybackRecoveryAction.refresh => '正在重新获取播放地址',
-        _ => '正在准备播放',
-      };
-    });
+    final request = _playback.open(
+      index,
+      quality: _requestedQuality,
+      position: position,
+      localOnly: widget.localOnly,
+      online: _forceOnline,
+      recoveryAction: recoveryAction,
+      warmed: warmed,
+      saveProgress: () => _saveProgress(flush: true),
+      applySpeed: _interactions.applySpeed,
+      shouldPlay: () => _foreground && _playIntent,
+      casting: () =>
+          CastController.current.isCasting &&
+          CastController.current.device != null,
+      openCast: (plan) => _castPlayback.play(
+        device: CastController.current.device!,
+        plan: plan,
+        drama: widget.detail.drama,
+        episode: widget.detail.episodes[index],
+        position: Duration(milliseconds: (position * 1000).round()),
+        fallbackDuration: _player.state.duration,
+      ),
+    );
+    final ticket = _playback.generation;
     LanController.current?.detachPlayback(_lanIdentity);
     _lanIdentity = Object();
     _attachLanPlayback();
-    PlaybackPlan? prepared;
-    PlaybackPlan? retained;
-    PlaybackPlan? castInstalledPlan;
-    bool installed = false;
     try {
-      await _playbackSession.serialize(() async {
-        if (_closed || !_playbackSession.isCurrent(ticket)) {
-          return;
-        }
-        await _saveProgress(flush: true);
-        _openedIndex = -1;
-        await _player.stop();
-        if (recoveryAction == PlaybackRecoveryAction.alternative) {
-          retained = _playbackSession.detach();
-        } else {
-          await _playbackSession.releaseCurrent(widget.repository.release);
-        }
-      });
-      if (_closed || !_playbackSession.isCurrent(ticket)) {
-        return;
-      }
-      prepared = retained != null
-          ? await _loader.fallback(retained!)
-          : warmed != null
-          ? await _loader.use(warmed)
-          : await _loader.load(
-              widget.detail.drama,
-              widget.detail.episodes[index],
-              quality: _requestedQuality,
-              localOnly: widget.localOnly,
-              online: _forceOnline,
-              failedPlan: failedPlan,
-            );
-      if (prepared == null) {
-        return;
-      }
-      final plan = prepared;
-      await _playbackSession.serialize(() async {
-        if (_closed || !_playbackSession.isCurrent(ticket)) {
-          await widget.repository.release(plan.session);
-          return;
-        }
-        if (plan.url.isEmpty) {
-          throw AppFailure('站源未回傳播放位址，請重試');
-        }
-        final cast = CastController.current;
-        final castDevice = cast.device;
-        if (cast.isCasting && castDevice != null) {
-          _acceptErrors = true;
-          final castPlan = await _castPlayback.play(
-            device: castDevice,
-            plan: plan,
-            drama: widget.detail.drama,
-            episode: widget.detail.episodes[index],
-            position: Duration(milliseconds: (position * 1000).round()),
-            fallbackDuration: _player.state.duration,
-          );
-          _playbackSession.install(castPlan);
-          castInstalledPlan = castPlan;
-          installed = true;
-          _openedIndex = index;
-          _playIntent = false;
-          if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
-            setState(() => _loading = false);
-            _danmaku.setPlan(null);
-            _menuRevision.value++;
-          }
-          return;
-        }
-        final platform = _player.platform;
-        if (platform is NativePlayer) {
-          await platform.setProperty(
-            'demuxer-lavf-o',
-            [
-              'seg_max_retry=3',
-              'strict=experimental',
-              'allowed_extensions=ALL',
-              plan.local
-                  ? 'protocol_whitelist=[file,crypto,data]'
-                  : 'protocol_whitelist=[http,https,tcp,tls,crypto,data,file]',
-              if (plan.decryptionKey.isNotEmpty)
-                'decryption_key=${plan.decryptionKey}',
-            ].join(','),
-          );
-          await platform.setProperty('network-timeout', '20');
-        }
-        _playbackSession.install(plan);
-        installed = true;
-        _acceptErrors = true;
-        await _player.open(
-          Media(
-            plan.url,
-            httpHeaders: plan.headers,
-            start: position > 0
-                ? Duration(milliseconds: (position * 1000).round())
-                : null,
-          ),
-          play: _foreground && _playIntent,
-        );
-        if (_closed || !_playbackSession.isCurrent(ticket)) {
-          return;
-        }
-        _openedIndex = index;
+      final result = await request;
+      if (result == null || !_playback.isCurrent(result.generation)) return;
+      if (result.casting) {
+        _playIntent = false;
+        _danmaku.setPlan(null);
+      } else {
         _attachLanPlayback();
         _health.reset();
-        await _interactions.applySpeed();
-        if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
-          setState(() {
-            _loading = false;
-          });
-          _danmaku.setPlan(plan);
-          _syncDanmaku();
-          _acknowledgeHandoff();
-          _menuRevision.value++;
-        }
-      });
-    } catch (error) {
-      if (!_closed && mounted && _playbackSession.isCurrent(ticket)) {
-        if (error is AppFailure &&
-            error.code == 'playback_expired' &&
-            _recovery.refreshExpired()) {
-          await _play(
-            index,
-            position: position,
-            recoveryAction: PlaybackRecoveryAction.refresh,
-          );
-        } else if (prepared != null &&
-            castInstalledPlan == null &&
-            identical(_plan, prepared)) {
-          _acceptErrors = true;
-          _queueRecovery();
-        } else {
-          if (identical(_plan, castInstalledPlan)) _playbackSession.detach();
-          if (castInstalledPlan != null &&
-              !identical(castInstalledPlan, prepared)) {
-            await widget.repository.release(castInstalledPlan!.session);
-          }
-          if (prepared != null) {
-            await widget.repository.release(prepared.session);
-          }
-          if (mounted && !_closed && _playbackSession.isCurrent(ticket)) {
-            setState(() {
-              _loading = false;
-              _localFailure =
-                  (error is AppFailure && error.code == 'local_media') ||
-                  (widget.localOnly && !_forceOnline);
-              _error = switch (error) {
-                AppFailure(code: 'playback_preview') => '站源只提供試看，請改選其他可播放的分集。',
-                AppFailure(code: 'playback_authorization') => '站源授權已失效，請稍後重試。',
-                AppFailure(:final message) => message,
-                _ => '無法播放此分集，請重試或切換分集。',
-              };
-              widget.handoff?.fail(_error!);
-            });
-          }
-        }
-      } else if (prepared != null && !installed) {
-        await widget.repository.release(prepared.session);
+        _danmaku.setPlan(result.plan);
+        _syncDanmaku();
+        _acknowledgeHandoff();
       }
-    } finally {
-      if (warmed != null && !installed) {
-        await widget.repository.release(warmed.session);
-      }
-      if (retained != null) {
-        await widget.repository.release(retained!.session);
+      _menuRevision.value++;
+    } catch (failure) {
+      if (!_playback.isCurrent(ticket)) return;
+      final error = failure is PlaybackCommandFailure ? failure.cause : failure;
+      if (error is AppFailure &&
+          error.code == 'playback_expired' &&
+          _playback.refreshExpired()) {
+        await _play(
+          index,
+          position: position,
+          recoveryAction: PlaybackRecoveryAction.refresh,
+        );
+      } else if (failure is PlaybackCommandFailure && failure.recoverable) {
+        _acceptErrors = true;
+        _queueRecovery();
+      } else {
+        final message = switch (error) {
+          AppFailure(code: 'playback_preview') => '站源只提供試看，請改選其他可播放的分集。',
+          AppFailure(code: 'playback_authorization') => '站源授權已失效，請稍後重試。',
+          AppFailure(:final message) => message,
+          _ => '無法播放此分集，請重試或切換分集。',
+        };
+        _playback.fail(
+          message,
+          local:
+              (error is AppFailure && error.code == 'local_media') ||
+              (widget.localOnly && !_forceOnline),
+        );
+        widget.handoff?.fail(message);
       }
     }
   }
@@ -1261,7 +1132,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       return;
     }
     final ticket = ++_seekSequence;
-    final generation = _playbackSession.generation;
+    final generation = _playback.generation;
     _danmaku.beginSeek();
     var succeeded = false;
     try {
@@ -1272,7 +1143,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     } finally {
       if (!_closed &&
           ticket == _seekSequence &&
-          _playbackSession.isCurrent(generation)) {
+          _playback.isCurrent(generation)) {
         _danmaku.endSeek(succeeded ? target : _player.state.position);
       }
     }
@@ -1369,14 +1240,15 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   @override
   void dispose() {
-    _closed = true;
+    _playback.removeListener(_playbackChanged);
+    _playback.stopAccepting();
     LanController.current?.detachPlayback(_lanIdentity);
     widget.handoff?.fail('接收端已退出播放');
     widget.store.removeListener(_accessChanged);
     CastController.current.removeListener(_castPlaybackChanged);
     _danmaku.dispose();
     _preloader.dispose();
-    _playbackSession.invalidate();
+    _playback.invalidate();
     WidgetsBinding.instance.removeObserver(this);
     _saveTimer?.cancel();
     _healthTimer?.cancel();
@@ -1387,7 +1259,10 @@ class _PlayerScreenState extends State<PlayerScreen>
     _events.dispose();
     unawaited(
       _shutdownPlayer()
-          .then((_) => ShutdownCoordinator.current.unregister(this))
+          .then((_) {
+            _playback.dispose();
+            ShutdownCoordinator.current.unregister(this);
+          })
           .catchError((Object error) {
             AppDiagnostics.record('player_close_failed', message: error);
           }),
@@ -1421,14 +1296,14 @@ class _PlayerScreenState extends State<PlayerScreen>
       await _shutdownSteps.run(
         'session',
         '正在回收播放會話',
-        () => _playbackSession.releaseCurrent(widget.repository.release),
+        _playback.releaseResources,
       );
       return;
     }
-    _closed = true;
+    _playback.stopAccepting();
     _acceptErrors = false;
     _playIntent = false;
-    _playbackSession.invalidate();
+    _playback.invalidate();
     _saveTimer?.cancel();
     _healthTimer?.cancel();
     _errorTimer?.cancel();
@@ -1440,19 +1315,13 @@ class _PlayerScreenState extends State<PlayerScreen>
       ),
       _shutdownSteps.run('pause', '正在暫停播放器', _player.pause),
     ]);
-    await _shutdownSteps.run('loader', '正在取消播放解析', _loader.close);
-    await _shutdownSteps.run('preloader', '正在回收預載資源', _preloader.close);
-    await _shutdownSteps.run(
-      'playback',
-      '正在等待播放操作',
-      () => _playbackSession.pendingOperations.catchError((Object _) {}),
-    );
+    await _playback.closePreparation();
     await _shutdownSteps.run(
       'rates',
       '正在等待播放速度設定',
       () => _interactions.pendingRates.catchError((Object _) {}),
     );
-    _openedIndex = -1;
+    _playback.markStopped();
     try {
       await _shutdownSteps.run('player', '正在釋放播放器', _player.dispose);
       _playerDisposed = true;
@@ -1461,7 +1330,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         await _shutdownSteps.run(
           'session',
           '正在回收播放會話',
-          () => _playbackSession.releaseCurrent(widget.repository.release),
+          _playback.releaseResources,
         );
       }
     }
