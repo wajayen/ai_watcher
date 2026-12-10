@@ -12,6 +12,7 @@ import 'lan_models.dart';
 import 'lan_sync_models.dart';
 import 'local_store.dart';
 import 'models.dart';
+import 'app_diagnostics.dart';
 
 export 'lan_models.dart';
 export 'lan_sync_models.dart';
@@ -63,6 +64,10 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   nsd.Registration? _registration;
   final Map<String, LanPeer> _manualPeers = {};
   final Map<String, _LanDownloadShare> _downloadShares = {};
+  final _pendingDownloadReleases = <_LanDownloadShare>{};
+  final _remoteReleaseTokens = <String>{};
+  Timer? _downloadReleaseRetry;
+  int _downloadReleaseAttempts = 0;
   final Map<String, LanConnection> _remoteDownloadTokens = {};
   final Map<String, DateTime> _downloadAvoidUntil = {};
   Timer? _downloadRenewal;
@@ -980,7 +985,13 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void>? _closingLink;
-  Future<void> close() => _closingLink ??= _closeLink();
+  Future<void> close() => _closingLink ??= _closeLink().catchError((
+    Object error,
+    StackTrace stack,
+  ) {
+    _closingLink = null;
+    Error.throwWithStackTrace(error, stack);
+  });
   Future<void> _closeLink() async {
     _disposed = true;
     _timer?.cancel();

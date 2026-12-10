@@ -167,14 +167,11 @@ class PlaybackController extends ChangeNotifier {
     final ticket = generation;
     return serialize(() async {
       if (!isCurrent(ticket)) return;
-      try {
-        await saveProgress();
-        if (!isCurrent(ticket)) return;
-        markStopped();
-        await player.stop();
-      } finally {
-        await releaseCurrent();
-      }
+      await saveProgress();
+      if (!isCurrent(ticket)) return;
+      await player.stop();
+      markStopped();
+      await releaseCurrent();
     });
   }
 
@@ -274,8 +271,8 @@ class PlaybackController extends ChangeNotifier {
         if (!isCurrent(ticket)) return;
         await saveProgress();
         if (!isCurrent(ticket)) return;
-        markStopped();
         await player.stop();
+        markStopped();
         if (!isCurrent(ticket)) return;
         if (recoveryAction == PlaybackRecoveryAction.alternative) {
           retained = _session.detach();

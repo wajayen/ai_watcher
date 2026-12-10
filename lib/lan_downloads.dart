@@ -9,26 +9,36 @@ class _LanDownloadShare {
   int transfers = 0;
   bool closing = false;
   bool released = false;
+  Future<void>? releasing;
+  Completer<void>? idle;
   DateTime used = DateTime.now();
 }
 
 extension LanDownloads on LanController {
   Future<void> _closeDownloadShares() async {
     final shares = _downloadShares.values.toList();
-    _downloadShares.clear();
+    for (final share in shares) {
+      share.closing = true;
+      _pendingDownloadReleases.add(share);
+    }
+    _downloadReleaseRetry?.cancel();
+    _downloadReleaseRetry = null;
     _downloadShareExpiry?.cancel();
     _downloadShareExpiry = null;
     _remoteDownloadTokens.clear();
+    _remoteReleaseTokens.clear();
     _downloadAvoidUntil.clear();
     _downloadRenewal?.cancel();
     _downloadRenewal = null;
     final server = _downloadServer;
     _downloadServer = null;
     _downloadServerStarting = null;
-    await server?.close(force: true);
-    for (final share in shares) {
-      share.closing = true;
-      await _disposeDownloadShare(share);
+    try {
+      await server?.close(force: true);
+    } finally {
+      await Future.wait(
+        _pendingDownloadReleases.toList().map(_disposeDownloadShare),
+      );
     }
   }
 
@@ -100,7 +110,11 @@ extension LanDownloads on LanController {
       adopted = true;
       _downloadShareExpiry ??= Timer.periodic(
         const Duration(minutes: 1),
-        (_) => unawaited(_expireDownloadShares()),
+        (_) => unawaited(
+          _expireDownloadShares().catchError((Object error) {
+            AppDiagnostics.record('lan_release_failed', message: error);
+          }),
+        ),
       );
       return {
         'found': true,
@@ -112,7 +126,16 @@ extension LanDownloads on LanController {
         'quality': plan.quality,
       };
     } finally {
-      if (!adopted) await repository.release(plan.session);
+      if (!adopted) {
+        final share = _LanDownloadShare(
+          File(plan.url),
+          plan,
+          remote,
+          host,
+          job.drama.source,
+        )..closing = true;
+        await _disposeDownloadShare(share);
+      }
     }
   }
 
@@ -123,6 +146,7 @@ extension LanDownloads on LanController {
       final parts = request.uri.pathSegments;
       final share = parts.length == 2 ? _downloadShares[parts[0]] : null;
       if (share == null ||
+          share.closing ||
           !receiving ||
           connection != share.remote ||
           !store.canDownload ||
@@ -139,7 +163,7 @@ extension LanDownloads on LanController {
         response.statusCode = HttpStatus.forbidden;
         return;
       }
-      share.transfers++;
+      if (share.transfers++ == 0) share.idle = Completer<void>();
       reading = share;
       final name = parts[1];
       final entry = share.file.uri.pathSegments.last;
@@ -212,7 +236,17 @@ extension LanDownloads on LanController {
       await response.close().catchError((Object _) {});
       if (reading != null) {
         reading.transfers--;
-        if (reading.closing) await _disposeDownloadShare(reading);
+        if (reading.transfers == 0) {
+          reading.idle?.complete();
+          reading.idle = null;
+        }
+        if (reading.closing) {
+          try {
+            await _disposeDownloadShare(reading);
+          } catch (error) {
+            AppDiagnostics.record('lan_release_failed', message: error);
+          }
+        }
       }
     }
   }
@@ -313,15 +347,24 @@ extension LanDownloads on LanController {
 
   Future<void> releaseDownloadedPlayback(String session) async {
     final token = session.substring('lan-media:'.length);
-    final remote = _remoteDownloadTokens.remove(token);
+    final remote = _remoteDownloadTokens[token];
+    _remoteReleaseTokens.add(token);
     if (_remoteDownloadTokens.isEmpty) {
       _downloadRenewal?.cancel();
       _downloadRenewal = null;
     }
-    if (remote == null || connection != remote || !receiving) return;
-    await _request('media/release', {
-      'token': token,
-    }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{});
+    if (remote == null || connection != remote || !receiving) {
+      _remoteDownloadTokens.remove(token);
+      _remoteReleaseTokens.remove(token);
+      return;
+    }
+    await _request('media/release', {'token': token}, timeoutMs: 2000);
+    _remoteDownloadTokens.remove(token);
+    _remoteReleaseTokens.remove(token);
+    if (_remoteDownloadTokens.isEmpty) {
+      _downloadRenewal?.cancel();
+      _downloadRenewal = null;
+    }
   }
 
   Future<void> _renewDownloads() async {
@@ -330,6 +373,7 @@ extension LanDownloads on LanController {
     try {
       for (final entry in _remoteDownloadTokens.entries.toList()) {
         if (connection != entry.value ||
+            _remoteReleaseTokens.contains(entry.key) ||
             !_remoteDownloadTokens.containsKey(entry.key))
           continue;
         await _request('media/renew', {
@@ -341,14 +385,45 @@ extension LanDownloads on LanController {
     }
   }
 
-  Future<void> _disposeDownloadShare(_LanDownloadShare share) async {
-    if (share.released || share.transfers > 0) return;
-    share.released = true;
-    await repository.release(share.plan.session);
+  Future<void> _disposeDownloadShare(_LanDownloadShare share) {
+    if (share.released) return Future<void>.value();
+    _pendingDownloadReleases.add(share);
+    return share.releasing ??= (() async {
+      try {
+        await share.idle?.future;
+        await repository.release(share.plan.session);
+        share.released = true;
+        _pendingDownloadReleases.remove(share);
+        _downloadShares.removeWhere((_, value) => identical(value, share));
+      } catch (error) {
+        _scheduleDownloadReleaseRetry();
+        rethrow;
+      } finally {
+        share.releasing = null;
+      }
+    })();
+  }
+
+  void _scheduleDownloadReleaseRetry() {
+    if (_downloadReleaseRetry != null || _downloadReleaseAttempts >= 3) return;
+    _downloadReleaseRetry = Timer(
+      Duration(seconds: 5 * ++_downloadReleaseAttempts),
+      () async {
+        _downloadReleaseRetry = null;
+        for (final share in _pendingDownloadReleases.toList()) {
+          try {
+            await _disposeDownloadShare(share);
+          } catch (error) {
+            AppDiagnostics.record('lan_release_failed', message: error);
+          }
+        }
+        if (_pendingDownloadReleases.isEmpty) _downloadReleaseAttempts = 0;
+      },
+    );
   }
 
   Future<void> _releaseDownloadShare(String token) async {
-    final share = _downloadShares.remove(token);
+    final share = _downloadShares[token];
     if (share == null) return;
     share.closing = true;
     await _disposeDownloadShare(share);
@@ -363,8 +438,6 @@ extension LanDownloads on LanController {
         )
         .map((entry) => entry.key)
         .toList();
-    for (final token in expired) {
-      await _releaseDownloadShare(token);
-    }
+    await Future.wait(expired.map(_releaseDownloadShare));
   }
 }
