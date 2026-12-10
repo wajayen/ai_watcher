@@ -33,6 +33,7 @@ if not flutter:
 abi_args = [item for abi in abis for item in ['--abi', abi]]
 with china_mirror_environment(environment, options.cn_mirrors) as env, mirrored_pub_lockfile(root, env):
     context['sourceDigest'] = capture_build(root, options.all_sources)['sourceDigest']
+    variant = BuildVariant(options.all_sources, (context['version'], context['buildNumber']), context['sourceDigest'])
     env[CONTEXT_KEY] = json.dumps(context)
     if options.cn_mirrors:
         print('本次构建启用国内依赖镜像，保留官方 Maven 仓库备用。', flush=True)

@@ -27,6 +27,7 @@ if not flutter:
 with china_mirror_environment(environment, options.cn_mirrors, gradle=False) as env:
     with mirrored_pub_lockfile(root, env):
         context['sourceDigest'] = capture_build(root, options.all_sources)['sourceDigest']
+        variant = BuildVariant(options.all_sources, (context['version'], context['buildNumber']), context['sourceDigest'])
         env[CONTEXT_KEY] = json.dumps(context)
         subprocess.run([sys.executable, str(root / 'scripts' / 'build_native.py'), '--platform', 'windows', *variant.arguments],
                        cwd=root, env=env, check=True)

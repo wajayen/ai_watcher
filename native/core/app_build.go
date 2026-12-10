@@ -3,6 +3,8 @@ package core
 import "errors"
 
 var buildAllSources = "false"
+var buildVersion = "development"
+var buildIdentity = ""
 
 var errNativeBuildSource = errors.New("当前版本不包含此站源")
 

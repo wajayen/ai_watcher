@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from app_build import BuildVariant, add_variant_argument
+from build_context import CONTEXT_KEY, validate_build
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -14,7 +15,8 @@ parser.add_argument('--platform', choices=['android', 'windows', 'darwin'], requ
 parser.add_argument('--abi', action='append', choices=['arm64-v8a', 'armeabi-v7a'])
 add_variant_argument(parser)
 options = parser.parse_args()
-variant = BuildVariant(options.all_sources)
+context = validate_build(root, os.environ, options.all_sources) if os.environ.get(CONTEXT_KEY) else None
+variant = BuildVariant(options.all_sources, (context['version'], context['buildNumber']), context['sourceDigest']) if context else BuildVariant(options.all_sources)
 subprocess.run([sys.executable, str(root / 'scripts' / 'generate_native_protocol.py')],
                cwd=root, check=True)
 

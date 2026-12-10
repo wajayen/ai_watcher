@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -25,6 +26,7 @@ def generate():
     ):
         raise ValueError('Invalid group order')
     quote = lambda value: json.dumps(value, ensure_ascii=False)
+    fingerprint = hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
     dart = ["// dart format off", "part of 'models.dart';", 'const sourceRegistryKnown = <SourceSite>[']
     for source in sources:
         if source['status'] != 'retired':
@@ -33,7 +35,7 @@ def generate():
     for source in sources:
         if source['status'] == 'active':
             dart.append('  SourceSite(' + ', '.join(quote(source[key]) for key in ['id', 'name', 'description']) + '),')
-    dart += ['];']
+    dart += ['];', 'const sourceRegistryFingerprint = ' + quote(fingerprint) + ';']
     for name, values in [
         ('Groups', {s['id']: s['group'] for s in sources}),
         ('Entries', {s['id']: s['entryName'] for s in sources}),
@@ -45,7 +47,7 @@ def generate():
         dart += ['};']
     dart += ['const sourceRegistryRetired = <String>{' + ', '.join(quote(s['id']) for s in sources if s['status'] == 'retired') + '};']
     dart += ['const sourceRegistryOrder = <String>[' + ', '.join(map(quote, data['orderedGroups'])) + '];']
-    go = ['package core', 'var nativeSourceRegistryStatus = map[string]string{']
+    go = ['package core', 'const nativeSourceRegistryFingerprint = ' + quote(fingerprint), 'var nativeSourceRegistryStatus = map[string]string{']
     go += [quote(s['id']) + ': ' + quote(s['status']) + ',' for s in sources]
     go += ['}', 'var nativeSourceRegistryAliases = map[string]string{']
     go += [quote(k) + ': ' + quote(v) + ',' for k, v in aliases.items()]

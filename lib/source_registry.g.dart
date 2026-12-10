@@ -40,6 +40,7 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("avjoy", "AVJoy", "成人影片"),
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
 ];
+const sourceRegistryFingerprint = "abd7119fa4661a62514fc8575317e13a91ffd6718a657d3f5ee8055a3494e040";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",

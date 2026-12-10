@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from app_build import BuildVariant, add_variant_argument, project_version
+from build_context import source_digest
 
 root = Path(__file__).resolve().parents[1]
 
@@ -73,7 +74,7 @@ parser = argparse.ArgumentParser(description='构建观影者 iOS 核心和应�
     parser.add_argument('--export-options', type=Path, help='使用自己的 Xcode 签名配置导出 IPA')
     add_variant_argument(parser)
     options = parser.parse_args()
-    variant = BuildVariant(options.all_sources)
+    variant = BuildVariant(options.all_sources, build_identity=source_digest(root))
     build_core(options.simulator, variant)
     if options.core_only:
         return

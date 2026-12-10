@@ -25,6 +25,7 @@ def project_version(root=None):
 class BuildVariant:
     all_sources: bool = False
     pinned_version: tuple | None = None
+    build_identity: str = ''
 
     @property
     def name(self):
@@ -44,13 +45,17 @@ class BuildVariant:
         return [
             '--dart-define=ALL_SOURCES=' + str(self.all_sources).lower(),
             '--dart-define=APP_VERSION=' + version,
+            '--dart-define=CORE_BUILD_ID=' + self.build_identity,
             '--build-name=' + version,
             '--build-number=' + str(build_number),
         ]
 
     @property
     def linker_flags(self):
-        return '-s -w -X duanjuapp/native/core.buildAllSources=' + str(self.all_sources).lower()
+        version, _ = self.pinned_version or project_version()
+        return ('-s -w -X duanjuapp/native/core.buildAllSources=' + str(self.all_sources).lower()
+                + ' -X duanjuapp/native/core.buildVersion=' + version
+                + ' -X duanjuapp/native/core.buildIdentity=' + self.build_identity)
 
     @classmethod
     def from_dart_defines(cls, encoded):

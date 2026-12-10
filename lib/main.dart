@@ -43,9 +43,9 @@ Future<void> main(List<String> arguments) async {
   if (Platform.isWindows) {
     await windowManager.ensureInitialized();
   }
-  MediaKit.ensureInitialized();
   if (Platform.isAndroid &&
       arguments.firstOrNull == '--android-package-smoke') {
+    MediaKit.ensureInitialized();
     await runAndroidPackageSmoke(arguments);
     return;
   }
@@ -54,6 +54,7 @@ Future<void> main(List<String> arguments) async {
         '--package-smoke',
         '--package-stream-smoke',
       }.contains(arguments.firstOrNull)) {
+    MediaKit.ensureInitialized();
     await runPackageSmoke(arguments);
     return;
   }
@@ -193,6 +194,15 @@ class _AppBootstrapState extends State<AppBootstrap>
       error = null;
     });
     try {
+      try {
+        MediaKit.ensureInitialized();
+      } catch (failure) {
+        throw AppFailure(
+          '播放器元件無法初始化，請使用完整安裝套件重新安裝。',
+          code: 'media_initialize',
+          cause: failure,
+        );
+      }
       final preferences = await SharedPreferences.getInstance();
       device = await AppDevice.detect();
       await repository.initialize();

@@ -11,6 +11,8 @@ import 'background_downloads.dart';
 import 'local_store.dart';
 import 'lan_controller.dart';
 import 'app_build.dart';
+import 'app_layout.dart' show appVersion;
+import 'core_build_contract.dart';
 import 'source_status.dart';
 import 'ranking_models.dart';
 import 'cover_decoder.dart';
@@ -481,9 +483,12 @@ class NativeRepository extends AppRepository {
       'action': NativeAction.initialize,
       'directory': directory.path,
     });
-    if (build['allSources'] != allSourcesEnabled) {
-      throw AppFailure('應用程式與原生核心的站源版本不一致，請使用完整安裝套件重新安裝');
-    }
+    const CoreBuildContract(
+      version: appVersion,
+      identity: coreBuildIdentity,
+      registry: sourceRegistryFingerprint,
+      allSources: allSourcesEnabled,
+    ).validate(build);
     final sourceCapabilities = build['sourceCapabilities'];
     if (sourceCapabilities is Map) {
       _sourceCapabilities = {
