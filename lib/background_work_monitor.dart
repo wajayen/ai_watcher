@@ -198,7 +198,12 @@ class BackgroundWorkMonitor {
     try {
       await action();
       if (cancelled?.call() ?? false) return;
-      final recovered = _snapshot.failures > 0;
+      final recovered = {
+        'waiting',
+        'conditions',
+        'verify',
+        'blocked',
+      }.contains(_snapshot.phase);
       _snapshot = BackgroundWorkSnapshot(
         task: task,
         phase: 'ready',
