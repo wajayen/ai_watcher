@@ -10,6 +10,7 @@ import 'catalog_filters.dart';
 import 'catalog_browser.dart';
 import 'catalog_load_controller.dart';
 import 'catalog_sort.dart';
+import 'catalog_derived_cache.dart';
 import 'catalog_sort_sheet.dart';
 import 'recommendations_screen.dart';
 import 'rankings_screen.dart';
@@ -52,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _categorySelections = <String, String>{};
   late final CatalogBrowser _browser;
   late final CatalogLoadController _catalogLoader;
+  final _derivedCatalog = CatalogDerivedCache();
 
   List<Drama> get _items => _catalogLoader.items;
   bool get _loading => _catalogLoader.loading;
@@ -704,22 +706,23 @@ class _HomeScreenState extends State<HomeScreen> {
   bool get _hideVip => _supportsVipFilter && widget.store.hideVip;
 
   List<Drama> get _visible {
-    final query = _search.text.trim().toLowerCase();
-    return sortCatalog(
-      _items.where((drama) {
-        if (!widget.store.allowsSource(drama.source)) return false;
-        if (_category.startsWith('local:') &&
-            categoryKey(drama.category) != _category.substring(6)) {
-          return false;
-        }
-        if (_hideVip && drama.source == 'huangdou' && drama.vip) {
-          return false;
-        }
-        return _onlineSearch ||
-            query.isEmpty ||
-            matchesDramaQuery(drama, query);
-      }),
-      widget.store.catalogView,
+    final allowed = widget.store.sources.map((site) => site.id).toSet();
+    final access = (
+      widget.store.profileEpoch,
+      widget.store.profile.id,
+      allowed.join('\u0000'),
+    );
+    return _derivedCatalog.select(
+      rows: _items,
+      revision: _catalogLoader.revision,
+      access: access,
+      allowedSources: allowed,
+      scope: _group.id,
+      category: _category,
+      query: _search.text.trim().toLowerCase(),
+      hideVip: _hideVip,
+      online: _onlineSearch,
+      view: widget.store.catalogView,
     );
   }
 

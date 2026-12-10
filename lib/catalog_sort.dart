@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'models.dart';
 
 enum CatalogSort {
@@ -134,21 +136,21 @@ String _naturalTitle(String title) =>
     );
 
 int naturalTitleCompare(String left, String right) {
-  final pattern = RegExp(r'\d+|\D+');
-  final a = pattern
-      .allMatches(_naturalTitle(left))
-      .map((match) => match[0]!)
-      .toList();
-  final b = pattern
-      .allMatches(_naturalTitle(right))
-      .map((match) => match[0]!)
-      .toList();
+  return _compareNatural(_naturalParts(left), _naturalParts(right));
+}
+
+List<(String, int?)> _naturalParts(String title) => RegExp(r'\d+|\D+')
+    .allMatches(_naturalTitle(title))
+    .map((match) => (match[0]!, int.tryParse(match[0]!)))
+    .toList();
+
+int _compareNatural(List<(String, int?)> a, List<(String, int?)> b) {
   for (var index = 0; index < a.length && index < b.length; index++) {
-    final numberA = int.tryParse(a[index]);
-    final numberB = int.tryParse(b[index]);
+    final numberA = a[index].$2;
+    final numberB = b[index].$2;
     final comparison = numberA != null && numberB != null
         ? numberA.compareTo(numberB)
-        : a[index].compareTo(b[index]);
+        : a[index].$1.compareTo(b[index].$1);
     if (comparison != 0) return comparison;
   }
   return a.length.compareTo(b.length);
@@ -160,7 +162,32 @@ int _descending(num? a, num? b) => a == null
     ? -1
     : b.compareTo(a);
 
-List<Drama> sortCatalog(Iterable<Drama> rows, CatalogView view) {
+class _CatalogKeys {
+  _CatalogKeys(this.drama);
+  final Drama drama;
+  late final name = normalizedSearchText(drama.title);
+  late final season = _naturalParts(drama.title);
+  late final heat = catalogMetric(drama.heat);
+  late final views = catalogMetric(drama.views);
+  late final date = DateTime.tryParse(drama.onlineDate)?.millisecondsSinceEpoch;
+}
+
+class CatalogSortKeys {
+  final _keys = LinkedHashMap<Drama, _CatalogKeys>();
+  void clear() => _keys.clear();
+  _CatalogKeys _get(Drama drama) {
+    final result = _keys.remove(drama) ?? _CatalogKeys(drama);
+    if (_keys.length >= 6000) _keys.remove(_keys.keys.first);
+    _keys[drama] = result;
+    return result;
+  }
+}
+
+List<Drama> sortCatalog(
+  Iterable<Drama> rows,
+  CatalogView view, {
+  CatalogSortKeys? keys,
+}) {
   final items = rows.where((drama) {
     if (view.release.isEmpty) return true;
     final release = drama.releaseStatus == 'completed'
@@ -172,25 +199,23 @@ List<Drama> sortCatalog(Iterable<Drama> rows, CatalogView view) {
   }).toList();
   if (view.sort == CatalogSort.source) return items;
   final positions = {for (final entry in items.indexed) entry.$2.id: entry.$1};
-  final metrics = <String, num?>{
-    for (final drama in items)
-      drama.id: switch (view.sort) {
-        CatalogSort.heat => catalogMetric(drama.heat),
-        CatalogSort.views => catalogMetric(drama.views),
-        CatalogSort.date => DateTime.tryParse(
-          drama.onlineDate,
-        )?.millisecondsSinceEpoch,
-        _ => null,
-      },
+  final cache = keys ?? CatalogSortKeys();
+  final derived = {for (final drama in items) drama: cache._get(drama)};
+  num? metric(_CatalogKeys key) => switch (view.sort) {
+    CatalogSort.heat => key.heat,
+    CatalogSort.views => key.views,
+    CatalogSort.date => key.date,
+    _ => null,
   };
   items.sort((a, b) {
     final comparison = switch (view.sort) {
       CatalogSort.source => 0,
-      CatalogSort.name => normalizedSearchText(
-        a.title,
-      ).compareTo(normalizedSearchText(b.title)),
-      CatalogSort.season => naturalTitleCompare(a.title, b.title),
-      _ => _descending(metrics[a.id], metrics[b.id]),
+      CatalogSort.name => derived[a]!.name.compareTo(derived[b]!.name),
+      CatalogSort.season => _compareNatural(
+        derived[a]!.season,
+        derived[b]!.season,
+      ),
+      _ => _descending(metric(derived[a]!), metric(derived[b]!)),
     };
     return comparison != 0
         ? comparison

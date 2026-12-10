@@ -8,6 +8,8 @@ class CatalogLoadController {
   final CatalogBrowser browser;
   int _generation = 0;
   List<Drama> _items = [];
+  int _revision = 0;
+  int get revision => _revision;
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = true;
@@ -33,6 +35,7 @@ class CatalogLoadController {
     _pendingSources = [];
     _failedSources = {};
     _items = [];
+    _revision++;
     _hasMore = true;
     _error = null;
     _failedMore = false;
@@ -50,6 +53,7 @@ class CatalogLoadController {
       for (final item in _items)
         updates[item.id] == null ? item : item.merge(updates[item.id]!),
     ];
+    _revision++;
   }
 
   Future<void> cancel() {
@@ -80,13 +84,17 @@ class CatalogLoadController {
     _loadingMore = more;
     if (!more) {
       _loading = true;
-      if (query != _submittedQuery) _items = [];
+      if (query != _submittedQuery) {
+        _items = [];
+        _revision++;
+      }
     }
     onChanged();
 
     void accept(CatalogPage result, {bool cached = false}) {
       if (generation != _generation) return;
-      _items = result.items;
+      _items = List.unmodifiable(result.items);
+      _revision++;
       _hasMore = result.hasMore;
       _submittedQuery = query;
       _pendingSources = result.pendingSources;
