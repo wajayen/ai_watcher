@@ -17,10 +17,14 @@ class BackgroundTaskLifecycle {
   bool _ready = false;
 
   bool get stopping => _stopRequested;
+  bool get ready => _ready;
 
   Future<void> start() {
     if (_stopRequested) return _stopping ?? Future<void>.value();
-    return _starting ??= _start();
+    return _starting ??= _start().catchError((Object error, StackTrace stack) {
+      _starting = null;
+      Error.throwWithStackTrace(error, stack);
+    });
   }
 
   Future<void> _start() async {

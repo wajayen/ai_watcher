@@ -17,6 +17,8 @@ import 'widgets.dart';
 import 'resource_settings_screen.dart';
 import 'lan_screen.dart';
 import 'app_diagnostics.dart';
+import 'background_work_monitor.dart';
+import 'background_work_tile.dart';
 
 String storageSize(int bytes) {
   if (bytes < 0) return '暫不可用';
@@ -88,14 +90,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       } catch (error) {
         native = {'unavailable': AppDiagnostics.sanitize(error)};
       }
+      final background = await BackgroundWorkMonitor.read();
       if (!mounted ||
           widget.store.profileEpoch != epoch ||
           !widget.store.profile.admin ||
           widget.store.locked)
         return;
-      final content = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(AppDiagnostics.report(native));
+      final content = const JsonEncoder.withIndent('  ').convert({
+        ...AppDiagnostics.report(native),
+        'backgroundWork': background.toJson(),
+      });
       final saved = await FilePicker.saveFile(
         fileName:
             '$appSlug-diagnostics-${DateTime.now().millisecondsSinceEpoch}.json',
@@ -252,6 +256,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               if (widget.store.profile.admin) ...[
+                if (Platform.isAndroid || Platform.isWindows)
+                  BackgroundWorkTile(
+                    allowed: () =>
+                        widget.store.profile.admin && !widget.store.locked,
+                  ),
                 ListTile(
                   leading: const Icon(Icons.settings_ethernet_rounded),
                   title: const Text('網路與資源'),

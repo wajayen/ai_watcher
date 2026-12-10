@@ -394,6 +394,11 @@ extension LanDownloads on LanController {
         await repository.release(share.plan.session);
         share.released = true;
         _pendingDownloadReleases.remove(share);
+        if (_pendingDownloadReleases.isEmpty) {
+          _downloadReleaseAttempts = 0;
+          _downloadReleaseRetry?.cancel();
+          _downloadReleaseRetry = null;
+        }
         _downloadShares.removeWhere((_, value) => identical(value, share));
       } catch (error) {
         _scheduleDownloadReleaseRetry();

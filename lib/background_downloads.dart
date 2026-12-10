@@ -11,6 +11,8 @@ import 'local_store.dart';
 import 'media_library.dart';
 import 'app_build.dart';
 import 'background_task_lifecycle.dart';
+import 'background_work_monitor.dart';
+import 'app_diagnostics.dart';
 
 @pragma('vm:entry-point')
 void downloadServiceEntry() {
@@ -18,6 +20,16 @@ void downloadServiceEntry() {
 }
 
 class BackgroundDownloads {
+  static Future<void> retryWork() async {
+    if (Platform.isAndroid) {
+      await ensureStarted();
+      FlutterForegroundTask.sendDataToTask({'action': 'retryBackground'});
+    } else {
+      await BackgroundWorkMonitor.current.retry();
+      MediaLibrary.current?.retryAutomatic();
+    }
+  }
+
   static const _castDeliveryKey = 'watcher.cast.delivery';
   static final _castPreferences = SharedPreferencesAsync();
   static Future<void>? _preparation;
@@ -157,6 +169,7 @@ class BackgroundDownloads {
 }
 
 class DownloadTaskHandler extends TaskHandler {
+  final _monitor = BackgroundWorkMonitor.current;
   final repository = NativeRepository(background: true);
   MediaLibrary? library;
   LocalStore? _store;
@@ -166,67 +179,112 @@ class DownloadTaskHandler extends TaskHandler {
     release: _release,
   );
   int _idle = 0;
+  Future<void>? _cycling;
 
   @override
-  Future<void> onStart(DateTime timestamp, TaskStarter starter) =>
-      _lifecycle.start();
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) => _cycle();
+
+  Future<void> _cycle() => _cycling ??= _performCycle().whenComplete(() {
+    _cycling = null;
+  });
+
+  Future<void> _performCycle() async {
+    if (_lifecycle.stopping) return;
+    await _monitor.run(() async {
+      if (_lifecycle.ready) {
+        await _lifecycle.update();
+      } else {
+        await _lifecycle.start();
+      }
+    });
+    final status = _monitor.snapshot;
+    if (!_lifecycle.stopping && {'waiting', 'blocked'}.contains(status.phase)) {
+      try {
+        await _notify('${status.label} · ${status.issue?['stage'] ?? ''}');
+      } catch (error) {
+        AppDiagnostics.record('background_notification_failed', message: error);
+      }
+    }
+  }
+
+  Future<void> _notify(String text) async {
+    final result = await FlutterForegroundTask.updateService(
+      notificationTitle: appName,
+      notificationText: text,
+    );
+    if (result is ServiceRequestFailure) {
+      throw AppFailure('背景通知無法更新', code: 'notification', cause: result.error);
+    }
+  }
 
   Future<void> _initialize() async {
-    await repository.initialize();
+    await _monitor.step('初始化原生核心', repository.initialize);
     if (_lifecycle.stopping) return;
-    final store = LocalStore(await SharedPreferences.getInstance());
+    final store = LocalStore(
+      await _monitor.step('讀取背景設定', SharedPreferences.getInstance),
+    );
     _store = store;
-    await store.ready;
+    try {
+      await _monitor.step('讀取本機資料庫', () => store.ready);
+    } catch (_) {
+      store.dispose();
+      await store.closed;
+      _store = null;
+      rethrow;
+    }
     if (_lifecycle.stopping) return;
     library = MediaLibrary(repository, store, automaticWorker: true);
   }
 
   @override
   void onRepeatEvent(DateTime timestamp) {
-    unawaited(_lifecycle.update());
+    unawaited(_cycle());
   }
 
   Future<void> _performUpdate() async {
-    try {
-      await repository.refreshDownloadEnvironment();
-      if (library != null) await library!.maybeExport();
-      final jobs = await repository.downloads();
-      final active = jobs.where((job) => job.active).toList();
-      final work = await repository.workLease('', '');
-      final castDevice = await BackgroundDownloads._castPreferences.getString(
+    await _monitor.step('檢查下載條件', repository.refreshDownloadEnvironment);
+    if (library != null)
+      await _monitor.step(
+        '自動匯出媒體',
+        () => library!.maybeExport(reportFailure: true),
+      );
+    final jobs = await _monitor.step('讀取下載工作', repository.downloads);
+    final active = jobs.where((job) => job.active).toList();
+    final work = await _monitor.step(
+      '檢查背景工作',
+      () => repository.workLease('', ''),
+    );
+    final castDevice = await _monitor.step(
+      '讀取投放狀態',
+      () => BackgroundDownloads._castPreferences.getString(
         BackgroundDownloads._castDeliveryKey,
-      );
-      if (active.isEmpty && work == 0 && castDevice == null) {
-        _idle++;
-        if (_idle >= 5) {
-          unawaited(FlutterForegroundTask.stopService());
-          return;
-        }
-      } else {
-        _idle = 0;
+      ),
+    );
+    if (active.isEmpty && work == 0 && castDevice == null) {
+      _idle++;
+      if (_idle >= 5) {
+        unawaited(FlutterForegroundTask.stopService());
+        return;
       }
-      final bytes = active.fold<int>(0, (total, job) => total + job.bytes);
-      final backgroundStatus = work > 0
-          ? '正在更新站源或處理本機媒體'
-          : active.isNotEmpty
-          ? active.every((job) => job.state == 'waiting')
-                ? '${active.length} 集${active.first.stateLabel}'
-                : '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
-          : castDevice != null
-          ? '正在處理背景工作'
-          : '下載已完成或暫停';
-      await FlutterForegroundTask.updateService(
-        notificationTitle: appName,
-        notificationText:
-            BackgroundDownloads._castNotification(castDevice) ??
-            backgroundStatus,
-      );
-    } catch (_) {
-      await FlutterForegroundTask.updateService(
-        notificationTitle: appName,
-        notificationText: '正在等待下載工作',
-      );
+    } else {
+      _idle = 0;
     }
+    final bytes = active.fold<int>(0, (total, job) => total + job.bytes);
+    final backgroundStatus = work > 0
+        ? '正在更新站源或處理本機媒體'
+        : active.isNotEmpty
+        ? active.every((job) => job.state == 'waiting')
+              ? '${active.length} 集${active.first.stateLabel}'
+              : '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
+        : castDevice != null
+        ? '正在處理背景工作'
+        : '下載已完成或暫停';
+    await _monitor.step(
+      '更新背景通知',
+      () => _notify(
+        BackgroundDownloads._castNotification(castDevice) ?? backgroundStatus,
+      ),
+    );
   }
 
   @override
@@ -242,8 +300,27 @@ class DownloadTaskHandler extends TaskHandler {
   }
 
   @override
-  Future<void> onDestroy(DateTime timestamp, bool isTimeout) =>
-      _lifecycle.stop(isTimeout: isTimeout);
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
+    await _lifecycle.stop(isTimeout: isTimeout);
+    await _monitor.settled;
+    await _monitor.flushed;
+  }
+
+  @override
+  void onReceiveData(Object data) {
+    if (data is Map &&
+        data['action'] == 'retryBackground' &&
+        !_lifecycle.stopping) {
+      unawaited(_retryWork());
+    }
+  }
+
+  Future<void> _retryWork() async {
+    await _monitor.retry();
+    if (_lifecycle.stopping) return;
+    library?.retryAutomatic();
+    await _cycle();
+  }
 
   Future<void> _release(bool isTimeout) async {
     try {

@@ -8,6 +8,7 @@ import 'package:path/path.dart' as path;
 
 import 'background_downloads.dart';
 import 'app_shutdown.dart';
+import 'background_work_monitor.dart';
 import 'core_bridge.dart';
 import 'local_store.dart';
 import 'media_pipeline.dart';
@@ -204,7 +205,14 @@ class MediaLibrary extends ChangeNotifier {
       library._automatic = automatic;
       library._timer = Timer.periodic(
         const Duration(seconds: 8),
-        (_) => unawaited(automatic.maybeExport()),
+        (_) => unawaited(
+          BackgroundWorkMonitor.current.run(
+            () => BackgroundWorkMonitor.current.step(
+              '自動匯出媒體',
+              () => automatic.maybeExport(reportFailure: true),
+            ),
+          ),
+        ),
       );
     }
   }
@@ -573,7 +581,12 @@ class MediaLibrary extends ChangeNotifier {
     }, sources: jobs.map((job) => job.drama.source).toSet());
   }
 
-  Future<void> maybeExport() async {
+  void retryAutomatic() {
+    _retryAfter = DateTime(2000);
+    _automatic?._retryAfter = DateTime(2000);
+  }
+
+  Future<void> maybeExport({bool reportFailure = false}) async {
     if (_checking ||
         busy ||
         suspended ||
@@ -602,8 +615,10 @@ class MediaLibrary extends ChangeNotifier {
       }
       if (pending.isNotEmpty) await exportJobs(pending, automatic: true);
     } catch (failure) {
-      _retryAfter = DateTime.now().add(const Duration(minutes: 2));
+      if (!reportFailure)
+        _retryAfter = DateTime.now().add(const Duration(minutes: 2));
       error = failure.toString();
+      if (reportFailure) rethrow;
     } finally {
       _checking = false;
     }
@@ -661,5 +676,9 @@ class MediaLibrary extends ChangeNotifier {
     await _taskIdle?.future;
     await _merges?.close();
     await _automatic?.close();
+    if (!Platform.isAndroid && !automaticWorker) {
+      await BackgroundWorkMonitor.current.settled;
+      await BackgroundWorkMonitor.current.flushed;
+    }
   }
 }
