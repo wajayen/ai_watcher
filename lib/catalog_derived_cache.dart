@@ -1,6 +1,6 @@
 import 'dart:collection';
 
-import 'catalog_filters.dart';
+import 'catalog_browser.dart' show categoryKey;
 import 'catalog_sort.dart';
 import 'models.dart';
 
