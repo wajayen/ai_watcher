@@ -55,9 +55,8 @@ func nativeHLSSelect(lines []string, quality int) ([]string, int, bool) {
 	}
 	best := variants[0]
 	for _, candidate := range variants[1:] {
-		exact, bestExact := quality > 0 && candidate.height == quality, quality > 0 && best.height == quality
-		if (exact && !bestExact) || (exact == bestExact && (candidate.height > best.height ||
-			(candidate.height == best.height && candidate.bandwidth > best.bandwidth))) {
+		if nativeQualityPreferred(candidate.height, best.height, quality) ||
+			(candidate.height == best.height && candidate.bandwidth > best.bandwidth) {
 			best = candidate
 		}
 	}

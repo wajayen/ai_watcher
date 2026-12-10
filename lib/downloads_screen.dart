@@ -539,7 +539,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
             ),
             subtitle: Text(
               '${job.archived ? '已保留影片' : job.stateLabel} · ${storageSize(job.bytes)}'
-              '${job.actualQuality > 0 ? ' · ${job.actualQuality}P' : ''}${job.error.isNotEmpty ? '\n${job.error}' : ''}',
+              '${job.qualityLabel.isNotEmpty ? ' · ${job.qualityLabel}' : ''}${job.error.isNotEmpty ? '\n${job.error}' : ''}',
             ),
             onTap: _busy
                 ? null

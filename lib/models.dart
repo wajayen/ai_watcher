@@ -434,6 +434,15 @@ class DownloadJob {
   final double progress;
   final int quality;
   final int actualQuality;
+  String get qualityLabel {
+    if (actualQuality <= 0)
+      return quality > 0 ? '偏好 ${quality}P · 實際畫質未提供' : '';
+    if (quality > 0 && quality != actualQuality) {
+      return '實際 ${actualQuality}P · 偏好 ${quality}P';
+    }
+    return '${actualQuality}P';
+  }
+
   final String error;
   final String stopReason, errorCode;
   final int retryAt, retryCount;

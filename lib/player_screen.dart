@@ -134,6 +134,11 @@ class _PlayerScreenState extends State<PlayerScreen>
   );
   String get _qualityLabel => _plan?.local == true
       ? '本機原畫'
+      : _plan != null &&
+            _plan!.quality > 0 &&
+            _plan!.quality != _requestedQuality &&
+            _requestedQuality > 0
+      ? '${_plan!.quality}P（偏好 ${_requestedQuality}P）'
       : _requestedQuality == 0
       ? '自动'
       : '${_requestedQuality}P';
