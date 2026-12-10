@@ -13,6 +13,7 @@ import 'lan_sync_models.dart';
 import 'local_store.dart';
 import 'models.dart';
 import 'app_diagnostics.dart';
+import 'app_shutdown.dart';
 
 export 'lan_models.dart';
 export 'lan_sync_models.dart';
@@ -304,6 +305,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _storeChanged();
   }
 
+  String _stoppingGeneration = '';
   Future<void> _stop() async {
     _pushSequence++;
     _pushing = false;
@@ -317,8 +319,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       pushMessage = '';
       playbackHost = null;
     }
-    await _closeDownloadShares();
-    final oldGeneration = _generation;
+    if (_generation.isNotEmpty) _stoppingGeneration = _generation;
     _generation = '';
     connection = null;
     local = null;
@@ -331,23 +332,33 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _manualPeers.clear();
     _gather?.cancel();
     _urgent?.cancel();
-    if (oldGeneration.isNotEmpty) {
-      await repository
-          .lan('stop', {'generation': oldGeneration})
-          .catchError((Object _) => <String, dynamic>{});
-    }
-    await _cancelIncomingPlayback();
     final discovery = _discovery;
-    _discovery = null;
     final registration = _registration;
-    _registration = null;
-    if (discovery != null) {
-      discovery.removeListener(_discovered);
-      await nsd.stopDiscovery(discovery).catchError((Object _) {});
+    try {
+      await CleanupBatch().run({
+        '停止下載分享': _closeDownloadShares,
+        '停止區網服務': () async {
+          final generation = _stoppingGeneration;
+          if (generation.isEmpty) return;
+          await repository.lan('stop', {'generation': generation});
+          if (_stoppingGeneration == generation) _stoppingGeneration = '';
+        },
+        '取消播放交接': _cancelIncomingPlayback,
+        '停止區網探索': () async {
+          if (discovery == null) return;
+          discovery.removeListener(_discovered);
+          await nsd.stopDiscovery(discovery);
+          if (identical(_discovery, discovery)) _discovery = null;
+        },
+        '撤銷區網公告': () async {
+          if (registration == null) return;
+          await nsd.unregister(registration);
+          if (identical(_registration, registration)) _registration = null;
+        },
+      });
+    } finally {
+      _notify();
     }
-    if (registration != null)
-      await nsd.unregister(registration).catchError((Object _) {});
-    _notify();
   }
 
   Future<void> _reconcile() async {

@@ -60,6 +60,39 @@ class ShutdownSteps {
   }
 }
 
+class CleanupFailures implements Exception {
+  CleanupFailures(this.failures);
+  final Map<String, Object> failures;
+  @override
+  String toString() =>
+      failures.entries.map((entry) => '${entry.key}：${entry.value}').join('；');
+}
+
+class CleanupBatch {
+  final failures = <String, Object>{};
+  Future<bool> attempt(String label, Future<void> Function() action) async {
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      failures[label] = error;
+      AppDiagnostics.record('cleanup_failed', stage: label, message: error);
+      return false;
+    }
+  }
+
+  Future<void> run(Map<String, Future<void> Function()> actions) async {
+    await Future.wait(
+      actions.entries.map((entry) => attempt(entry.key, entry.value)),
+    );
+    check();
+  }
+
+  void check() {
+    if (failures.isNotEmpty) throw CleanupFailures(Map.unmodifiable(failures));
+  }
+}
+
 class ShutdownCoordinator {
   static final current = ShutdownCoordinator();
   final active = ValueNotifier(false);
@@ -104,13 +137,17 @@ class ShutdownCoordinator {
   Future<void> _settle() async {
     final entries = _participants.entries.toList()
       ..sort((a, b) => a.value.$1.compareTo(b.value.$1));
-    for (final entry in entries) {
-      await _steps.run(
-        entry.key,
-        entry.value.$2,
-        entry.value.$3,
-        timeout: const Duration(seconds: 90),
-      );
+    final phases = entries.map((entry) => entry.value.$1).toSet();
+    for (final phase in phases) {
+      await CleanupBatch().run({
+        for (final entry in entries.where((entry) => entry.value.$1 == phase))
+          '${entry.value.$2} (${entries.indexOf(entry) + 1})': () => _steps.run(
+            entry.key,
+            entry.value.$2,
+            entry.value.$3,
+            timeout: const Duration(seconds: 90),
+          ),
+      });
     }
   }
 }

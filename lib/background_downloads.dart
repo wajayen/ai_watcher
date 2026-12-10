@@ -13,6 +13,7 @@ import 'app_build.dart';
 import 'background_task_lifecycle.dart';
 import 'background_work_monitor.dart';
 import 'app_diagnostics.dart';
+import 'app_shutdown.dart';
 
 @pragma('vm:entry-point')
 void downloadServiceEntry() {
@@ -380,21 +381,53 @@ class DownloadTaskHandler extends TaskHandler {
     }
   }
 
+  final _releaseSteps = ShutdownSteps();
   Future<void> _release(bool isTimeout) async {
-    try {
-      await library?.close();
-      await _export.settled;
-      if (isTimeout) {
-        await repository.controlDownloads('pauseAll');
-        await FFmpegKit.cancel();
-      }
-    } finally {
-      library?.dispose();
-      library = null;
-      final store = _store;
-      _store = null;
-      store?.dispose();
-      await store?.closed;
+    final batch = CleanupBatch();
+    if (isTimeout) {
+      await Future.wait([
+        batch.attempt(
+          '暫停背景下載',
+          () => _releaseSteps.run('pause', '暫停背景下載', () async {
+            await repository.controlDownloads('pauseAll');
+          }),
+        ),
+        batch.attempt(
+          '取消媒體處理',
+          () => _releaseSteps.run('ffmpeg', '取消媒體處理', () async {
+            await FFmpegKit.cancel();
+          }),
+        ),
+      ]);
     }
+    final mediaClosed = await batch.attempt(
+      '關閉媒體庫',
+      () => _releaseSteps.run('library', '關閉媒體庫', () async {
+        await library?.close();
+        await _export.settled;
+      }),
+    );
+    final monitorsClosed = await batch.attempt(
+      '等待背景工作',
+      () => _releaseSteps.run(
+        'monitors',
+        '等待背景工作',
+        BackgroundWorkMonitor.settleAll,
+      ),
+    );
+    if (mediaClosed && monitorsClosed) {
+      await batch.attempt(
+        '關閉背景資料庫',
+        () => _releaseSteps.run('store', '關閉背景資料庫', () async {
+          library?.dispose();
+          library = null;
+          final store = _store;
+          store?.dispose();
+          await store?.closed;
+          _store = null;
+        }),
+      );
+    }
+    batch.check();
   }
 }

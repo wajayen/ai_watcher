@@ -42,7 +42,13 @@ class BackgroundTaskLifecycle {
 
   Future<void> stop({bool isTimeout = false}) {
     _stopRequested = true;
-    return _stopping ??= _stop(isTimeout);
+    return _stopping ??= _stop(isTimeout).catchError((
+      Object error,
+      StackTrace stack,
+    ) {
+      _stopping = null;
+      Error.throwWithStackTrace(error, stack);
+    });
   }
 
   Future<void> _stop(bool isTimeout) async {
