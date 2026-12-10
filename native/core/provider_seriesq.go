@@ -68,6 +68,9 @@ func newSeriesQAdapter(source string) nativeProviderAdapter {
 				return "", Drama{}, nil, err
 			}
 			drama := huangguoDetailMetadata(body, address, source, id)
+			if nativeNormalize(drama).Cover == "" {
+				drama.Cover = seriesDetailCover(body, address, source, id)
+			}
 			var chapters []Chapter
 			seen := map[string]bool{}
 			for _, link := range reMvffmAnchor.FindAllStringSubmatch(body, -1) {
@@ -174,7 +177,8 @@ func mustSeriesQHost(address string) string {
 
 func parseSeriesQCatalog(source, body, address string) []Drama {
 	var items []Drama
-	seen := map[string]bool{}
+	indices := map[string]int{}
+	covers := map[string]string{}
 	for _, link := range reMvffmAnchor.FindAllStringSubmatch(body, -1) {
 		href := resolveProviderURL(address, extractAttr("<a "+link[1]+">", "href"))
 		parsed, err := url.Parse(href)
@@ -186,7 +190,16 @@ func parseSeriesQCatalog(source, body, address string) []Drama {
 			continue
 		}
 		id := firstNonEmpty(match[1], match[2])
-		if seen[id] || source == sourceDramasQ && match[1] == "" || source == sourceChinaQ && match[2] == "" {
+		if source == sourceDramasQ && match[1] == "" || source == sourceChinaQ && match[2] == "" {
+			continue
+		}
+		if cover := seriesMarkupCover(link[0], address); cover != "" {
+			covers[id] = cover
+		}
+		if index, found := indices[id]; found {
+			if coverPathFromAny(items[index].Cover) == "" {
+				items[index].Cover = covers[id]
+			}
 			continue
 		}
 		title := ""
@@ -199,15 +212,8 @@ func parseSeriesQCatalog(source, body, address string) []Drama {
 		if title == "" {
 			continue
 		}
-		cover := ""
-		if m := reSeriesQImage.FindString(link[2]); m != "" {
-			cover = extractAttr(m, "src")
-		}
-		if m := reSeriesQBackground.FindStringSubmatch(link[2]); cover == "" && len(m) > 1 {
-			cover = m[1]
-		}
-		seen[id] = true
-		items = append(items, Drama{ID: providerDramaID(source, id), Source: source, SourceID: id, Title: title, Name: title, Cover: resolveProviderURL(address, cover), CategoryName: "劇集"})
+		indices[id] = len(items)
+		items = append(items, Drama{ID: providerDramaID(source, id), Source: source, SourceID: id, Title: title, Name: title, Cover: covers[id], CategoryName: "劇集"})
 	}
 	return items
 }

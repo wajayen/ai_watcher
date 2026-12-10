@@ -167,12 +167,22 @@ func dramaqCatalogURL(base, category string, page int) string {
 }
 
 func parseDramaqCards(body, pageURL string) []Drama {
-	seen := map[string]bool{}
+	indices := map[string]int{}
 	var items []Drama
 	for _, match := range reDramaqCard.FindAllStringSubmatch(body, -1) {
 		block := match[1]
 		id := extractDramaqCardID(block)
-		if id == "" || seen[id] {
+		if id == "" {
+			continue
+		}
+		cover := providerCoverAddress(extractDramaqMeta(block, "thumbnailUrl"), pageURL)
+		if cover == "" {
+			cover = seriesMarkupCover(block, pageURL)
+		}
+		if index, found := indices[id]; found {
+			if coverPathFromAny(items[index].Cover) == "" {
+				items[index].Cover = cover
+			}
 			continue
 		}
 		title := ""
@@ -185,20 +195,7 @@ func parseDramaqCards(body, pageURL string) []Drama {
 		if title == "" {
 			continue
 		}
-		seen[id] = true
-		cover := ""
-		for _, img := range reSeriesQImage.FindAllString(block, -1) {
-			candidate := firstNonEmpty(extractAttr(img, "data-src"), extractAttr(img, "data-original"), extractAttr(img, "src"))
-			if candidate != "" {
-				cover = resolveProviderURL(pageURL, candidate)
-				break
-			}
-		}
-		if cover == "" {
-			if thumb := extractDramaqMeta(block, "thumbnailUrl"); thumb != "" {
-				cover = resolveProviderURL(pageURL, thumb)
-			}
-		}
+		indices[id] = len(items)
 		region := ""
 		if regionMatch := reDramaqCardRegion.FindStringSubmatch(block); len(regionMatch) > 1 {
 			region = cleanText(regionMatch[1])
@@ -290,7 +287,7 @@ func (d *Downloader) dramaqDetail(ctx context.Context, id string) (string, [][]d
 		}
 	}
 	if drama.Cover == nil || drama.Cover == "" {
-		if cover := directVideoDetailCover(body, address); cover != "" {
+		if cover := seriesDetailCover(body, address, sourceDramaq, id); cover != "" {
 			drama.Cover = cover
 		}
 	}

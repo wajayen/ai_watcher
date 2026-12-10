@@ -17,6 +17,36 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 		return "", errors.New("无效的剧集 ID")
 	}
 	switch source {
+	case sourceDramasQ, sourceChinaQ, sourceDramaq:
+		route := ""
+		switch source {
+		case sourceDramasQ:
+			if reSeriesQID.MatchString(id) && !strings.Contains(id, "/") {
+				route = "/detail/" + id + ".html"
+			}
+		case sourceChinaQ:
+			if reSeriesQID.MatchString(id) && strings.Contains(id, "/") {
+				route = "/" + id + "/"
+			}
+		case sourceDramaq:
+			if reDramaqID.MatchString(id) {
+				route = "/vod/detail/" + id + ".html"
+			}
+		}
+		if route == "" {
+			return "", errors.New("劇集識別碼無效")
+		}
+		base := d.providerBaseURL(source)
+		pageURL := base + route
+		body, err := d.fetchProviderText(ctx, pageURL, base+"/")
+		if err != nil {
+			return "", err
+		}
+		address := seriesDetailCover(body, pageURL, source, id)
+		if address == "" {
+			return "", errors.New("劇集詳情暫未提供封面網址")
+		}
+		return address, nil
 	case sourceHongguo:
 		if !hongguoNumericID.MatchString(id) {
 			return "", errors.New("无效的红果剧集 ID")
