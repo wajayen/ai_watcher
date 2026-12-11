@@ -122,6 +122,10 @@ class NativeCoreTransport {
                 {
                   'allow',
                   'configure',
+                  'mediaPublish',
+                  'mediaUnpublish',
+                  'mediaOpen',
+                  'mediaClose',
                   'respond',
                   'cancel',
                   'disconnect',
@@ -217,6 +221,17 @@ class NativeCoreTransport {
     final data = response.data;
     final session = data is Map ? data['session'] : null;
     final cleanup = <Map<String, dynamic>>[
+      if (input['action'] == NativeAction.lan &&
+          input['command'] == 'mediaOpen' &&
+          input['lan'] is Map)
+        {
+          'action': NativeAction.lan,
+          'command': 'mediaClose',
+          'lan': {
+            'generation': (input['lan'] as Map)['generation'],
+            'token': (input['lan'] as Map)['token'],
+          },
+        },
       if (session is String &&
           session.isNotEmpty &&
           input['action'] == NativeAction.downloadMP4 &&

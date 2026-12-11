@@ -211,6 +211,10 @@ func nativeLANWrite(w http.ResponseWriter, status int, data any, err error) {
 }
 
 func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request) {
+	if strings.HasPrefix(request.URL.Path, "/zgj/media/") {
+		link.serveMedia(w, request)
+		return
+	}
 	host, _, err := net.SplitHostPort(request.RemoteAddr)
 	if err != nil || !nativeLANPrivate(host) || request.Method != http.MethodPost ||
 		request.URL.RawQuery != "" || request.Header.Get("Origin") != "" ||

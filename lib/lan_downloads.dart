@@ -194,6 +194,8 @@ extension LanDownloads on LanController {
     LanConnection remote,
     String host,
   ) async {
+    if (remote.mediaTransport < 2)
+      return {'found': false, 'upgradeRequired': true};
     final intent = LanPlaybackIntent.fromJson(body['intent']);
     if (!store.canDownload ||
         !repository.supportsDownloads ||
@@ -221,9 +223,8 @@ extension LanDownloads on LanController {
       final file = File(plan.url);
       if (!await file.exists()) return {'found': false};
       _downloadServerStarting ??= HttpServer.bind(
-        InternetAddress.anyIPv6,
+        InternetAddress.loopbackIPv4,
         0,
-        v6Only: false,
       );
       HttpServer server;
       try {
@@ -259,6 +260,11 @@ extension LanDownloads on LanController {
         host,
         job.drama.source,
       );
+      await _native('mediaPublish', {'token': token, 'mediaPort': server.port});
+      if (!receiving || connection != remote || run != _run) {
+        await _releaseDownloadShare(token);
+        throw StateError('裝置連線已變更');
+      }
       adopted = true;
       _downloadShareExpiry ??= Timer.periodic(
         const Duration(minutes: 1),
@@ -271,7 +277,8 @@ extension LanDownloads on LanController {
       return {
         'found': true,
         'token': token,
-        'port': server.port,
+        'port': local!.port,
+        'secure': true,
         'file': file.uri.pathSegments.last,
         'mimeType': plan.mimeType,
         'decryptionKey': plan.decryptionKey,
@@ -304,11 +311,7 @@ extension LanDownloads on LanController {
           connection != share.remote ||
           !store.canDownload ||
           !store.allowsSource(share.source) ||
-          request.connectionInfo?.remoteAddress.address.replaceFirst(
-                '::ffff:',
-                '',
-              ) !=
-              share.host.replaceFirst('::ffff:', '') ||
+          request.connectionInfo?.remoteAddress.isLoopback != true ||
           request.headers.value('origin') != null ||
           request.uri.hasQuery ||
           !{'GET', 'HEAD'}.contains(request.method) ||
@@ -464,7 +467,8 @@ extension LanDownloads on LanController {
         !receiving ||
         !store.canDownload ||
         !store.allowsSource(drama.source) ||
-        !remote.sources.contains(drama.source)) {
+        !remote.sources.contains(drama.source) ||
+        remote.mediaTransport < 2) {
       return null;
     }
     final avoidKey = _downloadAvoidKey(remote.peer.id, drama, episode);
@@ -483,7 +487,7 @@ extension LanDownloads on LanController {
           position: 0,
         ).toJson(),
       }, timeoutMs: 4000);
-      if (data['found'] != true) return null;
+      if (data['found'] != true || data['secure'] != true) return null;
       final token = lanText(data['token'], 32);
       final file = lanText(data['file'], 128);
       final port = data['port'];
@@ -495,21 +499,28 @@ extension LanDownloads on LanController {
         return null;
       }
       preparedToken = token;
-      final peer = Uri.parse('https://${remote.address}');
-      final url = Uri(
-        scheme: 'http',
-        host: peer.host,
-        port: port,
-        pathSegments: [token, file],
-      );
+      final opened = await _native('mediaOpen', {
+        'token': token,
+        'deviceId': remote.peer.id,
+        'pin': remote.peer.pin,
+        'address': remote.address,
+        'mediaFile': file,
+      });
+      final url = Uri.parse(lanText(opened['url'], 1024));
+      if (url.scheme != 'http' ||
+          url.host != '127.0.0.1' ||
+          url.userInfo.isNotEmpty ||
+          url.hasQuery) {
+        throw StateError('本機影片代理位址無效');
+      }
       final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 2);
+        ..connectionTimeout = const Duration(seconds: 5);
       try {
         final request = await client
             .headUrl(url)
-            .timeout(const Duration(seconds: 2));
+            .timeout(const Duration(seconds: 5));
         final response = await request.close().timeout(
-          const Duration(seconds: 2),
+          const Duration(seconds: 5),
         );
         if (response.statusCode != 200) return null;
       } finally {
@@ -537,6 +548,9 @@ extension LanDownloads on LanController {
           preparedToken != null &&
           connection == remote &&
           receiving) {
+        await _native('mediaClose', {
+          'token': preparedToken,
+        }).catchError((Object _) => <String, dynamic>{});
         await _request('media/release', {
           'token': preparedToken,
         }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{});
@@ -557,6 +571,7 @@ extension LanDownloads on LanController {
 
   Future<void> releaseDownloadedPlayback(String session) async {
     final token = session.substring('lan-media:'.length);
+    if (receiving) await _native('mediaClose', {'token': token});
     final remote = _remoteDownloadTokens.remove(token);
     _remoteReleaseTokens.remove(token);
     if (_remoteDownloadTokens.isEmpty) {
@@ -602,6 +617,16 @@ extension LanDownloads on LanController {
     return share.releasing ??= (() async {
       try {
         await share.idle?.future;
+        if (receiving) {
+          await _native('mediaUnpublish', {
+            'token':
+                _downloadShares.entries
+                    .where((entry) => identical(entry.value, share))
+                    .firstOrNull
+                    ?.key ??
+                '',
+          }).catchError((Object _) => <String, dynamic>{});
+        }
         await repository.release(share.plan.session);
         share.released = true;
         _pendingDownloadReleases.remove(share);

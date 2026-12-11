@@ -74,13 +74,14 @@ class LanConnection {
     required this.sources,
     required this.autoSync,
     this.mediaCatalog = 1,
+    this.mediaTransport = 0,
   });
   final LanPeer peer;
   String address;
   final String token, account, user;
   final Set<String> sources;
   bool autoSync;
-  final int mediaCatalog;
+  final int mediaCatalog, mediaTransport;
 }
 
 const lanLegacySources = {

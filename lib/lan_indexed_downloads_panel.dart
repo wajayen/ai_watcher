@@ -252,6 +252,11 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
             ),
           ),
         ),
+        if (widget.connection.mediaTransport < 2)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('對方版本不支援加密影片串流，請更新兩端應用後播放區網影片。'),
+          ),
         if (_loading) const LinearProgressIndicator(),
         if (_error != null)
           Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),

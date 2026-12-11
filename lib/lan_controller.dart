@@ -220,6 +220,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   Map<String, dynamic> _peerConfig() => {
     ..._config(),
     'mediaCatalog': 2,
+    'mediaTransport': 2,
     'sources': store.sources
         .map((source) => source.id)
         .where(lanLegacySources.contains)
@@ -727,6 +728,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       ),
       autoSync: data['autoSync'] == true,
       mediaCatalog: intValue(data['mediaCatalog']),
+      mediaTransport: intValue(data['mediaTransport']),
     );
   }
 

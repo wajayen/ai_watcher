@@ -48,6 +48,8 @@ type nativeLANConfig struct {
 }
 
 type nativeLANInput struct {
+	MediaPort  int             `json:"mediaPort"`
+	MediaFile  string          `json:"mediaFile"`
 	TimeoutMS  int             `json:"timeoutMs"`
 	Generation string          `json:"generation"`
 	Config     nativeLANConfig `json:"config"`
@@ -82,26 +84,30 @@ type nativeLANRate struct {
 }
 
 type nativeLANServer struct {
-	mu          sync.Mutex
-	identity    nativeLANIdentity
-	cert        tls.Certificate
-	pin         string
-	generation  string
-	config      nativeLANConfig
-	server      *http.Server
-	listener    net.Listener
-	events      chan nativeLANEvent
-	pending     map[string]chan nativeLANReply
-	requests    map[string]context.CancelFunc
-	nextRequest time.Time
-	rates       map[string]nativeLANRate
-	allowedID   string
-	allowedPin  string
-	token       string
-	seen        time.Time
-	done        chan struct{}
-	closeOnce   sync.Once
-	slots       chan struct{}
+	mediaShares       map[string]nativeMediaShare
+	mediaGateways     map[string]*nativeMediaGateway
+	mediaInboundSlots chan struct{}
+	mediaLocalSlots   chan struct{}
+	mu                sync.Mutex
+	identity          nativeLANIdentity
+	cert              tls.Certificate
+	pin               string
+	generation        string
+	config            nativeLANConfig
+	server            *http.Server
+	listener          net.Listener
+	events            chan nativeLANEvent
+	pending           map[string]chan nativeLANReply
+	requests          map[string]context.CancelFunc
+	nextRequest       time.Time
+	rates             map[string]nativeLANRate
+	allowedID         string
+	allowedPin        string
+	token             string
+	seen              time.Time
+	done              chan struct{}
+	closeOnce         sync.Once
+	slots             chan struct{}
 }
 
 func nativeLANRandom(size int) (string, error) {
@@ -234,6 +240,8 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 		return nil, errors.New("无法打开局域网接收端口")
 	}
 	link := &nativeLANServer{
+		mediaShares: map[string]nativeMediaShare{}, mediaGateways: map[string]*nativeMediaGateway{},
+		mediaInboundSlots: make(chan struct{}, 4), mediaLocalSlots: make(chan struct{}, 8),
 		identity: identity, cert: cert, pin: nativeLANFingerprint(leaf), generation: generation, config: config,
 		listener: listener, events: make(chan nativeLANEvent, 16), pending: map[string]chan nativeLANReply{},
 		requests: map[string]context.CancelFunc{}, rates: map[string]nativeLANRate{}, done: make(chan struct{}),
@@ -255,6 +263,7 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 func (link *nativeLANServer) close() {
 	link.closeOnce.Do(func() {
 		close(link.done)
+		link.closeMedia()
 		_ = link.server.Close()
 		link.mu.Lock()
 		for _, cancel := range link.requests {
@@ -334,6 +343,8 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		return nil, errors.New("设备连接已失效，请重新连接")
 	}
 	switch command {
+	case "mediaPublish", "mediaUnpublish", "mediaOpen", "mediaClose":
+		return link.mediaCommand(command, input)
 	case "configure":
 		if err := nativeLANValidateConfig(input.Config); err != nil {
 			return nil, err
@@ -362,6 +373,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		link.seen = time.Now()
 		return map[string]string{"token": link.token}, nil
 	case "disconnect":
+		link.closeMedia()
 		link.mu.Lock()
 		link.token, link.allowedID, link.allowedPin = "", "", ""
 		for _, cancel := range link.requests {
