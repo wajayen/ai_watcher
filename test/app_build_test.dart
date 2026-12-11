@@ -21,20 +21,21 @@ void main() {
     'edition branding and restored source match the compiled catalog',
     (tester) async {
       SharedPreferences.setMockInitialValues({'source': 'huangdou'});
-      final store = LocalStore(await SharedPreferences.getInstance());
+      final store = LocalStore.forTesting(
+        await SharedPreferences.getInstance(),
+      );
       final repository = FixtureRepository();
       await tester.pumpWidget(DuanjuApp(repository: repository, store: store));
       await tester.pumpAndSettle();
-      expect(find.text('觀影者'), findsOneWidget);
+      expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).title, '觀影者');
+      expect(find.byKey(const ValueKey('source-switch')), findsOneWidget);
       expect(appSlug, 'watcher');
       expect(repository.requests, [allSourcesEnabled ? 'huangdou' : 'hongguo']);
-      expect(store.sources.length, allSourcesEnabled ? 5 : 1);
-      for (final source in SourceSite.knownValues.skip(1)) {
-        expect(
-          find.text(source.name),
-          allSourcesEnabled ? findsOneWidget : findsNothing,
-        );
-      }
+      expect(store.sources.length, SourceSite.values.length);
+      expect(
+        store.sources.map((source) => source.id),
+        SourceSite.values.map((source) => source.id),
+      );
       expect(store.preferences.getString('source'), 'huangdou');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -60,7 +61,9 @@ void main() {
         'favorites': jsonEncode([red.toJson(), other.toJson()]),
         'history': jsonEncode(history),
       });
-      final store = LocalStore(await SharedPreferences.getInstance());
+      final store = LocalStore.forTesting(
+        await SharedPreferences.getInstance(),
+      );
       expect(store.favorites.length, allSourcesEnabled ? 2 : 1);
       expect(store.history.length, allSourcesEnabled ? 2 : 1);
       expect(store.isFavorite(other.id), allSourcesEnabled);
@@ -73,14 +76,12 @@ void main() {
       expect(library['history'], hasLength(2));
       await store.importBackup(backup);
       expect(store.preferences.getString('source'), 'huangdou');
-      expect(
-        readJsonList(store.preferences.getString('history')),
-        hasLength(2),
-      );
-      expect(
-        readJsonList(store.preferences.getString('favorites')).single['id'],
-        other.id,
-      );
+      final restoredLibrary =
+          (jsonDecode(await store.exportBackup())['libraries']
+                  as Map)['default']
+              as Map;
+      expect(restoredLibrary['history'], hasLength(2));
+      expect((restoredLibrary['favorites'] as List).single['id'], other.id);
       store.dispose();
     },
   );
@@ -99,7 +100,7 @@ void main() {
           ).toJson(),
           const LocalProfile(
             id: 'viewer',
-            name: '已有用户',
+            name: '已有使用者',
             sources: ['huangdou'],
             download: false,
           ).toJson(),
@@ -107,7 +108,9 @@ void main() {
         'activeProfile': 'viewer',
         'profile.viewer.source': 'huangdou',
       });
-      final store = LocalStore(await SharedPreferences.getInstance());
+      final store = LocalStore.forTesting(
+        await SharedPreferences.getInstance(),
+      );
       expect(store.profile.id, 'viewer');
       expect(store.profile.admin, isFalse);
       expect(store.profile.sources, ['huangdou']);
@@ -130,7 +133,7 @@ void main() {
         'unknown',
       ];
       for (final source in denied) {
-        final drama = Drama(id: '$source:123', source: source, title: '合成数据');
+        final drama = Drama(id: '$source:123', source: source, title: '合成資料');
         final episode = Episode({'id': '1'}, 1);
         for (final request in [
           () => repository.catalog(source),
@@ -153,7 +156,7 @@ void main() {
               isA<AppFailure>().having(
                 (error) => error.message,
                 'message',
-                '当前版本不包含此站源',
+                '目前版本不包含此站源',
               ),
             ),
           );

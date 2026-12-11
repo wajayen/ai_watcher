@@ -22,7 +22,11 @@ func (manager *nativeDownloads) removeDownload(ctx context.Context, id, version 
 		manager.mu.Unlock()
 		return nil
 	}
-	if !nativeDownloadAvailable(job.nativeDownloadJob) || manager.hasReadersLocked(id) {
+	if !nativeDownloadAvailable(job.nativeDownloadJob) {
+		manager.mu.Unlock()
+		return errNativeBuildSource
+	}
+	if manager.hasReadersLocked(id) {
 		manager.mu.Unlock()
 		return errors.New("分集正在播放或分享，請結束後再刪除")
 	}

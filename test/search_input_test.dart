@@ -22,7 +22,7 @@ void main() {
                 onSearch: searches.add,
                 suggestions: (query) async {
                   calls.add(query);
-                  return query == '永' ? first.future : ['永世长青'];
+                  return query == '永' ? first.future : ['永世長青'];
                 },
               ),
             ),
@@ -37,19 +37,19 @@ void main() {
       await tester.enterText(find.byType(TextField), '永世');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
-      first.complete(['旧候选']);
+      first.complete(['舊候選']);
       await tester.pumpAndSettle();
-      expect(find.text('旧候选'), findsNothing);
+      expect(find.text('舊候選'), findsNothing);
       final item = find.byKey(const ValueKey('search-suggestion-0'));
       expect(item, findsOneWidget);
       final text = tester.widget<Text>(
         find.descendant(of: item, matching: find.byType(Text)).first,
       );
-      expect(text.textSpan!.toPlainText(), '永世长青');
+      expect(text.textSpan!.toPlainText(), '永世長青');
       await tester.tap(item);
       await tester.pumpAndSettle();
-      expect(searches, ['永世长青']);
-      expect(controller.text, '永世长青');
+      expect(searches, ['永世長青']);
+      expect(controller.text, '永世長青');
       expect(item, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();

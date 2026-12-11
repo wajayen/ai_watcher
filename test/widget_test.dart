@@ -2,6 +2,8 @@ import 'package:watcher/local_store.dart';
 import 'package:watcher/main.dart';
 import 'package:watcher/models.dart';
 import 'package:watcher/app_build.dart';
+import 'package:watcher/widgets.dart';
+import 'package:watcher/remote_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,7 +13,7 @@ import 'fixtures.dart';
 void main() {
   Future<LocalStore> store() async {
     SharedPreferences.setMockInitialValues({});
-    return LocalStore(await SharedPreferences.getInstance());
+    return LocalStore.forTesting(await SharedPreferences.getInstance());
   }
 
   for (final size in [const Size(390, 844), const Size(1280, 800)]) {
@@ -27,29 +29,35 @@ void main() {
       await tester.pumpWidget(DuanjuApp(repository: repository, store: local));
       await tester.pumpAndSettle();
       expect(find.byTooltip('VIP：隐藏'), findsNothing);
-      expect(find.text('测试短剧'), findsOneWidget);
+      expect(find.text('測試短劇'), findsOneWidget);
       if (allSourcesEnabled) {
         await tester.tap(find.byKey(const ValueKey('source-switch')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('黄豆'));
+        await tester.tap(find.text('黃豆'));
         await tester.pumpAndSettle();
-        expect(find.text('会员测试剧'), findsNothing);
+        expect(find.text('會員測試劇'), findsNothing);
         expect(find.byTooltip('VIP：隐藏'), findsOneWidget);
         await tester.tap(find.byTooltip('VIP：隐藏'));
         await tester.pumpAndSettle();
         expect(find.byTooltip('VIP：显示'), findsOneWidget);
-        expect(find.text('会员测试剧'), findsOneWidget);
+        expect(find.text('會員測試劇'), findsOneWidget);
         await tester.tap(find.byTooltip('VIP：显示'));
         await tester.pumpAndSettle();
       } else {
-        expect(find.text('黄豆'), findsNothing);
+        expect(find.text('黃豆'), findsNothing);
       }
-      expect(find.text('会员测试剧'), findsNothing);
-      await tester.tap(find.text('测试短剧'));
+      expect(find.text('會員測試劇'), findsNothing);
+      await tester.tap(find.text('測試短劇'));
       await tester.pumpAndSettle();
       expect(repository.detailCalls, 1);
       expect(find.byKey(const ValueKey('episode-2')), findsOneWidget);
-      await tester.tap(find.byTooltip('加入追剧'));
+      await tester.tap(find.text('加入追劇'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is PopupMenuItem<String> && w.value == 'planned',
+        ),
+      );
       await tester.pumpAndSettle();
       expect(local.isFavorite(FixtureRepository.free.id), isTrue);
       for (final episode in [1, 2]) {
@@ -63,15 +71,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('继续第 $episode 集'), findsOneWidget);
+        expect(find.text('繼續播放 · 第 $episode 集'), findsOneWidget);
         for (final number in [1, 2]) {
-          final button = tester.widget<OutlinedButton>(
+          final button = tester.widget<RemoteEpisodeButton>(
             find.byKey(ValueKey('episode-$number')),
           );
-          expect(
-            button.style?.backgroundColor?.resolve({}),
-            number == episode ? isNotNull : isNull,
-          );
+          expect(button.current, number == episode);
         }
       }
       await local.clearHistory();
@@ -87,11 +92,13 @@ void main() {
       DuanjuApp(repository: repository, store: await store()),
     );
     await tester.pumpAndSettle();
-    expect(find.text('暂时无法加载'), findsOneWidget);
+    expect(find.text('暫時無法載入'), findsOneWidget);
     repository.fail = false;
-    await tester.tap(find.text('重试'));
+    await tester.tap(
+      find.text(tester.widget<StatusPanel>(find.byType(StatusPanel)).action),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('测试短剧'), findsOneWidget);
+    expect(find.text('測試短劇'), findsOneWidget);
   });
 
   testWidgets('fresh disk catalog skips the network and resumes pagination', (
@@ -108,20 +115,24 @@ void main() {
       DuanjuApp(repository: repository, store: await store()),
     );
     await tester.pumpAndSettle();
-    expect(find.text('测试短剧'), findsOneWidget);
+    expect(find.text('測試短劇'), findsOneWidget);
     expect(repository.requests, isEmpty);
     await tester.scrollUntilVisible(
-      find.text('加载更多'),
+      find.text('載入更多'),
       200,
       scrollable: find.descendant(
         of: find.byType(CustomScrollView),
         matching: find.byType(Scrollable),
       ),
     );
-    await tester.tap(find.text('加载更多'));
+    await tester.tap(find.text('載入更多'));
     await tester.pumpAndSettle();
     expect(repository.pages, [4]);
-    await tester.tap(find.byTooltip('更新当前站源'));
+    tester.view.physicalSize = const Size(420, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('catalog-refresh')));
     await tester.pumpAndSettle();
     expect(repository.pages, [4, 1]);
     expect(repository.forced, [false, true]);
@@ -137,9 +148,9 @@ void main() {
       DuanjuApp(repository: repository, store: await store()),
     );
     await tester.pumpAndSettle();
-    expect(find.text('测试短剧'), findsOneWidget);
-    expect(find.text('合成网络错误'), findsOneWidget);
-    expect(find.text('暂时无法加载'), findsNothing);
+    expect(find.text('測試短劇'), findsOneWidget);
+    expect(find.textContaining('合成網路錯誤'), findsOneWidget);
+    expect(find.text('暫時無法載入'), findsNothing);
     expect(repository.requests, ['hongguo']);
     expect(tester.takeException(), isNull);
   });
@@ -156,7 +167,7 @@ void main() {
       ),
     );
     await local.toggleFavorite(FixtureRepository.free);
-    final restored = LocalStore(local.preferences);
+    final restored = LocalStore.forTesting(local.preferences);
     expect(restored.watched(FixtureRepository.free.id)?.position, 18.5);
     expect(restored.watched(FixtureRepository.free.id)?.episode, 2);
     expect(restored.isFavorite(FixtureRepository.free.id), isTrue);

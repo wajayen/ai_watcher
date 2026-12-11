@@ -34,7 +34,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
-    final store = LocalStore(await SharedPreferences.getInstance());
+    final store = LocalStore.forTesting(await SharedPreferences.getInstance());
     addTearDown(store.dispose);
     final detail = DramaDetail(
       FixtureRepository.free,
@@ -46,7 +46,7 @@ void main() {
           builder: (context) => Scaffold(
             body: Center(
               child: FilledButton(
-                child: const Text('打开测试视频'),
+                child: const Text('開啟測試影片'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => PlayerScreen(
@@ -66,7 +66,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('打开测试视频'));
+    await tester.tap(find.text('開啟測試影片'));
     await settle(tester);
     await tester.pump(const Duration(milliseconds: 350));
     await settle(tester);
@@ -81,7 +81,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 350));
     await settle(tester);
-    expect(find.text('打开测试视频'), findsOneWidget);
+    expect(find.text('開啟測試影片'), findsOneWidget);
     expect(find.byType(PlayerScreen), findsNothing);
     expect(player.disposed, isTrue);
     expect(repository.active, isEmpty);
@@ -148,7 +148,8 @@ void main() {
         'tv-player-episodes',
       );
       expect(repository.active.length, 1);
-      await press(tester, LogicalKeyboardKey.arrowRight);
+      focusRemote(tester, find.byKey(const ValueKey('tv-settings')));
+      await settle(tester);
       await press(tester, LogicalKeyboardKey.select);
       expect(find.text('倍速'), findsOneWidget);
       await press(tester, LogicalKeyboardKey.arrowRight);
@@ -188,11 +189,11 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         await settle(tester);
       }
-      expect(find.text('重试播放'), findsOneWidget);
+      expect(find.text('重試播放'), findsOneWidget);
       expect(find.byKey(const ValueKey('tv-play-pause')), findsNothing);
       repository.broken = false;
       await press(tester, LogicalKeyboardKey.select);
-      expect(find.text('重试播放'), findsNothing);
+      expect(find.text('重試播放'), findsNothing);
       expect(player.state.position, const Duration(seconds: 7));
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'tv-player-play');
       await leave(tester, repository, player);

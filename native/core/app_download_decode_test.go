@@ -55,14 +55,32 @@ func TestNativeDownloadedEncryptedHLSDecodesWithSourceOffline(t *testing.T) {
 	if _, err := manager.enqueue(input); err != nil {
 		t.Fatal(err)
 	}
-	waitDownloads(t, manager, func(jobs []nativeDownloadJob) bool { return len(jobs) == 1 && jobs[0].State == "completed" })
+	waitDownloads(t, manager, func(jobs []nativeDownloadJob) bool { return len(jobs) == 1 && jobs[0].State == "processing" })
+	jobs, err := manager.snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	work, err := manager.claimMP4(jobs[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstream.Close()
+	encode := exec.Command(ffmpeg, "-v", "error", "-y", "-protocol_whitelist", "file,crypto,data", "-allowed_extensions", "ALL", "-extension_picky", "0", "-i", work["input"].(string), "-map", "0:v:0", "-map", "0:a?", "-c", "copy", work["output"].(string))
+	if output, err := encode.CombinedOutput(); err != nil {
+		t.Fatalf("offline postprocessing: %v\n%s", err, output)
+	}
+	result, err := manager.processMP4(context.Background(), nativeInput{Command: "commit", JobID: jobs[0].ID, Session: work["session"].(string)})
+	if err != nil || result["completed"] != true {
+		t.Fatalf("offline commit: %v %v", result, err)
+	}
+	manager.processMP4(context.Background(), nativeInput{Command: "release", JobID: jobs[0].ID, Session: work["session"].(string)})
 	plan, found, err := manager.localPlan(input.Drama.ID, 1)
 	if err != nil || !found || !plan.Local {
 		t.Fatalf("offline plan: %+v %v", plan, err)
 	}
 	upstream.Close()
 	decode := exec.CommandContext(ctx, ffmpeg, "-v", "error",
-		"-protocol_whitelist", "file,crypto,data", "-allowed_extensions", "ALL",
+		"-protocol_whitelist", "file,crypto,data",
 		"-i", plan.URL, "-f", "null", "-")
 	if output, err := decode.CombinedOutput(); err != nil {
 		t.Fatalf("offline AES HLS decode: %v\n%s", err, output)

@@ -56,6 +56,35 @@ func waitDownloads(t *testing.T, manager *nativeDownloads, predicate func([]nati
 	return nil
 }
 
+func completeSyntheticDownloads(t *testing.T, manager *nativeDownloads) {
+	t.Helper()
+	jobs := waitDownloads(t, manager, func(jobs []nativeDownloadJob) bool {
+		for _, job := range jobs {
+			if job.State != "processing" && job.State != "completed" {
+				return false
+			}
+		}
+		return true
+	})
+	for _, job := range jobs {
+		if job.State == "completed" {
+			continue
+		}
+		plan, err := manager.claimMP4(job.ID)
+		if err != nil || plan["session"] == nil {
+			t.Fatalf("claim synthetic postprocessing: %v %v", plan, err)
+		}
+		if err := os.WriteFile(plan["output"].(string), syntheticMP4Container(), 0600); err != nil {
+			t.Fatal(err)
+		}
+		result, err := manager.processMP4(context.Background(), nativeInput{Command: "commit", JobID: job.ID, Session: plan["session"].(string)})
+		if err != nil || result["completed"] != true {
+			t.Fatalf("publish synthetic postprocessing: %v %v", result, err)
+		}
+		manager.processMP4(context.Background(), nativeInput{Command: "release", JobID: job.ID, Session: plan["session"].(string)})
+	}
+}
+
 func TestNativeDownloadsOriginalBytesPersistenceAndLocalPriority(t *testing.T) {
 	data := bytes.Repeat([]byte("synthetic-original-media"), 8192)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -79,24 +108,38 @@ func TestNativeDownloadsOriginalBytesPersistenceAndLocalPriority(t *testing.T) {
 	if n, err := manager.enqueue(input); err != nil || n != 0 {
 		t.Fatalf("duplicate enqueue: %d, %v", n, err)
 	}
-	jobs := waitDownloads(t, manager, func(jobs []nativeDownloadJob) bool {
-		return len(jobs) == 2 && jobs[0].State == "completed" && jobs[1].State == "completed"
+	rawJobs := waitDownloads(t, manager, func(jobs []nativeDownloadJob) bool {
+		return len(jobs) == 2 && jobs[0].State == "processing" && jobs[1].State == "processing"
 	})
+	for _, job := range rawJobs {
+		manager.mu.Lock()
+		record := *manager.jobs[job.ID]
+		manager.mu.Unlock()
+		raw, err := os.ReadFile(filepath.Join(manager.namedDirectory(job), record.File))
+		if err != nil || !bytes.Equal(raw, data) || record.Key != hex.EncodeToString(key) {
+			t.Fatal("raw media or decryption key changed before postprocessing", err)
+		}
+	}
+	completeSyntheticDownloads(t, manager)
+	jobs, err := manager.snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
 	manager.close()
 	reopened := newNativeDownloads(manager.engine)
 	t.Cleanup(reopened.close)
 	manager.engine.downloads = reopened
 	upstream.Close()
 	for _, job := range jobs {
-		plan, err := manager.engine.nativeResolve(context.Background(), nativeInput{Drama: job.Drama, Index: job.Index})
-		if err != nil || !plan.Local || plan.Key != hex.EncodeToString(key) || plan.Quality != 1080 || !strings.HasPrefix(plan.Session, "local-read:") {
+		plan, err := manager.engine.nativeResolve(context.Background(), nativeInput{Drama: job.Drama, Index: job.Index, Chapter: job.Chapter})
+		if err != nil || !plan.Local || plan.Key != "" || plan.Quality != 1080 || !strings.HasPrefix(plan.Session, "local-read:") {
 			t.Fatalf("download must play locally after restart: %+v, %v", plan, err)
 		}
 		got, err := os.ReadFile(plan.URL)
-		if err != nil || !bytes.Equal(got, data) {
+		if err != nil || !bytes.Equal(got, syntheticMP4Container()) {
 			t.Fatalf("source bytes changed: %v", err)
 		}
-		if job.Bytes != int64(len(data)) || job.Progress != 1 {
+		if job.Bytes != int64(len(syntheticMP4Container())) || job.Progress != 1 {
 			t.Fatalf("wrong completed progress: %+v", job)
 		}
 		manager.engine.nativeReleasePlayback(plan.Session)
@@ -109,11 +152,11 @@ func TestNativeDownloadsOriginalBytesPersistenceAndLocalPriority(t *testing.T) {
 		}
 	}
 	id := nativeDownloadID(input.Drama.ID, 1, input.Entries[0].Chapter.ID)
-	if err := os.Remove(filepath.Join(reopened.root, id, "media.mp4")); err != nil {
+	if err := os.Remove(filepath.Join(reopened.namedDirectory(reopened.jobs[id].nativeDownloadJob), reopened.jobs[id].File)); err != nil {
 		t.Fatal(err)
 	}
 	for attempt := 0; attempt < 2; attempt++ {
-		_, err := manager.engine.nativeResolve(context.Background(), nativeInput{Drama: input.Drama, Index: 1})
+		_, err := manager.engine.nativeResolve(context.Background(), nativeInput{Drama: input.Drama, Index: 1, Chapter: input.Entries[0].Chapter})
 		if !errors.Is(err, errNativeLocalFile) {
 			t.Fatalf("missing local file silently used network: %v", err)
 		}
@@ -380,7 +423,7 @@ func TestNativeDownloadsBoundedQueueCancelAndPlaybackIsolation(t *testing.T) {
 	}
 	waitDownloads(t, manager, func(jobs []nativeDownloadJob) bool {
 		for _, job := range jobs {
-			if job.State != "completed" {
+			if job.State != "completed" && job.State != "processing" {
 				return false
 			}
 		}
@@ -413,7 +456,7 @@ func TestNativeDownloadsRestartPausesPendingJobs(t *testing.T) {
 		t.Fatalf("lost persisted queue: %+v %v", jobs, err)
 	}
 	for _, job := range jobs {
-		if job.State != "paused" {
+		if job.State != "paused" && !(job.State == "waiting" && job.StopReason == "conditions") {
 			t.Fatalf("restart automatically downloaded: %+v", job)
 		}
 	}

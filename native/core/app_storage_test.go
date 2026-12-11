@@ -25,7 +25,7 @@ func storageFixture(t *testing.T) (*nativeEngine, string) {
 	manager.mu.Lock()
 	manager.jobs[id] = &nativeDownloadRecord{nativeDownloadJob: nativeDownloadJob{
 		ID: id, Index: 1, Drama: nativeDrama{ID: "hongguo:70001", Source: "hongguo"},
-		State: "completed", Bytes: 15}, File: "media.mp4"}
+		State: "completed", Bytes: 15}, File: "media.mp4", MP4Ready: true}
 	saveErr := manager.saveLocked()
 	manager.mu.Unlock()
 	if saveErr != nil {

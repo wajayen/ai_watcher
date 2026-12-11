@@ -26,8 +26,8 @@ func TestNativeSourceSearchCapabilities(t *testing.T) {
 		capabilities[sourceMvffm] != (nativeSourceSearch{Online: true}) {
 		t.Fatalf("unexpected online search capabilities: %#v", capabilities)
 	}
-	if fallback, ok := capabilities[sourceAVBebe]; !ok || fallback != (nativeSourceSearch{}) {
-		t.Fatalf("direct video source should use catalog filtering: %#v", fallback)
+	if fallback, ok := capabilities[sourceAVBebe]; !ok || fallback != (nativeSourceSearch{Online: true, Paged: true}) {
+		t.Fatalf("direct video source must advertise paged online search: %#v", fallback)
 	}
 }
 
@@ -90,6 +90,10 @@ func TestNativeBuildPreservesForeignDownloadRecordsAndRestrictsScheduling(t *tes
 	if len(reopened.jobs) != len(records) {
 		t.Fatal("changing edition discarded saved downloads")
 	}
+	baselineHidden := map[string]nativeDownloadRecord{}
+	for _, record := range reopened.jobs {
+		baselineHidden[record.ID] = *record
+	}
 	started := make(chan string, 4)
 	reopened.resolve = func(ctx context.Context, job nativeDownloadJob) (providerMedia, error) {
 		started <- job.Drama.Source
@@ -137,8 +141,10 @@ func TestNativeBuildPreservesForeignDownloadRecordsAndRestrictsScheduling(t *tes
 	reopened.close()
 	if buildAllSources != "true" {
 		for _, original := range records[1:] {
+			copy := baselineHidden[original.ID]
+			original = &copy
 			if !reflect.DeepEqual(reopened.jobs[original.ID], original) {
-				t.Fatal("hidden download changed during bulk operations")
+				t.Fatalf("hidden download changed during bulk operations: got=%+v want=%+v", reopened.jobs[original.ID], original)
 			}
 		}
 		stored, err := os.ReadFile(filepath.Join(reopened.root, "index.json"))

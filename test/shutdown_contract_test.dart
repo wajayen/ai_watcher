@@ -19,7 +19,7 @@ void main() {
         events.add('media');
         if (++attempts == 1) throw StateError('synthetic storage failure');
       });
-      await expectLater(coordinator.close(), throwsStateError);
+      await expectLater(coordinator.close(), throwsA(isA<CleanupFailures>()));
       expect(events, ['player', 'media']);
       expect(coordinator.active.value, isFalse);
       await coordinator.close();

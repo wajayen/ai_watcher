@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -101,7 +102,7 @@ func TestNativeHLSExtensionlessPlaylistsAndRedirectBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stream.server.Close()
-	address, token := stream.nativeOpen(providerMedia{URL: upstream.URL + "/root"})
+	address, token := stream.nativeOpen(providerMedia{URL: upstream.URL + "/root", MimeType: "application/vnd.apple.mpegurl"})
 	defer stream.nativeRelease(token)
 	read := func(address string) string {
 		t.Helper()
@@ -119,7 +120,11 @@ func TestNativeHLSExtensionlessPlaylistsAndRedirectBase(t *testing.T) {
 	mediaLine := func(body string) string {
 		t.Helper()
 		for _, line := range strings.Split(body, "\n") {
-			if strings.HasPrefix(line, "http://") {
+			if strings.HasPrefix(line, "http://") || strings.HasPrefix(line, "/") {
+				if strings.HasPrefix(line, "/") {
+					u, _ := url.Parse(address)
+					line = u.Scheme + "://" + u.Host + line
+				}
 				return line
 			}
 		}

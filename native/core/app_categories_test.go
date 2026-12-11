@@ -100,7 +100,7 @@ func TestHuangguoAICategoriesProbeLiveEndpoints(t *testing.T) {
 		case "/":
 			return sourceFixtureResponse(request, 200, `<a href="/ai-duanju/">AI短剧</a><a href="/ai-manju/">AI漫剧</a>`), nil
 		case "/api/videos/category/ai-duanju":
-			return sourceFixtureResponse(request, 200, `{"data":[]}`), nil
+			return sourceFixtureResponse(request, 200, `{"data":[{"id":"probe","title":"合成分類探測"}]}`), nil
 		case "/api/videos/category/ai-manju":
 			return sourceFixtureResponse(request, 410, `removed`), nil
 		default:

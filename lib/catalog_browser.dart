@@ -227,9 +227,7 @@ class CatalogBrowser {
         choice.requests[source.id] = category.id;
       }
     }
-    final localSources = group.sources.where(
-      (source) => source.id != 'hongguo' && source.id != 'huangguoai',
-    );
+    final localSources = group.sources;
     final names = <String, String>{};
     for (final source in localSources) {
       for (final item in _library[source.id]?.values ?? const <Drama>[]) {

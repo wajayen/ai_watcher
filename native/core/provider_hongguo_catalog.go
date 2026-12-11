@@ -111,50 +111,62 @@ func (downloader *Downloader) fetchHongguoAppCatalogCategory(ctx context.Context
 			if age := time.Since(cursor.UpdatedAt); age < 0 || age > 30*time.Minute {
 				cursor = hongguoCatalogCursor{}
 			}
-			page, pageErr := openhg.ShortFilter(ctx, sdk.ShortFilterQuery{
-				Selections: map[string][]string{"genre": {genre.key}},
-				Cursor:     cursor.SDKCursor,
-			})
 			var items []Drama
 			var nextCursor hongguoCatalogCursor
+			var pageErr error
 			newItems := 0
-			if pageErr == nil {
-				if page == nil || page.HasMore && page.Cursor == "" {
-					pageErr = errors.New("红果分类分页游标无效")
-				} else {
-					for _, summary := range page.Items {
-						drama := hongguoDramaFromSummary(summary, genre.name)
-						if drama.ID == "" {
-							continue
-						}
-						items = append(items, drama)
-					}
-					if len(page.Items) > 0 && len(items) == 0 {
-						pageErr = errors.New("红果分类未返回可识别的剧集")
-					} else if page.HasMore && len(items) == 0 {
-						pageErr = errors.New("红果分类分页没有新剧集")
+			for attempt := 0; attempt < 2; attempt++ {
+				items = nil
+				page, requestErr := openhg.ShortFilter(ctx, sdk.ShortFilterQuery{
+					Selections: map[string][]string{"genre": {genre.key}},
+					Cursor:     cursor.SDKCursor,
+				})
+				pageErr = requestErr
+				if pageErr == nil {
+					if page == nil {
+						pageErr = errors.New("红果分类分页游标无效")
 					} else {
-						nextCursor = cursor
-						nextCursor.SDKCursor = page.Cursor
-						nextCursor.Offset += len(items)
-						nextCursor.Initialized = true
-						nextCursor.Exhausted = !page.HasMore
-						nextCursor.UpdatedAt = time.Now()
-						if len(items) > 0 {
-							nextCursor.LastID = items[len(items)-1].ID
-							ids := make([]string, 0, len(items))
-							for _, item := range items {
-								ids = append(ids, item.ID)
+						for _, summary := range page.Items {
+							drama := hongguoDramaFromSummary(summary, genre.name)
+							if drama.ID == "" {
+								continue
 							}
-							sort.Strings(ids)
-							nextCursor.PageSignature = fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(ids, "\n"))))
+							items = append(items, drama)
 						}
-						if page.HasMore && nextCursor.PageSignature == cursor.PageSignature {
-							pageErr = errors.New("紅果分類分頁沒有前進，請重新載入")
+						if page.HasMore && page.Cursor == "" {
+							pageErr = errors.New("红果分类分页游标无效")
+						} else if len(page.Items) > 0 && len(items) == 0 {
+							pageErr = errors.New("红果分类未返回可识别的剧集")
+						} else if page.HasMore && len(items) == 0 {
+							pageErr = errors.New("红果分类分页没有新剧集")
+						} else {
+							nextCursor = cursor
+							nextCursor.SDKCursor = page.Cursor
+							nextCursor.Offset += len(items)
+							nextCursor.Initialized = true
+							nextCursor.Exhausted = !page.HasMore
+							nextCursor.UpdatedAt = time.Now()
+							if len(items) > 0 {
+								nextCursor.LastID = items[len(items)-1].ID
+								ids := make([]string, 0, len(items))
+								for _, item := range items {
+									ids = append(ids, item.ID)
+								}
+								sort.Strings(ids)
+								nextCursor.PageSignature = fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(ids, "\n"))))
+							}
+							if page.HasMore && nextCursor.PageSignature == cursor.PageSignature {
+								pageErr = errors.New("紅果分類分頁沒有前進，請重新載入")
+							}
 						}
 					}
 				}
+				if pageErr == nil || attempt > 0 || cursor.SDKCursor == "" || ctx.Err() != nil || requestErr == nil && page != nil && page.HasMore && page.Cursor == "" {
+					break
+				}
+				cursor.SDKCursor, cursor.PageSignature = "", ""
 			}
+
 			for _, drama := range items {
 				if !known[drama.ID] {
 					newItems++

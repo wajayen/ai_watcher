@@ -15,7 +15,7 @@ class CoverFixtureRepository extends FixtureRepository {
   Future<String> cover(Drama drama, {bool force = false}) async {
     attempts.add(force);
     if (!force) {
-      throw AppFailure('合成海报首次请求失败');
+      throw AppFailure('合成海報首次請求失敗');
     }
     return File('test/fixtures/cover.png').absolute.path;
   }

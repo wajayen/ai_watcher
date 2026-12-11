@@ -148,7 +148,7 @@ void main() {
         fixtureProbe(rate: 48000),
       ]);
       expect(audioOnly.videoTranscodes, 0);
-      expect(audioOnly.audioTranscodes, 1);
+      expect(audioOnly.audioTranscodes, 3);
       final identical = MergePlan.create([fixtureProbe(), fixtureProbe()]);
       expect(identical.videoTranscodes, 0);
       expect(identical.audioTranscodes, 0);
@@ -163,7 +163,7 @@ void main() {
     ]);
     expect(plan.audio, isNotNull);
     expect(plan.videoTranscodes, 0);
-    expect(plan.audioTranscodes, 2);
+    expect(plan.audioTranscodes, 3);
   });
 
   test(
@@ -206,12 +206,14 @@ void main() {
     () async {
       final directory = await Directory.systemTemp.createTemp('zgj-cancel-');
       SharedPreferences.setMockInitialValues({});
-      final store = LocalStore(await SharedPreferences.getInstance());
+      final store = LocalStore.forTesting(
+        await SharedPreferences.getInstance(),
+      );
       final executor = ProcessMediaExecutor();
       const drama = Drama(
         id: 'hongguo:cancel',
         source: 'hongguo',
-        title: '取消测试',
+        title: '取消測試',
       );
       final jobs = [
         for (var i = 0; i < 2; i++)
@@ -233,7 +235,7 @@ void main() {
         await expectLater(
           library.merge(jobs),
           throwsA(
-            predicate((Object error) => error.toString().contains('已取消')),
+            predicate((Object error) => error.toString().contains('已停止')),
           ),
         );
         expect(executor.commands, isEmpty);
@@ -260,7 +262,9 @@ void main() {
     () async {
       final directory = await Directory.systemTemp.createTemp("觀影者 '合成-");
       SharedPreferences.setMockInitialValues({});
-      final store = LocalStore(await SharedPreferences.getInstance());
+      final store = LocalStore.forTesting(
+        await SharedPreferences.getInstance(),
+      );
       final executor = ProcessMediaExecutor();
       MediaLibrary? library;
       try {
@@ -309,7 +313,7 @@ void main() {
         const drama = Drama(
           id: 'hongguo:100',
           source: 'hongguo',
-          title: '合成 <&> 测试',
+          title: '合成 <&> 測試',
           episodes: 3,
           cover: 'https://example.invalid/poster.jpg',
         );
@@ -350,7 +354,7 @@ void main() {
         final nfo = await File(
           path.join(show.path, 'tvshow.nfo'),
         ).readAsString();
-        expect(nfo, contains('合成 &lt;&amp;&gt; 测试'));
+        expect(nfo, contains('合成 &lt;&amp;&gt; 測試'));
         expect(nfo, contains('https://example.invalid/poster.jpg'));
         for (final file in files) {
           await File(file).delete();

@@ -21,7 +21,7 @@ void main() {
 
   Future<LocalStore> localStore() async {
     SharedPreferences.setMockInitialValues({});
-    return LocalStore(await SharedPreferences.getInstance());
+    return LocalStore.forTesting(await SharedPreferences.getInstance());
   }
 
   void phone(WidgetTester tester, [double width = 390]) {
@@ -37,7 +37,7 @@ void main() {
       final store = await localStore();
       expect(store.themeMode, 'system');
       await store.setThemeMode('light');
-      final restored = LocalStore(store.preferences);
+      final restored = LocalStore.forTesting(store.preferences);
       expect(restored.themeMode, 'light');
       final backup = await store.exportBackup();
       await store.setThemeMode('system');
@@ -89,7 +89,7 @@ void main() {
         Theme.of(tester.element(find.byType(HomeScreen))).brightness,
         Brightness.dark,
       );
-      expect(LocalStore(store.preferences).themeMode, 'dark');
+      expect(LocalStore.forTesting(store.preferences).themeMode, 'dark');
       await tester.pumpWidget(const SizedBox.shrink());
       store.dispose();
     },
@@ -105,10 +105,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bottom-nav-1')));
     await tester.pumpAndSettle();
-    expect(find.text('我的追剧'), findsOneWidget);
+    expect(
+      tester
+          .widget<AppBottomNavigation>(find.byType(AppBottomNavigation))
+          .selectedIndex,
+      1,
+    );
     await tester.tap(find.byTooltip('更多'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('设置与备份'));
+    await tester.tap(find.text('設定與備份'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('theme-setting')));
     await tester.pumpAndSettle();
@@ -129,7 +134,12 @@ void main() {
     );
     await tester.tap(find.byType(BackButton).last);
     await tester.pumpAndSettle();
-    expect(find.text('我的追剧'), findsOneWidget);
+    expect(
+      tester
+          .widget<AppBottomNavigation>(find.byType(AppBottomNavigation))
+          .selectedIndex,
+      1,
+    );
     expect(
       tester
           .widget<AppBottomNavigation>(find.byType(AppBottomNavigation))
@@ -151,7 +161,12 @@ void main() {
       Brightness.light,
     );
     expect(repository.requests.length, requests);
-    expect(find.text('我的追剧'), findsOneWidget);
+    expect(
+      tester
+          .widget<AppBottomNavigation>(find.byType(AppBottomNavigation))
+          .selectedIndex,
+      1,
+    );
     tester.platformDispatcher.clearPlatformBrightnessTestValue();
     await tester.pumpWidget(const SizedBox.shrink());
     store.dispose();
@@ -180,11 +195,11 @@ void main() {
                     destinations: [
                       const NavigationDestination(
                         icon: Icon(Icons.explore_outlined),
-                        label: '发现',
+                        label: '發現',
                       ),
                       const NavigationDestination(
                         icon: Icon(Icons.bookmark_border),
-                        label: '追剧',
+                        label: '追劇',
                       ),
                       const NavigationDestination(
                         icon: Icon(Icons.history),
@@ -193,7 +208,7 @@ void main() {
                       if (count == 4)
                         const NavigationDestination(
                           icon: Icon(Icons.download_outlined),
-                          label: '下载',
+                          label: '下載',
                         ),
                     ],
                   ),

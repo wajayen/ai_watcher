@@ -49,16 +49,69 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
       - run: dart analyze lib test integration_test test_driver
+
+  flutter-tests:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        all_sources: ['false', 'true']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: stable
+          cache: true
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: flutter test --dart-define=DISABLE_REMOTE_IMAGES=true
-      - run: flutter test --dart-define=DISABLE_REMOTE_IMAGES=true --dart-define=ALL_SOURCES=true
-      - run: go test -race ./...
+      - run: flutter pub get --enforce-lockfile
+      - run: mkdir -p build/test-results
+      - run: flutter test --dart-define=DISABLE_REMOTE_IMAGES=true --dart-define=ALL_SOURCES=${{ matrix.all_sources }} --timeout 2m --reporter json > build/test-results/flutter.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flutter-tests-${{ matrix.all_sources }}
+          path: build/test-results
+
+  native-tests:
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        all_sources: ['false', 'true']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/go.mod
+          cache-dependency-path: native/go.sum
+      - uses: egor-tensin/setup-mingw@v2
+        if: runner.os == 'Windows'
+        with:
+          platform: x64
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        if: runner.os == 'Linux'
+      - run: choco install ffmpeg --no-progress -y
+        if: runner.os == 'Windows'
+      - run: mkdir -p build/test-results
+        shell: bash
+      - run: go test -race -timeout 10m -json -ldflags="-X duanjuapp/native/core.buildAllSources=${{ matrix.all_sources }}" ./... > ../build/test-results/go.jsonl
         working-directory: native
-      - run: go test -race -ldflags="-X duanjuapp/native/core.buildAllSources=true" ./...
-        working-directory: native
+        env:
+          CGO_ENABLED: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-tests-${{ matrix.os }}-${{ matrix.all_sources }}
+          path: build/test-results
 
   android:
-    needs: checks
+    needs: [checks, flutter-tests, native-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -127,7 +180,7 @@ jobs:
           name: android-package-smoke
           path: build/android-package-smoke.json
   windows:
-    needs: checks
+    needs: [checks, flutter-tests, native-tests]
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
@@ -166,7 +219,7 @@ jobs:
           retention-days: 14
 
   ios:
-    needs: checks
+    needs: [checks, flutter-tests, native-tests]
     runs-on: macos-latest
     timeout-minutes: 60
     strategy:

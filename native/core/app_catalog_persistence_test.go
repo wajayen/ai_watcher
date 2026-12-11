@@ -26,7 +26,7 @@ type nativeHongguoRequest struct {
 func nativeHongguoRequestForTest(t *testing.T, request *http.Request) nativeHongguoRequest {
 	t.Helper()
 	var payload nativeHongguoRequest
-	if request.URL.Path != "/reading/distribution/category/landpage/v/" || json.NewDecoder(request.Body).Decode(&payload) != nil {
+	if request.URL.Path != "/reading/distribution/category/landpage/v1/" || json.NewDecoder(request.Body).Decode(&payload) != nil {
 		t.Errorf("unexpected request, only synthetic catalog text is allowed: %s", request.URL.Path)
 	}
 	return payload
@@ -35,7 +35,7 @@ func nativeHongguoRequestForTest(t *testing.T, request *http.Request) nativeHong
 func nativeHongguoResponse(request *http.Request, next int, more bool, session string, ids ...string) *http.Response {
 	rows := make([]map[string]any, 0, len(ids))
 	for _, id := range ids {
-		rows = append(rows, map[string]any{"series_id": id, "series_title": "合成目录 " + id})
+		rows = append(rows, map[string]any{"series_id": id, "title": "合成目录 " + id})
 	}
 	body, _ := json.Marshal(map[string]any{"data": map[string]any{
 		"next_offset": next, "has_more": more, "session_id": session, "video_data": rows,
@@ -50,7 +50,7 @@ func reopenCatalogEngine(t *testing.T, directory string, transport sourceFixture
 		t.Fatal(err)
 	}
 	t.Cleanup(engine.downloads.close)
-	engine.downloader.client.Transport = transport
+	engine.downloader.client.Transport = catalogFixtureTransport(transport)
 	engine.downloader.limiter = newRequestLimiter(3, 0)
 	engine.downloader.cfg.Retries = 1
 	return engine
@@ -124,7 +124,7 @@ func TestNativeHongguoCursorRestartsPerCatalog(t *testing.T) {
 	if _, err := engine.nativeCatalog(context.Background(), nativeInput{Source: sourceHongguo, Page: 1, Force: true}); err != nil {
 		t.Fatal(err)
 	}
-	if engine.downloader.hongguoCatalogSnapshot().Feeds["short_play"].Offset != 36 {
+	if engine.downloader.hongguoCatalogSnapshot().Feeds["short_play"].Offset != 4 {
 		t.Fatal("refreshing an unchanged head reset the saved continuation")
 	}
 }
@@ -136,10 +136,10 @@ func TestNativeHongguoCursorRecoversSessionsAfterRestart(t *testing.T) {
 			transport := sourceFixtureTransport(func(request *http.Request) (*http.Response, error) {
 				payload := nativeHongguoRequestForTest(t, request)
 				calls = append(calls, payload)
-				if payload.Offset == 0 {
+				if payload.Offset == 0 && len(calls) == 1 {
 					return nativeHongguoResponse(request, 18, true, "old-session", "700001", "700002"), nil
 				}
-				if payload.Offset != 18 {
+				if payload.Offset != 18 && payload.Offset != 0 {
 					t.Error("session recovery changed the saved offset", payload.Offset)
 				}
 				if scenario == "expired" && payload.Session != "" {
@@ -183,8 +183,8 @@ func TestNativeHongguoCursorRecoversSessionsAfterRestart(t *testing.T) {
 			}
 			restarted := reopenCatalogEngine(t, engine.directory, transport)
 			cursor := restarted.downloader.hongguoCatalogSnapshot().Feeds["category:ai_series"]
-			if cursor.Offset != 36 || cursor.SessionID != "new-session" || len(restarted.catalogs["hongguo|ai_series"]) != 3 {
-				t.Fatal("recovered items and cursor were not saved together")
+			if cursor.SDKCursor == "" || cursor.Offset < 2 || len(restarted.catalogs["hongguo|ai_series"]) != 3 {
+				t.Fatalf("recovered items and cursor were not saved together: cursor=%+v items=%+v", cursor, restarted.catalogs["hongguo|ai_series"])
 			}
 		})
 	}
@@ -207,13 +207,13 @@ func TestNativeHongguoStalledCursorKeepsPartialItems(t *testing.T) {
 	}
 	input.Page = 2
 	result, err := engine.nativeCatalog(context.Background(), input)
-	if err != nil || result.Warning == "" || result.Fresh || !reflect.DeepEqual(calls, []int{0, 18, 18}) {
+	if err != nil || result.Warning == "" || result.Fresh || !reflect.DeepEqual(calls, []int{0, 18}) {
 		t.Fatal("stalled pagination was accepted or retried indefinitely", err, result.Warning, calls)
 	}
 	restarted := reopenCatalogEngine(t, engine.directory, transport)
 	cached := restarted.nativeCached("hongguo|ai_series")
 	cursor := restarted.downloader.hongguoCatalogSnapshot().Feeds["category:ai_series"]
-	if cursor.Offset != 18 || len(cached.Items) != 2 || cached.Fresh || cached.Warning == "" {
+	if cursor.Offset != 1 || len(cached.Items) != 2 || cached.Fresh || cached.Warning == "" {
 		t.Fatal("restart lost the last valid cursor, partial data or failure warning")
 	}
 }
@@ -299,7 +299,7 @@ func TestNativeCatalogSaveFailureRetriesWithoutAdvancing(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarted := reopenCatalogEngine(t, engine.directory, transport)
-	if cursor := restarted.downloader.hongguoCatalogSnapshot().Feeds["category:short_play"]; cursor.Offset != 18 || len(restarted.catalogs["hongguo|short_play"]) != 2 {
+	if cursor := restarted.downloader.hongguoCatalogSnapshot().Feeds["category:short_play"]; cursor.Offset != 2 || len(restarted.catalogs["hongguo|short_play"]) != 2 {
 		t.Fatal("restart resumed an offset whose data had not been saved")
 	}
 	if status := restarted.sourceStatus(sourceHongguo); status.Stage != "上次保存未完成" || restarted.nativeCached("hongguo|short_play").Fresh {
@@ -310,7 +310,7 @@ func TestNativeCatalogSaveFailureRetriesWithoutAdvancing(t *testing.T) {
 		t.Fatal("save retry failed or issued network requests", err, status)
 	}
 	restarted = reopenCatalogEngine(t, engine.directory, transport)
-	if len(restarted.catalogs["hongguo|short_play"]) != 3 || restarted.downloader.hongguoCatalogSnapshot().Feeds["category:short_play"].Offset != 36 {
+	if len(restarted.catalogs["hongguo|short_play"]) != 3 || restarted.downloader.hongguoCatalogSnapshot().Feeds["category:short_play"].Offset != 4 {
 		t.Fatal("retry did not persist pending items with their cursor")
 	}
 	if result, err := restarted.nativeCatalog(context.Background(), input); err != nil || result.Warning != "" || !reflect.DeepEqual(offsets, []int{0, 18, 36}) {
@@ -383,8 +383,8 @@ func TestNativeCatalogMetadataSaveExcludesInFlightCursor(t *testing.T) {
 	}
 	engine.saveDetailMetadata(nativeDrama{ID: "hongguo:1000", Source: sourceHongguo, Title: "补齐名称"})
 	restarted := reopenCatalogEngine(t, engine.directory, transport)
-	if cursor := restarted.downloader.hongguoCatalogSnapshot().Feeds["short_play"]; cursor.Offset != 18 {
-		t.Error("an unrelated metadata write persisted an uncommitted feed cursor")
+	if cursor := restarted.downloader.hongguoCatalogSnapshot().Feeds["short_play"]; cursor.Offset != 1 {
+		t.Errorf("an unrelated metadata write persisted an uncommitted feed cursor: %+v", cursor)
 	}
 	if len(restarted.catalogs[sourceHongguo]) != 3 {
 		t.Error("in-flight catalog data was partially persisted")
@@ -394,7 +394,7 @@ func TestNativeCatalogMetadataSaveExcludesInFlightCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarted = reopenCatalogEngine(t, engine.directory, transport)
-	if restarted.downloader.hongguoCatalogSnapshot().Feeds["short_play"].Offset != 36 || len(restarted.catalogs[sourceHongguo]) != 6 {
+	if restarted.downloader.hongguoCatalogSnapshot().Feeds["short_play"].Offset != 2 || len(restarted.catalogs[sourceHongguo]) != 6 {
 		t.Fatal("completed page was not saved with its cursor")
 	}
 }

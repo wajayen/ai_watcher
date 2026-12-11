@@ -142,8 +142,8 @@ void main() {
     },
   );
   TestWidgetsFlutterBinding.ensureInitialized();
-  const drama = Drama(id: 'hongguo:1', source: 'hongguo', title: '旧资料');
-  const next = Drama(id: 'hongguo:2', source: 'hongguo', title: '新资料');
+  const drama = Drama(id: 'hongguo:1', source: 'hongguo', title: '舊資料');
+  const next = Drama(id: 'hongguo:2', source: 'hongguo', title: '新資料');
 
   test(
     'closing during database initialization closes the late connection',
@@ -281,7 +281,7 @@ void main() {
           );
         }
         platform.failure = '';
-        await store.toggleFavorite(next);
+        await store.retrySave();
         expect((await restart(platform)).favorites.length, 2);
       },
     );
@@ -331,7 +331,7 @@ void main() {
       }
       platform.failure = '';
       final before = platform.snapshots;
-      await store.importBackup(content);
+      await store.retrySave();
       expect(platform.snapshots - before, 1);
       final restored = await restart(platform);
       expect(restored.favorites.single.id, next.id);
@@ -368,7 +368,7 @@ void main() {
         const PlaybackPreferences(speed: 1.5, quality: 720, autoAdvance: false),
       );
       await store.saveProfile(
-        name: '访客',
+        name: '訪客',
         sources: ['hongguo'],
         download: false,
       );
@@ -428,7 +428,7 @@ void main() {
         final restored = await restart(platform);
         expect(restored.configurationError, isNotNull);
         expect(restored.preferences.get('profiles'), records);
-        expect(store.exportRecoveryData(), contains('旧资料'));
+        expect(store.exportRecoveryData(), contains('舊資料'));
       },
     );
   }
@@ -444,7 +444,7 @@ void main() {
       expect(find.text('重新讀取設定'), findsOneWidget);
       expect(find.text('匯出原始設定'), findsOneWidget);
       expect(find.text('新增使用者'), findsNothing);
-      expect(find.text('管理員 · 全部權限'), findsNothing);
+      expect(find.text('管理员 · 全部权限'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -1,7 +1,7 @@
+import 'package:watcher/local_snapshot.dart';
 import 'dart:convert';
 
 import 'package:watcher/follow_state.dart';
-import 'package:watcher/local_snapshot.dart';
 import 'package:watcher/local_store.dart';
 import 'package:watcher/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +14,7 @@ class _RejectingStore extends InMemorySharedPreferencesStore {
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) =>
-      reject && key.endsWith(LocalSnapshot.storageKey)
+      reject && key.endsWith('localSnapshot.manifest.v2')
       ? Future.value(false)
       : super.setValue(valueType, key, value);
 }
@@ -24,7 +24,7 @@ void main() {
   Drama drama(int episodes) => Drama(
     id: 'hongguo:follow',
     source: 'hongguo',
-    title: '合成追剧',
+    title: '合成追劇',
     episodes: episodes,
   );
   WatchEntry watch({int episode = 2, double position = 12}) => WatchEntry(
@@ -36,7 +36,7 @@ void main() {
   );
   Future<LocalStore> create([Map<String, Object> values = const {}]) async {
     SharedPreferences.setMockInitialValues(values);
-    final store = LocalStore(await SharedPreferences.getInstance());
+    final store = LocalStore.forTesting(await SharedPreferences.getInstance());
     addTearDown(store.dispose);
     return store;
   }
@@ -54,7 +54,7 @@ void main() {
       await store.removeHistory('hongguo:follow');
       expect(store.history, isEmpty);
       expect(store.following('hongguo:follow')!.status, FollowStatus.watched);
-      final restarted = LocalStore(store.preferences);
+      final restarted = LocalStore.forTesting(store.preferences);
       addTearDown(restarted.dispose);
       expect(restarted.following('hongguo:follow')!.manuallyWatched, isTrue);
       expect(restarted.history, isEmpty);
@@ -77,7 +77,7 @@ void main() {
       await store.markUpdatesRead('hongguo:follow');
       expect(store.following('hongguo:follow')!.newEpisodes, 0);
       await store.refreshDrama(drama(14));
-      final restarted = LocalStore(store.preferences);
+      final restarted = LocalStore.forTesting(store.preferences);
       addTearDown(restarted.dispose);
       expect(restarted.following('hongguo:follow')!.readEpisodes, 12);
       expect(restarted.following('hongguo:follow')!.newEpisodes, 2);
@@ -175,7 +175,7 @@ void main() {
       download: true,
       pin: 'abcdef12',
     );
-    await store.saveProfile(name: '访客', sources: ['hongguo'], download: false);
+    await store.saveProfile(name: '訪客', sources: ['hongguo'], download: false);
     final guest = store.profiles.firstWhere((profile) => !profile.admin);
     await store.switchProfile(guest.id);
     expect(store.following('hongguo:follow'), isNull);
@@ -193,7 +193,7 @@ void main() {
     SharedPreferences.resetStatic();
     final platform = _RejectingStore();
     SharedPreferencesStorePlatform.instance = platform;
-    final store = LocalStore(await SharedPreferences.getInstance());
+    final store = LocalStore.forTesting(await SharedPreferences.getInstance());
     addTearDown(store.dispose);
     await store.toggleFavorite(drama(10));
     await store.saveWatch(watch());
@@ -208,7 +208,7 @@ void main() {
       expect(await store.exportBackup(), before);
     }
     await store.preferences.reload();
-    final restarted = LocalStore(store.preferences);
+    final restarted = LocalStore.forTesting(store.preferences);
     addTearDown(restarted.dispose);
     expect(await restarted.exportBackup(), before);
   });

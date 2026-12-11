@@ -18,7 +18,7 @@ void main() {
 
   Future<LocalStore> create() async {
     SharedPreferences.setMockInitialValues({});
-    final store = LocalStore(await SharedPreferences.getInstance());
+    final store = LocalStore.forTesting(await SharedPreferences.getInstance());
     addTearDown(store.dispose);
     return store;
   }

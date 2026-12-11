@@ -182,6 +182,14 @@ func TestNativeCoverRedirectAndBoundedDiskCache(t *testing.T) {
 func TestNativeCatalogCacheFreshnessPagingAndRefresh(t *testing.T) {
 	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			fmt.Fprint(w, `<a href="/ai-duanju/">合成分類</a>`)
+			return
+		}
+		if r.URL.Query().Get("size") == "1" {
+			fmt.Fprint(w, `{"data":[{"id":"probe","title":"合成探測"}]}`)
+			return
+		}
 		calls.Add(1)
 		if r.URL.Path != "/api/videos/category/ai-duanju" {
 			t.Error("test must only request synthetic catalog metadata", r.URL.Path)

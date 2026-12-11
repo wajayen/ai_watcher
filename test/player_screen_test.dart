@@ -22,7 +22,7 @@ void main() {
     ScriptedPlayer platform,
   ) async {
     SharedPreferences.setMockInitialValues({});
-    final store = LocalStore(await SharedPreferences.getInstance());
+    final store = LocalStore.forTesting(await SharedPreferences.getInstance());
     final detail = await repository.detail(FixtureRepository.free);
     await tester.pumpWidget(
       MaterialApp(
@@ -54,15 +54,15 @@ void main() {
       final repository = RouteRepository();
       final player = ScriptedPlayer();
       await mount(tester, repository, player);
-      await tester.tap(find.byTooltip('播放倍速'));
+      await tester.tap(find.byKey(const ValueKey('player-settings')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('1.5x').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('关闭菜单'));
+      await tester.tap(find.byTooltip('關閉選單'));
       await tester.pumpAndSettle();
       await player.seek(const Duration(seconds: 28));
       await tester.pump();
-      await tester.tap(find.byTooltip('暂停'));
+      await tester.tap(find.byTooltip('暂停').first);
       await settleOperations(tester);
       player.fail();
       await tester.pump();
@@ -74,7 +74,7 @@ void main() {
       expect(player.state.rate, 1.5);
       expect(player.played.last, isFalse);
       expect(repository.active.length, 1);
-      expect(find.text('暂时无法播放'), findsNothing);
+      expect(find.text('暫時無法播放'), findsNothing);
       await unmount(tester, player);
       expect(repository.active, isEmpty);
     },
@@ -92,15 +92,15 @@ void main() {
       }
       expect(repository.primaryCalls, 2);
       expect(repository.fallbackCalls, 2);
-      expect(find.text('暂时无法播放'), findsOneWidget);
+      expect(find.text('暫時無法播放'), findsOneWidget);
       expect(repository.active, isEmpty);
       await tester.pump(const Duration(seconds: 25));
       expect(repository.primaryCalls + repository.fallbackCalls, 4);
       repository.broken = false;
-      await tester.tap(find.text('重试播放'));
+      await tester.tap(find.text('重試播放'));
       await settleOperations(tester);
       expect(player.opened.last.start, const Duration(seconds: 7));
-      expect(find.text('暂时无法播放'), findsNothing);
+      expect(find.text('暫時無法播放'), findsNothing);
       await unmount(tester, player);
       expect(repository.active, isEmpty);
     },

@@ -16,6 +16,7 @@ import 'models.dart';
 import 'player_screen.dart';
 import 'settings_screen.dart';
 import 'widgets.dart';
+import 'remote_widgets.dart';
 
 class DownloadsScreen extends StatefulWidget {
   const DownloadsScreen({
@@ -559,6 +560,83 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     );
   }
 
+  Future<void> _televisionEpisodeActions(DownloadJob job) async {
+    final entries = <String, String>{
+      if (job.completed) 'play': '本機播放',
+      if (job.active) 'pause': '暫停',
+      if (job.resumable) 'resume': '繼續／重試',
+      if (job.completed)
+        job.archived ? 'restore' : 'archive': job.archived
+            ? '還原工作'
+            : '清理工作，保留影片',
+      'remove': job.completed ? '刪除影片' : '取消下載',
+    };
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('${job.drama.title} · 第 ${job.episode.number} 集'),
+        children: [
+          for (final entry in entries.entries)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: RemoteButton(
+                label: entry.value,
+                autofocus: entry.key == entries.keys.first,
+                onPressed: () => Navigator.pop(dialogContext, entry.key),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'play') {
+      await _play(job);
+    } else {
+      await _batch(action, [job]);
+    }
+  }
+
+  Widget _televisionRows(List<Object> rows) => RemoteGrid(
+    key: const ValueKey('download-tv-collections'),
+    itemKeys: [
+      for (final row in rows)
+        switch (row) {
+          DownloadCollection collection => 'collection-${collection.drama.id}',
+          DownloadJob job => 'episode-${job.id}',
+          _ => throw StateError('無效下載項目'),
+        },
+    ],
+    columns: 1,
+    itemExtent: 116,
+    itemBuilder: (_, index, node, onFocus) => switch (rows[index]) {
+      DownloadCollection collection => RemoteTarget(
+        focusNode: node,
+        onFocus: onFocus,
+        onPressed: () => setState(() {
+          if (_selecting) {
+            _select(collection.jobs);
+          } else if (!_expanded.add(collection.drama.id)) {
+            _expanded.remove(collection.drama.id);
+          }
+        }),
+        child: ExcludeFocus(child: _collection(collection)),
+      ),
+      DownloadJob job => RemoteButton(
+        key: ValueKey('download-task-${job.id}'),
+        focusNode: node,
+        onFocus: onFocus,
+        label:
+            '${job.drama.title} · 第 ${job.episode.number} 集 · ${job.stateLabel}',
+        onPressed: _busy
+            ? null
+            : _selecting
+            ? () => _select([job])
+            : () => _televisionEpisodeActions(job),
+      ),
+      _ => const SizedBox.shrink(),
+    },
+  );
+
   Widget _episode(DownloadJob job) => Padding(
     padding: const EdgeInsets.only(left: 12),
     child: Card(
@@ -839,6 +917,8 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                         message: '請在劇集詳情選擇下載，或調整篩選條件以查看保留的影片。',
                         icon: Icons.download_outlined,
                       )
+                    : AppLayout.isTelevision(context)
+                    ? _televisionRows(rows)
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
                         itemCount: rows.length,

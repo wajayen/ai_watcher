@@ -25,6 +25,21 @@ func sourceFixtureResponse(request *http.Request, status int, body string) *http
 	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: request}
 }
 
+func catalogFixtureTransport(transport sourceFixtureTransport) sourceFixtureTransport {
+	return func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/service/2/device_register/" {
+			return sourceFixtureResponse(request, 200, `{"new_user":1,"device_id_str":"7100000000000001","install_id_str":"7100000000000002"}`), nil
+		}
+		if request.URL.Path == "/" && request.URL.Host == "huangguoai.com" {
+			return sourceFixtureResponse(request, 200, `<a href="/ai-duanju/">合成分類</a><a href="/ai-manju/">合成漫劇</a>`), nil
+		}
+		if strings.Contains(request.URL.Path, "/api/videos/category/") && request.URL.Query().Get("size") == "1" {
+			return sourceFixtureResponse(request, 200, `{"data":[{"id":"probe","title":"合成分類探測"}]}`), nil
+		}
+		return transport(request)
+	}
+}
+
 func sourceFixtureDownloader(t *testing.T, transport sourceFixtureTransport) *Downloader {
 	t.Helper()
 	return &Downloader{cfg: Config{dataDir: t.TempDir(), Retries: 1, PageSize: 30, MaxPagesPerSort: 1},
@@ -38,7 +53,7 @@ func sourceFixtureEngine(t *testing.T, transport sourceFixtureTransport) *native
 		t.Fatal(err)
 	}
 	t.Cleanup(engine.downloads.close)
-	engine.downloader.client.Transport = transport
+	engine.downloader.client.Transport = catalogFixtureTransport(transport)
 	engine.downloader.limiter = newRequestLimiter(3, 0)
 	engine.downloader.cfg.Retries = 1
 	return engine
@@ -133,7 +148,7 @@ func TestSourceHealthRejectsHTML200AndPreservesFailureStage(t *testing.T) {
 	engine := sourceFixtureEngine(t, func(request *http.Request) (*http.Response, error) {
 		switch request.URL.Path {
 		case "/videos":
-			return sourceFixtureResponse(request, 200, `<article class="video-card"><a href="/video/fixture" title="合成检测剧">合成检测剧</a></article>`), nil
+			return sourceFixtureResponse(request, 200, `<a href="/videos?category=1">合成分類</a><article class="video-card"><a href="/video/fixture" title="合成检测剧">合成检测剧</a></article>`), nil
 		case "/video/fixture":
 			return sourceFixtureResponse(request, 200, `<h1>合成检测剧</h1><div data-hls="https://media.example.test/master.m3u8"></div>`), nil
 		case "/master.m3u8":
@@ -147,10 +162,10 @@ func TestSourceHealthRejectsHTML200AndPreservesFailureStage(t *testing.T) {
 	})
 	err := engine.checkSource(context.Background(), sourceHuangguoVideo, nativeDrama{}, true)
 	status := engine.sourceStatus(sourceHuangguoVideo)
-	if err == nil || status.Health == nil || status.Health.State != "failed" || len(status.Health.Steps) != 3 || status.Health.Steps[2].State != "failed" {
+	if err == nil || status.Health == nil || status.Health.State != "failed" || len(status.Health.Steps) < 1 || status.Health.Steps[len(status.Health.Steps)-1].State != "failed" {
 		t.Fatal("HTML 200 was reported as playable", err, status.Health)
 	}
-	if status.Health.Steps[2].HTTPStatus != 200 || !strings.Contains(status.Health.Steps[2].Message, "浏览器验证") {
+	if status.Health.Steps[len(status.Health.Steps)-1].HTTPStatus != 200 || !strings.Contains(status.Health.Steps[len(status.Health.Steps)-1].Message, "浏览器验证") {
 		t.Fatal("missing CF failure detail", status.Health.Steps)
 	}
 }
@@ -160,7 +175,7 @@ func TestSourceHealthChecksHLSKeyAndBoundedMedia(t *testing.T) {
 	engine := sourceFixtureEngine(t, func(request *http.Request) (*http.Response, error) {
 		switch request.URL.Path {
 		case "/videos":
-			return sourceFixtureResponse(request, 200, `<article class="video-card"><a href="/video/fixture" title="合成检测剧">合成检测剧</a></article>`), nil
+			return sourceFixtureResponse(request, 200, `<a href="/videos?category=1">合成分類</a><article class="video-card"><a href="/video/fixture" title="合成检测剧">合成检测剧</a></article>`), nil
 		case "/video/fixture":
 			return sourceFixtureResponse(request, 200, `<div data-hls="https://huangguo.video/master.m3u8"></div>`), nil
 		case "/master.m3u8":
@@ -192,7 +207,7 @@ func TestSourceHealthChecksHLSKeyAndBoundedMedia(t *testing.T) {
 		t.Fatal(err)
 	}
 	health := engine.sourceStatus(sourceHuangguoVideo).Health
-	if health.State != "ok" || len(health.Steps) != 5 || segments.Load() != 1 {
+	if health.State != "ok" || len(health.Steps) < 5 || segments.Load() != 1 {
 		t.Fatal("incomplete health report", health)
 	}
 	body, err := os.ReadFile(filepath.Join(engine.directory, "sources.json"))

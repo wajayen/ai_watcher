@@ -44,7 +44,9 @@ void main() {
           'watcher-commit-fixture-',
         );
         SharedPreferences.setMockInitialValues({});
-        final store = LocalStore(await SharedPreferences.getInstance());
+        final store = LocalStore.forTesting(
+          await SharedPreferences.getInstance(),
+        );
         final repository = _Repository(directory.path);
         final library = MediaLibrary(repository, store, executor: _Executor());
         final index = jsonEncode({

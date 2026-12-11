@@ -4,6 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void focusRemote(WidgetTester tester, Finder finder) {
+  final detectors = find.descendant(
+    of: finder,
+    matching: find.byType(FocusableActionDetector),
+  );
+  if (detectors.evaluate().isEmpty) {
+    final icon = find.descendant(of: finder, matching: find.byType(Icon)).last;
+    Focus.of(tester.element(icon)).requestFocus();
+    return;
+  }
   final detector = find
       .descendant(of: finder, matching: find.byType(FocusableActionDetector))
       .first;
