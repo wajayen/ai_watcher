@@ -25,6 +25,7 @@ type nativeDownloadEpisode struct {
 }
 
 type nativeDownloadJob struct {
+	Layout        int         `json:"layout,omitempty"`
 	StopReason    string      `json:"stopReason,omitempty"`
 	ErrorCode     string      `json:"errorCode,omitempty"`
 	RetryAt       int64       `json:"retryAt,omitempty"`
@@ -164,10 +165,10 @@ func (manager *nativeDownloads) load() error {
 			return errors.New("下载重试记录无效，原索引和文件已保留")
 		}
 		seen[record.ID] = true
-		if record.Folder != "" && record.Folder != record.Drama.Source+"/"+record.ID {
+		if record.Layout != 0 && record.Layout != 1 || record.Layout == 1 && !nativeDownloadNamedFolder(record.nativeDownloadJob) || record.Layout == 0 && record.Folder != "" && record.Folder != record.Drama.Source+"/"+record.ID {
 			return errors.New("下载目录记录无效，原文件已保留")
 		}
-		if record.File != "" && record.File != "media.mp4" && record.File != "index.m3u8" {
+		if record.File != "" && record.File != nativeDownloadEntry(record.nativeDownloadJob, "media.mp4") && record.File != nativeDownloadEntry(record.nativeDownloadJob, "index.m3u8") {
 			return errors.New("下载记录文件信息无效，原索引和文件已保留")
 		}
 		switch record.State {
@@ -184,7 +185,7 @@ func (manager *nativeDownloads) load() error {
 		}
 		switch record.State {
 		case "removing":
-			if err := os.RemoveAll(manager.jobDirectory(record.nativeDownloadJob)); err != nil {
+			if err := manager.removeJobFiles(record.nativeDownloadJob); err != nil {
 				return err
 			}
 			continue
@@ -198,7 +199,7 @@ func (manager *nativeDownloads) load() error {
 		}
 		manager.jobs[record.ID] = record
 	}
-	return nil
+	return manager.migrateDownloadNames()
 }
 
 func nativeDownloadWrite(path string, data []byte) error {
@@ -332,8 +333,10 @@ func (manager *nativeDownloads) enqueueContext(ctx context.Context, input native
 		manager.jobs[id] = &nativeDownloadRecord{nativeDownloadJob: nativeDownloadJob{
 			ID: id, Drama: input.Drama, Chapter: entry.Chapter, Index: entry.Index,
 			Quality: input.Quality, State: "queued", Created: time.Now().UnixMilli()}}
-		if manager.bySource {
-			manager.jobs[id].Folder = input.Drama.Source + "/" + id
+		if err := manager.assignNamedFolder(&manager.jobs[id].nativeDownloadJob); err != nil {
+			delete(manager.jobs, id)
+			rollback()
+			return 0, err
 		}
 		added = append(added, id)
 		tasks++
@@ -615,7 +618,7 @@ func (manager *nativeDownloads) localPlan(drama string, index int, chapters ...C
 		}
 		return nativePlan{}, false, nil
 	}
-	path := filepath.Join(manager.jobDirectory(record.nativeDownloadJob), record.File)
+	path := filepath.Join(manager.namedDirectory(record.nativeDownloadJob), record.File)
 	if !manager.localFilesValid(*record) {
 		record.State, record.Error = "failed", "本地文件缺失，请重新下载"
 		record.Archived = false

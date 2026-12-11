@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"os"
 	"time"
 )
 
@@ -37,7 +36,7 @@ func (manager *nativeDownloads) removeDownload(ctx context.Context, id, version 
 	manager.removals[id] = true
 	manager.fileWorkers.Add(1)
 	job.State, job.Error = "removing", ""
-	directory := manager.jobDirectory(job.nativeDownloadJob)
+	removing := job.nativeDownloadJob
 	err := manager.saveLocked()
 	if cancel := manager.active[id]; cancel != nil {
 		cancel()
@@ -73,7 +72,7 @@ func (manager *nativeDownloads) removeDownload(ctx context.Context, id, version 
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	err = os.RemoveAll(directory)
+	err = manager.removeJobFiles(removing)
 	manager.mu.Lock()
 	if err == nil {
 		delete(manager.jobs, id)

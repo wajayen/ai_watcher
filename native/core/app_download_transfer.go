@@ -57,6 +57,9 @@ func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDow
 		bundle.assets = []nativeDownloadAsset{{address: media.URL, name: entry}}
 	}
 	directory := manager.jobDirectory(job)
+	if err := manager.safeDownloadDirectory(directory); err != nil {
+		return nativeDownloadResult{}, err
+	}
 	identity := "v2\x00" + job.Drama.ID + "\x00" + job.Chapter.ID + "\x00" + entry + "\x00" + nativeDownloadResourceIdentity(media.URL) + "\x00" + hex.EncodeToString(media.CENCKey) + "\x00" + strconv.Itoa(bundle.quality)
 	if hls {
 		for _, asset := range bundle.assets {
@@ -90,6 +93,10 @@ func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDow
 		if err := nativeDownloadWrite(filepath.Join(directory, name), body); err != nil {
 			return nativeDownloadResult{}, err
 		}
+	}
+	entry, err = manager.publishDownload(job, entry)
+	if err != nil {
+		return nativeDownloadResult{}, err
 	}
 	manager.progress(job.ID, completedBytes, completedBytes, 1)
 	return nativeDownloadResult{mimeType: media.MimeType, file: entry, key: hex.EncodeToString(media.CENCKey), quality: bundle.quality}, nil

@@ -208,7 +208,7 @@ extension LanDownloads on LanController {
     VoidCallback? release;
     try {
       final parts = request.uri.pathSegments;
-      final share = parts.length == 2 ? _downloadShares[parts[0]] : null;
+      final share = parts.length >= 2 ? _downloadShares[parts[0]] : null;
       if (share == null ||
           share.closing ||
           !receiving ||
@@ -243,10 +243,18 @@ extension LanDownloads on LanController {
       }
       if (share.transfers++ == 0) share.idle = Completer<void>();
       reading = share;
-      final name = parts[1];
+      final name = parts.skip(1).join('/');
       final entry = share.file.uri.pathSegments.last;
       final hls = entry.endsWith('.m3u8');
+      final nested =
+          hls &&
+          RegExp(
+            r'^\.episodes/' +
+                RegExp.escape(entry.substring(0, entry.length - 5)) +
+                r'/[a-f0-9]{16,64}\.(m3u8|ts|mp4|m4s|aac|m4a|vtt|key)$',
+          ).hasMatch(name);
       if (name != entry &&
+          !nested &&
           (!hls ||
               !RegExp(
                 r'^[a-f0-9]{16,64}\.(m3u8|ts|mp4|m4s|aac|m4a|vtt|key)$',
@@ -256,8 +264,15 @@ extension LanDownloads on LanController {
       }
       final file = File.fromUri(share.file.uri.resolve(name));
       final resolved = await file.resolveSymbolicLinks();
+      final allowedParent = nested
+          ? Directory.fromUri(
+              share.file.parent.uri.resolve(
+                '.episodes/${entry.substring(0, entry.length - 5)}/',
+              ),
+            )
+          : share.file.parent;
       if (File(resolved).parent.path !=
-          await share.file.parent.resolveSymbolicLinks()) {
+          await allowedParent.resolveSymbolicLinks()) {
         response.statusCode = HttpStatus.forbidden;
         return;
       }

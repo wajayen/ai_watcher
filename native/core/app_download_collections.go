@@ -19,23 +19,33 @@ func (manager *nativeDownloads) localFilesValid(record nativeDownloadRecord) boo
 	if record.File == "" {
 		return false
 	}
-	directory := manager.jobDirectory(record.nativeDownloadJob)
+	directory := manager.namedDirectory(record.nativeDownloadJob)
+	canonicalRoot, rootErr := filepath.EvalSymlinks(directory)
+	if rootErr != nil {
+		return false
+	}
+	prefix := ".episodes/" + filepath.Base(manager.jobDirectory(record.nativeDownloadJob)) + "/"
 	seen := map[string]bool{}
 	var validate func(string, int) bool
 	validate = func(name string, depth int) bool {
-		if depth > 8 || len(seen) > 20100 || filepath.Base(name) != name || strings.ContainsAny(name, "/\\:") {
+		if filepath.ToSlash(filepath.Clean(filepath.FromSlash(name))) != name || depth > 8 || len(seen) > 20100 || strings.ContainsAny(name, "\\:?#") || filepath.IsAbs(name) || (record.Layout == 0 && filepath.Base(name) != name) || (record.Layout == 1 && name != record.File && !strings.HasPrefix(name, prefix)) {
 			return false
 		}
 		if seen[name] {
 			return true
 		}
 		seen[name] = true
-		file := filepath.Join(directory, name)
+		file := filepath.Join(directory, filepath.FromSlash(name))
+		resolved, resolveErr := filepath.EvalSymlinks(file)
+		relative, relativeErr := filepath.Rel(canonicalRoot, resolved)
+		if resolveErr != nil || relativeErr != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || record.Layout == 1 && name != record.File && !strings.HasPrefix(filepath.ToSlash(relative), prefix) {
+			return false
+		}
 		info, err := os.Stat(file)
 		if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 {
 			return false
 		}
-		if name == "media.mp4" && record.Bytes > 0 && info.Size() != record.Bytes {
+		if name == record.File && strings.HasSuffix(name, ".mp4") && record.Bytes > 0 && info.Size() != record.Bytes {
 			return false
 		}
 		if !strings.HasSuffix(name, ".m3u8") {
@@ -50,11 +60,11 @@ func (manager *nativeDownloads) localFilesValid(record nativeDownloadRecord) boo
 		}
 		for _, line := range strings.Split(string(data), "\n") {
 			line = strings.TrimSpace(line)
-			if line != "" && !strings.HasPrefix(line, "#") && !validate(line, depth+1) {
+			if line != "" && !strings.HasPrefix(line, "#") && !validate(filepath.ToSlash(filepath.Join(filepath.Dir(filepath.FromSlash(name)), filepath.FromSlash(line))), depth+1) {
 				return false
 			}
 			for _, match := range nativePlaylistURI.FindAllStringSubmatch(line, -1) {
-				if !validate(match[1], depth+1) {
+				if !validate(filepath.ToSlash(filepath.Join(filepath.Dir(filepath.FromSlash(name)), filepath.FromSlash(match[1]))), depth+1) {
 					return false
 				}
 			}
