@@ -16,10 +16,36 @@ class MediaProbe {
       .whereType<Map>()
       .map((s) => Map<String, dynamic>.from(s))
       .toList();
-  Map<String, dynamic> get video =>
-      streams.firstWhere((s) => s['codec_type'] == 'video', orElse: () => {});
+  Map<String, dynamic> get video => streams.firstWhere(
+    (s) =>
+        s['codec_type'] == 'video' &&
+        (s['disposition'] as Map?)?['attached_pic'] != 1,
+    orElse: () => {},
+  );
   Map<String, dynamic> get audio =>
       streams.firstWhere((s) => s['codec_type'] == 'audio', orElse: () => {});
+  List<Map<String, dynamic>> get audioTracks =>
+      streams.where((s) => s['codec_type'] == 'audio').toList();
+  List<Map<String, dynamic>> get subtitles =>
+      streams.where((s) => s['codec_type'] == 'subtitle').toList();
+  String get trackSignature => [...audioTracks, ...subtitles]
+      .map(
+        (s) => [
+          s['codec_type'],
+          s['codec_name'],
+          s['sample_rate'],
+          s['channels'],
+          s['channel_layout'],
+          (s['tags'] as Map?)?['language'],
+          (s['tags'] as Map?)?['title'],
+        ].join('|'),
+      )
+      .join(';');
+  bool get protectedVideo =>
+      '${video['pix_fmt']}'.contains('10') ||
+      '${video['pix_fmt']}'.contains('12') ||
+      {'smpte2084', 'arib-std-b67'}.contains(video['color_transfer']) ||
+      '${video['side_data_list']}'.toLowerCase().contains('dovi');
   double get duration =>
       double.tryParse('${(raw['format'] as Map?)?['duration']}') ?? 0;
   String get videoCodec => video['codec_name'] as String? ?? '';
@@ -93,6 +119,13 @@ class MergePlan {
     final audio = withAudio.isEmpty
         ? null
         : _majority(withAudio, (p) => p.audioSignature);
+    final multipleTracks = probes.any(
+      (p) => p.audioTracks.length > 1 || p.subtitles.isNotEmpty,
+    );
+    if (multipleTracks &&
+        probes.any((p) => p.trackSignature != probes.first.trackSignature)) {
+      throw AppFailure('分集的音軌或字幕數量、語言、格式不同，請先依分集匯出；原始檔案已保留。');
+    }
     final vc = probes
         .map((p) => p.videoSignature != video.videoSignature)
         .toList();
@@ -107,6 +140,9 @@ class MergePlan {
     }
     for (var i = 0; i < probes.length; i++) {
       if (!vc[i]) continue;
+      if (probes[i].protectedVideo || video.protectedVideo) {
+        throw AppFailure('HDR 或高位元深度影片無法安全統一編碼，原始檔案已保留。');
+      }
       final source = probes[i].video['color_transfer'];
       final target = video.video['color_transfer'];
       if ((source == 'smpte2084' ||
@@ -132,6 +168,7 @@ class MergePlan {
       throw AppFailure('多數音軌格式暫不支援統一編碼，可先依分集匯出。');
     }
     final transport =
+        !multipleTracks &&
         {'h264', 'hevc'}.contains(video.videoCodec) &&
         (audio == null ||
             {'aac', 'ac3', 'eac3', 'mp2'}.contains(audio.audio['codec_name']));
@@ -165,8 +202,9 @@ class MergePlan {
         'anullsrc=r=${audio!.audio['sample_rate']}:cl=$layout',
       ]);
     }
-    args.addAll(['-map', '0:v:0']);
-    if (audio != null) args.addAll(['-map', addSilence ? '1:a:0' : '0:a:0']);
+    args.addAll(['-map', '0:V:0']);
+    if (audio != null) args.addAll(['-map', addSilence ? '1:a:0' : '0:a']);
+    args.addAll(['-map', '0:s?', '-c:s', 'copy']);
     if (videoChanges[index]) {
       final width = intValue(video.video['width']),
           height = intValue(video.video['height']);
@@ -215,7 +253,7 @@ class MergePlan {
       }
     }
     if (addSilence) args.addAll(['-t', probe.duration.toStringAsFixed(6)]);
-    args.addAll(['-map_metadata', '-1', '-avoid_negative_ts', 'make_zero']);
+    args.addAll(['-map_metadata', '0', '-avoid_negative_ts', 'make_zero']);
     if (transportStream) {
       args.addAll([
         '-bsf:v',

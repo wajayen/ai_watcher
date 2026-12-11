@@ -36,10 +36,11 @@ class LocalMediaItem {
     this.sourceVersion = '',
     this.decodeVerified = false,
     this.specialNumber = 0,
+    this.processingSchema = 0,
   });
   final String id, file, kind, jobId, sourceVersion;
   final bool decodeVerified;
-  final int specialNumber;
+  final int specialNumber, processingSchema;
   bool get special => kind == 'special';
   final Drama drama;
   final List<int> episodes;
@@ -62,6 +63,7 @@ class LocalMediaItem {
     'sourceVersion': sourceVersion,
     'decodeVerified': decodeVerified,
     'specialNumber': specialNumber,
+    'processingSchema': processingSchema,
   };
   factory LocalMediaItem.fromJson(Map<String, dynamic> value) {
     final file = value['file'] as String;
@@ -83,6 +85,7 @@ class LocalMediaItem {
       sourceVersion: value['sourceVersion'] as String? ?? '',
       decodeVerified: value['decodeVerified'] == true,
       specialNumber: intValue(value['specialNumber']),
+      processingSchema: intValue(value['processingSchema']),
     );
   }
 }
@@ -481,13 +484,15 @@ class MediaLibrary extends ChangeNotifier {
       await executor.run([
         ...mediaInputArguments(plan.url, decryptionKey: plan.decryptionKey),
         '-map',
-        '0:v:0',
+        '0:V:0',
         '-map',
-        '0:a:0?',
+        '0:a?',
+        '-map',
+        '0:s?',
         '-c',
         'copy',
         '-map_metadata',
-        '-1',
+        '0',
         '-avoid_negative_ts',
         'make_zero',
         destination,
