@@ -74,6 +74,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _downloadRenewal;
   Timer? _downloadShareExpiry;
   bool _renewingDownloads = false;
+  _LanTransferGate _downloadGate = _LanTransferGate();
   HttpServer? _downloadServer;
   Future<HttpServer>? _downloadServerStarting;
   List<LanPeer> _peers = [];

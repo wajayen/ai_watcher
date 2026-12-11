@@ -14,8 +14,69 @@ class _LanDownloadShare {
   DateTime used = DateTime.now();
 }
 
+class _LanAdmission {
+  _LanAdmission(this.owner);
+  final Object owner;
+  final ready = Completer<VoidCallback?>();
+  Timer? timer;
+}
+
+class _LanTransferGate {
+  final _waiting = <_LanAdmission>[];
+  final _owners = <Object, int>{};
+  int _active = 0;
+  bool _closed = false;
+
+  Future<VoidCallback?> acquire(Object owner) {
+    if (_closed || _waiting.length >= 16) return Future.value(null);
+    final entry = _LanAdmission(owner);
+    _waiting.add(entry);
+    entry.timer = Timer(const Duration(seconds: 3), () {
+      if (_waiting.remove(entry)) entry.ready.complete(null);
+    });
+    _pump();
+    return entry.ready.future;
+  }
+
+  void _pump() {
+    while (!_closed && _active < 8) {
+      final index = _waiting.indexWhere(
+        (entry) => (_owners[entry.owner] ?? 0) < 3,
+      );
+      if (index < 0) return;
+      final entry = _waiting.removeAt(index);
+      entry.timer?.cancel();
+      _active++;
+      _owners[entry.owner] = (_owners[entry.owner] ?? 0) + 1;
+      var released = false;
+      entry.ready.complete(() {
+        if (released) return;
+        released = true;
+        _active--;
+        final count = _owners[entry.owner]! - 1;
+        if (count == 0) {
+          _owners.remove(entry.owner);
+        } else {
+          _owners[entry.owner] = count;
+        }
+        _pump();
+      });
+    }
+  }
+
+  void close() {
+    _closed = true;
+    for (final entry in _waiting) {
+      entry.timer?.cancel();
+      entry.ready.complete(null);
+    }
+    _waiting.clear();
+  }
+}
+
 extension LanDownloads on LanController {
   Future<void> _closeDownloadShares() async {
+    _downloadGate.close();
     final shares = _downloadShares.values.toList();
     for (final share in shares) {
       share.closing = true;
@@ -90,6 +151,8 @@ extension LanDownloads on LanController {
       }
       if (_downloadServer == null) {
         _downloadServer = server;
+        _downloadGate = _LanTransferGate();
+        server.idleTimeout = const Duration(seconds: 15);
         server.listen((request) => unawaited(_serveDownload(request)));
       }
       if (run != _run || !receiving || connection != remote) {
@@ -142,6 +205,7 @@ extension LanDownloads on LanController {
   Future<void> _serveDownload(HttpRequest request) async {
     final response = request.response;
     _LanDownloadShare? reading;
+    VoidCallback? release;
     try {
       final parts = request.uri.pathSegments;
       final share = parts.length == 2 ? _downloadShares[parts[0]] : null;
@@ -160,6 +224,20 @@ extension LanDownloads on LanController {
           request.uri.hasQuery ||
           !{'GET', 'HEAD'}.contains(request.method) ||
           DateTime.now().difference(share.used) > const Duration(minutes: 10)) {
+        response.statusCode = HttpStatus.forbidden;
+        return;
+      }
+      release = await _downloadGate.acquire(share);
+      if (release == null) {
+        response.statusCode = HttpStatus.serviceUnavailable;
+        response.headers.set('Retry-After', '1');
+        return;
+      }
+      if (share.closing ||
+          !receiving ||
+          connection != share.remote ||
+          !store.canDownload ||
+          !store.allowsSource(share.source)) {
         response.statusCode = HttpStatus.forbidden;
         return;
       }
@@ -226,14 +304,38 @@ extension LanDownloads on LanController {
         response.headers.set('Content-Range', 'bytes $start-$end/$size');
       }
       response.contentLength = max(0, end - start + 1);
-      if (request.method == 'GET')
-        await response.addStream(file.openRead(start, end + 1));
-    } catch (_) {
+      if (request.method == 'GET') {
+        response.bufferOutput = false;
+        await for (final bytes in file.openRead(start, end + 1)) {
+          response.add(bytes);
+          await response.flush().timeout(const Duration(seconds: 15));
+        }
+      }
+    } catch (error) {
+      if (error is TimeoutException) {
+        AppDiagnostics.record('lan_transfer_timeout', code: 'slow_connection');
+        unawaited(
+          response
+              .detachSocket(writeHeaders: false)
+              .then((socket) => socket.destroy())
+              .catchError((Object _) {}),
+        );
+      }
       try {
         response.statusCode = HttpStatus.notFound;
       } catch (_) {}
     } finally {
-      await response.close().catchError((Object _) {});
+      try {
+        await response.close().timeout(const Duration(seconds: 5));
+      } catch (_) {
+        unawaited(
+          response
+              .detachSocket(writeHeaders: false)
+              .then((socket) => socket.destroy())
+              .catchError((Object _) {}),
+        );
+      }
+      release?.call();
       if (reading != null) {
         reading.transfers--;
         if (reading.transfers == 0) {
