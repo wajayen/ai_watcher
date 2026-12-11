@@ -636,6 +636,9 @@ func (manager *nativeDownloads) localPlan(drama string, index int, chapters ...C
 	if !nativeDownloadAvailable(record.nativeDownloadJob) {
 		return nativePlan{}, false, errNativeBuildSource
 	}
+	if record.State == "processing" {
+		return nativePlan{}, false, nil
+	}
 	if record.State != "completed" {
 		if record.File != "" {
 			return nativePlan{}, true, errNativeLocalFile

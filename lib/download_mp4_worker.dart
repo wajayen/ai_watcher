@@ -193,7 +193,11 @@ class DownloadMP4Worker {
 
   Future<void> cancel() async {
     _cancelled = true;
-    await executor.cancel();
+    try {
+      await executor.cancel();
+    } catch (error) {
+      AppDiagnostics.record('download_mp4_cancel_failed', message: error);
+    }
   }
 
   Future<void> close() async {
