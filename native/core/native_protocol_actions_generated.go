@@ -41,6 +41,7 @@ var nativeProtocolActions = map[string]struct{}{
 	"diagnostics": {},
 	"updateDownloadEnvironment": {},
 	"prepareExit": {},
+	"downloadMP4": {},
 }
 
 var nativeProtocolSourceScope = map[string]string{

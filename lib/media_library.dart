@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 
 import 'background_downloads.dart';
+import 'download_mp4_worker.dart';
 import 'app_shutdown.dart';
 import 'background_work_monitor.dart';
 import 'core_bridge.dart';
@@ -139,6 +140,13 @@ class MediaLibrary extends ChangeNotifier {
   final LocalStore store;
   final MediaExecutor executor;
   final bool automaticWorker;
+  DownloadMP4Worker? _mp4;
+  bool get finalizeBusy => _mp4?.busy == true;
+  Future<void> finalizeDownloads() async {
+    if (_disposed || _suspended) return;
+    await (_mp4 ??= DownloadMP4Worker(repository)).run();
+  }
+
   static MediaLibrary? current;
   MergeQueue? _merges;
   MergeQueue get merges => _merges ??= MergeQueue(this);
@@ -153,6 +161,7 @@ class MediaLibrary extends ChangeNotifier {
       _observedEpoch = store.profileEpoch;
       unawaited(_merges?.pauseUnavailable() ?? Future<void>.value());
       if (busy) unawaited(cancel());
+      unawaited(_mp4?.cancel() ?? Future<void>.value());
     }
   }
 
@@ -176,6 +185,7 @@ class MediaLibrary extends ChangeNotifier {
     _suspended = value;
     _automatic?.suspended = value;
     if (value) {
+      unawaited(_mp4?.cancel() ?? Future<void>.value());
       unawaited(_merges?.pauseUnavailable(all: true) ?? Future<void>.value());
     }
   }
@@ -188,12 +198,17 @@ class MediaLibrary extends ChangeNotifier {
     current?.dispose();
     final library = MediaLibrary(repository, store);
     current = library;
-    if (Platform.isAndroid && store.autoExport) {
-      unawaited(
-        BackgroundDownloads.ensureStarted().catchError((Object error) {
+    if (Platform.isAndroid && repository.supportsDownloads) {
+      unawaited(() async {
+        try {
+          final jobs = await repository.downloads();
+          if (!library._disposed &&
+              (store.autoExport || jobs.any((job) => job.active)))
+            await BackgroundDownloads.ensureStarted();
+        } catch (error) {
           library.error = error.toString();
-        }),
-      );
+        }
+      }());
     }
     if (!Platform.isAndroid) {
       final automatic = MediaLibrary(
@@ -204,9 +219,14 @@ class MediaLibrary extends ChangeNotifier {
         automaticWorker: true,
       );
       library._automatic = automatic;
-      library._timer = Timer.periodic(
-        const Duration(seconds: 8),
-        (_) => unawaited(
+      library._timer = Timer.periodic(const Duration(seconds: 8), (_) {
+        unawaited(
+          BackgroundWorkMonitor.forTask('mp4').run(
+            automatic.finalizeDownloads,
+            cancelled: () => automatic.suspended || automatic._disposed,
+          ),
+        );
+        unawaited(
           BackgroundWorkMonitor.current.run(
             () => BackgroundWorkMonitor.current.step(
               '自動匯出媒體',
@@ -214,8 +234,8 @@ class MediaLibrary extends ChangeNotifier {
             ),
             cancelled: () => automatic.suspended || automatic._disposed,
           ),
-        ),
-      );
+        );
+      });
     }
   }
 
@@ -591,6 +611,7 @@ class MediaLibrary extends ChangeNotifier {
 
   Future<void> maybeExport({bool reportFailure = false}) async {
     if (_checking ||
+        finalizeBusy ||
         busy ||
         suspended ||
         DateTime.now().isBefore(_retryAfter)) {
@@ -603,7 +624,9 @@ class MediaLibrary extends ChangeNotifier {
       if (automaticWorker) await store.reload();
       if (!store.autoExport) return;
       final jobs = await repository.downloads();
-      if (!jobs.any((job) => job.completed)) return;
+      if (jobs.any((job) => job.state == 'processing') ||
+          !jobs.any((job) => job.completed))
+        return;
       await reload();
       final pending = <DownloadJob>[];
       for (final job in jobs.where(
@@ -684,10 +707,13 @@ class MediaLibrary extends ChangeNotifier {
     _timer?.cancel();
     _merges?._timer?.cancel();
     await cancel();
+    await _mp4?.close();
     await _taskIdle?.future;
     await _merges?.close();
     await _automatic?.close();
     if (!Platform.isAndroid && !automaticWorker) {
+      await BackgroundWorkMonitor.forTask('mp4').settled;
+      await BackgroundWorkMonitor.forTask('mp4').flushed;
       await BackgroundWorkMonitor.current.settled;
       await BackgroundWorkMonitor.current.flushed;
     }

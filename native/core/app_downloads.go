@@ -50,6 +50,10 @@ type nativeDownloadJob struct {
 }
 
 type nativeDownloadRecord struct {
+	RawReady         bool    `json:"rawReady,omitempty"`
+	MP4Ready         bool    `json:"mp4Ready,omitempty"`
+	MP4Token         string  `json:"mp4Token,omitempty"`
+	ExpectedDuration float64 `json:"expectedDuration,omitempty"`
 	nativeDownloadJob
 	File string `json:"file,omitempty"`
 	Key  string `json:"key,omitempty"`
@@ -63,6 +67,7 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
+	finalizing     map[string]*nativeMP4Claim
 	closeOnce      sync.Once
 	quiescing      bool
 	fileWorkers    sync.WaitGroup
@@ -181,7 +186,7 @@ func (manager *nativeDownloads) load() error {
 			return errors.New("下载记录文件信息无效，原索引和文件已保留")
 		}
 		switch record.State {
-		case "removing", "downloading", "queued", "waiting", "paused", "failed", "completed":
+		case "removing", "downloading", "queued", "waiting", "paused", "failed", "completed", "processing":
 		default:
 			return errors.New("下载记录状态无效，原索引和文件已保留")
 		}
@@ -202,13 +207,16 @@ func (manager *nativeDownloads) load() error {
 			record.State = "paused"
 			record.Error = "上次下载已暂停，点击继续"
 			record.StopReason = "interrupted"
-		case "waiting", "paused", "failed", "completed":
+		case "waiting", "paused", "failed", "completed", "processing":
 		default:
 			continue
 		}
 		manager.jobs[record.ID] = record
 	}
-	return manager.migrateDownloadNames()
+	if err := manager.migrateDownloadNames(); err != nil {
+		return err
+	}
+	return manager.recoverDownloadMP4()
 }
 
 func nativeDownloadWrite(path string, data []byte) error {
@@ -404,7 +412,7 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 			if !nativeDownloadAvailable(job.nativeDownloadJob) {
 				continue
 			}
-			if action == "pauseAll" && (job.State == "queued" || job.State == "downloading" || job.State == "waiting") {
+			if action == "pauseAll" && (job.State == "queued" || job.State == "downloading" || job.State == "waiting" || job.State == "processing") {
 				remember(job)
 				job.State = "paused"
 				job.StopReason = "user"
@@ -413,6 +421,9 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 			if action == "resumeAll" && (job.State == "paused" || job.State == "failed" || job.State == "waiting") {
 				remember(job)
 				job.State, job.Error, job.Archived = "queued", "", false
+				if job.RawReady && !job.MP4Ready {
+					job.State = "processing"
+				}
 				job.StopReason, job.ErrorCode, job.RetryAt, job.RetryCount = "", "", 0, 0
 			}
 		}
@@ -435,7 +446,7 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 			}
 			job.Archived = action == "archive"
 		case "pause":
-			if job.State == "queued" || job.State == "downloading" || job.State == "waiting" {
+			if job.State == "queued" || job.State == "downloading" || job.State == "waiting" || job.State == "processing" {
 				job.State = "paused"
 				job.StopReason = "user"
 				cancelIDs = append(cancelIDs, id)
@@ -443,6 +454,9 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 		case "resume":
 			if job.State == "paused" || job.State == "failed" || job.State == "waiting" {
 				job.State, job.Error, job.Archived = "queued", "", false
+				if job.RawReady && !job.MP4Ready {
+					job.State = "processing"
+				}
 				job.StopReason, job.ErrorCode, job.RetryAt, job.RetryCount = "", "", 0, 0
 			}
 		case "remove":
@@ -540,7 +554,8 @@ func (manager *nativeDownloads) run(ctx context.Context, job nativeDownloadJob) 
 	switch {
 	case record.State == "removing":
 	case err == nil:
-		record.State, record.Progress = "completed", 1
+		record.State, record.Progress = "processing", .99
+		record.RawReady, record.MP4Ready, record.MP4Token = true, false, ""
 		record.File, record.Key, record.ActualQuality = result.file, result.key, result.quality
 		record.MimeType = result.mimeType
 		record.StopReason, record.ErrorCode, record.RetryAt, record.RetryCount = "", "", 0, 0

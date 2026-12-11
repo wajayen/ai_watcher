@@ -4,6 +4,9 @@ import "context"
 
 func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nativeInput) (any, bool, error) {
 	switch input.Action {
+	case "downloadMP4":
+		value, err := engine.downloads.processMP4(ctx, input)
+		return value, true, err
 	case "updateDownloadEnvironment":
 		return engine.updateDownloadEnvironment(input.DownloadEnvironment), true, nil
 	case "controlDownloadBatch":

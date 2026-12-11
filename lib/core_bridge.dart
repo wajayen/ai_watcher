@@ -458,6 +458,18 @@ class NativeRepository extends AppRepository {
   }
 
   @override
+  Future<Map<String, dynamic>> downloadMP4(
+    String command, {
+    required String id,
+    String session = '',
+  }) => _call({
+    'action': NativeAction.downloadMP4,
+    'command': command,
+    'jobId': id,
+    'session': session,
+  });
+
+  @override
   Future<int> workLease(String id, String command) async => intValue(
     (await _call({
       'action': NativeAction.workLease,

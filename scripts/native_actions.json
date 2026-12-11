@@ -113,6 +113,9 @@
     ],
     "prepareExit": [
       "unrestricted"
+    ],
+    "downloadMP4": [
+      "downloads"
     ]
   },
   "unrestrictedCommands": {

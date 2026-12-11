@@ -1,0 +1,204 @@
+import 'dart:async';
+import 'dart:io';
+import 'app_repository.dart';
+import 'app_diagnostics.dart';
+import 'media_pipeline.dart';
+
+class DownloadMP4Worker {
+  DownloadMP4Worker(this.repository, {MediaExecutor? executor})
+    : executor = executor ?? FFmpegExecutor();
+  final AppRepository repository;
+  final MediaExecutor executor;
+  Future<void>? _running;
+  bool _closed = false, _cancelled = false, _committing = false;
+  String? _session;
+  bool get busy => _running != null;
+  Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
+  void _check() {
+    if (_closed || _cancelled) throw AppFailure('下載後製已停止', code: 'cancelled');
+  }
+
+  Future<void> _run() async {
+    if (_closed || !repository.supportsDownloads) return;
+    _cancelled = false;
+    final jobs =
+        (await repository.downloads())
+            .where((job) => job.state == 'processing')
+            .toList()
+          ..sort((a, b) => a.created.compareTo(b.created));
+    if (jobs.isEmpty || _closed || _cancelled) return;
+    Map<String, dynamic> plan = {};
+    for (final job in jobs.take(8)) {
+      _check();
+      plan = await repository.downloadMP4('begin', id: job.id);
+      if (plan['session'] is String) break;
+    }
+    final id = plan['id'] as String?, session = plan['session'] as String?;
+    if (id == null || session == null) return;
+    final input = plan['input'] as String, output = plan['output'] as String;
+    final key = plan['decryptionKey'] as String? ?? '';
+    final expected = (plan['duration'] as num?)?.toDouble() ?? 0;
+    _session = session;
+    var checking = false, failed = false;
+    final timer = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (checking || _committing || _session != session) return;
+      checking = true;
+      try {
+        final status = await repository.downloadMP4(
+          'status',
+          id: id,
+          session: session,
+        );
+        if (_session == session &&
+            status['active'] != true &&
+            status['completed'] != true)
+          await cancel();
+      } catch (_) {
+        if (_session == session) await cancel();
+      } finally {
+        checking = false;
+      }
+    });
+    try {
+      _check();
+      if (plan['recovering'] != true) {
+        final options = <String>[
+          if (key.isNotEmpty) ...['-decryption_key', key],
+          if (input.toLowerCase().endsWith('.m3u8')) ...[
+            '-allowed_extensions',
+            'ALL',
+            '-extension_picky',
+            '0',
+          ],
+          '-i',
+          input,
+          '-map',
+          '0:v:0',
+          '-map',
+          '0:a:0?',
+        ];
+        Future<void> encode(List<String> codecs) => executor.run([
+          ...options,
+          ...codecs,
+          '-map_metadata',
+          '-1',
+          '-avoid_negative_ts',
+          'make_zero',
+          '-movflags',
+          '+faststart',
+          '-f',
+          'mp4',
+          output,
+        ]);
+        MediaProbe? probe;
+        try {
+          await encode(['-c', 'copy']);
+          _check();
+          probe = await executor.probe(output);
+        } catch (_) {
+          _check();
+        }
+        if (probe == null ||
+            !{'h264', 'hevc'}.contains(probe.videoCodec) ||
+            probe.hasAudio && probe.audio['codec_name'] != 'aac') {
+          await encode([
+            '-c:v',
+            probe != null && {'h264', 'hevc'}.contains(probe.videoCodec)
+                ? 'copy'
+                : 'libx264',
+            if (probe == null ||
+                !{'h264', 'hevc'}.contains(probe.videoCodec)) ...[
+              '-preset',
+              'veryfast',
+              '-crf',
+              '20',
+              '-pix_fmt',
+              'yuv420p',
+            ],
+            '-c:a',
+            'aac',
+            '-b:a',
+            '192k',
+          ]);
+          _check();
+          probe = await executor.probe(output);
+        }
+        _check();
+        verifyMediaDuration(probe, expected);
+        if ((await File(output).length()) < 32) throw AppFailure('MP4 成品不完整');
+        await executor.run([
+          '-i',
+          output,
+          '-map',
+          '0:v:0',
+          '-frames:v',
+          '1',
+          '-f',
+          'null',
+          '-',
+        ]);
+      }
+      _check();
+      _committing = true;
+      while (true) {
+        _check();
+        try {
+          final result = await repository.downloadMP4(
+            'commit',
+            id: id,
+            session: session,
+          );
+          if (result['completed'] == true) break;
+          if (result['pending'] != true)
+            throw AppFailure('MP4 提交尚未確認', code: 'result_uncertain');
+        } catch (error) {
+          _check();
+          Map<String, dynamic>? status;
+          try {
+            status = await repository.downloadMP4(
+              'status',
+              id: id,
+              session: session,
+            );
+          } catch (_) {}
+          if (status?['completed'] == true) break;
+          if (status?['pending'] != true && await File(output).exists())
+            rethrow;
+          if (status != null &&
+              status['active'] != true &&
+              status['pending'] != true)
+            rethrow;
+        }
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+      AppDiagnostics.record('download_mp4_complete');
+    } catch (error) {
+      failed = !_cancelled && !_closed;
+      AppDiagnostics.record('download_mp4_failed', message: error);
+    } finally {
+      timer.cancel();
+      _session = null;
+      _committing = false;
+      try {
+        await repository.downloadMP4(
+          failed ? 'fail' : 'release',
+          id: id,
+          session: session,
+        );
+      } catch (error) {
+        AppDiagnostics.record('download_mp4_release_failed', message: error);
+      }
+    }
+  }
+
+  Future<void> cancel() async {
+    _cancelled = true;
+    await executor.cancel();
+  }
+
+  Future<void> close() async {
+    _closed = true;
+    await cancel();
+    await _running;
+  }
+}

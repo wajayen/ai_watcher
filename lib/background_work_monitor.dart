@@ -50,6 +50,7 @@ class BackgroundWorkMonitor {
     'environment': '下載條件',
     'downloads': '下載監控',
     'export': '自動匯出',
+    'mp4': '下載後解密與 MP4 封裝',
     'notification': '背景通知',
   };
   static final _tasks = <String, BackgroundWorkMonitor>{};
@@ -92,7 +93,7 @@ class BackgroundWorkMonitor {
   }
 
   static Future<List<BackgroundWorkSnapshot>> readAll() async {
-    final tasks = Platform.isAndroid ? names.keys : ['export'];
+    final tasks = Platform.isAndroid ? names.keys : ['mp4', 'export'];
     final snapshots = await Future.wait(tasks.map((task) => _read(task)));
     if (snapshots.every((item) => item.phase == 'unknown')) {
       final previous = await _read('legacy');

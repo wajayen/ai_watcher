@@ -66,6 +66,7 @@ class NativeCoreTransport {
           NativeAction.cancelRead,
           NativeAction.cancelPlayback,
           NativeAction.workLease,
+          NativeAction.downloadMP4,
           NativeAction.prepareExit,
           NativeAction.lan,
           NativeAction.downloads,
@@ -173,7 +174,19 @@ class NativeCoreTransport {
     final data = response.data;
     final session = data is Map ? data['session'] : null;
     final cleanup = <Map<String, dynamic>>[
-      if (session is String && session.isNotEmpty)
+      if (session is String &&
+          session.isNotEmpty &&
+          input['action'] == NativeAction.downloadMP4 &&
+          input['command'] == 'begin')
+        {
+          'action': NativeAction.downloadMP4,
+          'command': 'release',
+          'jobId': input['jobId'],
+          'session': session,
+        },
+      if (session is String &&
+          session.isNotEmpty &&
+          input['action'] != NativeAction.downloadMP4)
         {'action': NativeAction.release, 'session': session},
       if (input['action'] == NativeAction.workLease &&
           input['command'] == 'start')

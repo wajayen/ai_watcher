@@ -39,6 +39,7 @@ abstract final class NativeAction {
   static const diagnostics = 'diagnostics';
   static const updateDownloadEnvironment = 'updateDownloadEnvironment';
   static const prepareExit = 'prepareExit';
+  static const downloadMP4 = 'downloadMP4';
   static const values = <String>{
     cached,
     cachedRecommendations,
@@ -80,6 +81,7 @@ abstract final class NativeAction {
     diagnostics,
     updateDownloadEnvironment,
     prepareExit,
+    downloadMP4,
   };
   static const unrestrictedActions = <String>{
     cancelPlayback,
@@ -124,6 +126,7 @@ abstract final class NativeAction {
     moveDownloads,
     storage,
     workLease,
+    downloadMP4,
   };
   static const downloadDramaActions = <String>{enqueueDownloads, localPlayback};
   static const unrestrictedCommands = <String, Set<String>>{

@@ -69,6 +69,9 @@ func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDow
 		identity += "\x00" + string(encoded)
 	}
 	fingerprint := sha256.Sum256([]byte(identity))
+	if err := manager.resetMP4Journal(job); err != nil {
+		return nativeDownloadResult{}, err
+	}
 	marker := filepath.Join(directory, ".bundle")
 	previous, _ := os.ReadFile(marker)
 	if len(previous) > 0 && string(previous) != hex.EncodeToString(fingerprint[:]) {

@@ -448,7 +448,10 @@ class DownloadJob {
   final int retryAt, retryCount;
   bool get completed => state == 'completed';
   bool get active =>
-      state == 'queued' || state == 'downloading' || state == 'waiting';
+      state == 'queued' ||
+      state == 'downloading' ||
+      state == 'waiting' ||
+      state == 'processing';
   bool get resumable =>
       state == 'paused' || state == 'failed' || state == 'waiting';
   String get stateLabel => switch (state) {
@@ -462,6 +465,7 @@ class DownloadJob {
     },
     'queued' => '等待下載',
     'downloading' => '正在下載',
+    'processing' => '正在解密與封裝 MP4',
     'paused' => '已暂停',
     'failed' => '下載失敗',
     'completed' => '已下載',

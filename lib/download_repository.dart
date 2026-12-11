@@ -12,6 +12,11 @@ mixin DownloadRepository {
   Future<void> moveDownloads(String directory) async =>
       throw AppFailure('目前環境不支援移轉');
   Future<int> workLease(String id, String command) async => 0;
+  Future<Map<String, dynamic>> downloadMP4(
+    String command, {
+    required String id,
+    String session = '',
+  }) async => {};
   bool get supportsDownloads => false;
   Future<List<DownloadJob>> downloads() async => [];
   Future<int> enqueueDownloads(

@@ -31,7 +31,11 @@ class BackgroundDownloads {
         'verified': verified,
       });
     } else {
-      await BackgroundWorkMonitor.current.retry(verified: verified);
+      await Future.wait(
+        (task == null ? ['mp4', 'export'] : [task]).map(
+          (id) => BackgroundWorkMonitor.forTask(id).retry(verified: verified),
+        ),
+      );
       MediaLibrary.current?.retryAutomatic();
     }
   }
@@ -191,6 +195,7 @@ class DownloadTaskHandler extends TaskHandler {
   final _environment = BackgroundWorkMonitor.forTask('environment');
   final _downloads = BackgroundWorkMonitor.forTask('downloads');
   final _export = BackgroundWorkMonitor.forTask('export');
+  final _mp4 = BackgroundWorkMonitor.forTask('mp4');
   final _notification = BackgroundWorkMonitor.forTask('notification');
   String _lastStatus = '正在準備背景工作';
   final repository = NativeRepository(background: true);
@@ -310,7 +315,7 @@ class DownloadTaskHandler extends TaskHandler {
                 : active.isNotEmpty
                 ? active.every((job) => job.state == 'waiting')
                       ? '${active.length} 集${active.first.stateLabel}'
-                      : '${active.length} 集下載中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
+                      : '${active.length} 集下載或後製中 · ${(bytes / 1048576).toStringAsFixed(1)} MB'
                 : '下載已完成或暫停');
         _idle = active.isEmpty && work == 0 && castDevice == null
             ? _idle + 1
@@ -324,7 +329,12 @@ class DownloadTaskHandler extends TaskHandler {
                 'verify',
               }.contains(monitor.snapshot.phase),
             );
-        if (_idle >= 5 && !fault && library?.busy != true && !_export.running) {
+        if (_idle >= 5 &&
+            !fault &&
+            library?.busy != true &&
+            !_export.running &&
+            !_mp4.running &&
+            library?.finalizeBusy != true) {
           _idleStopRequested = true;
           unawaited(FlutterForegroundTask.stopService());
         }
@@ -332,6 +342,7 @@ class DownloadTaskHandler extends TaskHandler {
     );
     final worker = library;
     if (worker != null) {
+      unawaited(_mp4.run(worker.finalizeDownloads, cancelled: () => _stopping));
       unawaited(
         _export.run(
           () => _export.step(
