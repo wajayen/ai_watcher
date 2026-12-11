@@ -220,11 +220,13 @@ class NativeCoreTransport {
       if (session is String &&
           session.isNotEmpty &&
           input['action'] == NativeAction.downloadMP4 &&
-          input['command'] == 'begin')
+          {'begin', 'next'}.contains(input['command']))
         {
           'action': NativeAction.downloadMP4,
           'command': 'release',
-          'jobId': input['jobId'],
+          'jobId': input['command'] == 'next' && data is Map
+              ? data['id']
+              : input['jobId'],
           'session': session,
         },
       if (session is String &&

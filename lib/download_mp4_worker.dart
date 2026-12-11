@@ -158,6 +158,7 @@ class DownloadMP4Worker {
               .downloadMP4('commit', id: id, session: session)
               .timeout(remaining);
           if (result['completed'] == true) break;
+          unknownResults = 0;
           if (result['pending'] != true) {
             throw AppFailure('MP4 提交尚未確認', code: 'result_uncertain');
           }
@@ -179,7 +180,9 @@ class DownloadMP4Worker {
             unknownResults = 0;
           }
           if (status?['completed'] == true) break;
-          if (status?['pending'] != true && await File(output).exists()) {
+          if (status != null &&
+              status['pending'] != true &&
+              await File(output).exists()) {
             rethrow;
           }
           if (status != null &&
