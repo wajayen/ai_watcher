@@ -194,8 +194,9 @@ extension LanDownloads on LanController {
     LanConnection remote,
     String host,
   ) async {
-    if (remote.mediaTransport < 2)
+    if (remote.mediaTransport < 2) {
       return {'found': false, 'upgradeRequired': true};
+    }
     final intent = LanPlaybackIntent.fromJson(body['intent']);
     if (!store.canDownload ||
         !repository.supportsDownloads ||
@@ -260,12 +261,19 @@ extension LanDownloads on LanController {
         host,
         job.drama.source,
       );
-      await _native('mediaPublish', {'token': token, 'mediaPort': server.port});
-      if (!receiving || connection != remote || run != _run) {
-        await _releaseDownloadShare(token);
-        throw StateError('裝置連線已變更');
-      }
       adopted = true;
+      try {
+        await _native('mediaPublish', {
+          'token': token,
+          'mediaPort': server.port,
+        });
+        if (!receiving || connection != remote || run != _run) {
+          throw StateError('裝置連線已變更');
+        }
+      } catch (_) {
+        await _releaseDownloadShare(token);
+        rethrow;
+      }
       _downloadShareExpiry ??= Timer.periodic(
         const Duration(minutes: 1),
         (_) => unawaited(
@@ -525,6 +533,9 @@ extension LanDownloads on LanController {
         if (response.statusCode != 200) return null;
       } finally {
         client.close(force: true);
+      }
+      if (!receiving || connection != remote) {
+        return null;
       }
       _remoteDownloadTokens[token] = remote;
       _downloadRenewal ??= Timer.periodic(

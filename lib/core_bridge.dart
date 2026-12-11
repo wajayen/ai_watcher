@@ -471,6 +471,21 @@ class NativeRepository extends AppRepository {
   });
 
   @override
+  Future<void> failDownloadMP4(
+    String id,
+    String session,
+    String message,
+  ) async {
+    await _call({
+      'action': NativeAction.downloadMP4,
+      'command': 'fail',
+      'jobId': id,
+      'session': session,
+      'mp4Error': AppDiagnostics.sanitize(message),
+    });
+  }
+
+  @override
   Future<Map<String, dynamic>> claimNextDownloadMP4() =>
       downloadMP4('next', id: '');
 

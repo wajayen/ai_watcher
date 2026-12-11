@@ -17,6 +17,14 @@ mixin DownloadRepository {
     required String id,
     String session = '',
   }) async => {};
+  Future<void> failDownloadMP4(
+    String id,
+    String session,
+    String message,
+  ) async {
+    await downloadMP4('fail', id: id, session: session);
+  }
+
   Future<Map<String, dynamic>> claimNextDownloadMP4() async {
     final jobs =
         (await downloads()).where((job) => job.state == 'processing').toList()

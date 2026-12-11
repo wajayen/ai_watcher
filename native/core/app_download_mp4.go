@@ -450,6 +450,13 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 		manager.releaseMP4Locked(record.ID, input.Session)
 		if input.Command == "fail" && record.State == "processing" {
 			record.State, record.ErrorCode, record.Error = "failed", "mp4", "MP4 解密或封裝未完成，原始檔案已保留，請重試"
+			if message := strings.TrimSpace(input.MP4Error); message != "" {
+				runes := []rune(message)
+				if len(runes) > 500 {
+					runes = runes[:500]
+				}
+				record.Error = string(runes)
+			}
 		}
 		err := manager.saveLocked()
 		manager.mu.Unlock()

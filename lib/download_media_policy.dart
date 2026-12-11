@@ -11,8 +11,9 @@ class DownloadMediaPolicy {
           (stream) => (stream['disposition'] as Map?)?['attached_pic'] != 1,
         )
         .toList();
-    if (playable.isEmpty)
+    if (playable.isEmpty) {
       throw AppFailure('來源沒有可封裝的主視訊，原始檔案已保留', code: 'media_policy');
+    }
     video = playable.first;
     videoIndex = videos.indexOf(video);
     audio = source.streams
@@ -122,11 +123,12 @@ class DownloadMediaPolicy {
       final stream = audio[i];
       final copy = _copyAudio.contains(stream['codec_name']);
       options.addAll(['-c:a:$i', copy ? 'copy' : 'aac']);
-      if (!copy)
+      if (!copy) {
         options.addAll([
           '-b:a:$i',
           (int.tryParse('${stream['channels']}') ?? 2) > 2 ? '384k' : '192k',
         ]);
+      }
       _metadata(options, stream, 'a', i);
     }
     for (var i = 0; i < subtitles.length; i++) {
@@ -157,8 +159,9 @@ class DownloadMediaPolicy {
     final tags = stream['tags'];
     if (tags is Map) {
       for (final key in ['language', 'title']) {
-        if (tags[key] case final String value)
+        if (tags[key] case final String value) {
           arguments.addAll(['-metadata:s:$kind:$index', '$key=$value']);
+        }
       }
     }
     final disposition = stream['disposition'];
@@ -215,6 +218,9 @@ class DownloadMediaPolicy {
         outSubtitles.length != subtitles.length) {
       throw AppFailure('MP4 音軌或字幕數量不一致，原始下載已保留', code: 'media_policy');
     }
+    if (!copyVideo && output.videoCodec != 'h264') {
+      throw AppFailure('MP4 相容視訊轉碼結果無法核對，原始下載已保留', code: 'media_policy');
+    }
     if (copyVideo) {
       if (output.videoCodec != video['codec_name'] ||
           _depth(output.video) != _depth(video)) {
@@ -236,6 +242,12 @@ class DownloadMediaPolicy {
       }
     }
     for (var i = 0; i < audio.length; i++) {
+      final expectedCodec = _copyAudio.contains(audio[i]['codec_name'])
+          ? audio[i]['codec_name']
+          : 'aac';
+      if (outAudio[i]['codec_name'] != expectedCodec) {
+        throw AppFailure('MP4 音軌編碼無法核對，原始下載已保留', code: 'media_policy');
+      }
       final channels = int.tryParse('${audio[i]['channels']}') ?? 0;
       if (channels > 0 && outAudio[i]['channels'] != channels ||
           _language(audio[i]) != 'und' &&
@@ -244,6 +256,9 @@ class DownloadMediaPolicy {
       }
     }
     for (var i = 0; i < subtitles.length; i++) {
+      if (outSubtitles[i]['codec_name'] != 'mov_text') {
+        throw AppFailure('MP4 字幕封裝無法核對，原始下載已保留', code: 'media_policy');
+      }
       if (_language(subtitles[i]) != 'und' &&
           _language(subtitles[i]) != _language(outSubtitles[i])) {
         throw AppFailure('MP4 字幕語言無法核對，原始下載已保留', code: 'media_policy');

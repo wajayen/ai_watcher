@@ -340,6 +340,9 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 	link := engine.lan
 	engine.lanMu.Unlock()
 	if link == nil || input.Generation != link.generation {
+		if command == "mediaClose" || command == "mediaUnpublish" {
+			return true, nil
+		}
 		return nil, errors.New("设备连接已失效，请重新连接")
 	}
 	switch command {
@@ -373,13 +376,13 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		link.seen = time.Now()
 		return map[string]string{"token": link.token}, nil
 	case "disconnect":
-		link.closeMedia()
 		link.mu.Lock()
 		link.token, link.allowedID, link.allowedPin = "", "", ""
 		for _, cancel := range link.requests {
 			cancel()
 		}
 		link.mu.Unlock()
+		link.closeMedia()
 		return true, nil
 	case "poll":
 		timer := time.NewTimer(12 * time.Second)

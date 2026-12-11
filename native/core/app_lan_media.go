@@ -74,6 +74,12 @@ func (link *nativeLANServer) mediaCommand(command string, input nativeLANInput) 
 		}
 		return true, nil
 	}
+	select {
+	case <-link.done:
+		link.mu.Unlock()
+		return nil, errors.New("區網服務已關閉")
+	default:
+	}
 	if link.allowedID == "" || link.allowedPin == "" {
 		link.mu.Unlock()
 		return nil, errors.New("請先配對裝置")

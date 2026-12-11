@@ -132,6 +132,7 @@ type nativeDrama struct {
 }
 
 type nativeInput struct {
+	MP4Error            string                    `json:"mp4Error"`
 	Phase               string                    `json:"phase"`
 	Progress            float64                   `json:"progress"`
 	DownloadEnvironment nativeDownloadEnvironment `json:"downloadEnvironment"`

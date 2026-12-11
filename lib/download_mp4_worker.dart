@@ -34,6 +34,8 @@ class DownloadMP4Worker {
     _session = session;
     _jobID = id;
     _progress = 0;
+    _phase = '封裝';
+    String failureMessage = '後製未完成，原始下載已保留';
     var checking = false, failed = false, uncertain = false;
     final timer = Timer.periodic(const Duration(seconds: 2), (_) async {
       if (checking || _committing || _session != session) return;
@@ -151,6 +153,9 @@ class DownloadMP4Worker {
       AppDiagnostics.record('download_mp4_complete');
     } catch (error) {
       failed = !uncertain && !_cancelled && !_closed;
+      if (error is AppFailure) {
+        failureMessage = error.message;
+      }
       AppDiagnostics.record('download_mp4_failed', message: error);
     } finally {
       timer.cancel();
@@ -158,15 +163,15 @@ class DownloadMP4Worker {
       _jobID = null;
       _committing = false;
       try {
-        await repository.downloadMP4(
-          uncertain
-              ? 'defer'
-              : failed
-              ? 'fail'
-              : 'release',
-          id: id,
-          session: session,
-        );
+        if (failed) {
+          await repository.failDownloadMP4(id, session, failureMessage);
+        } else {
+          await repository.downloadMP4(
+            uncertain ? 'defer' : 'release',
+            id: id,
+            session: session,
+          );
+        }
       } catch (error) {
         AppDiagnostics.record('download_mp4_release_failed', message: error);
       }
