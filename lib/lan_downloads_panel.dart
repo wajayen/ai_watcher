@@ -6,6 +6,7 @@ import 'lan_controller.dart';
 import 'local_store.dart';
 import 'models.dart';
 import 'player_screen.dart';
+import 'lan_indexed_downloads_panel.dart';
 import 'settings_screen.dart' show storageSize;
 
 class LanDownloadsPanel extends StatefulWidget {
@@ -41,7 +42,8 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
     _lan?.addListener(_changed);
     widget.store.addListener(_changed);
     _connection = _lan?.connection;
-    if (_connection != null) unawaited(_refresh());
+    if (_connection != null && _connection!.mediaCatalog < 2)
+      unawaited(_refresh());
   }
 
   void _changed() {
@@ -57,7 +59,8 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
         _error = null;
         _loading = false;
       });
-      if (_allowed && connection != null) unawaited(_refresh());
+      if (_allowed && connection != null && connection.mediaCatalog < 2)
+        unawaited(_refresh());
     }
   }
 
@@ -189,6 +192,14 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
           padding: EdgeInsets.all(24),
           child: Text('請先在裝置互聯連線，連線後可瀏覽並播放對方已完成的下載影片。'),
         ),
+      );
+    if (remote.mediaCatalog >= 2)
+      return LanIndexedDownloadsPanel(
+        key: ObjectKey(remote),
+        link: _lan!,
+        connection: remote,
+        repository: widget.repository,
+        store: widget.store,
       );
     final collections = downloadCollections(
       _jobs,

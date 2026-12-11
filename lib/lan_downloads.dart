@@ -109,6 +109,8 @@ extension LanDownloads on LanController {
   ) async {
     if (!store.canDownload || !repository.supportsDownloads)
       return {'items': [], 'next': ''};
+    if (body['catalogVersion'] == 2)
+      return _indexedDownloadCatalog(body, remote);
     final after = lanText(body['after'] ?? '', 512, empty: true);
     final jobs =
         (await repository.downloads())

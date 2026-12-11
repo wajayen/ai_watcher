@@ -23,6 +23,7 @@ export 'lan_sync_models.dart';
 part 'lan_sync.dart';
 part 'lan_playback.dart';
 part 'lan_downloads.dart';
+part 'lan_download_catalog.dart';
 
 class LanController extends ChangeNotifier with WidgetsBindingObserver {
   LanController(this.repository, this.store, {required this.kind}) {
@@ -76,6 +77,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   nsd.Registration? _registration;
   final Map<String, LanPeer> _manualPeers = {};
   final Map<String, _LanDownloadShare> _downloadShares = {};
+  _LanCatalogSnapshot? _catalogSnapshot;
   final _pendingDownloadReleases = <_LanDownloadShare>{};
   final _remoteReleaseTokens = <String>{};
   Timer? _downloadReleaseRetry;
@@ -216,6 +218,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   Map<String, dynamic> _peerConfig() => {
     ..._config(),
+    'mediaCatalog': 2,
     'sources': store.sources
         .map((source) => source.id)
         .where(lanLegacySources.contains)
@@ -325,6 +328,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     if (_generation.isNotEmpty) _stoppingGeneration = _generation;
     _generation = '';
     connection = null;
+    _catalogSnapshot = null;
     _health.reset();
     _heartbeatWarning = null;
     local = null;
@@ -715,6 +719,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         advertised: true,
       ),
       autoSync: data['autoSync'] == true,
+      mediaCatalog: intValue(data['mediaCatalog']),
     );
   }
 
