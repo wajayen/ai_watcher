@@ -29,7 +29,8 @@ class CoverExecutor implements MediaExecutor {
   }
 
   @override
-  Future<MediaProbe> probe(String file) => throw UnimplementedError();
+  Future<MediaProbe> probe(String file, {String decryptionKey = ''}) =>
+      throw UnimplementedError();
   @override
   Future<void> cancel() async {}
 }

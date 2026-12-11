@@ -89,15 +89,7 @@ class DownloadMediaPolicy {
 
   List<String> arguments(String input, String output, String key) {
     final options = <String>[
-      if (key.isNotEmpty) ...['-decryption_key', key],
-      if (input.toLowerCase().endsWith('.m3u8')) ...[
-        '-allowed_extensions',
-        'ALL',
-        '-extension_picky',
-        '0',
-      ],
-      '-i',
-      input,
+      ...mediaInputArguments(input, decryptionKey: key),
       '-map',
       '0:v:$videoIndex',
       '-map',

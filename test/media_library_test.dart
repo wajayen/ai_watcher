@@ -17,7 +17,7 @@ class ProcessMediaExecutor implements MediaExecutor {
   Process? _process;
 
   @override
-  Future<MediaProbe> probe(String file) async {
+  Future<MediaProbe> probe(String file, {String decryptionKey = ''}) async {
     final result = await Process.run('ffprobe', [
       '-v',
       'error',
@@ -27,7 +27,7 @@ class ProcessMediaExecutor implements MediaExecutor {
       'sha256',
       '-of',
       'json',
-      file,
+      ...mediaInputArguments(file, decryptionKey: decryptionKey),
     ]);
     if (result.exitCode != 0) throw StateError(result.stderr.toString());
     return MediaProbe(

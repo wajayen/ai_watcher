@@ -23,7 +23,8 @@ class _Repository extends FixtureRepository {
 
 class _Executor implements MediaExecutor {
   @override
-  Future<MediaProbe> probe(String file) async => throw UnimplementedError();
+  Future<MediaProbe> probe(String file, {String decryptionKey = ''}) async =>
+      throw UnimplementedError();
   @override
   Future<void> run(
     List<String> arguments, {

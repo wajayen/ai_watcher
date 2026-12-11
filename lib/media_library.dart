@@ -478,17 +478,8 @@ class MediaLibrary extends ChangeNotifier {
       }
       status = '讀取第 ${job.episode.number} 集';
       notifyListeners();
-      final input = <String>[];
-      if (plan.decryptionKey.isNotEmpty) {
-        input.addAll(['-decryption_key', plan.decryptionKey]);
-      }
-      if (path.extension(plan.url).toLowerCase() == '.m3u8') {
-        input.addAll(['-allowed_extensions', 'ALL', '-extension_picky', '0']);
-      }
       await executor.run([
-        ...input,
-        '-i',
-        plan.url,
+        ...mediaInputArguments(plan.url, decryptionKey: plan.decryptionKey),
         '-map',
         '0:v:0',
         '-map',

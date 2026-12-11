@@ -65,7 +65,7 @@ func TestNativeDownloadedEncryptedHLSDecodesWithSourceOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	upstream.Close()
-	encode := exec.Command(ffmpeg, "-v", "error", "-y", "-protocol_whitelist", "file,crypto,data", "-allowed_extensions", "ALL", "-extension_picky", "0", "-i", work["input"].(string), "-map", "0:v:0", "-map", "0:a?", "-c", "copy", work["output"].(string))
+	encode := exec.Command(ffmpeg, "-v", "error", "-y", "-protocol_whitelist", "file,crypto,data", "-allowed_extensions", "ALL", "-i", work["input"].(string), "-map", "0:v:0", "-map", "0:a?", "-c", "copy", work["output"].(string))
 	if output, err := encode.CombinedOutput(); err != nil {
 		t.Fatalf("offline postprocessing: %v\n%s", err, output)
 	}

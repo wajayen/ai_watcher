@@ -70,7 +70,9 @@ class DownloadMP4Worker {
     try {
       _check();
       if (plan['recovering'] != true) {
-        final policy = DownloadMediaPolicy(await executor.probe(input));
+        final policy = DownloadMediaPolicy(
+          await executor.probe(input, decryptionKey: key),
+        );
         _check();
         _phase = policy.phase;
         await executor.run(

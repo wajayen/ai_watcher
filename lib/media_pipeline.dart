@@ -7,6 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
 
 import 'core_bridge.dart';
 import 'models.dart';
+import 'app_diagnostics.dart';
 
 class MediaProbe {
   MediaProbe(this.raw);
@@ -229,8 +230,31 @@ class MergePlan {
   }
 }
 
+List<String> mediaInputArguments(String file, {String decryptionKey = ''}) {
+  if (file.isEmpty || file.contains('\u0000')) {
+    throw AppFailure('無效的本機媒體路徑', code: 'media_input');
+  }
+  if (decryptionKey.isNotEmpty &&
+      !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(decryptionKey)) {
+    throw AppFailure('媒體解密金鑰格式無效', code: 'media_key');
+  }
+  return [
+    '-protocol_whitelist',
+    'file,crypto,data',
+    if (decryptionKey.isNotEmpty) ...['-decryption_key', decryptionKey],
+    if (file.toLowerCase().endsWith('.m3u8')) ...[
+      '-allowed_extensions',
+      'ALL',
+      '-extension_picky',
+      '0',
+    ],
+    '-i',
+    file,
+  ];
+}
+
 abstract class MediaExecutor {
-  Future<MediaProbe> probe(String file);
+  Future<MediaProbe> probe(String file, {String decryptionKey = ''});
   Future<void> run(
     List<String> arguments, {
     double duration = 0,
@@ -239,13 +263,61 @@ abstract class MediaExecutor {
   Future<void> cancel();
 }
 
+class MediaProbeTask {
+  MediaProbeTask(this.id, this.result);
+  final int id;
+  final Future<MediaProbe> result;
+}
+
+typedef MediaProbeStarter =
+    Future<MediaProbeTask> Function(List<String> arguments);
+
 class FFmpegExecutor implements MediaExecutor {
-  int? _session;
+  FFmpegExecutor({
+    MediaProbeStarter? probeStarter,
+    Future<void> Function(int)? cancelSession,
+    this.probeTimeout = const Duration(seconds: 45),
+  }) : _startProbe = probeStarter ?? _nativeProbe,
+       _cancelSession = cancelSession ?? FFmpegKit.cancel;
+  final MediaProbeStarter _startProbe;
+  final Future<void> Function(int) _cancelSession;
+  final Duration probeTimeout;
+  int? _session, _probeSession;
+  int _cancelGeneration = 0;
   bool _cancelled = false;
 
+  static Future<MediaProbeTask> _nativeProbe(List<String> arguments) async {
+    final finished = Completer<MediaProbe>();
+    finished.future.ignore();
+    final session =
+        await FFprobeKit.getMediaInformationFromCommandArgumentsAsync(
+          arguments,
+          (result) async {
+            try {
+              final code = await result.getReturnCode();
+              if (ReturnCode.isCancel(code)) {
+                throw AppFailure('媒體探測已取消', code: 'cancelled');
+              }
+              final data = result.getMediaInformation()?.getAllProperties();
+              if (!ReturnCode.isSuccess(code) || data == null) {
+                throw AppFailure('無法讀取本機影片資訊，原始檔案已保留。', code: 'media_probe');
+              }
+              if (!finished.isCompleted) {
+                finished.complete(MediaProbe(Map<String, dynamic>.from(data)));
+              }
+            } catch (error, stack) {
+              if (!finished.isCompleted) finished.completeError(error, stack);
+            }
+          },
+        );
+    final id = session.getSessionId();
+    if (id == null) throw AppFailure('無法建立媒體探測工作', code: 'media_probe');
+    return MediaProbeTask(id, finished.future);
+  }
+
   @override
-  Future<MediaProbe> probe(String file) async {
-    final session = await FFprobeKit.getMediaInformationFromCommandArguments([
+  Future<MediaProbe> probe(String file, {String decryptionKey = ''}) async {
+    final arguments = [
       '-v',
       'error',
       '-hide_banner',
@@ -255,14 +327,56 @@ class FFmpegExecutor implements MediaExecutor {
       '-show_streams',
       '-show_data_hash',
       'sha256',
-      '-protocol_whitelist',
-      'file,crypto,data',
-      '-i',
-      file,
-    ]);
-    final data = session.getMediaInformation()?.getAllProperties();
-    if (data == null) throw AppFailure('無法讀取本機影片資訊，請檢查檔案完整性。');
-    return MediaProbe(Map<String, dynamic>.from(data));
+      ...mediaInputArguments(file, decryptionKey: decryptionKey),
+    ];
+    _cancelled = false;
+    final generation = _cancelGeneration;
+    final clock = Stopwatch()..start();
+    var abandoned = false;
+    MediaProbeTask? task;
+    Future<void>? stopping;
+    Future<void> stop(int id) =>
+        stopping ??= _cancelSession(id).timeout(const Duration(seconds: 5));
+    final starting = _startProbe(arguments);
+    starting.then<void>((late) {
+      late.result.ignore();
+      if (abandoned || generation != _cancelGeneration) {
+        stop(late.id).catchError((Object error) {
+          AppDiagnostics.record(
+            'media_probe_late_cleanup_failed',
+            message: error,
+          );
+        }).ignore();
+      }
+    }).ignore();
+    try {
+      task = await starting.timeout(probeTimeout);
+      _probeSession = task.id;
+      if (generation != _cancelGeneration) {
+        await stop(task.id);
+        throw AppFailure('媒體探測已取消', code: 'cancelled');
+      }
+      final remaining = probeTimeout - clock.elapsed;
+      if (remaining <= Duration.zero) throw TimeoutException('media probe');
+      final probe = await task.result.timeout(remaining);
+      if (generation != _cancelGeneration) {
+        throw AppFailure('媒體探測已取消', code: 'cancelled');
+      }
+      return probe;
+    } on TimeoutException {
+      abandoned = true;
+      if (task != null) {
+        try {
+          await stop(task.id);
+        } catch (error) {
+          AppDiagnostics.record('media_probe_cancel_failed', message: error);
+        }
+      }
+      throw AppFailure('媒體探測逾時，原始檔案已保留，請稍後重試。', code: 'media_probe_timeout');
+    } finally {
+      abandoned = true;
+      if (task != null && _probeSession == task.id) _probeSession = null;
+    }
   }
 
   @override
@@ -312,7 +426,7 @@ class FFmpegExecutor implements MediaExecutor {
     );
     _session = session.getSessionId();
     try {
-      if (_cancelled) await FFmpegKit.cancel(_session);
+      if (_cancelled && _session != null) await _cancelSession(_session!);
       final failure = await finished.future;
       if (failure != null) throw failure;
     } finally {
@@ -323,7 +437,13 @@ class FFmpegExecutor implements MediaExecutor {
   @override
   Future<void> cancel() async {
     _cancelled = true;
-    if (_session != null) await FFmpegKit.cancel(_session);
+    _cancelGeneration++;
+    final sessions = {_session, _probeSession}.whereType<int>();
+    await Future.wait(
+      sessions.map(
+        (id) => _cancelSession(id).timeout(const Duration(seconds: 5)),
+      ),
+    );
   }
 }
 
