@@ -68,37 +68,74 @@ class PlaybackBufferStatus extends StatefulWidget {
   State<PlaybackBufferStatus> createState() => _PlaybackBufferStatusState();
 }
 
-class _PlaybackBufferStatusState extends State<PlaybackBufferStatus> {
+class _PlaybackBufferStatusState extends State<PlaybackBufferStatus>
+    with WidgetsBindingObserver {
   Timer? _timer;
   bool _reading = false;
-  String _media = '';
+  String _media = '', _lastRaw = '';
+  bool _foreground = true, _ticking = false;
+  bool get _active => mounted && widget.enabled && _foreground && _ticking;
   List<PlaybackBufferRange> _ranges = const [];
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _read());
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _updateTimer() {
+    if (!_active) {
+      _timer?.cancel();
+      _timer = null;
+    } else {
+      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => _read());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ticking = TickerMode.of(context);
+    _updateTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _updateTimer();
+  }
+
+  @override
+  void didUpdateWidget(PlaybackBufferStatus oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _updateTimer();
   }
 
   Future<void> _read() async {
     final platform = widget.player.platform;
-    if (_reading || !widget.enabled || platform is! NativePlayer) return;
+    if (_reading || !_active || platform is! NativePlayer) return;
     final media = widget.player.state.playlist.medias.firstOrNull?.uri ?? '';
     _reading = true;
     try {
       final raw = await platform
           .getProperty('demuxer-cache-state')
           .timeout(const Duration(seconds: 1));
-      if (mounted &&
+      if (_active &&
+          (_media != media || _lastRaw != raw) &&
           media ==
               (widget.player.state.playlist.medias.firstOrNull?.uri ?? '')) {
         setState(() {
           _media = media;
+          _lastRaw = raw;
           _ranges = playbackBufferRanges(raw);
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _ranges = const []);
+      if (_active && _ranges.isNotEmpty)
+        setState(() {
+          _ranges = const [];
+          _lastRaw = '';
+        });
     } finally {
       _reading = false;
     }
@@ -107,6 +144,7 @@ class _PlaybackBufferStatusState extends State<PlaybackBufferStatus> {
   @override
   void dispose() {
     _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
