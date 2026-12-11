@@ -103,6 +103,86 @@ extension LanDownloads on LanController {
     }
   }
 
+  Future<Map<String, dynamic>> _downloadCatalog(
+    Map<String, dynamic> body,
+    LanConnection remote,
+  ) async {
+    if (!store.canDownload || !repository.supportsDownloads)
+      return {'items': [], 'next': ''};
+    final after = lanText(body['after'] ?? '', 512, empty: true);
+    final jobs =
+        (await repository.downloads())
+            .where(
+              (job) =>
+                  job.completed &&
+                  store.allowsSource(job.drama.source) &&
+                  remote.sources.contains(job.drama.source),
+            )
+            .toList()
+          ..sort((a, b) => a.id.compareTo(b.id));
+    if (!receiving || connection != remote) throw StateError('裝置連線已變更');
+    final page = jobs
+        .where((job) => job.id.compareTo(after) > 0)
+        .take(61)
+        .toList();
+    return {
+      'items': [
+        for (final job in page.take(60))
+          {
+            'id': job.id,
+            'drama': lanCompactDrama(job.drama).toJson(),
+            'chapter': {
+              'id': job.episode.id,
+              'title': job.episode.title,
+              'currentEpisode': job.episode.number,
+            },
+            'index': job.episode.number,
+            'state': 'completed',
+            'bytes': job.bytes,
+            'actualQuality': job.actualQuality,
+            'created': job.created,
+          },
+      ],
+      'next': page.length > 60 ? page[59].id : '',
+    };
+  }
+
+  Future<({List<DownloadJob> items, String next})> completedDownloads({
+    String after = '',
+  }) async {
+    final remote = connection;
+    if (remote == null || !receiving || !store.canDownload)
+      throw StateError('請先連線區網裝置');
+    final data = await _request('media/catalog', {
+      'after': after,
+    }, timeoutMs: 8000);
+    if (connection != remote || !receiving) throw StateError('裝置連線已變更');
+    final rows = data['items'];
+    if (rows is! List || rows.length > 60)
+      throw const FormatException('區網影片列表無效');
+    final items = <DownloadJob>[];
+    for (final row in rows) {
+      final value = lanMap(row);
+      final drama = lanDrama(value['drama']);
+      lanText(value['id'], 512);
+      final chapter = lanMap(value['chapter']);
+      lanText(chapter['id'], 512, empty: true);
+      lanText(chapter['title'], 300);
+      items.add(DownloadJob.fromJson({...value, 'drama': drama.toJson()}));
+    }
+    if (items.any(
+      (job) =>
+          !job.completed ||
+          job.id.isEmpty ||
+          job.episode.number <= 0 ||
+          !remote.sources.contains(job.drama.source) ||
+          !store.allowsSource(job.drama.source),
+    )) {
+      throw const FormatException('區網影片資料無效');
+    }
+    return (items: items, next: lanText(data['next'] ?? '', 512, empty: true));
+  }
+
   Future<Map<String, dynamic>> _shareDownload(
     Map<String, dynamic> body,
     LanConnection remote,

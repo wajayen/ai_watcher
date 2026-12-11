@@ -691,6 +691,21 @@ class NativeRepository extends AppRepository {
     await _call({'action': NativeAction.detail, 'drama': drama.toJson()}),
   );
   @override
+  Future<PlaybackPlan?> downloadedPlayback(Drama drama, Episode episode) async {
+    _authorize(drama.source);
+    final epoch = access?.profileEpoch;
+    final lan = background ? null : LanController.current;
+    final plan = identical(lan?.repository, this)
+        ? await lan?.downloadedPlayback(drama, episode)
+        : null;
+    if (epoch != access?.profileEpoch) {
+      if (plan != null) await release(plan.session);
+      throw AppFailure('使用者已切換，請重新操作');
+    }
+    return plan;
+  }
+
+  @override
   Future<PlaybackPlan> resolve(
     Drama drama,
     Episode episode, {

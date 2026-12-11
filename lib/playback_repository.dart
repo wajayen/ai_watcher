@@ -24,6 +24,10 @@ mixin PlaybackRepository {
   }) async => throw AppFailure('目前環境不支援彈幕');
   Future<PlaybackPlan?> localPlayback(Drama drama, Episode episode) async =>
       null;
+  Future<PlaybackPlan?> downloadedPlayback(
+    Drama drama,
+    Episode episode,
+  ) async => null;
   Future<PlaybackPlan> resolveOnline(
     Drama drama,
     Episode episode, {

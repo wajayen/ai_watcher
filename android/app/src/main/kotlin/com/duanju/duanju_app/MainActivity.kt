@@ -153,7 +153,17 @@ class MainActivity : FlutterActivity() {
         initializeNativeCast(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "duanju/device")
             .setMethodCallHandler { call, result ->
-                if (call.method == "deviceInfo") {
+                if (call.method == "lanBackground") {
+                    if (call.argument<Boolean>("enabled") == true) {
+                        LanConnectionService.start(applicationContext) { error ->
+                            if (error == null) result.success(null)
+                            else result.error("lan_background", error.message, null)
+                        }
+                    } else {
+                        applicationContext.stopService(android.content.Intent(applicationContext, LanConnectionService::class.java))
+                        result.success(null)
+                    }
+                } else if (call.method == "deviceInfo") {
                     val mode = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
                     val television = mode.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
                         packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)

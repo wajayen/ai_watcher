@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -46,6 +47,7 @@
             android:process=":package_smoke"
             android:taskAffinity=""
             android:excludeFromRecents="true"/>
+        <service android:name=".LanConnectionService" android:foregroundServiceType="connectedDevice" android:exported="false" android:stopWithTask="true"/>
         <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="dataSync|mediaPlayback" android:exported="false" android:stopWithTask="false"/>
         <meta-data android:name="flutterEmbedding" android:value="2"/>

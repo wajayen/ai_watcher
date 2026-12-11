@@ -15,6 +15,7 @@ import 'models.dart';
 import 'app_diagnostics.dart';
 import 'app_shutdown.dart';
 import 'lan_connection_health.dart';
+import 'lan_background.dart';
 
 export 'lan_models.dart';
 export 'lan_sync_models.dart';
@@ -37,7 +38,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   final LocalStore store;
   final String kind;
   bool _disposed = false;
-  bool _foreground = true;
   int _run = 0;
   String _configuration = '';
   String _generation = '';
@@ -150,7 +150,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   bool get autoSync => !store.locked && settings['autoSync'] != false;
   bool get receiving =>
       _generation.isNotEmpty &&
-      _foreground &&
       !store.locked &&
       store.profileEpoch == _sessionEpoch;
   bool get connecting => _connecting;
@@ -182,7 +181,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             ? '請選擇裝置'
             : '正在尋找裝置'
       : enabled
-      ? '回到前景後自動連線'
+      ? '正在啟動裝置互聯'
       : '裝置互聯已關閉';
 
   LanPeer? get remembered {
@@ -233,7 +232,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         enabled,
         store.locked ? '' : deviceName,
         store.sources.map((source) => source.id).toList(),
-        _foreground,
       ]);
       if (configuration != _configuration) {
         final expired = _generation;
@@ -307,16 +305,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     if (!receiving) {
       await _reconcile();
     }
-    if (!receiving) throw StateError(error ?? '請讓應用保持在前景後重試');
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive) return;
-    final foreground = state == AppLifecycleState.resumed;
-    if (foreground == _foreground) return;
-    _foreground = foreground;
-    _storeChanged();
+    if (!receiving) throw StateError(error ?? '區網服務尚未啟動，請重試');
   }
 
   String _stoppingGeneration = '';
@@ -352,6 +341,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     final registration = _registration;
     try {
       await CleanupBatch().run({
+        '停止區網背景服務': () => LanBackground.setActive(false),
         '停止下載分享': _closeDownloadShares,
         '停止區網服務': () async {
           final generation = _stoppingGeneration;
@@ -380,11 +370,22 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _reconcile() async {
     final run = _run;
     await _stop();
-    if (_disposed || run != _run || !_foreground || !enabled) return;
+    if (_disposed || run != _run || !enabled) return;
     await store.ensureLanRecords();
     if (_disposed || run != _run) return;
     _sessionEpoch = store.profileEpoch;
-    final info = await repository.lan('start', {'config': _config()});
+    await LanBackground.setActive(true);
+    if (_disposed || run != _run || !enabled) {
+      await LanBackground.setActive(false);
+      return;
+    }
+    Map<String, dynamic> info;
+    try {
+      info = await repository.lan('start', {'config': _config()});
+    } catch (_) {
+      await LanBackground.setActive(false);
+      rethrow;
+    }
     if (_disposed || run != _run) {
       await repository.lan('stop', {'generation': info['generation']});
       return;
@@ -813,7 +814,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       if (run != _run ||
           store.locked ||
           store.profileEpoch != _sessionEpoch ||
-          !_foreground ||
           _disconnecting != null) {
         throw StateError('接收已關閉或目前使用者已變更');
       }
@@ -862,6 +862,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             }
           });
           result = await completer.future;
+        } else if (path == 'media/catalog') {
+          result = await _downloadCatalog(body, remote);
         } else if (path == 'media/prepare') {
           result = await _shareDownload(
             body,

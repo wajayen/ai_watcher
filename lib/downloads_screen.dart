@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'app_layout.dart';
 import 'core_bridge.dart';
 import 'download_collections.dart';
+import 'lan_downloads_panel.dart';
 import 'local_store.dart';
 import 'local_media_screen.dart';
 import 'models.dart';
@@ -49,6 +50,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
       _busy = false,
       _stopBatch = false;
   bool _foreground = true, _visible = false;
+  bool _lanView = false;
   ModalRoute<dynamic>? _route;
   String? _error, _retryCommand;
   String _filter = 'all', _release = '', _operation = '';
@@ -415,73 +417,82 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     }
   }
 
+  void _showLocation(bool remote) => setState(() {
+    _lanView = remote;
+    _selecting = false;
+    _selected.clear();
+    _retryCommand = null;
+  });
+
   List<Widget> _titleActions(List<DownloadCollection> collections) => [
-    if (_selecting) ...[
-      IconButton(
-        tooltip: '全選目前項目',
-        onPressed: _busy
-            ? null
-            : () => _select(collections.expand((c) => c.jobs)),
-        icon: const Icon(Icons.select_all_rounded),
-      ),
-      IconButton(
-        tooltip: '結束多選',
-        onPressed: _busy
-            ? null
-            : () => setState(() {
-                _selecting = false;
-                _selected.clear();
-                _retryCommand = null;
-              }),
-        icon: const Icon(Icons.close_rounded),
-      ),
-    ] else ...[
-      IconButton(
-        tooltip: '篩選下載合集',
-        onPressed: _filters,
-        icon: Badge(
-          isLabelVisible: _filter != 'all' || _release.isNotEmpty,
-          child: const Icon(Icons.filter_list_rounded),
+    if (!_lanView) ...[
+      if (_selecting) ...[
+        IconButton(
+          tooltip: '全選目前項目',
+          onPressed: _busy
+              ? null
+              : () => _select(collections.expand((c) => c.jobs)),
+          icon: const Icon(Icons.select_all_rounded),
         ),
-      ),
-      IconButton(
-        tooltip: '多選下載工作',
-        onPressed: () => setState(() => _selecting = true),
-        icon: const Icon(Icons.checklist_rounded),
-      ),
-      IconButton(
-        key: const ValueKey('download-local-media'),
-        tooltip: '本機媒體與合併',
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => LocalMediaScreen(
-              repository: widget.repository,
-              store: widget.store,
-            ),
+        IconButton(
+          tooltip: '結束多選',
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  _selecting = false;
+                  _selected.clear();
+                  _retryCommand = null;
+                }),
+          icon: const Icon(Icons.close_rounded),
+        ),
+      ] else ...[
+        IconButton(
+          tooltip: '篩選下載合集',
+          onPressed: _filters,
+          icon: Badge(
+            isLabelVisible: _filter != 'all' || _release.isNotEmpty,
+            child: const Icon(Icons.filter_list_rounded),
           ),
         ),
-        icon: const Icon(Icons.video_library_outlined),
+        IconButton(
+          tooltip: '多選下載工作',
+          onPressed: () => setState(() => _selecting = true),
+          icon: const Icon(Icons.checklist_rounded),
+        ),
+        IconButton(
+          key: const ValueKey('download-local-media'),
+          tooltip: '本機媒體與合併',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => LocalMediaScreen(
+                repository: widget.repository,
+                store: widget.store,
+              ),
+            ),
+          ),
+          icon: const Icon(Icons.video_library_outlined),
+        ),
+      ],
+      PopupMenuButton<String>(
+        key: const ValueKey('download-queue-actions'),
+        tooltip: '佇列操作',
+        enabled: !_busy,
+        onSelected: (value) {
+          if (value == 'refresh') {
+            _refresh();
+          } else {
+            _batch(value, _jobs);
+          }
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'pause', child: Text('全部暫停')),
+          PopupMenuItem(value: 'resume', child: Text('全部繼續')),
+          PopupMenuItem(value: 'archive', child: Text('清理已完成工作，保留影片')),
+          PopupMenuItem(value: 'refresh', child: Text('重新整理記錄')),
+        ],
       ),
     ],
-    PopupMenuButton<String>(
-      key: const ValueKey('download-queue-actions'),
-      tooltip: '佇列操作',
-      enabled: !_busy,
-      onSelected: (value) {
-        if (value == 'refresh') {
-          _refresh();
-        } else {
-          _batch(value, _jobs);
-        }
-      },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'pause', child: Text('全部暫停')),
-        PopupMenuItem(value: 'resume', child: Text('全部繼續')),
-        PopupMenuItem(value: 'archive', child: Text('清理已完成工作，保留影片')),
-        PopupMenuItem(value: 'refresh', child: Text('重新整理記錄')),
-      ],
-    ),
   ];
 
   Widget _collection(DownloadCollection collection) {
@@ -563,7 +574,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                   )
                 : Icon(
                     job.completed
-                        ? Icons.offline_pin_outlined
+                        ? Icons.computer_outlined
                         : job.state == 'failed'
                         ? Icons.error_outline
                         : Icons.downloading_rounded,
@@ -685,113 +696,182 @@ class _DownloadsScreenState extends State<DownloadsScreen>
         if (_expanded.contains(collection.drama.id)) ...collection.jobs,
       ],
     ];
-    final title = _selecting ? '已選 ${_selected.length} 項' : '下載合集';
+    final title = _lanView
+        ? '區網影片'
+        : _selecting
+        ? '已選 ${_selected.length} 項'
+        : '本地下載合集';
     final actions = _titleActions(collections);
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.embedded)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge,
+    final content = _lanView
+        ? Column(
+            children: [
+              if (widget.embedded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      ...actions,
+                    ],
                   ),
                 ),
-                ...actions,
-              ],
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: TextField(
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: '搜尋劇名、站源或分類',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: '清空搜索',
-                      onPressed: () => setState(_search.clear),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-          child: Text(
-            '${collections.length} 部 · ${collections.fold<int>(0, (sum, c) => sum + c.jobs.length)} 集'
-            '${_filter == 'archived' ? ' · 已清理工作，影片仍保留' : ''}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-        if (_updater.busy || _busy) LinearProgressIndicator(minHeight: 2),
-        if (_updater.busy || _busy)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _busy ? _operation : _updater.status,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+              Expanded(
+                child: LanDownloadsPanel(
+                  repository: widget.repository,
+                  store: widget.store,
                 ),
-                if (_updater.busy)
-                  TextButton(
-                    onPressed: _updater.cancel,
-                    child: const Text('停止'),
-                  ),
-              ],
-            ),
-          ),
-        if (widget.repository.downloadSaveWarning.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(
-              widget.repository.downloadSaveWarning,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+              ),
+            ],
           )
-        else if (widget.repository.downloadSavePending)
-          const Padding(padding: EdgeInsets.all(12), child: Text('下載索引正在保存')),
-        if (_error != null && _jobs.isNotEmpty)
-          Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null && _jobs.isEmpty
-              ? StatusPanel(
-                  title: '無法讀取下載記錄',
-                  message: _error!,
-                  onRetry: _refresh,
-                )
-              : rows.isEmpty
-              ? StatusPanel(
-                  title: _jobs.isEmpty ? '尚無下載工作' : '沒有符合條件的工作',
-                  message: '請在劇集詳情選擇下載，或調整篩選條件以查看保留的影片。',
-                  icon: Icons.download_outlined,
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
-                  itemCount: rows.length,
-                  itemBuilder: (_, index) => switch (rows[index]) {
-                    DownloadCollection collection => _collection(collection),
-                    DownloadJob job => _episode(job),
-                    _ => const SizedBox.shrink(),
-                  },
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.embedded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      ...actions,
+                    ],
+                  ),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: '搜尋劇名、站源或分類',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: '清空搜索',
+                            onPressed: () => setState(_search.clear),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 4,
+                ),
+                child: Text(
+                  '${collections.length} 部 · ${collections.fold<int>(0, (sum, c) => sum + c.jobs.length)} 集'
+                  '${_filter == 'archived' ? ' · 已清理工作，影片仍保留' : ''}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (_updater.busy || _busy) LinearProgressIndicator(minHeight: 2),
+              if (_updater.busy || _busy)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _busy ? _operation : _updater.status,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (_updater.busy)
+                        TextButton(
+                          onPressed: _updater.cancel,
+                          child: const Text('停止'),
+                        ),
+                    ],
+                  ),
+                ),
+              if (widget.repository.downloadSaveWarning.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    widget.repository.downloadSaveWarning,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                )
+              else if (widget.repository.downloadSavePending)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('下載索引正在保存'),
+                ),
+              if (_error != null && _jobs.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(_error!),
+                ),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null && _jobs.isEmpty
+                    ? StatusPanel(
+                        title: '無法讀取下載記錄',
+                        message: _error!,
+                        onRetry: _refresh,
+                      )
+                    : rows.isEmpty
+                    ? StatusPanel(
+                        title: _jobs.isEmpty ? '尚無下載工作' : '沒有符合條件的工作',
+                        message: '請在劇集詳情選擇下載，或調整篩選條件以查看保留的影片。',
+                        icon: Icons.download_outlined,
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+                        itemCount: rows.length,
+                        itemBuilder: (_, index) => switch (rows[index]) {
+                          DownloadCollection collection => _collection(
+                            collection,
+                          ),
+                          DownloadJob job => _episode(job),
+                          _ => const SizedBox.shrink(),
+                        },
+                      ),
+              ),
+              if (_selecting) _batchBar(),
+            ],
+          );
+    final body = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(
+                value: false,
+                icon: Icon(Icons.computer_outlined),
+                label: Text('本地影片'),
+              ),
+              ButtonSegment(
+                value: true,
+                icon: Icon(Icons.lan_outlined),
+                label: Text('區網影片'),
+              ),
+            ],
+            selected: {_lanView},
+            onSelectionChanged: _busy
+                ? null
+                : (values) => _showLocation(values.first),
+          ),
         ),
-        if (_selecting) _batchBar(),
+        Expanded(child: content),
       ],
     );
     if (widget.embedded) return body;

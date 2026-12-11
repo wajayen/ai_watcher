@@ -23,9 +23,10 @@ class PlaybackLoader {
       return repository.resolveOnline(drama, episode, quality: quality);
     }
     if (localOnly) {
-      final plan = await repository.localPlayback(drama, episode);
-      if (plan == null || !plan.local) {
-        throw AppFailure('本機影片無法使用，請重新下載或選擇線上播放。', code: 'local_media');
+      final local = await repository.localPlayback(drama, episode);
+      final plan = local ?? await repository.downloadedPlayback(drama, episode);
+      if (plan == null || !(plan.local || plan.origin == PlaybackOrigin.lan)) {
+        throw AppFailure('本機或區網影片無法使用，請確認檔案與裝置連線後重試。', code: 'local_media');
       }
       return plan;
     }
