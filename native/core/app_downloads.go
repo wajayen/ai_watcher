@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -157,6 +158,7 @@ func (manager *nativeDownloads) load() error {
 		return errors.New("下载记录无法解析，原文件已保留")
 	}
 	seen := map[string]bool{}
+	namingFolders := map[string]bool{}
 	for _, record := range records {
 		if record == nil || record.Index < 1 || (record.ID != nativeDownloadID(record.Drama.ID, record.Index) && record.ID != nativeDownloadID(record.Drama.ID, record.Index, record.Chapter.ID)) || seen[record.ID] {
 			return errors.New("下载记录条目无效，原索引和文件已保留")
@@ -167,6 +169,13 @@ func (manager *nativeDownloads) load() error {
 		seen[record.ID] = true
 		if record.Layout != 0 && record.Layout != 1 || record.Layout == 1 && !nativeDownloadNamedFolder(record.nativeDownloadJob) || record.Layout == 0 && record.Folder != "" && record.Folder != record.Drama.Source+"/"+record.ID {
 			return errors.New("下载目录记录无效，原文件已保留")
+		}
+		if record.Layout == 1 {
+			key := strings.ToLower(record.Folder)
+			if namingFolders[key] {
+				return errors.New("下載目錄重複，已保留原索引與檔案")
+			}
+			namingFolders[key] = true
 		}
 		if record.File != "" && record.File != nativeDownloadEntry(record.nativeDownloadJob, "media.mp4") && record.File != nativeDownloadEntry(record.nativeDownloadJob, "index.m3u8") {
 			return errors.New("下载记录文件信息无效，原索引和文件已保留")

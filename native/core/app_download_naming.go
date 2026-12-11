@@ -287,6 +287,7 @@ func (manager *nativeDownloads) migrateDownloadNames() error {
 		}
 	}
 	seen := map[string]bool{}
+	targets := map[string]bool{}
 	for _, move := range moves {
 		record := manager.jobs[move.ID]
 		if record == nil || seen[move.ID] || (move.From != "" && move.From != record.Drama.Source+"/"+record.ID) ||
@@ -296,6 +297,16 @@ func (manager *nativeDownloads) migrateDownloadNames() error {
 		seen[move.ID] = true
 		planned := record.nativeDownloadJob
 		planned.Layout, planned.Folder = 1, move.Folder
+		key := strings.ToLower(move.Folder)
+		if targets[key] {
+			return errors.New("下載目錄遷移目標重複，已保留原檔")
+		}
+		targets[key] = true
+		for _, other := range manager.jobs {
+			if other.ID != record.ID && other.Layout == 1 && strings.EqualFold(other.Folder, move.Folder) {
+				return errors.New("下載目錄遷移目標已由其他分集使用，已保留原檔")
+			}
+		}
 		if !nativeDownloadNamedFolder(planned) {
 			return errors.New("下載目錄遷移路徑無效")
 		}
