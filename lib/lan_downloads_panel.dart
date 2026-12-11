@@ -29,6 +29,7 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
   String? _error;
   bool _loading = false, _opening = false;
   int _serial = 0;
+  Future<void>? _catalogLoad;
   late final int _epoch = widget.store.profileEpoch;
   bool get _allowed =>
       widget.store.profileEpoch == _epoch && widget.store.canDownload;
@@ -48,6 +49,7 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
     final connection = _lan?.connection;
     if (!_allowed || connection != _connection) {
       _serial++;
+      _catalogLoad = null;
       setState(() {
         _connection = connection;
         _jobs = [];
@@ -68,36 +70,60 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
     super.dispose();
   }
 
-  Future<void> _refresh({bool more = false}) async {
+  Future<void> _refresh({bool resume = false}) {
+    if (_catalogLoad != null) return _catalogLoad!;
+    late final Future<void> pending;
+    pending = _loadCatalog(resume: resume).whenComplete(() {
+      if (identical(_catalogLoad, pending)) _catalogLoad = null;
+    });
+    _catalogLoad = pending;
+    return pending;
+  }
+
+  Future<void> _loadCatalog({required bool resume}) async {
     final lan = _lan;
     final connection = _connection;
     if (_loading || !_allowed || lan == null || connection == null) return;
     final serial = ++_serial;
-    final cursor = more ? _next : '';
+    var cursor = resume ? _next : '';
+    final jobs = <String, DownloadJob>{
+      if (resume)
+        for (final job in _jobs) job.id: job,
+    };
+    final cursors = <String>{};
+    bool current() =>
+        mounted &&
+        serial == _serial &&
+        _allowed &&
+        lan.connection == connection;
     setState(() {
       _loading = true;
       _error = null;
+      if (!resume) _next = '';
     });
     try {
-      final page = await lan.completedDownloads(after: cursor);
-      if (!mounted ||
-          serial != _serial ||
-          !_allowed ||
-          lan.connection != connection)
-        return;
-      if (page.next.isNotEmpty && (page.next == cursor || page.items.isEmpty)) {
-        throw const FormatException('區網影片分頁無效，請重新整理');
+      while (current()) {
+        if (!cursors.add(cursor)) throw const FormatException('區網影片分頁重複，請重新整理');
+        final page = await lan.completedDownloads(after: cursor);
+        if (!current()) return;
+        final before = jobs.length;
+        for (final job in page.items) {
+          jobs[job.id] = job;
+        }
+        if (page.next.isNotEmpty &&
+            (page.next.compareTo(cursor) <= 0 || jobs.length == before)) {
+          throw const FormatException('區網影片分頁無效，請重新整理');
+        }
+        setState(() {
+          _jobs = jobs.values.toList();
+          _next = page.next;
+        });
+        if (page.next.isEmpty) break;
+        cursor = page.next;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      setState(() {
-        _jobs = {
-          ...{for (final job in more ? _jobs : <DownloadJob>[]) job.id: job},
-          for (final job in page.items) job.id: job,
-        }.values.toList();
-        _next = page.next;
-      });
     } catch (error) {
-      if (mounted && serial == _serial)
-        setState(() => _error = error.toString());
+      if (current()) setState(() => _error = error.toString());
     } finally {
       if (mounted && serial == _serial) setState(() => _loading = false);
     }
@@ -109,13 +135,24 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
         _connection == null ||
         _lan?.connection != _connection)
       return;
-    _opening = true;
-    final episodes =
-        _jobs.where((entry) => entry.drama.id == job.drama.id).toList()
-          ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
-    final index = episodes.indexWhere((entry) => entry.id == job.id);
-    final watch = widget.store.watched(job.drama.id);
+    final connection = _connection;
+    setState(() => _opening = true);
     try {
+      final loading = _catalogLoad;
+      if (loading != null) await loading;
+      if (!mounted || !_allowed || _lan?.connection != connection) return;
+      if (_error != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('分集尚未載入完成，請先重試載入')));
+        return;
+      }
+      final episodes =
+          _jobs.where((entry) => entry.drama.id == job.drama.id).toList()
+            ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
+      final index = episodes.indexWhere((entry) => entry.id == job.id);
+      if (index < 0) return;
+      final watch = widget.store.watched(job.drama.id);
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PlayerScreen(
@@ -135,8 +172,10 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
         ),
       );
     } finally {
-      _opening = false;
-      if (mounted) unawaited(_refresh());
+      if (mounted) {
+        setState(() => _opening = false);
+        unawaited(_refresh());
+      }
     }
   }
 
@@ -175,51 +214,69 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search_rounded),
-              hintText: '搜尋已載入的區網影片',
+              hintText: '搜尋區網影片',
             ),
           ),
         ),
-        if (_loading) const LinearProgressIndicator(),
+        if (_loading) ...[
+          const LinearProgressIndicator(),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              _opening ? '正在補齊分集，完成後開始播放' : '已載入 ${_jobs.length} 集，正在自動補齊其餘分集…',
+            ),
+          ),
+        ],
         if (_error != null)
           Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
         Expanded(
-          child: ListView(
-            children: [
-              for (final collection in collections)
-                Card(
-                  child: ExpansionTile(
-                    leading: const Icon(Icons.lan_outlined),
-                    title: Text(collection.drama.title),
-                    subtitle: Text('${collection.jobs.length} 集 · 區網影片'),
-                    children: [
-                      for (final job in collection.jobs)
-                        ListTile(
-                          leading: const Icon(Icons.lan_outlined),
-                          title: Text('第 ${job.episode.number} 集'),
-                          subtitle: Text(
-                            '${storageSize(job.bytes)} · ${remote.peer.name}',
-                          ),
-                          trailing: const Icon(Icons.play_circle_outline),
-                          onTap: _opening ? null : () => _play(job),
+          child: ListView.builder(
+            itemCount: collections.length + 1,
+            itemBuilder: (context, index) {
+              if (index == collections.length) {
+                if (_error != null && !_loading)
+                  return Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: TextButton.icon(
+                      onPressed: () => _refresh(resume: _next.isNotEmpty),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('重試載入分集'),
+                    ),
+                  );
+                if (_jobs.isEmpty && !_loading)
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('對方尚無可分享的已完成下載影片'),
+                  );
+                return const SizedBox.shrink();
+              }
+              final collection = collections[index];
+              return Card(
+                key: ValueKey(collection.drama.id),
+                child: ExpansionTile(
+                  key: PageStorageKey(
+                    'lan:${remote.peer.id}:${collection.drama.id}',
+                  ),
+                  leading: const Icon(Icons.lan_outlined),
+                  title: Text(collection.drama.title),
+                  subtitle: Text(
+                    '${collection.jobs.length} 集 · ${_loading ? '自動補齊中' : '區網影片'}',
+                  ),
+                  children: [
+                    for (final job in collection.jobs)
+                      ListTile(
+                        leading: const Icon(Icons.lan_outlined),
+                        title: Text('第 ${job.episode.number} 集'),
+                        subtitle: Text(
+                          '${storageSize(job.bytes)} · ${remote.peer.name}',
                         ),
-                    ],
-                  ),
+                        trailing: const Icon(Icons.play_circle_outline),
+                        onTap: _opening ? null : () => _play(job),
+                      ),
+                  ],
                 ),
-              if (_jobs.isEmpty && !_loading && _error == null)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('對方尚無可分享的已完成下載影片'),
-                ),
-              if (_next.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: TextButton.icon(
-                    onPressed: _loading ? null : () => _refresh(more: true),
-                    icon: const Icon(Icons.expand_more),
-                    label: const Text('載入更多區網影片'),
-                  ),
-                ),
-            ],
+              );
+            },
           ),
         ),
       ],
