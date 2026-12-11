@@ -38,6 +38,9 @@ func (manager *nativeDownloads) removeDownload(ctx context.Context, id, version 
 	job.State, job.Error = "removing", ""
 	removing := job.nativeDownloadJob
 	err := manager.saveLocked()
+	if claim := manager.finalizing[id]; claim != nil && claim.verifyCancel != nil {
+		claim.verifyCancel()
+	}
 	if cancel := manager.active[id]; cancel != nil {
 		cancel()
 	}
@@ -58,7 +61,7 @@ func (manager *nativeDownloads) removeDownload(ctx context.Context, id, version 
 	defer ticker.Stop()
 	for {
 		manager.mu.Lock()
-		active := manager.active[id] != nil
+		active := manager.active[id] != nil || manager.finalizing[id] != nil
 		manager.mu.Unlock()
 		if !active {
 			break

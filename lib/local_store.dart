@@ -1171,9 +1171,7 @@ class LocalStore extends ChangeNotifier {
       await ready;
       if (_configurationError == null) await _retryPendingSave();
       await action();
-      if (_pendingSave == null &&
-          _configurationError == null &&
-          saveFailure != null) {
+      if (_pendingSave == null && saveFailure != null) {
         throw StateError(saveFailure!);
       }
     });

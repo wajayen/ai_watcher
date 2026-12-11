@@ -479,6 +479,9 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 		return err
 	}
 	for _, key := range cancelIDs {
+		if claim := manager.finalizing[key]; claim != nil && claim.verifyCancel != nil {
+			claim.verifyCancel()
+		}
 		if cancel := manager.active[key]; cancel != nil {
 			cancel()
 		}

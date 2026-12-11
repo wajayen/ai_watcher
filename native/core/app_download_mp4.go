@@ -361,8 +361,9 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 		if claim.verifyCancel != nil {
 			claim.verifyCancel()
 		}
+		pending := claim.committing
 		manager.mu.Unlock()
-		return map[string]any{"pending": claim.committing}, nil
+		return map[string]any{"pending": pending}, nil
 	}
 	if input.Command == "progress" {
 		if !claim.committing && input.Progress >= 0 && input.Progress <= 1 && input.Phase == "封裝" {
