@@ -16,6 +16,32 @@ import (
 	"time"
 )
 
+type nativeLANFailure struct {
+	code, message string
+	cause         error
+}
+
+func (failure *nativeLANFailure) Error() string { return failure.message }
+func (failure *nativeLANFailure) Unwrap() error { return failure.cause }
+func nativeLANIdentityFailure(message string) error {
+	return &nativeLANFailure{code: "lan_identity", message: message}
+}
+
+func nativeLANResponseFailure(status int, message string) *nativeLANFailure {
+	code := "lan_rejected"
+	switch status {
+	case http.StatusUnauthorized:
+		code = "lan_session"
+	case http.StatusForbidden:
+		code = "lan_identity"
+	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		code = "lan_busy"
+	case http.StatusGatewayTimeout:
+		code = "lan_timeout"
+	}
+	return &nativeLANFailure{code: code, message: message}
+}
+
 func (link *nativeLANServer) request(parent context.Context, input nativeLANInput, probe bool) (any, error) {
 	address, err := nativeLANAddress(input.Address)
 	if err != nil {
@@ -45,7 +71,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 	}
 	if len(link.requests) >= 8 || link.requests[input.RequestID] != nil {
 		link.mu.Unlock()
-		return nil, errors.New("设备连接正忙，请稍后重试")
+		return nil, &nativeLANFailure{code: "lan_local_busy", message: "设备连接正忙，请稍后重试"}
 	}
 	link.requests[input.RequestID] = cancel
 	now := time.Now()
@@ -81,20 +107,20 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 			InsecureSkipVerify: true,
 			VerifyConnection: func(state tls.ConnectionState) error {
 				if len(state.PeerCertificates) != 1 {
-					return errors.New("设备证书无效")
+					return nativeLANIdentityFailure("设备证书无效")
 				}
 				cert := state.PeerCertificates[0]
 				observedPin, observedID = nativeLANFingerprint(cert), cert.Subject.CommonName
 				if !nativeLANID.MatchString(observedID) || time.Now().Before(cert.NotBefore) ||
 					time.Now().After(cert.NotAfter) ||
 					cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature) != nil {
-					return errors.New("设备证书无效或已过期")
+					return nativeLANIdentityFailure("设备证书无效或已过期")
 				}
 				if input.Pin != "" && subtle.ConstantTimeCompare([]byte(input.Pin), []byte(observedPin)) != 1 {
-					return errors.New("设备证书已改变，请在设备列表中核对后重新配对")
+					return nativeLANIdentityFailure("设备证书已改变，请在设备列表中核对后重新配对")
 				}
 				if input.DeviceID != "" && input.DeviceID != observedID {
-					return errors.New("设备身份与已记住的目标不一致")
+					return nativeLANIdentityFailure("设备身份与已记住的目标不一致")
 				}
 				return nil
 			},
@@ -120,7 +146,15 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("局域网连接失败：%w", err)
+		var identity *nativeLANFailure
+		if errors.As(err, &identity) {
+			return nil, identity
+		}
+		code := "lan_network"
+		if errors.Is(err, context.DeadlineExceeded) {
+			code = "lan_timeout"
+		}
+		return nil, &nativeLANFailure{code: code, message: fmt.Sprintf("局域网连接失败：%v", err), cause: err}
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, nativeLANLimit+1))
@@ -133,19 +167,19 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 		Data  json.RawMessage `json:"data"`
 	}
 	if json.Unmarshal(data, &envelope) != nil {
-		return nil, errors.New("对方设备的协议版本不兼容")
+		return nil, &nativeLANFailure{code: "lan_protocol", message: "对方设备的协议版本不兼容"}
 	}
 	if response.StatusCode != http.StatusOK || !envelope.OK {
 		message := envelope.Error
 		if message == "" || len(message) > 1000 {
 			message = "对方未接受连接，请重新选择设备"
 		}
-		return nil, errors.New(message)
+		return nil, nativeLANResponseFailure(response.StatusCode, message)
 	}
 	if probe {
 		var info map[string]any
 		if json.Unmarshal(envelope.Data, &info) != nil || info["deviceId"] != observedID || info["pin"] != observedPin {
-			return nil, errors.New("设备身份响应不一致")
+			return nil, nativeLANIdentityFailure("设备身份响应不一致")
 		}
 		info["address"] = address
 		return info, nil

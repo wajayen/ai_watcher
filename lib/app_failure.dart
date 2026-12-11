@@ -25,7 +25,12 @@ abstract final class FailurePolicy {
   };
   static bool canRepeat(Map<String, dynamic> request) =>
       _reads.contains(request['action']) ||
-      request['action'] == 'workLease' && (request['command'] ?? '') == '';
+      request['action'] == 'workLease' && (request['command'] ?? '') == '' ||
+      request['action'] == 'lan' && request['command'] == 'poll' ||
+      request['action'] == 'lan' &&
+          request['command'] == 'request' &&
+          request['lan'] is Map &&
+          (request['lan'] as Map)['path'] == 'status';
   static String canonicalCode(String code) => switch (code) {
     'native_overload' => 'native_busy',
     'request_timeout' => 'timeout',

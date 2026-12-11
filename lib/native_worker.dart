@@ -78,10 +78,17 @@ class NativeRequestOverload extends StateError {
   NativeRequestOverload() : super('本機核心請求較多，請稍後重試');
 }
 
+enum NativeRequestLane { standard, control, lanPoll, lanStatus }
+
 class NativeRequestPool {
   NativeRequestPool._() {
     _responses.listen(_receive);
-    for (final worker in [..._workers, _controlWorker]) {
+    for (final worker in [
+      ..._workers,
+      _controlWorker,
+      _lanPollWorker,
+      _lanStatusWorker,
+    ]) {
       worker.onFailure = () {
         final request = worker.current;
         if (request != null)
@@ -95,27 +102,44 @@ class NativeRequestPool {
   final _responses = ReceivePort();
   final _workers = List.generate(2, (_) => _NativeWorker());
   final _controlWorker = _NativeWorker();
+  final _lanPollWorker = _NativeWorker();
+  final _lanStatusWorker = _NativeWorker();
   final _pending = <int, _PendingRequest>{};
   final _queue = <_PendingRequest>[];
   final _controls = <_PendingRequest>[];
+  final _polls = <_PendingRequest>[];
+  final _statuses = <_PendingRequest>[];
+  List<_PendingRequest> _queueFor(NativeRequestLane lane) => switch (lane) {
+    NativeRequestLane.standard => _queue,
+    NativeRequestLane.control => _controls,
+    NativeRequestLane.lanPoll => _polls,
+    NativeRequestLane.lanStatus => _statuses,
+  };
   int _nextID = 0;
   bool _closed = false;
 
   Future<String> request(
     String body, {
     bool control = false,
+    NativeRequestLane lane = NativeRequestLane.standard,
     Duration timeout = const Duration(seconds: 70),
     Future<void> Function(String)? onAbandonedResult,
   }) {
     if (_closed) return Future.error(StateError('本機核心佇列已關閉'));
-    final queue = control ? _controls : _queue;
-    if (queue.length >= (control ? 16 : maxQueued)) {
+    final selectedLane = control ? NativeRequestLane.control : lane;
+    final queue = _queueFor(selectedLane);
+    final limit = switch (selectedLane) {
+      NativeRequestLane.standard => maxQueued,
+      NativeRequestLane.control => 16,
+      _ => 2,
+    };
+    if (queue.length >= limit) {
       return Future.error(NativeRequestOverload());
     }
     final request = _PendingRequest(
       ++_nextID,
       body,
-      control,
+      selectedLane,
       onAbandonedResult,
     );
     _pending[request.id] = request;
@@ -127,8 +151,19 @@ class NativeRequestPool {
 
   void _pump() {
     if (_closed) return;
-    for (final worker in [..._workers, _controlWorker]) {
-      final queue = identical(worker, _controlWorker) ? _controls : _queue;
+    for (final worker in [
+      ..._workers,
+      _controlWorker,
+      _lanPollWorker,
+      _lanStatusWorker,
+    ]) {
+      final queue = identical(worker, _controlWorker)
+          ? _controls
+          : identical(worker, _lanPollWorker)
+          ? _polls
+          : identical(worker, _lanStatusWorker)
+          ? _statuses
+          : _queue;
       if (worker.current != null || queue.isEmpty) continue;
       final request = queue.removeAt(0);
       worker.current = request;
@@ -158,7 +193,7 @@ class NativeRequestPool {
       NativeRequestTimeout(dispatched: request.dispatched),
     );
     if (request.worker == null) {
-      (request.control ? _controls : _queue).remove(request);
+      _queueFor(request.lane).remove(request);
       _pending.remove(request.id);
       if (!request.finished.isCompleted) request.finished.complete();
       _pump();
@@ -202,7 +237,14 @@ class NativeRequestPool {
     }
     _queue.clear();
     _controls.clear();
-    for (final worker in [..._workers, _controlWorker]) {
+    _polls.clear();
+    _statuses.clear();
+    for (final worker in [
+      ..._workers,
+      _controlWorker,
+      _lanPollWorker,
+      _lanStatusWorker,
+    ]) {
       worker.stop();
     }
     _responses.close();
@@ -218,10 +260,10 @@ class NativeRequestPool {
 }
 
 class _PendingRequest {
-  _PendingRequest(this.id, this.body, this.control, this.onAbandonedResult);
+  _PendingRequest(this.id, this.body, this.lane, this.onAbandonedResult);
   final int id;
   final String body;
-  final bool control;
+  final NativeRequestLane lane;
   final Future<void> Function(String)? onAbandonedResult;
   final completer = Completer<String>();
   final finished = Completer<void>();

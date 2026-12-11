@@ -75,7 +75,8 @@ class LanConnection {
     required this.autoSync,
   });
   final LanPeer peer;
-  final String address, token, account, user;
+  String address;
+  final String token, account, user;
   final Set<String> sources;
   bool autoSync;
 }

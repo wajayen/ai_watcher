@@ -14,6 +14,7 @@ import 'local_store.dart';
 import 'models.dart';
 import 'app_diagnostics.dart';
 import 'app_shutdown.dart';
+import 'lan_connection_health.dart';
 
 export 'lan_models.dart';
 export 'lan_sync_models.dart';
@@ -49,6 +50,16 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   bool _connecting = false;
   Object? _pairing;
   bool _pinging = false;
+  final _health = LanConnectionHealth();
+  String? _heartbeatWarning;
+  Future<void>? _disconnecting;
+  int _alternateAddress = 0;
+  void _healthy() {
+    _health.healthy();
+    if (error == _heartbeatWarning) error = null;
+    _heartbeatWarning = null;
+  }
+
   bool _manual = false;
   bool _syncing = false;
   bool _pushing = false;
@@ -235,10 +246,11 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         }
         _configuration = configuration;
         _run++;
+        final scheduledRun = _run;
         _syncTicket++;
-        _lifecycle = _lifecycle
-            .catchError((Object _) {})
-            .then((_) => _reconcile());
+        _lifecycle = _lifecycle.catchError((Object _) {}).then((_) async {
+          if (!_disposed && scheduledRun == _run) await _reconcile();
+        });
         unawaited(
           _lifecycle.catchError((Object failure) {
             error = failure.toString();
@@ -300,6 +312,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive) return;
     final foreground = state == AppLifecycleState.resumed;
     if (foreground == _foreground) return;
     _foreground = foreground;
@@ -323,6 +336,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     if (_generation.isNotEmpty) _stoppingGeneration = _generation;
     _generation = '';
     connection = null;
+    _health.reset();
+    _heartbeatWarning = null;
     local = null;
     _connecting = false;
     _selected = '';
@@ -459,7 +474,11 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
                 : '$host:' + service.port.toString(),
           );
         }
-        if (addresses.isEmpty || text('caps') != 'sync,play') continue;
+        final capabilities = text(
+          'caps',
+        ).split(',').map((value) => value.trim()).toSet();
+        if (addresses.isEmpty || !capabilities.containsAll({'sync', 'play'}))
+          continue;
         final peer = LanPeer.fromJson({
           'deviceId': text('id'),
           'name': text('name'),
@@ -547,14 +566,25 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _notify();
   }
 
-  Future<void> disconnect() async {
+  Future<void> disconnect({bool automatic = false}) {
+    if (!automatic) _retryAt = DateTime.now().add(const Duration(minutes: 5));
+    return _disconnecting ??= _disconnect(
+      automatic,
+    ).whenComplete(() => _disconnecting = null);
+  }
+
+  Future<void> _disconnect(bool automatic) async {
     _pushSequence++;
     _pushing = false;
     _syncTicket++;
     _selected = '';
     connection = null;
     _incomingSync = null;
-    _retryAt = DateTime.now().add(const Duration(minutes: 5));
+    _health.reset();
+    _heartbeatWarning = null;
+    _retryAt = DateTime.now().add(
+      automatic ? const Duration(seconds: 5) : const Duration(minutes: 5),
+    );
     await _cancelIncomingPlayback();
     if (receiving) await _native('disconnect');
     _notify();
@@ -562,6 +592,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> connect(LanPeer peer, {bool automatic = false}) async {
     final epoch = store.profileEpoch;
+    await _disconnecting;
     await ensureEnabled();
     _checkUser(epoch);
     if (connection?.peer.id == peer.id && connection?.peer.pin == peer.pin)
@@ -590,6 +621,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             'pin': peer.pin,
             'address': address,
             'path': 'pair',
+            'timeoutMs': 8000,
             'requestId': lanID(),
             'payload': {
               ...local!.toJson(),
@@ -607,6 +639,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           if (_disposed || run != _run || _selected != peer.id)
             throw StateError('連線已取消');
           connection = remote;
+          _healthy();
           syncMessage = autoSync && remote.autoSync
               ? '已連線，等待同步'
               : '已連線，自動同步已暫停';
@@ -669,6 +702,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         !receiving ||
         connection != null ||
         _connecting ||
+        _disconnecting != null ||
         DateTime.now().isBefore(_retryAt))
       return;
     try {
@@ -735,6 +769,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     await _remember(resolved, reverse.account);
     if (run != _run || !receiving) throw StateError('目前使用者已變更，請重新連線');
     connection = reverse;
+    _healthy();
     _selected = peer.id;
     _lastAutomatic = DateTime(2000);
     syncMessage = autoSync && reverse.autoSync ? '已連線，等待同步' : '已連線，自動同步已暫停';
@@ -772,7 +807,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       if (run != _run ||
           store.locked ||
           store.profileEpoch != _sessionEpoch ||
-          !_foreground) {
+          !_foreground ||
+          _disconnecting != null) {
         throw StateError('接收已關閉或目前使用者已變更');
       }
       final path = event['path'];
@@ -785,6 +821,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             remote.peer.pin != event['pin']) {
           throw StateError('請先連線此裝置');
         }
+        _healthy();
         final body = lanMap(event['payload']);
         if (path == 'status') {
           if (body['flush'] == true) _queueAutomatic();
@@ -860,6 +897,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, dynamic> payload, {
     String owner = '',
     int timeoutMs = 0,
+    String? address,
   }) async {
     final remote = connection;
     if (remote == null || !receiving) throw StateError('請先連線裝置');
@@ -875,7 +913,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       final result = await _native('request', {
         'deviceId': remote.peer.id,
         'pin': remote.peer.pin,
-        'address': remote.address,
+        'address': address ?? remote.address,
         'token': remote.token,
         'path': path,
         if (timeoutMs > 0) 'timeoutMs': timeoutMs,
@@ -931,6 +969,63 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  bool _terminalHeartbeat(Object error) =>
+      error is AppFailure &&
+      {
+        'lan_identity',
+        'lan_session',
+        'lan_protocol',
+        'lan_account',
+      }.contains(error.code);
+
+  Future<Map<String, dynamic>> _heartbeat(LanConnection remote) async {
+    final livePeer = _peers
+        .where(
+          (peer) => peer.id == remote.peer.id && peer.pin == remote.peer.pin,
+        )
+        .firstOrNull;
+    final alternatives = {
+      ...?livePeer?.addresses,
+      ...remote.peer.addresses,
+    }.where((address) => address != remote.address).toList();
+    final addresses = [
+      remote.address,
+      if (alternatives.isNotEmpty)
+        alternatives[_alternateAddress++ % alternatives.length],
+    ];
+    Object? lastFailure;
+    for (final address in addresses) {
+      try {
+        final data = await _request(
+          'status',
+          {},
+          timeoutMs: 6000,
+          address: address,
+        );
+        if (data['account'] != remote.account)
+          throw AppFailure('對方已切換使用者，請重新選擇裝置', code: 'lan_account');
+        if (remote.address != address) {
+          remote.address = address;
+          AppDiagnostics.record('lan_address_recovered');
+        }
+        return data;
+      } catch (failure) {
+        if (_terminalHeartbeat(failure) || connection != remote || !receiving)
+          rethrow;
+        if (failure is AppFailure &&
+            {
+              'lan_busy',
+              'lan_local_busy',
+              'native_busy',
+              'queue_timeout',
+            }.contains(failure.code))
+          rethrow;
+        lastFailure = failure;
+      }
+    }
+    throw lastFailure ?? StateError('區網裝置暫時無法回應');
+  }
+
   Future<void> _tick() async {
     if (_disposed || !receiving) return;
     if (_incomingSync != null &&
@@ -949,9 +1044,16 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _pinging = true;
     final remote = connection;
     try {
-      final data = await _request('status', {});
+      final data = await _heartbeat(remote!);
+      if (_disposed || connection != remote || !receiving) return;
       if (data['account'] != remote!.account)
-        throw StateError('對方已切換使用者，請重新選擇裝置');
+        throw AppFailure('對方已切換使用者，請重新選擇裝置', code: 'lan_account');
+      final recovering = _health.failures > 0 || _heartbeatWarning != null;
+      _healthy();
+      if (recovering) {
+        AppDiagnostics.record('lan_heartbeat_recovered');
+        _notify();
+      }
       remote.autoSync = data['autoSync'] == true;
       if (data['manual'] != true &&
           DateTime.now().difference(_lastAutomatic) >=
@@ -969,12 +1071,40 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
     } catch (failure) {
-      if (connection == remote) {
-        connection = null;
-        _syncTicket++;
-        error = failure.toString();
-        syncMessage = '連線中斷，重新連線後補齊';
-        _retryAt = DateTime.now().add(const Duration(seconds: 5));
+      if (connection == remote && receiving && !_disposed) {
+        final code = failure is AppFailure ? failure.code : '';
+        final localBusy = {
+          'native_busy',
+          'queue_timeout',
+          'lan_local_busy',
+          'lan_busy',
+        }.contains(code);
+        final terminal = {
+          'lan_identity',
+          'lan_session',
+          'lan_protocol',
+          'lan_account',
+        }.contains(code);
+        final lost = terminal || !localBusy && _health.missed();
+        AppDiagnostics.record(
+          'lan_heartbeat_failed',
+          code: code,
+          message: {
+            'failures': _health.failures,
+            'disconnect': lost,
+            'error': failure,
+          },
+        );
+        if (lost) {
+          error = failure.toString();
+          syncMessage = '連線中斷，重新連線後補齊';
+          await disconnect(automatic: true);
+        } else {
+          _heartbeatWarning = localBusy
+              ? '裝置暫時忙碌，保留區網連線並稍後檢查'
+              : '區網回應暫時中斷，保留連線並重試（${_health.failures}/3）';
+          error = _heartbeatWarning;
+        }
         _notify();
       }
     } finally {

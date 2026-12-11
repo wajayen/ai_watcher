@@ -78,12 +78,33 @@ class NativeCoreTransport {
     try {
       final encoded = await NativeRequestPool.current.request(
         NativeProtocol.encodeRequest(input),
-        timeout: _timeoutFor(action),
+        timeout:
+            action == NativeAction.lan &&
+                input['command'] == 'request' &&
+                input['lan'] is Map &&
+                (input['lan'] as Map)['path'] == 'status'
+            ? const Duration(seconds: 9)
+            : _timeoutFor(action),
+        lane: action == NativeAction.lan && input['command'] == 'poll'
+            ? NativeRequestLane.lanPoll
+            : action == NativeAction.lan &&
+                  input['command'] == 'request' &&
+                  input['lan'] is Map &&
+                  (input['lan'] as Map)['path'] == 'status'
+            ? NativeRequestLane.lanStatus
+            : NativeRequestLane.standard,
         onAbandonedResult: (encoded) => _releaseAbandoned(input, encoded),
         control:
             action == NativeAction.prepareExit ||
             action == NativeAction.cancelRead ||
             action == NativeAction.updateDownloadEnvironment ||
+            action == NativeAction.lan &&
+                {
+                  'respond',
+                  'cancel',
+                  'disconnect',
+                  'stop',
+                }.contains(input['command']) ||
             (action == NativeAction.cached &&
                 input['command'] == 'movieProgress'),
       );

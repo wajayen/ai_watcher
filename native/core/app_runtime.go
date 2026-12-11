@@ -370,6 +370,10 @@ func NativeRequest(raw string) (result string) {
 	envelope := map[string]any{"protocolVersion": nativeProtocolVersion, "ok": err == nil}
 	if err != nil {
 		envelope["error"] = publicError(err).Error()
+		var lanFailure *nativeLANFailure
+		if errors.As(err, &lanFailure) {
+			envelope["code"] = lanFailure.code
+		}
 		var providerFailure *nativeProviderError
 		if errors.As(err, &providerFailure) {
 			envelope["code"] = "provider_operation"
