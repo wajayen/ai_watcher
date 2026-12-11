@@ -81,12 +81,19 @@ class _AppBootstrapState extends State<AppBootstrap>
   );
 
   Future<void> _shutdownResources() async {
-    await _shutdownSteps.run('cast', '正在停止投放', CastController.current.stop);
-    await _shutdownSteps.run('media', '正在等待媒體工作', () async {
-      await MediaLibrary.current?.close();
+    await _shutdownSteps.run('store-snapshot', '正在保存目前資料', () async {
+      await store?.flush();
     });
+    await _shutdownSteps.run(
+      'cast',
+      '正在停止投放',
+      () => CastController.current.stop(closing: true),
+    );
     await _shutdownSteps.run('lan', '正在關閉區網連線', () async {
       await LanController.current?.close();
+    });
+    await _shutdownSteps.run('media', '正在等待媒體工作', () async {
+      await MediaLibrary.current?.close();
     });
     await _shutdownSteps.run('store', '正在保存本機資料', () async {
       await store?.flush();
@@ -131,7 +138,9 @@ class _AppBootstrapState extends State<AppBootstrap>
           canPop: false,
           child: AlertDialog(
             title: const Text('尚未安全關閉'),
-            content: Text('資料保存或資源釋放尚未完成：$failure'),
+            content: Text(
+              '資料保存或資源釋放尚未完成：$failure\n\n可重試保存，或選擇仍然關閉。尚未保存的變更可能遺失。',
+            ),
             actions: [
               TextButton(
                 onPressed: () {
@@ -139,7 +148,18 @@ class _AppBootstrapState extends State<AppBootstrap>
                   _windowClosing = false;
                   onWindowClose();
                 },
-                child: const Text('重試關閉'),
+                child: const Text('重試保存並關閉'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  AppDiagnostics.record(
+                    'shutdown_forced_by_user',
+                    message: failure,
+                  );
+                  Navigator.pop(context);
+                  await windowManager.destroy();
+                },
+                child: const Text('仍然關閉'),
               ),
             ],
           ),

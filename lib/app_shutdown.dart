@@ -60,6 +60,21 @@ class ShutdownSteps {
   }
 }
 
+Future<void> releaseExternalResource(
+  String label,
+  Future<void> Function() operation,
+) async {
+  try {
+    await Future<void>.sync(operation).timeout(const Duration(seconds: 4));
+  } catch (error) {
+    AppDiagnostics.record(
+      'shutdown_external_cleanup_failed',
+      stage: label,
+      message: error,
+    );
+  }
+}
+
 class CleanupFailures implements Exception {
   CleanupFailures(this.failures);
   final Map<String, Object> failures;

@@ -353,12 +353,26 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         '停止區網探索': () async {
           if (discovery == null) return;
           discovery.removeListener(_discovered);
-          await nsd.stopDiscovery(discovery);
+          if (_disposed) {
+            await releaseExternalResource(
+              '停止區網探索',
+              () => nsd.stopDiscovery(discovery),
+            );
+          } else {
+            await nsd.stopDiscovery(discovery);
+          }
           if (identical(_discovery, discovery)) _discovery = null;
         },
         '撤銷區網公告': () async {
           if (registration == null) return;
-          await nsd.unregister(registration);
+          if (_disposed) {
+            await releaseExternalResource(
+              '撤銷區網公告',
+              () => nsd.unregister(registration),
+            );
+          } else {
+            await nsd.unregister(registration);
+          }
           if (identical(_registration, registration)) _registration = null;
         },
       });

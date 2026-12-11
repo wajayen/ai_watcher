@@ -10,6 +10,7 @@ import 'cast_media_timeline.dart';
 import 'cast_playback_format.dart';
 import 'cast_receiver_diagnostics.dart';
 import 'background_downloads.dart';
+import 'app_shutdown.dart';
 import 'models.dart';
 import 'native_chromecast_session.dart';
 
@@ -807,7 +808,7 @@ class CastController extends ChangeNotifier {
     await active.setVolume(volume.clamp(0.0, 1.0).toDouble());
   }
 
-  Future<void> stop() async {
+  Future<void> stop({bool closing = false}) async {
     _positionTicker?.cancel();
     _positionTicker = null;
     _orphanedPlaybackCleanup?.cancel();
@@ -827,17 +828,29 @@ class CastController extends ChangeNotifier {
     notifyListeners();
     try {
       if (active != null) {
-        await active.stop();
-        await active.disconnect();
+        if (closing) {
+          await releaseExternalResource('停止接收端投放', active.stop);
+          await releaseExternalResource('斷開投放裝置', active.disconnect);
+        } else {
+          try {
+            await active.stop();
+          } finally {
+            await active.disconnect();
+          }
+        }
       }
     } finally {
-      await BackgroundDownloads.setCastActive(false);
-      await _setWifiLock(false);
-      await _setCpuLock(false);
-      await _transmuxer?.dispose();
-      _transmuxer = null;
-      _activeTransmuxSession = null;
-      await _discardNextTransmuxer();
+      await CleanupBatch().run({
+        '停止投放通知': () => BackgroundDownloads.setCastActive(false),
+        '釋放投放 Wi-Fi 鎖': () => _setWifiLock(false),
+        '釋放投放 CPU 鎖': () => _setCpuLock(false),
+        '釋放投放串流': () async {
+          await _transmuxer?.dispose();
+          _transmuxer = null;
+          _activeTransmuxSession = null;
+        },
+        '釋放下一集投放串流': () => _discardNextTransmuxer(),
+      });
     }
   }
 
