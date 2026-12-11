@@ -70,6 +70,9 @@ class LocalStore extends ChangeNotifier {
   Future<void> _retryPendingSave() async {
     final pending = _pendingSave;
     if (pending == null) return;
+    final previousId = _current;
+    final previousProfiles = _string('profiles');
+    final previousLocked = locked;
     try {
       await pending.snapshot.commit(pending.values, replace: pending.replace);
     } catch (error) {
@@ -83,9 +86,6 @@ class LocalStore extends ChangeNotifier {
       _lanRevision++;
       _lanUrgentRevision++;
     }
-    final previousId = _current;
-    final previousProfiles = _string('profiles');
-    final previousLocked = locked;
     _initialize();
     if (_configurationError == null &&
         _current == previousId &&
