@@ -5,6 +5,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from format_source import format_sources
 from app_build import project_version
 from source_manifest import source_files
 
@@ -89,8 +90,9 @@ def main():
     parser.add_argument('--tag', help='指定 tag；已存在时拒绝覆盖')
     options = parser.parse_args()
     try:
+        format_sources(source)
         result = finish_task(source, options.message, options.tag)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(str(error), file=sys.stderr)
         return 1
     print('已保存恢复版本：' + result.tag)

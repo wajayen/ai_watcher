@@ -85,7 +85,10 @@ class CastReceiverDiagnostics {
       ).toString();
     });
     return withoutUrls.replaceAllMapped(
-      RegExp(r'\b(token|cookie|authorization|signature|sign|key)=([^\s&]+)', caseSensitive: false),
+      RegExp(
+        r'\b(token|cookie|authorization|signature|sign|key)=([^\s&]+)',
+        caseSensitive: false,
+      ),
       (match) => '${match.group(1)}=[redacted]',
     );
   }
