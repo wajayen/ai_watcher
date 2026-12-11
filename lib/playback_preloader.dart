@@ -10,11 +10,9 @@ class PlaybackPreloader extends ChangeNotifier {
   PlaybackPreloader(
     this.repository, {
     DateTime Function()? now,
-    void Function(Episode episode, PlaybackPlan plan)? onPlanReady,
-    bool Function(PlaybackPlan plan)? isPlanInUse,
-  }) : _now = now ?? DateTime.now,
-       _onPlanReady = onPlanReady,
-       _isPlanInUse = isPlanInUse;
+    this._onPlanReady,
+    this._isPlanInUse,
+  }) : _now = now ?? DateTime.now;
 
   final PlaybackRepository repository;
   final DateTime Function() _now;

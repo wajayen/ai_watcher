@@ -95,7 +95,7 @@ class _PlaybackBufferStatusState extends State<PlaybackBufferStatus>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticking = TickerMode.of(context);
+    _ticking = TickerMode.valuesOf(context).enabled;
     _updateTimer();
   }
 
@@ -131,11 +131,12 @@ class _PlaybackBufferStatusState extends State<PlaybackBufferStatus>
         });
       }
     } catch (_) {
-      if (_active && _ranges.isNotEmpty)
+      if (_active && _ranges.isNotEmpty) {
         setState(() {
           _ranges = const [];
           _lastRaw = '';
         });
+      }
     } finally {
       _reading = false;
     }

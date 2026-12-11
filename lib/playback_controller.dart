@@ -55,11 +55,10 @@ class PlaybackController extends ChangeNotifier {
     required this.player,
     required this.detail,
     required int initialIndex,
-    required bool Function() isAllowed,
+    required this._isAllowed,
     void Function(Episode, PlaybackPlan)? onPlanReady,
     bool Function(PlaybackPlan)? isPlanInUse,
-  }) : _isAllowed = isAllowed,
-       _state = PlaybackSnapshot(
+  }) : _state = PlaybackSnapshot(
          index: initialIndex,
          phase: PlaybackPhase.preparing,
        ) {
@@ -294,7 +293,7 @@ class PlaybackController extends ChangeNotifier {
               failedPlan: failedPlan,
             );
       if (prepared == null) return null;
-      final ready = prepared!;
+      final ready = prepared;
       await serialize(() async {
         if (!isCurrent(ticket)) return;
         if (ready.url.isEmpty) throw AppFailure('站源未回傳播放位址，請重試');

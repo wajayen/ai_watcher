@@ -520,7 +520,7 @@ class CastController extends ChangeNotifier {
           forceCompatibleCodecs: true,
         );
         final compatibleMedia = CastMedia(
-          url: prepared!.playlistUrl,
+          url: prepared.playlistUrl,
           type: CastMediaType.hls,
           title: title,
           startPosition: Duration.zero,

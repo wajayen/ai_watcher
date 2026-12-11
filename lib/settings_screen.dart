@@ -95,8 +95,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted ||
           widget.store.profileEpoch != epoch ||
           !widget.store.profile.admin ||
-          widget.store.locked)
+          widget.store.locked) {
         return;
+      }
       final content = const JsonEncoder.withIndent('  ').convert({
         ...AppDiagnostics.report(native),
         'backgroundWork': background.toJson(),
@@ -197,8 +198,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       try {
                         await widget.store.retrySave();
                       } catch (error) {
-                        if (mounted)
+                        if (mounted) {
                           setState(() => _message = error.toString());
+                        }
                       }
                     },
                     child: const Text('重試保存'),

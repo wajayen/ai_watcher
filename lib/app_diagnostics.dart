@@ -62,8 +62,8 @@ abstract final class AppDiagnostics {
       if (operation != null) 'operation': sanitize(operation),
       if (stage != null) 'stage': sanitize(stage),
       if (code != null) 'code': sanitize(code),
-      if (episode != null) 'episode': episode,
-      if (durationMs != null) 'durationMs': durationMs,
+      'episode': ?episode,
+      'durationMs': ?durationMs,
       if (message != null) 'message': sanitize(message),
     });
     if (event.startsWith('shutdown_') || event == 'cleanup_failed') {

@@ -41,8 +41,9 @@ class BackgroundDownloads {
   }
 
   static Future<void> stopForRecovery() async {
-    if (!Platform.isAndroid || !await FlutterForegroundTask.isRunningService)
+    if (!Platform.isAndroid || !await FlutterForegroundTask.isRunningService) {
       return;
+    }
     final result = await FlutterForegroundTask.stopService();
     if (result is ServiceRequestFailure) throw AppFailure('請先停止背景工作再還原資料');
     final deadline = DateTime.now().add(const Duration(seconds: 10));

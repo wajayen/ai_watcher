@@ -8,8 +8,6 @@ import 'lan_controller.dart';
 import 'lan_device_icon.dart';
 import 'lan_devices_dialog.dart';
 import 'lan_conflicts_screen.dart';
-import 'local_store.dart';
-import 'widgets.dart';
 
 Future<T?> _lanPanel<T>(
   BuildContext context,
@@ -209,7 +207,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                       ListTile(
                         leading: Icon(lanDeviceIcon(link.kind)),
                         title: Text(link.deviceName),
-                        subtitle: Text('本機使用者 · ' + link.store.profile.name),
+                        subtitle: Text('本機使用者 · ${link.store.profile.name}'),
                         trailing: IconButton(
                           tooltip: '修改裝置名稱',
                           onPressed: _busy ? null : _rename,
@@ -238,7 +236,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                         subtitle: Text(
                           remote == null
                               ? '只找到一台裝置時會自動連線，多台時由發起端選擇'
-                              : '對方使用者 · ' + remote.user,
+                              : '對方使用者 · ${remote.user}',
                         ),
                         trailing: remote == null
                             ? null
@@ -307,27 +305,22 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                               Text(link.syncMessage),
                               if (link.lastSync != null)
                                 Text(
-                                  '最近同步 · ' +
-                                      MaterialLocalizations.of(
-                                        context,
-                                      ).formatTimeOfDay(
-                                        TimeOfDay.fromDateTime(link.lastSync!),
-                                      ),
+                                  '最近同步 · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(link.lastSync!))}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               if (link.lastLocalCount != null)
                                 Text(
-                                  '本机：' + link.lastLocalCount!.label,
+                                  '本机：${link.lastLocalCount!.label}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               if (link.lastRemoteCount != null)
                                 Text(
-                                  '對方：' + link.lastRemoteCount!.label,
+                                  '對方：${link.lastRemoteCount!.label}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               if (link.skipped > 0)
                                 Text(
-                                  '保留範圍外的記錄：' + link.skipped.toString(),
+                                  '保留範圍外的記錄：${link.skipped}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                             ],
@@ -488,11 +481,12 @@ class _LanManualState extends State<_LanManual> {
         if (mounted) Navigator.pop(context);
       }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = error.toString();
           _preview = null;
         });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -578,33 +572,23 @@ class _LanManualState extends State<_LanManual> {
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 12),
-                            Text('本机 · ' + link.store.profile.name),
+                            Text('本机 · ${link.store.profile.name}'),
                             Text(preview.localCount.label),
                             const SizedBox(height: 12),
-                            Text(name + ' · ' + preview.connection.user),
+                            Text('$name · ${preview.connection.user}'),
                             Text(preview.remoteCount.label),
                             if (preview.skipped > 0)
                               Padding(
                                 padding: const EdgeInsets.only(top: 12),
-                                child: Text(
-                                  '双方范围外的 ' +
-                                      preview.skipped.toString() +
-                                      ' 筆記錄會保留',
-                                ),
+                                child: Text('双方范围外的 ${preview.skipped} 筆記錄會保留'),
                               ),
                             if (_mode != LanSyncMode.merge)
                               Padding(
                                 padding: const EdgeInsets.only(top: 16),
                                 child: Text(
                                   _mode == LanSyncMode.push
-                                      ? '將覆寫 $name 的目前使用者記錄；移除 ' +
-                                            preview.remoteCount.removed
-                                                .toString() +
-                                            ' 部追劇。'
-                                      : '將覆寫本機目前使用者記錄；移除 ' +
-                                            preview.localCount.removed
-                                                .toString() +
-                                            ' 部追劇。',
+                                      ? '將覆寫 $name 的目前使用者記錄；移除 ${preview.remoteCount.removed} 部追劇。'
+                                      : '將覆寫本機目前使用者記錄；移除 ${preview.localCount.removed} 部追劇。',
                                 ),
                               ),
                           ],
@@ -662,7 +646,7 @@ class LanPushButton extends StatelessWidget {
       builder: (context, _) => IconButton(
         tooltip: link.connection == null
             ? '推送'
-            : '推送到 ' + link.connection!.peer.name,
+            : '推送到 ${link.connection!.peer.name}',
         onPressed: onPressed,
         style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
         icon: link.pushing
@@ -795,8 +779,7 @@ class _LanPushPanelState extends State<_LanPushPanel> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '接收裝置 · ' +
-                        (widget.controller.connection?.peer.name ?? '連線已中斷'),
+                    '接收裝置 · ${widget.controller.connection?.peer.name ?? '連線已中斷'}',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),

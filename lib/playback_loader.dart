@@ -35,13 +35,14 @@ class PlaybackLoader {
       }
       return plan;
     }
-    if (failedPlan != null)
+    if (failedPlan != null) {
       return repository.recoverPlayback(
         failedPlan,
         drama,
         episode,
         quality: quality,
       );
+    }
     return repository.resolve(drama, episode, quality: quality);
   });
 

@@ -59,8 +59,9 @@ class DownloadMP4Worker {
         );
         if (_session == session &&
             status['active'] != true &&
-            status['completed'] != true)
+            status['completed'] != true) {
           await cancel();
+        }
       } catch (_) {
         if (_session == session) await cancel();
       } finally {
@@ -161,8 +162,9 @@ class DownloadMP4Worker {
             session: session,
           );
           if (result['completed'] == true) break;
-          if (result['pending'] != true)
+          if (result['pending'] != true) {
             throw AppFailure('MP4 提交尚未確認', code: 'result_uncertain');
+          }
         } catch (error) {
           _check();
           Map<String, dynamic>? status;
@@ -174,12 +176,14 @@ class DownloadMP4Worker {
             );
           } catch (_) {}
           if (status?['completed'] == true) break;
-          if (status?['pending'] != true && await File(output).exists())
+          if (status?['pending'] != true && await File(output).exists()) {
             rethrow;
+          }
           if (status != null &&
               status['active'] != true &&
-              status['pending'] != true)
+              status['pending'] != true) {
             rethrow;
+          }
         }
         await Future<void>.delayed(const Duration(seconds: 2));
       }

@@ -80,7 +80,7 @@ class CatalogBrowser {
   final Duration idleLifetime;
   final _menus = <String, List<CatalogCategory>>{};
   final _library = <String, Map<String, Drama>>{};
-  final _sessions = LinkedHashMap<String, _CatalogSession>();
+  final _sessions = <String, _CatalogSession>{};
   String? _activeKey;
   bool _closed = false;
   int _generation = 0;
@@ -371,8 +371,9 @@ class CatalogBrowser {
               source,
               category: requests[source]!,
             );
-            if (generation != session.generation || cached.items.isEmpty)
+            if (generation != session.generation || cached.items.isEmpty) {
               return;
+            }
             final entry = session.entries[source]!;
             entry.items = cached.items;
             entry.page = cached.page;
@@ -400,9 +401,10 @@ class CatalogBrowser {
 
       final targets = sourceOrder.where((source) {
         if (retryFailed) return failures.containsKey(source);
-        if (more)
+        if (more) {
           return !failures.containsKey(source) &&
               session.entries[source]!.hasMore;
+        }
         return !(useCache && !force && session.entries[source]!.fresh);
       }).toList();
       pendingSources.addAll(targets);

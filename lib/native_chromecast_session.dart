@@ -26,7 +26,9 @@ class NativeChromecastSession extends CastSession
   String? _receiverStatusDetail;
   String? _receiverIdleReason;
 
+  @override
   String? get receiverStatusDetail => _receiverStatusDetail;
+  @override
   String? get receiverIdleReason => _receiverIdleReason;
 
   @override

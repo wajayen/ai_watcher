@@ -71,23 +71,25 @@ class _PlaybackProgressBuilderState extends State<PlaybackProgressBuilder>
         !widget.enabled ||
         !_foreground ||
         !_ticking ||
-        _timer != null)
+        _timer != null) {
       return;
+    }
     _timer = Timer(const Duration(milliseconds: 250), () {
       _timer = null;
       if (mounted &&
           widget.enabled &&
           _foreground &&
           _ticking &&
-          _rendered != _values)
+          _rendered != _values) {
         setState(() {});
+      }
     });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticking = TickerMode.of(context);
+    _ticking = TickerMode.valuesOf(context).enabled;
     _changed();
   }
 

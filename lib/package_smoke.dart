@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:media_kit/media_kit.dart';
+import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 
 import 'app_build.dart';
 import 'core_bridge.dart';
@@ -58,7 +59,7 @@ Future<void> runAndroidPackageSmoke(List<String> arguments) async {
     await player?.dispose();
     await workspace.delete(recursive: true);
   }
-  print('WATCHER_APK_SMOKE $token ${jsonEncode(report)}');
+  debugPrintSynchronously('WATCHER_APK_SMOKE $token ${jsonEncode(report)}');
   exit(report['ok'] == true ? 0 : 1);
 }
 

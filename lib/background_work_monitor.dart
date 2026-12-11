@@ -97,7 +97,7 @@ class BackgroundWorkMonitor {
     final snapshots = await Future.wait(tasks.map((task) => _read(task)));
     if (snapshots.every((item) => item.phase == 'unknown')) {
       final previous = await _read('legacy');
-      if (previous.issue != null)
+      if (previous.issue != null) {
         snapshots.add(
           BackgroundWorkSnapshot(
             task: 'legacy',
@@ -105,6 +105,7 @@ class BackgroundWorkMonitor {
             issue: previous.issue,
           ),
         );
+      }
     }
     return snapshots;
   }
@@ -193,8 +194,9 @@ class BackgroundWorkMonitor {
     await _load();
     if (cancelled?.call() ?? false) return;
     if ({'blocked', 'verify'}.contains(_snapshot.phase) ||
-        (_snapshot.retryAt?.isAfter(DateTime.now()) ?? false))
+        (_snapshot.retryAt?.isAfter(DateTime.now()) ?? false)) {
       return;
+    }
     _stage = '初始化背景工作';
     try {
       await action();
@@ -214,8 +216,9 @@ class BackgroundWorkMonitor {
       if (!_savedReady || recovered) {
         _savedReady = true;
         await _save();
-        if (recovered)
+        if (recovered) {
           AppDiagnostics.record('background_recovered', stage: _stage);
+        }
       }
     } catch (error) {
       if (cancelled?.call() ?? false) {

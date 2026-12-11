@@ -100,8 +100,9 @@ extension LanSynchronization on LanController {
     try {
       return await operation(ticket);
     } catch (failure) {
-      if (run == _run && epoch == store.profileEpoch)
+      if (run == _run && epoch == store.profileEpoch) {
         syncMessage = failure.toString();
+      }
       rethrow;
     } finally {
       _syncing = false;
@@ -116,8 +117,9 @@ extension LanSynchronization on LanController {
 
   Future<void> synchronize({bool automatic = false}) async {
     if (automatic &&
-        (_manual || !autoSync || connection?.autoSync != true || syncing))
+        (_manual || !autoSync || connection?.autoSync != true || syncing)) {
       return;
+    }
     await _syncOperation((ticket) async {
       final preview = await _planSync(LanSyncMode.merge, ticket);
       await _commitSync(preview, ticket, automatic: automatic);
@@ -165,8 +167,9 @@ extension LanSynchronization on LanController {
         throw const FormatException('對方記錄超過同步上限');
       }
       for (final entry in items.entries) {
-        if (hashes.containsKey(entry.key))
+        if (hashes.containsKey(entry.key)) {
           throw const FormatException('對方版本摘要重複');
+        }
         hashes[lanText(entry.key, 512)] = lanText(entry.value, 64);
       }
       remoteSkipped = intValue(summary['skipped']).clamp(0, LanDocument.limit);
@@ -197,8 +200,9 @@ extension LanSynchronization on LanController {
       }, owner: 'sync');
       _checkSync(ticket, remote);
       final rows = response['records'];
-      if (rows is! List || rows.isEmpty || rows.length > keys.length)
+      if (rows is! List || rows.isEmpty || rows.length > keys.length) {
         throw const FormatException('對方差異記錄不完整');
+      }
       final returnedKeys = keys.take(rows.length).toSet();
       for (final row in rows) {
         final record = LanRecord.fromJson(row);
@@ -318,11 +322,7 @@ extension LanSynchronization on LanController {
             'offset': start,
             'records': batch.map((record) => record.toJson()).toList(),
           }, owner: 'sync');
-          syncMessage =
-              '正在同步 ' +
-              end.toString() +
-              ' / ' +
-              preview.remoteChanges.length.toString();
+          syncMessage = '正在同步 $end / ${preview.remoteChanges.length}';
           _notify();
           start = end;
         }
@@ -335,16 +335,18 @@ extension LanSynchronization on LanController {
           final saved = await _request('sync/commit', {
             'operation': operation,
           }, owner: 'sync');
-          if (lanMap(saved['receipt'])['hash'] != finalHash)
+          if (lanMap(saved['receipt'])['hash'] != finalHash) {
             throw StateError('無法確認對方儲存的版本');
+          }
           remoteSaved = true;
         } catch (_) {
           final saved = await _request('sync/receipt', {
             'operation': operation,
           }, owner: 'sync');
           if (saved['receipt'] == null ||
-              lanMap(saved['receipt'])['hash'] != finalHash)
+              lanMap(saved['receipt'])['hash'] != finalHash) {
             rethrow;
+          }
           remoteSaved = true;
         }
       }
@@ -394,10 +396,9 @@ extension LanSynchronization on LanController {
               failure.toString(),
         );
       }
-      if (remoteCommitRequested)
-        throw StateError(
-          '尚未確認對方是否儲存；重新連線後再次合併可補齊，本機原記錄會保留。' + failure.toString(),
-        );
+      if (remoteCommitRequested) {
+        throw StateError('尚未確認對方是否儲存；重新連線後再次合併可補齊，本機原記錄會保留。$failure');
+      }
       rethrow;
     }
     _notify();
@@ -420,16 +421,18 @@ extension LanSynchronization on LanController {
     if (path == 'sync/summary') {
       final sources = _receiveScope(body, remote);
       final base = document.hashFor(sources);
-      if (body['base'] != null && body['base'] != base)
+      if (body['base'] != null && body['base'] != base) {
         throw StateError('對方記錄剛剛變更，請重新同步');
+      }
       final offset = body['offset'];
       final records =
           document.records.values
               .where((record) => sources.contains(record.drama.source))
               .toList()
             ..sort((a, b) => a.id.compareTo(b.id));
-      if (offset is! int || offset < 0 || offset > records.length)
+      if (offset is! int || offset < 0 || offset > records.length) {
         throw const FormatException('同步分頁無效');
+      }
       final end = min(offset + 128, records.length);
       return {
         'base': base,
@@ -443,8 +446,9 @@ extension LanSynchronization on LanController {
     }
     if (path == 'sync/records') {
       final sources = _receiveScope(body, remote);
-      if (document.hashFor(sources) != body['base'])
+      if (document.hashFor(sources) != body['base']) {
         throw StateError('對方記錄剛剛變更，請重新同步');
+      }
       final ids = body['ids'];
       if (ids is! List ||
           ids.isEmpty ||
@@ -456,8 +460,9 @@ extension LanSynchronization on LanController {
       var bytes = 0;
       for (final id in ids) {
         final record = document.records[id];
-        if (record == null || !sources.contains(record.drama.source))
+        if (record == null || !sources.contains(record.drama.source)) {
           throw StateError('分集記錄已變更，請重新同步');
+        }
         final row = record.toJson();
         final size = utf8.encode(jsonEncode(row)).length + 1;
         if (size > 512 * 1024) throw StateError('單筆同步記錄過大，請先處理記錄衝突');
@@ -468,8 +473,9 @@ extension LanSynchronization on LanController {
       return {'records': records};
     }
     final operation = lanText(body['operation'], 32);
-    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(operation))
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(operation)) {
       throw const FormatException('同步操作識別碼無效');
+    }
     final receipt = store.lanReceipt(operation);
     if (path == 'sync/receipt') return {'receipt': receipt};
     if (path == 'sync/cancel') {
@@ -483,8 +489,9 @@ extension LanSynchronization on LanController {
     if (receipt != null) return {'receipt': receipt};
     if (path == 'sync/begin') {
       if (_syncing || _manual) throw StateError('對方正在執行同步，請稍後重試');
-      if (_incomingSync != null && _incomingSync!.operation != operation)
+      if (_incomingSync != null && _incomingSync!.operation != operation) {
         throw StateError('對方正在接收其他同步批次');
+      }
       final sources = _receiveScope(body, remote);
       final count = body['count'];
       final base = lanText(body['base'], 64);
@@ -553,11 +560,7 @@ extension LanSynchronization on LanController {
         _incomingSync = null;
         throw StateError('接收記錄超過儲存上限，原記錄已保留');
       }
-      syncMessage =
-          '正在接收 ' +
-          pending.records.length.toString() +
-          ' / ' +
-          pending.count.toString();
+      syncMessage = '正在接收 ${pending.records.length} / ${pending.count}';
       _notify();
       return {'received': pending.records.length};
     }
@@ -582,8 +585,9 @@ extension LanSynchronization on LanController {
         }
         next.records[record.id] = record;
       }
-      if (next.hashFor(pending.sources) != pending.finalHash)
+      if (next.hashFor(pending.sources) != pending.finalHash) {
         throw StateError('同步結果與預覽版本不一致');
+      }
       final count = LanChangeCount.between(document.records, next.records);
       pending.committing = true;
       await store.applyLanRecords(
@@ -597,8 +601,9 @@ extension LanSynchronization on LanController {
             connection == remote &&
             (!pending.automatic || autoSync),
       );
-      if (connection != remote || store.profileEpoch != _sessionEpoch)
+      if (connection != remote || store.profileEpoch != _sessionEpoch) {
         throw StateError('記錄已儲存，連線狀態已變更');
+      }
       if (identical(_incomingSync, pending)) _incomingSync = null;
       lastSync = DateTime.now();
       lastLocalCount = count;

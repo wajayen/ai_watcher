@@ -112,8 +112,9 @@ extension LanDownloadCatalog on LanController {
     }, timeoutMs: 8000);
     if (connection != remote || !receiving) throw StateError('裝置連線已變更');
     final rows = data['items'];
-    if (data['catalogVersion'] != 2 || rows is! List || rows.length > 60)
+    if (data['catalogVersion'] != 2 || rows is! List || rows.length > 60) {
       throw const FormatException('區網索引無效');
+    }
     lanText(data['snapshot'], 32);
     lanText(data['next'], 512, empty: true);
     return data;

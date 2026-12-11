@@ -107,10 +107,12 @@ extension LanDownloads on LanController {
     Map<String, dynamic> body,
     LanConnection remote,
   ) async {
-    if (!store.canDownload || !repository.supportsDownloads)
+    if (!store.canDownload || !repository.supportsDownloads) {
       return {'items': [], 'next': ''};
-    if (body['catalogVersion'] == 2)
+    }
+    if (body['catalogVersion'] == 2) {
       return _indexedDownloadCatalog(body, remote);
+    }
     final after = lanText(body['after'] ?? '', 512, empty: true);
     final jobs =
         (await repository.downloads())
@@ -153,15 +155,17 @@ extension LanDownloads on LanController {
     String after = '',
   }) async {
     final remote = connection;
-    if (remote == null || !receiving || !store.canDownload)
+    if (remote == null || !receiving || !store.canDownload) {
       throw StateError('請先連線區網裝置');
+    }
     final data = await _request('media/catalog', {
       'after': after,
     }, timeoutMs: 8000);
     if (connection != remote || !receiving) throw StateError('裝置連線已變更');
     final rows = data['items'];
-    if (rows is! List || rows.length > 60)
+    if (rows is! List || rows.length > 60) {
       throw const FormatException('區網影片列表無效');
+    }
     final items = <DownloadJob>[];
     for (final row in rows) {
       final value = lanMap(row);
@@ -194,8 +198,9 @@ extension LanDownloads on LanController {
     if (!store.canDownload ||
         !repository.supportsDownloads ||
         !store.allowsSource(intent.drama.source) ||
-        !remote.sources.contains(intent.drama.source))
+        !remote.sources.contains(intent.drama.source)) {
       return {'found': false};
+    }
     final run = _run;
     final jobs = await repository.downloads();
     final job = jobs
@@ -208,8 +213,9 @@ extension LanDownloads on LanController {
         .firstOrNull;
     if (job == null) return {'found': false};
     final plan = await repository.localPlayback(job.drama, job.episode);
-    if (plan == null || !plan.local || plan.url.isEmpty)
+    if (plan == null || !plan.local || plan.url.isEmpty) {
       return {'found': false};
+    }
     var adopted = false;
     try {
       final file = File(plan.url);
@@ -227,8 +233,9 @@ extension LanDownloads on LanController {
         rethrow;
       }
       if (run != _run || !receiving || connection != remote) {
-        if (!identical(server, _downloadServer))
+        if (!identical(server, _downloadServer)) {
           await server.close(force: true);
+        }
         throw StateError('裝置連線已變更');
       }
       if (_downloadServer == null) {
@@ -389,8 +396,9 @@ extension LanDownloads on LanController {
           start = max(0, size - (int.tryParse(match[2]!) ?? 0));
         } else {
           start = int.tryParse(match[1]!) ?? size;
-          if (match[2]!.isNotEmpty)
+          if (match[2]!.isNotEmpty) {
             end = min(end, int.tryParse(match[2]!) ?? -1);
+          }
         }
         if (start >= size || end < start) {
           response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
@@ -456,8 +464,9 @@ extension LanDownloads on LanController {
         !receiving ||
         !store.canDownload ||
         !store.allowsSource(drama.source) ||
-        !remote.sources.contains(drama.source))
+        !remote.sources.contains(drama.source)) {
       return null;
+    }
     final avoidKey = _downloadAvoidKey(remote.peer.id, drama, episode);
     _downloadAvoidUntil.removeWhere(
       (_, until) => !until.isAfter(DateTime.now()),
@@ -482,8 +491,9 @@ extension LanDownloads on LanController {
           port is! int ||
           port < 1 ||
           port > 65535 ||
-          !RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(file))
+          !RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(file)) {
         return null;
+      }
       preparedToken = token;
       final peer = Uri.parse('https://${remote.address}');
       final url = Uri(
@@ -538,8 +548,9 @@ extension LanDownloads on LanController {
       '$peer:${drama.id}:${episode.id.isEmpty ? episode.number : episode.id}';
 
   void avoidDownloadedPlayback(String peer, Drama drama, Episode episode) {
-    if (_downloadAvoidUntil.length >= 128)
+    if (_downloadAvoidUntil.length >= 128) {
       _downloadAvoidUntil.remove(_downloadAvoidUntil.keys.first);
+    }
     _downloadAvoidUntil[_downloadAvoidKey(peer, drama, episode)] =
         DateTime.now().add(const Duration(minutes: 2));
   }
@@ -573,8 +584,9 @@ extension LanDownloads on LanController {
       for (final entry in _remoteDownloadTokens.entries.toList()) {
         if (connection != entry.value ||
             _remoteReleaseTokens.contains(entry.key) ||
-            !_remoteDownloadTokens.containsKey(entry.key))
+            !_remoteDownloadTokens.containsKey(entry.key)) {
           continue;
+        }
         await _request('media/renew', {
           'token': entry.key,
         }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{});

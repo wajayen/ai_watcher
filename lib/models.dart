@@ -308,9 +308,9 @@ class PlaybackPlan {
     this.routeIndex = 0,
     this.routeCount = 1,
     this.local = false,
-    PlaybackOrigin? origin,
+    this._origin,
     this.peerID = '',
-  }) : _origin = origin;
+  });
   final PlaybackOrigin? _origin;
   PlaybackOrigin get origin =>
       _origin ?? (local ? PlaybackOrigin.local : PlaybackOrigin.online);
@@ -437,8 +437,9 @@ class DownloadJob {
   final int quality;
   final int actualQuality;
   String get qualityLabel {
-    if (actualQuality <= 0)
+    if (actualQuality <= 0) {
       return quality > 0 ? '偏好 ${quality}P · 實際畫質未提供' : '';
+    }
     if (quality > 0 && quality != actualQuality) {
       return '實際 ${actualQuality}P · 偏好 ${quality}P';
     }

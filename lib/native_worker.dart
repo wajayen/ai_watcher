@@ -12,10 +12,10 @@ typedef _DartRequest = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _NativeFree = Void Function(Pointer<Utf8>);
 typedef _DartFree = void Function(Pointer<Utf8>);
 
-late final DynamicLibrary _library = _openNativeLibrary();
-late final _DartRequest _request = _library
+final DynamicLibrary _library = _openNativeLibrary();
+final _DartRequest _request = _library
     .lookupFunction<_NativeRequest, _DartRequest>('DuanjuRequest');
-late final _DartFree _free = _library.lookupFunction<_NativeFree, _DartFree>(
+final _DartFree _free = _library.lookupFunction<_NativeFree, _DartFree>(
   'DuanjuFree',
 );
 
@@ -91,8 +91,9 @@ class NativeRequestPool {
     ]) {
       worker.onFailure = () {
         final request = worker.current;
-        if (request != null)
+        if (request != null) {
           _finish(request, error: StateError('本機核心工作程序已結束，請確認操作結果後重試'));
+        }
       };
     }
   }
@@ -215,8 +216,9 @@ class NativeRequestPool {
     if (_pending.remove(request.id) == null) return;
     request.timer?.cancel();
     if (!request.finished.isCompleted) request.finished.complete();
-    if (identical(request.worker?.current, request))
+    if (identical(request.worker?.current, request)) {
       request.worker!.current = null;
+    }
     if (!request.completer.isCompleted) {
       if (error != null) {
         request.completer.completeError(error, stackTrace);

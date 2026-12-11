@@ -1,5 +1,3 @@
-import 'dart:collection';
-
 import 'catalog_browser.dart' show categoryKey;
 import 'catalog_sort.dart';
 import 'models.dart';
@@ -7,7 +5,7 @@ import 'models.dart';
 class CatalogDerivedCache {
   Object? _key, _access;
   List<Drama> _visible = const [];
-  final _search = LinkedHashMap<Drama, String>();
+  final _search = <Drama, String>{};
   final _sort = CatalogSortKeys();
   int _characters = 0;
 
@@ -73,8 +71,9 @@ class CatalogDerivedCache {
     final filtered = rows.where((drama) {
       if (!allowedSources.contains(drama.source)) return false;
       if (category.startsWith('local:') &&
-          categoryKey(drama.category) != category.substring(6))
+          categoryKey(drama.category) != category.substring(6)) {
         return false;
+      }
       if (hideVip && drama.source == 'huangdou' && drama.vip) return false;
       return online ||
           terms.isEmpty ||

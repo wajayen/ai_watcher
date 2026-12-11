@@ -173,7 +173,7 @@ class _CatalogKeys {
 }
 
 class CatalogSortKeys {
-  final _keys = LinkedHashMap<Drama, _CatalogKeys>();
+  final _keys = <Drama, _CatalogKeys>{};
   void clear() => _keys.clear();
   _CatalogKeys _get(Drama drama) {
     final result = _keys.remove(drama) ?? _CatalogKeys(drama);

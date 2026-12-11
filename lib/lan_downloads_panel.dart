@@ -42,8 +42,9 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
     _lan?.addListener(_changed);
     widget.store.addListener(_changed);
     _connection = _lan?.connection;
-    if (_connection != null && _connection!.mediaCatalog < 2)
+    if (_connection != null && _connection!.mediaCatalog < 2) {
       unawaited(_refresh());
+    }
   }
 
   void _changed() {
@@ -59,8 +60,9 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
         _error = null;
         _loading = false;
       });
-      if (_allowed && connection != null && connection.mediaCatalog < 2)
+      if (_allowed && connection != null && connection.mediaCatalog < 2) {
         unawaited(_refresh());
+      }
     }
   }
 
@@ -136,8 +138,9 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
     if (_opening ||
         !_allowed ||
         _connection == null ||
-        _lan?.connection != _connection)
+        _lan?.connection != _connection) {
       return;
+    }
     final connection = _connection;
     setState(() => _opening = true);
     try {
@@ -186,14 +189,15 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
   Widget build(BuildContext context) {
     if (!_allowed) return const Center(child: Text('目前使用者無權存取下載影片'));
     final remote = _connection;
-    if (remote == null)
+    if (remote == null) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text('請先在裝置互聯連線，連線後可瀏覽並播放對方已完成的下載影片。'),
         ),
       );
-    if (remote.mediaCatalog >= 2)
+    }
+    if (remote.mediaCatalog >= 2) {
       return LanIndexedDownloadsPanel(
         key: ObjectKey(remote),
         link: _lan!,
@@ -201,6 +205,7 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
         repository: widget.repository,
         store: widget.store,
       );
+    }
     final collections = downloadCollections(
       _jobs,
       query: _search.text,
@@ -245,7 +250,7 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
             itemCount: collections.length + 1,
             itemBuilder: (context, index) {
               if (index == collections.length) {
-                if (_error != null && !_loading)
+                if (_error != null && !_loading) {
                   return Padding(
                     padding: const EdgeInsets.all(12),
                     child: TextButton.icon(
@@ -254,11 +259,13 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
                       label: const Text('重試載入分集'),
                     ),
                   );
-                if (_jobs.isEmpty && !_loading)
+                }
+                if (_jobs.isEmpty && !_loading) {
                   return const Padding(
                     padding: EdgeInsets.all(24),
                     child: Text('對方尚無可分享的已完成下載影片'),
                   );
+                }
                 return const SizedBox.shrink();
               }
               final collection = collections[index];

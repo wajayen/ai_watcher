@@ -9,16 +9,19 @@ extension MediaFileCommit on MediaLibrary {
       throw AppFailure('成品提交路徑無效');
     }
     final target = File(path.join(directory, relative));
-    if (!path.isWithin(directory, target.path))
+    if (!path.isWithin(directory, target.path)) {
       throw AppFailure('成品提交路徑超出媒體目錄');
+    }
     await target.parent.create(recursive: true);
     final parent = await target.parent.resolveSymbolicLinks();
-    if (parent != directory && !path.isWithin(directory, parent))
+    if (parent != directory && !path.isWithin(directory, parent)) {
       throw AppFailure('成品目錄連結無效');
+    }
     final type = await FileSystemEntity.type(target.path, followLinks: false);
     if (type != FileSystemEntityType.notFound &&
-        type != FileSystemEntityType.file)
+        type != FileSystemEntityType.file) {
       throw AppFailure('成品位置不是一般檔案');
+    }
     return target;
   }
 
@@ -34,16 +37,18 @@ extension MediaFileCommit on MediaLibrary {
     if (await journal.length() > 65536) throw AppFailure('成品還原記錄過大，已保留檔案');
     final document = jsonDecode(await journal.readAsString()) as Map;
     final entries = document['entries'] as List;
-    if (document['schema'] != 1 || entries.isEmpty || entries.length > 32)
+    if (document['schema'] != 1 || entries.isEmpty || entries.length > 32) {
       throw AppFailure('成品還原記錄無效');
+    }
     final targets = <File>[];
     final seen = <String>{};
     for (final raw in entries) {
       final entry = raw as Map;
       if (entry['existed'] is! bool ||
           entry['target'] is! String ||
-          !seen.add(entry['target'] as String))
+          !seen.add(entry['target'] as String)) {
         throw AppFailure('成品還原記錄重複或格式無效');
+      }
       targets.add(await _commitTarget(directory, entry['target'] as String));
     }
     final marker = File(path.join(transaction.path, 'committed'));
@@ -122,8 +127,9 @@ extension MediaFileCommit on MediaLibrary {
       recorded = true;
       for (var i = 0; i < entries.length; i++) {
         _check();
-        if (entries[i]['existed'] == true)
+        if (entries[i]['existed'] == true) {
           await targets[i].rename(path.join(transaction.path, 'old-$i'));
+        }
         final staged = File(path.join(transaction.path, 'new-$i'));
         if (await staged.exists()) await staged.rename(targets[i].path);
       }

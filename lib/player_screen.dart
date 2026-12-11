@@ -854,8 +854,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (_closed ||
         widget.store.profileEpoch != _profileEpoch ||
         index < 0 ||
-        index >= widget.detail.episodes.length)
+        index >= widget.detail.episodes.length) {
       return;
+    }
     _interactions.cancel();
     if (widget.handoff != null &&
         handoffPlan == null &&

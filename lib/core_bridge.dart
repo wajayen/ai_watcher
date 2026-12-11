@@ -133,8 +133,9 @@ class NativeRepository extends AppRepository {
 
   @override
   Future<Map<String, dynamic>> diagnostics() async {
-    if (access != null && (access!.locked || !access!.profile.admin))
+    if (access != null && (access!.locked || !access!.profile.admin)) {
       throw AppFailure('僅管理員可匯出診斷報告');
+    }
     return _call({'action': NativeAction.diagnostics});
   }
 
@@ -758,13 +759,15 @@ class NativeRepository extends AppRepository {
     Episode episode, {
     int quality = 0,
   }) async {
-    if (failed.origin != PlaybackOrigin.lan)
+    if (failed.origin != PlaybackOrigin.lan) {
       return resolve(drama, episode, quality: quality);
+    }
     _authorize(drama.source);
     final epoch = access?.profileEpoch;
     final lan = LanController.current;
-    if (identical(lan?.repository, this))
+    if (identical(lan?.repository, this)) {
       lan?.avoidDownloadedPlayback(failed.peerID, drama, episode);
+    }
     if (access?.canDownload != false) {
       try {
         final local = await localPlayback(drama, episode);
@@ -964,8 +967,9 @@ class NativeRepository extends AppRepository {
   Future<void> release(String session) async {
     if (session.startsWith('lan-media:')) {
       final lan = LanController.current;
-      if (identical(lan?.repository, this))
+      if (identical(lan?.repository, this)) {
         await lan?.releaseDownloadedPlayback(session);
+      }
       return;
     }
     if (session.isEmpty) {

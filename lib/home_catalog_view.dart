@@ -430,7 +430,7 @@ extension _HomeCatalogView on _HomeScreenState {
             if (!busy)
               IconButton(
                 tooltip: '收起更新提示',
-                onPressed: () => setState(() => _updateNotice = false),
+                onPressed: _hideUpdateNotice,
                 icon: const Icon(Icons.close_rounded, size: 20),
               ),
           ],

@@ -203,8 +203,9 @@ class MediaLibrary extends ChangeNotifier {
         try {
           final jobs = await repository.downloads();
           if (!library._disposed &&
-              (store.autoExport || jobs.any((job) => job.active)))
+              (store.autoExport || jobs.any((job) => job.active))) {
             await BackgroundDownloads.ensureStarted();
+          }
         } catch (error) {
           library.error = error.toString();
         }
@@ -625,8 +626,9 @@ class MediaLibrary extends ChangeNotifier {
       if (!store.autoExport) return;
       final jobs = await repository.downloads();
       if (jobs.any((job) => job.state == 'processing') ||
-          !jobs.any((job) => job.completed))
+          !jobs.any((job) => job.completed)) {
         return;
+      }
       await reload();
       final pending = <DownloadJob>[];
       for (final job in jobs.where(
@@ -647,10 +649,12 @@ class MediaLibrary extends ChangeNotifier {
           suspended ||
           cancellation != _cancelGeneration ||
           epoch != store.profileEpoch ||
-          !store.canDownload)
+          !store.canDownload) {
         return;
-      if (!reportFailure)
+      }
+      if (!reportFailure) {
         _retryAfter = DateTime.now().add(const Duration(minutes: 2));
+      }
       error = failure.toString();
       if (reportFailure) rethrow;
     } finally {

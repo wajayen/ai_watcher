@@ -55,8 +55,9 @@ abstract final class DiagnosticRedactor {
   static String text(String input) {
     try {
       final document = jsonDecode(input);
-      if (document is Map || document is List)
+      if (document is Map || document is List) {
         return jsonEncode(value(document));
+      }
     } on FormatException {
       if (input.contains('\n')) {
         return input.split('\n').map(text).join('\n');

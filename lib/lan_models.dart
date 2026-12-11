@@ -215,8 +215,9 @@ class LanIncomingPlayback {
   Future<void> Function()? stop;
 
   void fail(String message) {
-    if (!started.isCompleted)
+    if (!started.isCompleted) {
       started.complete({'state': 'failed', 'message': message});
+    }
   }
 
   void acknowledge(double position) {

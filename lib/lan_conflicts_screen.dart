@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'lan_controller.dart';
-import 'lan_sync_models.dart';
 import 'local_store.dart';
 import 'widgets.dart';
 
 class LanConflictsScreen extends StatelessWidget {
-  const LanConflictsScreen({required this.controller});
+  const LanConflictsScreen({super.key, required this.controller});
   final LanController controller;
 
   String _value(String field, Object? value) {
@@ -20,10 +19,7 @@ class LanConflictsScreen extends StatelessWidget {
         _ => row['manual'] == true ? '已看 · 手动标记' : '已看',
       };
     }
-    return '第 ' +
-        row['episode'].toString() +
-        ' 集 · ' +
-        formatPosition((row['position'] as num).toDouble());
+    return '第 ${row['episode']} 集 · ${formatPosition((row['position'] as num).toDouble())}';
   }
 
   @override

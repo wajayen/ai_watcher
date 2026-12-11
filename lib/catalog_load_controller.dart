@@ -1,5 +1,4 @@
 import 'catalog_browser.dart';
-import 'core_bridge.dart';
 import 'models.dart';
 
 class CatalogLoadController {

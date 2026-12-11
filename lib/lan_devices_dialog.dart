@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'app_layout.dart';
 import 'lan_device_icon.dart';
 import 'lan_controller.dart';
-import 'lan_models.dart';
-import 'remote_widgets.dart';
-import 'widgets.dart';
 
 class LanDevicesDialog extends StatefulWidget {
-  const LanDevicesDialog({required this.controller, required this.change});
+  const LanDevicesDialog({
+    super.key,
+    required this.controller,
+    required this.change,
+  });
   final LanController controller;
   final bool change;
   @override
@@ -80,21 +80,24 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
       _target = peer;
     });
     try {
-      if (_epoch != link.store.profileEpoch || link.store.locked)
+      if (_epoch != link.store.profileEpoch || link.store.locked) {
         throw StateError('目前使用者已變更');
+      }
       final selected = peer ?? await link.probe(_address.text);
-      if (!mounted || _epoch != link.store.profileEpoch || link.store.locked)
+      if (!mounted || _epoch != link.store.profileEpoch || link.store.locked) {
         return;
+      }
       _target = selected;
       await link.connect(selected);
       _changed();
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = error.toString();
           _selected = false;
           _target = null;
         });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -126,8 +129,9 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
   Widget build(BuildContext context) {
     final peers = [...link.peers];
     final remembered = link.remembered;
-    if (remembered != null && !peers.any((peer) => peer.id == remembered.id))
+    if (remembered != null && !peers.any((peer) => peer.id == remembered.id)) {
       peers.add(remembered);
+    }
     return SafeArea(
       top: false,
       child: Column(

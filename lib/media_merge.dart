@@ -84,8 +84,9 @@ extension MediaMergeOperations on MediaLibrary {
     }
     final epoch = store.profileEpoch;
     final detail = await repository.detail(selected.first.drama);
-    if (epoch != store.profileEpoch || !store.canDownload)
+    if (epoch != store.profileEpoch || !store.canDownload) {
       throw AppFailure('使用者已切換，請重新操作');
+    }
     final sequence = {
       for (final episode in detail.episodes) episode.identity: episode,
     };

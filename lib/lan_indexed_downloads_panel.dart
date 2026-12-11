@@ -79,8 +79,9 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
         final snapshot = lanText(page['snapshot'], 32);
         final next = lanText(page['next'], 512, empty: true);
         if (_snapshot.isNotEmpty && snapshot != _snapshot ||
-            next.isNotEmpty && next.compareTo(cursor) <= 0)
+            next.isNotEmpty && next.compareTo(cursor) <= 0) {
           throw const FormatException('區網索引分頁無效');
+        }
         final titles = <String, _LanTitle>{};
         for (final row in page['items'] as List) {
           final value = lanMap(row);
@@ -90,23 +91,27 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
           if (count < 1 ||
               bytes < 0 ||
               !widget.store.allowsSource(drama.source) ||
-              !widget.connection.sources.contains(drama.source))
+              !widget.connection.sources.contains(drama.source)) {
             throw const FormatException('區網劇目資料無效');
+          }
           titles[drama.id] = (drama: drama, count: count, bytes: bytes);
         }
-        if (next.isNotEmpty && titles.isEmpty)
+        if (next.isNotEmpty && titles.isEmpty) {
           throw const FormatException('區網索引分頁沒有資料');
+        }
         setState(() {
           _snapshot = snapshot;
           _titles.addAll(titles);
         });
         cursor = next;
-        if (cursor.isNotEmpty)
+        if (cursor.isNotEmpty) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
       } while (cursor.isNotEmpty && _valid && serial == _serial);
     } catch (error) {
-      if (_valid && serial == _serial)
+      if (_valid && serial == _serial) {
         setState(() => _error = error.toString());
+      }
     } finally {
       if (mounted && serial == _serial) setState(() => _loading = false);
     }
@@ -118,8 +123,9 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
     final serial = _serial;
     late final Future<void> pending;
     pending = _readEpisodes(title, serial).whenComplete(() {
-      if (identical(_loads[title.drama.id], pending))
+      if (identical(_loads[title.drama.id], pending)) {
         _loads.remove(title.drama.id);
+      }
       if (_valid && serial == _serial) setState(() {});
     });
     _loads[title.drama.id] = pending;
@@ -140,8 +146,9 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
           dramaId: title.drama.id,
         );
         if (!_valid || serial != _serial) return;
-        if (page['snapshot'] != snapshot)
+        if (page['snapshot'] != snapshot) {
           throw const FormatException('區網目錄已變更');
+        }
         final next = lanText(page['next'], 512, empty: true);
         final before = jobs.length;
         for (final raw in page['items'] as List) {
@@ -151,27 +158,32 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
           lanText(job.id, 512);
           if (drama.id != title.drama.id ||
               !job.completed ||
-              job.episode.number < 1)
+              job.episode.number < 1) {
             throw const FormatException('區網分集資料無效');
+          }
           jobs[job.id] = job;
         }
         if (next.isNotEmpty &&
-            (next.compareTo(cursor) <= 0 || jobs.length == before))
+            (next.compareTo(cursor) <= 0 || jobs.length == before)) {
           throw const FormatException('區網分集分頁無效');
+        }
         cursor = next;
-        if (cursor.isNotEmpty)
+        if (cursor.isNotEmpty) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
       } while (cursor.isNotEmpty && _valid && serial == _serial);
       if (!_valid || serial != _serial) return;
-      if (jobs.length != title.count)
+      if (jobs.length != title.count) {
         throw const FormatException('區網分集數量不一致，請重新整理');
+      }
       setState(() {
         _episodes[title.drama.id] = jobs.values.toList()
           ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
       });
     } catch (error) {
-      if (_valid && serial == _serial)
+      if (_valid && serial == _serial) {
         setState(() => _errors[title.drama.id] = error.toString());
+      }
     }
   }
 
@@ -180,7 +192,7 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
     setState(() => _opening = true);
     try {
       await _loadTitle(title);
-      if (!_valid) return;
+      if (!mounted || !_valid) return;
       final jobs = _episodes[title.drama.id];
       if (jobs == null) return;
       final index = jobs.indexWhere((entry) => entry.id == job.id);
@@ -247,13 +259,14 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
           child: ListView.builder(
             itemCount: titles.length + 1,
             itemBuilder: (_, index) {
-              if (index == titles.length)
+              if (index == titles.length) {
                 return _titles.isEmpty && !_loading
                     ? const Padding(
                         padding: EdgeInsets.all(24),
                         child: Text('尚無可分享影片，或請重新整理索引'),
                       )
                     : const SizedBox.shrink();
+              }
               final title = titles[index], id = title.drama.id;
               final jobs = _episodes[id];
               return Card(

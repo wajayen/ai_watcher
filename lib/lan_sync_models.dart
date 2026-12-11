@@ -471,8 +471,9 @@ class LanDocument {
     final document = LanDocument(replica: replica, counter: counter);
     for (final raw in rows) {
       final record = LanRecord.fromJson(raw);
-      if (document.records.containsKey(record.id))
+      if (document.records.containsKey(record.id)) {
         throw const FormatException('同步記錄重複');
+      }
       document.records[record.id] = record;
       for (final cell in record.fields.values) {
         document.counter = max(

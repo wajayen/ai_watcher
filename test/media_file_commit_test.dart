@@ -81,10 +81,11 @@ void main() {
               ],
             }),
           );
-          if (committed)
+          if (committed) {
             await File(
               path.join(transaction.path, 'committed'),
             ).writeAsString('1');
+          }
           await library.reload();
           expect(
             await target.readAsString(),

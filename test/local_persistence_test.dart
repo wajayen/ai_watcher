@@ -222,7 +222,7 @@ void main() {
           throwsA(isA<SqliteException>()),
         );
       } finally {
-        database.dispose();
+        database.close();
       }
 
       final reopened = LocalStore.forTesting(
