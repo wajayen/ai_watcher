@@ -84,6 +84,11 @@ class NativeCoreTransport {
             : action == NativeAction.lan &&
                   input['command'] == 'request' &&
                   input['lan'] is Map &&
+                  (input['lan'] as Map)['path'] == 'media/release'
+            ? const Duration(seconds: 3)
+            : action == NativeAction.lan &&
+                  input['command'] == 'request' &&
+                  input['lan'] is Map &&
                   (input['lan'] as Map)['path'] == 'status'
             ? const Duration(seconds: 9)
             : _timeoutFor(action),
@@ -108,6 +113,10 @@ class NativeCoreTransport {
                   'release',
                   'fail',
                 }.contains(input['command']) ||
+            action == NativeAction.lan &&
+                input['command'] == 'request' &&
+                input['lan'] is Map &&
+                (input['lan'] as Map)['path'] == 'media/release' ||
             action == NativeAction.lan &&
                 {
                   'allow',
