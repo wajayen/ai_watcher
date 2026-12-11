@@ -629,7 +629,13 @@ class _DownloadsScreenState extends State<DownloadsScreen>
           ),
           if (!job.completed)
             LinearProgressIndicator(
-              value: job.progress > 0 || !job.active ? job.progress : null,
+              value: job.state == 'processing'
+                  ? job.processingProgress > 0
+                        ? job.processingProgress
+                        : null
+                  : job.progress > 0 || !job.active
+                  ? job.progress
+                  : null,
               minHeight: 2,
             ),
         ],

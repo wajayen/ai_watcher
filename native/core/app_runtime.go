@@ -132,6 +132,8 @@ type nativeDrama struct {
 }
 
 type nativeInput struct {
+	Phase               string                    `json:"phase"`
+	Progress            float64                   `json:"progress"`
 	DownloadEnvironment nativeDownloadEnvironment `json:"downloadEnvironment"`
 	ProtocolVersion     int                       `json:"protocolVersion,omitempty"`
 	LAN                 json.RawMessage           `json:"lan"`
@@ -465,7 +467,7 @@ func nativeDispatch(input nativeInput) (any, error) {
 		return nil, errors.New("应用核心尚未就绪，请重新打开应用")
 	}
 	duration := 60 * time.Second
-	if input.Action == "moveDownloads" {
+	if input.Action == "moveDownloads" || input.Action == "downloadMP4" && input.Command == "commit" {
 		duration = 10 * time.Minute
 	} else if input.Action == "danmaku" {
 		duration = 10 * time.Second

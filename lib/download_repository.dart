@@ -17,6 +17,11 @@ mixin DownloadRepository {
     required String id,
     String session = '',
   }) async => {};
+  Future<void> reportDownloadMP4Progress(
+    String id,
+    String session,
+    double progress,
+  ) async {}
   bool get supportsDownloads => false;
   Future<List<DownloadJob>> downloads() async => [];
   Future<int> enqueueDownloads(

@@ -11,7 +11,8 @@ class DownloadMP4Worker {
   final MediaExecutor executor;
   Future<void>? _running;
   bool _closed = false, _cancelled = false, _committing = false;
-  String? _session;
+  String? _session, _jobID;
+  double _progress = 0;
   bool get busy => _running != null;
   Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
   void _check() {
@@ -39,11 +40,18 @@ class DownloadMP4Worker {
     final key = plan['decryptionKey'] as String? ?? '';
     final expected = (plan['duration'] as num?)?.toDouble() ?? 0;
     _session = session;
+    _jobID = id;
+    _progress = 0;
     var checking = false, failed = false;
     final timer = Timer.periodic(const Duration(seconds: 2), (_) async {
       if (checking || _committing || _session != session) return;
       checking = true;
       try {
+        try {
+          await repository.reportDownloadMP4Progress(id, session, _progress);
+        } catch (error) {
+          AppDiagnostics.record('download_mp4_progress_failed', message: error);
+        }
         final status = await repository.downloadMP4(
           'status',
           id: id,
@@ -77,19 +85,23 @@ class DownloadMP4Worker {
           '-map',
           '0:a:0?',
         ];
-        Future<void> encode(List<String> codecs) => executor.run([
-          ...options,
-          ...codecs,
-          '-map_metadata',
-          '-1',
-          '-avoid_negative_ts',
-          'make_zero',
-          '-movflags',
-          '+faststart',
-          '-f',
-          'mp4',
-          output,
-        ]);
+        Future<void> encode(List<String> codecs) => executor.run(
+          [
+            ...options,
+            ...codecs,
+            '-map_metadata',
+            '-1',
+            '-avoid_negative_ts',
+            'make_zero',
+            '-movflags',
+            '+faststart',
+            '-f',
+            'mp4',
+            output,
+          ],
+          duration: expected,
+          progress: (value) => _progress = value,
+        );
         MediaProbe? probe;
         try {
           await encode(['-c', 'copy']);
@@ -178,6 +190,7 @@ class DownloadMP4Worker {
     } finally {
       timer.cancel();
       _session = null;
+      _jobID = null;
       _committing = false;
       try {
         await repository.downloadMP4(
@@ -193,6 +206,17 @@ class DownloadMP4Worker {
 
   Future<void> cancel() async {
     _cancelled = true;
+    final id = _jobID, session = _session;
+    if (id != null && session != null) {
+      try {
+        await repository.downloadMP4('cancel', id: id, session: session);
+      } catch (error) {
+        AppDiagnostics.record(
+          'download_mp4_verify_cancel_failed',
+          message: error,
+        );
+      }
+    }
     try {
       await executor.cancel();
     } catch (error) {

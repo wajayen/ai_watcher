@@ -414,6 +414,8 @@ class DownloadJob {
     this.quality = 0,
     this.actualQuality = 0,
     this.error = '',
+    this.processingStage = '',
+    this.processingProgress = 0,
     this.stopReason = '',
     this.errorCode = '',
     this.retryAt = 0,
@@ -443,6 +445,8 @@ class DownloadJob {
     return '${actualQuality}P';
   }
 
+  final String processingStage;
+  final double processingProgress;
   final String error;
   final String stopReason, errorCode;
   final int retryAt, retryCount;
@@ -465,7 +469,10 @@ class DownloadJob {
     },
     'queued' => '等待下載',
     'downloading' => '正在下載',
-    'processing' => '正在解密與封裝 MP4',
+    'processing' =>
+      processingStage.isEmpty
+          ? '正在解密與封裝 MP4'
+          : '正在$processingStage${processingProgress > 0 ? ' · ${(processingProgress * 100).toStringAsFixed(0)}%' : ''}',
     'paused' => '已暂停',
     'failed' => '下載失敗',
     'completed' => '已下載',
@@ -483,6 +490,8 @@ class DownloadJob {
     quality: quality,
     actualQuality: actualQuality,
     error: error,
+    processingStage: processingStage,
+    processingProgress: processingProgress,
     stopReason: stopReason,
     errorCode: errorCode,
     retryAt: retryAt,
@@ -506,6 +515,9 @@ class DownloadJob {
     quality: intValue(value['quality']),
     actualQuality: intValue(value['actualQuality']),
     error: value['error'] as String? ?? '',
+    processingStage: value['processingStage'] as String? ?? '',
+    processingProgress: ((value['processingProgress'] as num?)?.toDouble() ?? 0)
+        .clamp(0, 1),
     stopReason: value['stopReason'] as String? ?? '',
     errorCode: value['errorCode'] as String? ?? '',
     retryAt: intValue(value['retryAt']),

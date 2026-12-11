@@ -26,27 +26,29 @@ type nativeDownloadEpisode struct {
 }
 
 type nativeDownloadJob struct {
-	Layout        int         `json:"layout,omitempty"`
-	StopReason    string      `json:"stopReason,omitempty"`
-	ErrorCode     string      `json:"errorCode,omitempty"`
-	RetryAt       int64       `json:"retryAt,omitempty"`
-	RetryCount    int         `json:"retryCount,omitempty"`
-	MimeType      string      `json:"mimeType,omitempty"`
-	ID            string      `json:"id"`
-	Drama         nativeDrama `json:"drama"`
-	Chapter       Chapter     `json:"chapter"`
-	Index         int         `json:"index"`
-	Quality       int         `json:"quality"`
-	ActualQuality int         `json:"actualQuality"`
-	State         string      `json:"state"`
-	Archived      bool        `json:"archived,omitempty"`
-	Folder        string      `json:"folder,omitempty"`
-	Bytes         int64       `json:"bytes"`
-	Total         int64       `json:"total"`
-	Progress      float64     `json:"progress"`
-	Error         string      `json:"error,omitempty"`
-	Created       int64       `json:"created"`
-	Revision      int64       `json:"revision,omitempty"`
+	ProcessingStage    string      `json:"processingStage,omitempty"`
+	ProcessingProgress float64     `json:"processingProgress,omitempty"`
+	Layout             int         `json:"layout,omitempty"`
+	StopReason         string      `json:"stopReason,omitempty"`
+	ErrorCode          string      `json:"errorCode,omitempty"`
+	RetryAt            int64       `json:"retryAt,omitempty"`
+	RetryCount         int         `json:"retryCount,omitempty"`
+	MimeType           string      `json:"mimeType,omitempty"`
+	ID                 string      `json:"id"`
+	Drama              nativeDrama `json:"drama"`
+	Chapter            Chapter     `json:"chapter"`
+	Index              int         `json:"index"`
+	Quality            int         `json:"quality"`
+	ActualQuality      int         `json:"actualQuality"`
+	State              string      `json:"state"`
+	Archived           bool        `json:"archived,omitempty"`
+	Folder             string      `json:"folder,omitempty"`
+	Bytes              int64       `json:"bytes"`
+	Total              int64       `json:"total"`
+	Progress           float64     `json:"progress"`
+	Error              string      `json:"error,omitempty"`
+	Created            int64       `json:"created"`
+	Revision           int64       `json:"revision,omitempty"`
 }
 
 type nativeDownloadRecord struct {
@@ -251,7 +253,11 @@ func (manager *nativeDownloads) snapshot() ([]nativeDownloadJob, error) {
 	jobs := make([]nativeDownloadJob, 0, len(manager.jobs))
 	for _, record := range manager.jobs {
 		if nativeDownloadAvailable(record.nativeDownloadJob) {
-			jobs = append(jobs, record.nativeDownloadJob)
+			job := record.nativeDownloadJob
+			if claim := manager.finalizing[record.ID]; claim != nil && record.State == "processing" {
+				job.ProcessingStage, job.ProcessingProgress = claim.phase, claim.progress
+			}
+			jobs = append(jobs, job)
 		}
 	}
 	sort.Slice(jobs, func(i, j int) bool {

@@ -470,6 +470,22 @@ class NativeRepository extends AppRepository {
   });
 
   @override
+  Future<void> reportDownloadMP4Progress(
+    String id,
+    String session,
+    double progress,
+  ) async {
+    await _call({
+      'action': NativeAction.downloadMP4,
+      'command': 'progress',
+      'jobId': id,
+      'session': session,
+      'phase': '封裝',
+      'progress': progress.clamp(0, 1),
+    });
+  }
+
+  @override
   Future<int> workLease(String id, String command) async => intValue(
     (await _call({
       'action': NativeAction.workLease,

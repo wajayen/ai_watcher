@@ -16,8 +16,11 @@ import (
 )
 
 type nativeMP4Claim struct {
-	token      string
-	committing bool
+	token        string
+	committing   bool
+	verifyCancel context.CancelFunc
+	phase        string
+	progress     float64
 }
 type nativeMP4Commit struct {
 	Token  string               `json:"token"`
@@ -29,6 +32,9 @@ type nativeMP4Commit struct {
 }
 
 func nativeMP4Digest(file string) (int64, string, error) {
+	return nativeMP4DigestContext(context.Background(), file, nil)
+}
+func nativeMP4DigestContext(ctx context.Context, file string, progress func(int64, int64)) (int64, string, error) {
 	input, err := os.OpenFile(file, os.O_RDWR, 0600)
 	if err != nil {
 		return 0, "", err
@@ -44,6 +50,9 @@ func nativeMP4Digest(file string) (int64, string, error) {
 	atoms := map[string]bool{}
 	offset := int64(0)
 	for count := 0; offset < info.Size() && count < 100000; count++ {
+		if err := ctx.Err(); err != nil {
+			return 0, "", err
+		}
 		var header [16]byte
 		if _, err := input.ReadAt(header[:8], offset); err != nil {
 			return 0, "", errors.New("MP4 容器已截斷")
@@ -74,7 +83,31 @@ func nativeMP4Digest(file string) (int64, string, error) {
 		return 0, "", errors.New("MP4 缺少必要媒體資料")
 	}
 	hash := sha256.New()
-	if _, err := io.Copy(hash, input); err != nil {
+	buffer := make([]byte, 1024*1024)
+	var done int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return 0, "", err
+		}
+		n, readErr := input.Read(buffer)
+		if n > 0 {
+			_, _ = hash.Write(buffer[:n])
+			done += int64(n)
+			if progress != nil {
+				progress(done, info.Size())
+			}
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			return 0, "", readErr
+		}
+	}
+	if done != info.Size() {
+		return 0, "", errors.New("MP4 驗證期間檔案大小變更")
+	}
+	if err := ctx.Err(); err != nil {
 		return 0, "", err
 	}
 	if err := input.Sync(); err != nil {
@@ -146,6 +179,9 @@ func nativeMP4Duration(directory string) float64 {
 	return longest
 }
 func (manager *nativeDownloads) promoteMP4(commit nativeMP4Commit, verified bool) error {
+	return manager.promoteMP4Context(context.Background(), commit, verified)
+}
+func (manager *nativeDownloads) promoteMP4Context(ctx context.Context, commit nativeMP4Commit, verified bool) error {
 	job := commit.Record.nativeDownloadJob
 	if err := manager.safeDownloadDirectory(manager.jobDirectory(job)); err != nil {
 		return err
@@ -155,7 +191,7 @@ func (manager *nativeDownloads) promoteMP4(commit nativeMP4Commit, verified bool
 	backup := filepath.Join(manager.jobDirectory(job), ".mp4-previous.mp4")
 	if _, err := os.Stat(temporary); err == nil {
 		if !verified {
-			size, digest, err := nativeMP4Digest(temporary)
+			size, digest, err := nativeMP4DigestContext(ctx, temporary, nil)
 			if err != nil || size != commit.Size || digest != commit.Digest {
 				return errors.New("MP4 暫存成品無法核對，原始資料已保留")
 			}
@@ -179,7 +215,7 @@ func (manager *nativeDownloads) promoteMP4(commit nativeMP4Commit, verified bool
 	} else if !os.IsNotExist(err) {
 		return err
 	} else {
-		size, digest, err := nativeMP4Digest(target)
+		size, digest, err := nativeMP4DigestContext(ctx, target, nil)
 		if err != nil || size != commit.Size || digest != commit.Digest {
 			return errors.New("MP4 提交結果無法核對，原始資料與備援已保留")
 		}
@@ -268,7 +304,7 @@ func (manager *nativeDownloads) claimMP4(id string) (map[string]any, error) {
 		record.Error = ""
 		_ = manager.saveLocked()
 	}
-	manager.finalizing[id] = &nativeMP4Claim{token: token}
+	manager.finalizing[id] = &nativeMP4Claim{token: token, phase: "封裝"}
 	manager.readers[token] = id
 	expected := record.ExpectedDuration
 	if expected == 0 && strings.HasSuffix(record.File, ".m3u8") {
@@ -321,10 +357,24 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 		manager.mu.Unlock()
 		return map[string]any{"active": false}, nil
 	}
-	if input.Command == "status" {
-		active, pending := record.State == "processing", claim.committing
+	if input.Command == "cancel" {
+		if claim.verifyCancel != nil {
+			claim.verifyCancel()
+		}
 		manager.mu.Unlock()
-		return map[string]any{"active": active, "pending": pending}, nil
+		return map[string]any{"pending": claim.committing}, nil
+	}
+	if input.Command == "progress" {
+		if !claim.committing && input.Progress >= 0 && input.Progress <= 1 && input.Phase == "封裝" {
+			claim.phase, claim.progress = input.Phase, input.Progress
+		}
+		manager.mu.Unlock()
+		return map[string]any{}, nil
+	}
+	if input.Command == "status" {
+		active, pending, phase, progress := record.State == "processing", claim.committing, claim.phase, claim.progress
+		manager.mu.Unlock()
+		return map[string]any{"active": active, "pending": pending, "phase": phase, "progress": progress}, nil
 	}
 	if input.Command == "release" || input.Command == "fail" {
 		if claim.committing {
@@ -347,13 +397,17 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 		manager.mu.Unlock()
 		return map[string]any{"pending": true}, nil
 	}
+	verifyCtx, cancel := context.WithCancel(ctx)
 	claim.committing = true
+	claim.verifyCancel, claim.phase, claim.progress = cancel, "驗證 MP4", 0
+	defer cancel()
 	job := *record
 	manager.mu.Unlock()
 	defer func() {
 		manager.mu.Lock()
 		if manager.finalizing[job.ID] == claim {
 			claim.committing = false
+			claim.verifyCancel = nil
 		}
 		manager.mu.Unlock()
 	}()
@@ -363,7 +417,13 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 	}
 	verified := false
 	if commit == nil {
-		size, digest, err := nativeMP4Digest(manager.mp4Temporary(job.nativeDownloadJob, input.Session))
+		size, digest, err := nativeMP4DigestContext(verifyCtx, manager.mp4Temporary(job.nativeDownloadJob, input.Session), func(done, total int64) {
+			manager.mu.Lock()
+			if manager.finalizing[job.ID] == claim && total > 0 {
+				claim.progress = float64(done) / float64(total)
+			}
+			manager.mu.Unlock()
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -383,7 +443,11 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 	} else if commit.Token != input.Session {
 		return nil, errors.New("MP4 提交識別不一致")
 	}
+	if err := verifyCtx.Err(); err != nil {
+		return nil, err
+	}
 	manager.mu.Lock()
+	claim.verifyCancel, claim.phase, claim.progress = nil, "提交與保存", 0
 	if manager.jobs[job.ID] != record || record.State != "processing" {
 		manager.mu.Unlock()
 		return nil, errors.New("MP4 處理已暫停")
@@ -398,7 +462,7 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 			return nil, err
 		}
 	}
-	if err := manager.promoteMP4(*commit, verified); err != nil {
+	if err := manager.promoteMP4Context(ctx, *commit, verified); err != nil {
 		manager.mu.Unlock()
 		return nil, err
 	}
