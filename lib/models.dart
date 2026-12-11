@@ -474,7 +474,7 @@ class DownloadJob {
       processingStage.isEmpty
           ? '正在解密與封裝 MP4'
           : '正在$processingStage${processingProgress > 0 ? ' · ${(processingProgress * 100).toStringAsFixed(0)}%' : ''}',
-    'paused' => '已暂停',
+    'paused' => stopReason == 'mp4_verify' ? '待核對後製結果' : '已暂停',
     'failed' => '下載失敗',
     'completed' => '已下載',
     'removing' => '正在取消',

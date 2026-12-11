@@ -22,18 +22,8 @@ class DownloadMP4Worker {
   Future<void> _run() async {
     if (_closed || !repository.supportsDownloads) return;
     _cancelled = false;
-    final jobs =
-        (await repository.downloads())
-            .where((job) => job.state == 'processing')
-            .toList()
-          ..sort((a, b) => a.created.compareTo(b.created));
-    if (jobs.isEmpty || _closed || _cancelled) return;
-    Map<String, dynamic> plan = {};
-    for (final job in jobs.take(8)) {
-      _check();
-      plan = await repository.downloadMP4('begin', id: job.id);
-      if (plan['session'] is String) break;
-    }
+    _check();
+    final plan = await repository.claimNextDownloadMP4();
     final id = plan['id'] as String?, session = plan['session'] as String?;
     if (id == null || session == null) return;
     final input = plan['input'] as String, output = plan['output'] as String;
@@ -42,7 +32,7 @@ class DownloadMP4Worker {
     _session = session;
     _jobID = id;
     _progress = 0;
-    var checking = false, failed = false;
+    var checking = false, failed = false, uncertain = false;
     final timer = Timer.periodic(const Duration(seconds: 2), (_) async {
       if (checking || _committing || _session != session) return;
       checking = true;
@@ -153,14 +143,20 @@ class DownloadMP4Worker {
       }
       _check();
       _committing = true;
+      final committing = Stopwatch()..start();
+      const deadline = Duration(minutes: 15);
+      var unknownResults = 0;
       while (true) {
         _check();
+        final remaining = deadline - committing.elapsed;
+        if (remaining <= Duration.zero) {
+          uncertain = true;
+          throw AppFailure('後製提交等待逾時，請核對結果後重試', code: 'result_uncertain');
+        }
         try {
-          final result = await repository.downloadMP4(
-            'commit',
-            id: id,
-            session: session,
-          );
+          final result = await repository
+              .downloadMP4('commit', id: id, session: session)
+              .timeout(remaining);
           if (result['completed'] == true) break;
           if (result['pending'] != true) {
             throw AppFailure('MP4 提交尚未確認', code: 'result_uncertain');
@@ -169,12 +165,19 @@ class DownloadMP4Worker {
           _check();
           Map<String, dynamic>? status;
           try {
-            status = await repository.downloadMP4(
-              'status',
-              id: id,
-              session: session,
-            );
+            status = await repository
+                .downloadMP4('status', id: id, session: session)
+                .timeout(const Duration(seconds: 5));
           } catch (_) {}
+          if (status == null) {
+            unknownResults++;
+            if (unknownResults >= 3) {
+              uncertain = true;
+              throw AppFailure('連續無法核對後製提交結果，請稍後重試', code: 'result_uncertain');
+            }
+          } else {
+            unknownResults = 0;
+          }
           if (status?['completed'] == true) break;
           if (status?['pending'] != true && await File(output).exists()) {
             rethrow;
@@ -185,11 +188,13 @@ class DownloadMP4Worker {
             rethrow;
           }
         }
-        await Future<void>.delayed(const Duration(seconds: 2));
+        await Future<void>.delayed(
+          Duration(seconds: (2 * (unknownResults + 1)).clamp(2, 10)),
+        );
       }
       AppDiagnostics.record('download_mp4_complete');
     } catch (error) {
-      failed = !_cancelled && !_closed;
+      failed = !uncertain && !_cancelled && !_closed;
       AppDiagnostics.record('download_mp4_failed', message: error);
     } finally {
       timer.cancel();
@@ -198,7 +203,11 @@ class DownloadMP4Worker {
       _committing = false;
       try {
         await repository.downloadMP4(
-          failed ? 'fail' : 'release',
+          uncertain
+              ? 'defer'
+              : failed
+              ? 'fail'
+              : 'release',
           id: id,
           session: session,
         );

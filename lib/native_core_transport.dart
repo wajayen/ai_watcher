@@ -112,6 +112,7 @@ class NativeCoreTransport {
                   'cancel',
                   'release',
                   'fail',
+                  'defer',
                 }.contains(input['command']) ||
             action == NativeAction.lan &&
                 input['command'] == 'request' &&

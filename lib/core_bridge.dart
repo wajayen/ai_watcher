@@ -471,6 +471,10 @@ class NativeRepository extends AppRepository {
   });
 
   @override
+  Future<Map<String, dynamic>> claimNextDownloadMP4() =>
+      downloadMP4('next', id: '');
+
+  @override
   Future<void> reportDownloadMP4Progress(
     String id,
     String session,
