@@ -128,8 +128,12 @@ class _AppBootstrapState extends State<AppBootstrap>
     MediaLibrary.current?.suspended = true;
     try {
       await ShutdownCoordinator.current.close();
+      AppDiagnostics.record('shutdown_complete');
+      await AppDiagnostics.flushShutdownLog();
       await windowManager.destroy();
     } catch (failure) {
+      AppDiagnostics.record('shutdown_failed', message: failure);
+      await AppDiagnostics.flushShutdownLog();
       if (!mounted) return;
       await showDialog<void>(
         context: navigator.currentContext!,
@@ -156,7 +160,8 @@ class _AppBootstrapState extends State<AppBootstrap>
                     'shutdown_forced_by_user',
                     message: failure,
                   );
-                  Navigator.pop(context);
+                  await AppDiagnostics.flushShutdownLog();
+                  if (context.mounted) Navigator.pop(context);
                   await windowManager.destroy();
                 },
                 child: const Text('仍然關閉'),

@@ -24,6 +24,7 @@ class ShutdownSteps {
     onStage?.call(label);
     final pending = _pending.putIfAbsent(key, () {
       final clock = Stopwatch()..start();
+      AppDiagnostics.record('shutdown_step_start', stage: label);
       return Future<void>.sync(operation).then(
         (_) {
           _completed.add(key);

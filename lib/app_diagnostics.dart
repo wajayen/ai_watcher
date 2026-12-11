@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 
 import 'app_layout.dart';
@@ -6,6 +7,42 @@ import 'diagnostic_redactor.dart';
 
 abstract final class AppDiagnostics {
   static final _events = Queue<Map<String, Object?>>();
+  static File? _shutdownLog;
+  static Future<void> _shutdownWrites = Future<void>.value();
+
+  static void enableShutdownLog(String directory) {
+    _shutdownLog = File(
+      '$directory${Platform.pathSeparator}logs${Platform.pathSeparator}shutdown.log',
+    );
+  }
+
+  static void _persistShutdown(Map<String, Object?> event) {
+    final file = _shutdownLog;
+    if (file == null) return;
+    final line = '${jsonEncode({'version': appVersion, ...event})}\n';
+    _shutdownWrites = _shutdownWrites
+        .then((_) async {
+          await file.parent.create(recursive: true);
+          if (await file.exists() && await file.length() >= 1024 * 1024) {
+            final previous = File('${file.path}.previous');
+            if (await previous.exists()) await previous.delete();
+            await file.rename(previous.path);
+          }
+          await file.writeAsString(line, mode: FileMode.append, flush: true);
+        })
+        .catchError((Object error) {
+          stderr.writeln('shutdown_log_failed: ${sanitize(error)}');
+        });
+  }
+
+  static Future<void> flushShutdownLog() async {
+    try {
+      await _shutdownWrites.timeout(const Duration(seconds: 2));
+    } catch (error) {
+      stderr.writeln('shutdown_log_flush_failed: ${sanitize(error)}');
+    }
+  }
+
   static String sanitize(Object? value) => DiagnosticRedactor.message(value);
 
   static void record(
@@ -29,6 +66,9 @@ abstract final class AppDiagnostics {
       if (durationMs != null) 'durationMs': durationMs,
       if (message != null) 'message': sanitize(message),
     });
+    if (event.startsWith('shutdown_') || event == 'cleanup_failed') {
+      _persistShutdown(_events.last);
+    }
     while (_events.length > 300) {
       _events.removeFirst();
     }

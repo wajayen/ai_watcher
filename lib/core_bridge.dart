@@ -552,6 +552,7 @@ class NativeRepository extends AppRepository {
   @override
   Future<void> initialize() async {
     final directory = await getApplicationSupportDirectory();
+    if (!background) AppDiagnostics.enableShutdownLog(directory.path);
     final build = await _call({
       'action': NativeAction.initialize,
       'directory': directory.path,
