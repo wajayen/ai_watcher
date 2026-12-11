@@ -585,9 +585,15 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _retryAt = DateTime.now().add(
       automatic ? const Duration(seconds: 5) : const Duration(minutes: 5),
     );
-    await _cancelIncomingPlayback();
-    if (receiving) await _native('disconnect');
-    _notify();
+    try {
+      await _cancelIncomingPlayback();
+    } finally {
+      try {
+        if (receiving) await _native('disconnect');
+      } finally {
+        _notify();
+      }
+    }
   }
 
   Future<void> connect(LanPeer peer, {bool automatic = false}) async {

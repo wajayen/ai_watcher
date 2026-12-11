@@ -100,6 +100,8 @@ class NativeCoreTransport {
             action == NativeAction.updateDownloadEnvironment ||
             action == NativeAction.lan &&
                 {
+                  'allow',
+                  'configure',
                   'respond',
                   'cancel',
                   'disconnect',
