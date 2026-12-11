@@ -47,7 +47,6 @@ extension LanSynchronization on LanController {
     if (_disposed ||
         ticket != _syncTicket ||
         connection != remote ||
-        !_foreground ||
         store.locked ||
         store.profileEpoch != _sessionEpoch) {
       throw StateError('同步已取消，已儲存的記錄會保留');

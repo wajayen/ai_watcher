@@ -6,6 +6,7 @@ import 'lan_controller.dart';
 import 'local_store.dart';
 import 'models.dart';
 import 'player_screen.dart';
+import 'settings_screen.dart' show storageSize;
 
 class LanDownloadsPanel extends StatefulWidget {
   const LanDownloadsPanel({

@@ -175,7 +175,7 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
                         Text(link.receiving ? '正在尋找同一網路中的裝置' : '正在開啟裝置互聯'),
                         const SizedBox(height: 8),
                         const Text(
-                          '請讓另一台裝置也開啟裝置互聯並保持應用在前景。',
+                          '請讓另一台裝置也開啟裝置互聯；連線後切換背景仍會保持連線。',
                           textAlign: TextAlign.center,
                         ),
                       ],

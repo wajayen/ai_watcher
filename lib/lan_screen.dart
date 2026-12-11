@@ -400,7 +400,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: [
                       const Text(
-                        '兩台裝置都需要開啟裝置互聯並保持應用在前景。若自動尋找失敗，可在另一端輸入以下位址；Windows 需允許本應用通過私人網路防火牆。',
+                        '兩台裝置都需要開啟裝置互聯；Android 與 Windows 切換背景仍會保持連線，關閉應用時結束。若自動尋找失敗，可在另一端輸入以下位址；Windows 需允許本應用通過私人網路防火牆。',
                       ),
                       for (final address in link.local!.addresses)
                         ListTile(
