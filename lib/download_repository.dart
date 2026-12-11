@@ -33,8 +33,9 @@ mixin DownloadRepository {
   Future<void> reportDownloadMP4Progress(
     String id,
     String session,
-    double progress,
-  ) async {}
+    double progress, {
+    String phase = '封裝',
+  }) async {}
   bool get supportsDownloads => false;
   Future<List<DownloadJob>> downloads() async => [];
   Future<int> enqueueDownloads(

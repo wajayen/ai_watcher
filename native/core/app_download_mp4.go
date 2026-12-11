@@ -431,7 +431,7 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 		return map[string]any{"pending": pending}, nil
 	}
 	if input.Command == "progress" {
-		if !claim.committing && input.Progress >= 0 && input.Progress <= 1 && input.Phase == "封裝" {
+		if !claim.committing && input.Progress >= 0 && input.Progress <= 1 && (input.Phase == "封裝" || input.Phase == "視訊轉碼" || input.Phase == "音訊轉碼" || input.Phase == "字幕封裝") {
 			claim.phase, claim.progress = input.Phase, input.Progress
 		}
 		manager.mu.Unlock()

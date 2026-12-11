@@ -478,14 +478,15 @@ class NativeRepository extends AppRepository {
   Future<void> reportDownloadMP4Progress(
     String id,
     String session,
-    double progress,
-  ) async {
+    double progress, {
+    String phase = '封裝',
+  }) async {
     await _call({
       'action': NativeAction.downloadMP4,
       'command': 'progress',
       'jobId': id,
       'session': session,
-      'phase': '封裝',
+      'phase': phase,
       'progress': progress.clamp(0, 1),
     });
   }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'app_repository.dart';
 import 'app_diagnostics.dart';
 import 'media_pipeline.dart';
+import 'download_media_policy.dart';
 
 class DownloadMP4Worker {
   DownloadMP4Worker(this.repository, {MediaExecutor? executor})
@@ -13,6 +14,7 @@ class DownloadMP4Worker {
   bool _closed = false, _cancelled = false, _committing = false;
   String? _session, _jobID;
   double _progress = 0;
+  String _phase = '封裝';
   bool get busy => _running != null;
   Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
   void _check() {
@@ -38,7 +40,12 @@ class DownloadMP4Worker {
       checking = true;
       try {
         try {
-          await repository.reportDownloadMP4Progress(id, session, _progress);
+          await repository.reportDownloadMP4Progress(
+            id,
+            session,
+            _progress,
+            phase: _phase,
+          );
         } catch (error) {
           AppDiagnostics.record('download_mp4_progress_failed', message: error);
         }
@@ -61,71 +68,17 @@ class DownloadMP4Worker {
     try {
       _check();
       if (plan['recovering'] != true) {
-        final options = <String>[
-          if (key.isNotEmpty) ...['-decryption_key', key],
-          if (input.toLowerCase().endsWith('.m3u8')) ...[
-            '-allowed_extensions',
-            'ALL',
-            '-extension_picky',
-            '0',
-          ],
-          '-i',
-          input,
-          '-map',
-          '0:v:0',
-          '-map',
-          '0:a:0?',
-        ];
-        Future<void> encode(List<String> codecs) => executor.run(
-          [
-            ...options,
-            ...codecs,
-            '-map_metadata',
-            '-1',
-            '-avoid_negative_ts',
-            'make_zero',
-            '-movflags',
-            '+faststart',
-            '-f',
-            'mp4',
-            output,
-          ],
+        final policy = DownloadMediaPolicy(await executor.probe(input));
+        _check();
+        _phase = policy.phase;
+        await executor.run(
+          policy.arguments(input, output, key),
           duration: expected,
           progress: (value) => _progress = value,
         );
-        MediaProbe? probe;
-        try {
-          await encode(['-c', 'copy']);
-          _check();
-          probe = await executor.probe(output);
-        } catch (_) {
-          _check();
-        }
-        if (probe == null ||
-            !{'h264', 'hevc'}.contains(probe.videoCodec) ||
-            probe.hasAudio && probe.audio['codec_name'] != 'aac') {
-          await encode([
-            '-c:v',
-            probe != null && {'h264', 'hevc'}.contains(probe.videoCodec)
-                ? 'copy'
-                : 'libx264',
-            if (probe == null ||
-                !{'h264', 'hevc'}.contains(probe.videoCodec)) ...[
-              '-preset',
-              'veryfast',
-              '-crf',
-              '20',
-              '-pix_fmt',
-              'yuv420p',
-            ],
-            '-c:a',
-            'aac',
-            '-b:a',
-            '192k',
-          ]);
-          _check();
-          probe = await executor.probe(output);
-        }
+        _check();
+        final probe = await executor.probe(output);
+        policy.verify(probe);
         _check();
         verifyMediaDuration(probe, expected);
         if ((await File(output).length()) < 32) throw AppFailure('MP4 成品不完整');
