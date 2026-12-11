@@ -123,3 +123,10 @@ func TestDownloadNamedFoldersDoNotOverwriteExistingTitles(t *testing.T) {
 		t.Fatal("unsafe title retained")
 	}
 }
+
+func TestDownloadTitleLimitsMultibyteNames(t *testing.T) {
+	title := nativeDownloadTitle(strings.Repeat("😀", 100))
+	if len(title) > 180 || title == "" {
+		t.Fatal("multibyte title exceeds filename budget")
+	}
+}

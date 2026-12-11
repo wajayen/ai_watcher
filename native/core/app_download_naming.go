@@ -24,6 +24,10 @@ func nativeDownloadTitle(title string) string {
 	if len(runes) > 80 {
 		title = string(runes[:80])
 	}
+	for len(title) > 180 {
+		runes = []rune(title)
+		title = string(runes[:len(runes)-1])
+	}
 	title = strings.TrimRight(title, " .")
 	if title == "" {
 		title = "未命名劇集"
