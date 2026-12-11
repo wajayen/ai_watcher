@@ -187,6 +187,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (widget.store.saveFailure != null)
+                ListTile(
+                  leading: const Icon(Icons.save_outlined),
+                  title: const Text('本機資料尚未保存'),
+                  subtitle: Text(widget.store.saveFailure!),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      try {
+                        await widget.store.retrySave();
+                      } catch (error) {
+                        if (mounted)
+                          setState(() => _message = error.toString());
+                      }
+                    },
+                    child: const Text('重試保存'),
+                  ),
+                ),
               ListTile(
                 key: const ValueKey('lan-settings'),
                 leading: const Icon(Icons.devices_rounded),

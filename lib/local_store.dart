@@ -14,6 +14,7 @@ import 'follow_state.dart';
 import 'lan_sync_models.dart';
 import 'local_database.dart';
 import 'watch_history.dart';
+import 'app_diagnostics.dart';
 
 part 'local_store_sync.dart';
 
@@ -56,6 +57,46 @@ class LocalStore extends ChangeNotifier {
   final Map<String, Drama> _favorites = {};
   final Map<String, FollowState> _followStates = {};
   Future<void> _writes = Future<void>.value();
+  ({
+    LocalSnapshot snapshot,
+    Map<String, Object> values,
+    bool replace,
+    bool sync,
+  })?
+  _pendingSave;
+  String? saveFailure;
+  Future<void> retrySave() => _queue(() async {});
+
+  Future<void> _retryPendingSave() async {
+    final pending = _pendingSave;
+    if (pending == null) return;
+    try {
+      await pending.snapshot.commit(pending.values, replace: pending.replace);
+    } catch (error) {
+      saveFailure = '本機資料仍未保存：${AppDiagnostics.sanitize(error)}';
+      _notify();
+      rethrow;
+    }
+    _pendingSave = null;
+    saveFailure = null;
+    if (pending.sync) {
+      _lanRevision++;
+      _lanUrgentRevision++;
+    }
+    final previousId = _current;
+    final previousProfiles = _string('profiles');
+    final previousLocked = locked;
+    _initialize();
+    if (_configurationError == null &&
+        _current == previousId &&
+        previousProfiles == _string('profiles')) {
+      _locked = previousLocked;
+    } else {
+      _epoch++;
+    }
+    _notify();
+  }
+
   List<LocalProfile> _profiles = [];
   String _current = 'default';
   bool _locked = false;
@@ -420,8 +461,29 @@ class LocalStore extends ChangeNotifier {
         _lanRevision++;
         if (syncUrgent) _lanUrgentRevision++;
       }
-    } on SnapshotRecoveryRequired catch (error) {
-      _block(error.toString());
+    } catch (error) {
+      final labels = <String>{
+        for (final key in {...changes.keys, ...remove})
+          if (key.contains('history'))
+            '觀看進度'
+          else if (key.contains('favorites') || key.contains('followStates'))
+            '追劇收藏'
+          else if (key.contains('lan'))
+            '區網記錄'
+          else
+            '使用者設定',
+      };
+      saveFailure = '${labels.join('、')}尚未保存：${AppDiagnostics.sanitize(error)}';
+      if (error is SnapshotRecoveryRequired) {
+        _block(error.toString());
+      } else {
+        _pendingSave = (
+          snapshot: snapshot,
+          values: Map.of(values),
+          replace: replace,
+          sync: trackSync && !replace,
+        );
+      }
       _notify();
       rethrow;
     }
@@ -1008,6 +1070,8 @@ class LocalStore extends ChangeNotifier {
     } else {
       await _commit(values, replace: true);
     }
+    _pendingSave = null;
+    saveFailure = null;
     _profiles = profiles;
     _current = profiles.firstWhere((profile) => profile.admin).id;
     _configurationError = null;
@@ -1105,7 +1169,13 @@ class LocalStore extends ChangeNotifier {
   Future<void> _queue(Future<void> Function() action) {
     _writes = _writes.catchError((Object _) {}).then((_) async {
       await ready;
+      if (_configurationError == null) await _retryPendingSave();
       await action();
+      if (_pendingSave == null &&
+          _configurationError == null &&
+          saveFailure != null) {
+        throw StateError(saveFailure!);
+      }
     });
     return _writes;
   }
@@ -1123,7 +1193,8 @@ class LocalStore extends ChangeNotifier {
   }
 
   Future<void> flush() async {
-    await ready;
-    await _writes.catchError((Object _) {});
+    await _queue(() async {
+      if (saveFailure != null) throw StateError(saveFailure!);
+    });
   }
 }
