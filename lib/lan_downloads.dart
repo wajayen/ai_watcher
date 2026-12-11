@@ -557,23 +557,23 @@ extension LanDownloads on LanController {
 
   Future<void> releaseDownloadedPlayback(String session) async {
     final token = session.substring('lan-media:'.length);
-    final remote = _remoteDownloadTokens[token];
-    _remoteReleaseTokens.add(token);
-    if (_remoteDownloadTokens.isEmpty) {
-      _downloadRenewal?.cancel();
-      _downloadRenewal = null;
-    }
-    if (remote == null || connection != remote || !receiving) {
-      _remoteDownloadTokens.remove(token);
-      _remoteReleaseTokens.remove(token);
-      return;
-    }
-    await _request('media/release', {'token': token}, timeoutMs: 2000);
-    _remoteDownloadTokens.remove(token);
+    final remote = _remoteDownloadTokens.remove(token);
     _remoteReleaseTokens.remove(token);
     if (_remoteDownloadTokens.isEmpty) {
       _downloadRenewal?.cancel();
       _downloadRenewal = null;
+    }
+    if (remote == null || connection != remote || !receiving) return;
+    try {
+      await _request('media/release', {
+        'token': token,
+      }, timeoutMs: 2000).timeout(const Duration(seconds: 3));
+    } catch (error) {
+      AppDiagnostics.record(
+        'shutdown_external_cleanup_failed',
+        stage: '通知遠端釋放影片租約',
+        message: '本機會話已回收，遠端租約停止續期並等待到期：$error',
+      );
     }
   }
 
