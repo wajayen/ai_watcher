@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'app_routes.dart';
+import 'download_snapshot_cache.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -32,7 +34,7 @@ class DownloadsScreen extends StatefulWidget {
 }
 
 class _DownloadsScreenState extends State<DownloadsScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   Timer? _timer;
   final _search = TextEditingController();
   final _selected = <String>{};
@@ -46,7 +48,8 @@ class _DownloadsScreenState extends State<DownloadsScreen>
       _selecting = false,
       _busy = false,
       _stopBatch = false;
-  bool _foreground = true;
+  bool _foreground = true, _visible = false;
+  ModalRoute<dynamic>? _route;
   String? _error, _retryCommand;
   String _filter = 'all', _release = '', _operation = '';
   bool get _allowed =>
@@ -71,6 +74,34 @@ class _DownloadsScreenState extends State<DownloadsScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (_route != route) {
+      appRouteObserver.unsubscribe(this);
+      _route = route;
+      if (route != null) appRouteObserver.subscribe(this, route);
+    }
+    _setVisible(route?.isCurrent ?? true);
+  }
+
+  void _setVisible(bool visible) {
+    if (_visible == visible) return;
+    _visible = visible;
+    if (visible && _foreground) unawaited(_refresh());
+    _scheduleRefresh();
+  }
+
+  @override
+  void didPush() => _setVisible(_route?.isCurrent ?? true);
+  @override
+  void didPushNext() => _setVisible(false);
+  @override
+  void didPopNext() => _setVisible(true);
+  @override
+  void didPop() => _setVisible(false);
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     if (_foreground) {
@@ -84,23 +115,24 @@ class _DownloadsScreenState extends State<DownloadsScreen>
 
   void _scheduleRefresh() {
     _timer?.cancel();
-    if (!mounted || !_foreground) return;
+    if (!mounted || !_foreground || !_visible) return;
     final interval = _jobs.any((job) => job.active)
         ? const Duration(seconds: 4)
         : const Duration(seconds: 15);
     _timer = Timer(interval, () async {
-      await _refresh();
+      await _refresh(force: false);
       _scheduleRefresh();
     });
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (mounted && _visible && _foreground) setState(() {});
   }
 
   @override
   void dispose() {
     _stopBatch = true;
+    appRouteObserver.unsubscribe(this);
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
@@ -110,12 +142,14 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    if (_refreshing || !_allowed) return;
+  Future<void> _refresh({bool force = true}) async {
+    if (_refreshing || !_allowed || !_visible || !_foreground) return;
     _refreshing = true;
     try {
-      final jobs = await widget.repository.downloads();
-      if (mounted && _allowed) {
+      final jobs = await DownloadSnapshotCache.forRepository(
+        widget.repository,
+      ).read((widget.store, _epoch), force: force);
+      if (mounted && _allowed && _visible && _foreground) {
         setState(() {
           _jobs = jobs;
           _selected.retainAll(jobs.map((job) => job.id));

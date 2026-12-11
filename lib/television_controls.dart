@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'playback_progress_builder.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -65,9 +66,6 @@ class _TelevisionControlsState extends State<TelevisionControls> {
   void initState() {
     super.initState();
     for (final stream in [
-      widget.player.stream.position,
-      widget.player.stream.duration,
-      widget.player.stream.buffer,
       widget.player.stream.playing,
       widget.player.stream.buffering,
     ]) {
@@ -92,7 +90,16 @@ class _TelevisionControlsState extends State<TelevisionControls> {
     if (widget.enabled) _show();
   }
 
+  Object? _castVisual;
   void _castChanged() {
+    final cast = widget.castController;
+    final visual = (
+      cast?.isCasting == true,
+      cast?.isPlaying == true,
+      cast?.isBuffering == true,
+    );
+    if (visual == _castVisual) return;
+    _castVisual = visual;
     if (mounted) setState(() {});
   }
 
@@ -254,10 +261,6 @@ class _TelevisionControlsState extends State<TelevisionControls> {
     final remote = widget.castController;
     final playing = casting ? remote!.isPlaying : state.playing;
     final buffering = casting ? remote!.isBuffering : state.buffering;
-    final duration =
-        (casting ? remote!.duration : state.duration).inMilliseconds / 1000;
-    final position =
-        (casting ? remote!.position : state.position).inMilliseconds / 1000;
     return ExcludeFocus(
       excluding: !widget.enabled,
       child: Focus(
@@ -280,9 +283,14 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(20),
-                      child: Text(
-                        '${formatPosition(position)} / ${formatPosition(duration)}',
-                        style: const TextStyle(fontSize: 26),
+                      child: PlaybackProgressBuilder(
+                        player: widget.player,
+                        castController: widget.castController,
+                        enabled: widget.enabled,
+                        builder: (context, duration, position, buffered) => Text(
+                          '${formatPosition(position)} / ${formatPosition(duration)}',
+                          style: const TextStyle(fontSize: 26),
+                        ),
                       ),
                     ),
                   ),
@@ -341,53 +349,56 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                         label: '播放進度，左右鍵快轉或倒轉十秒',
                         focusNode: _progress,
                         onPressed: widget.onTogglePlayback,
-                        child: Column(
-                          children: [
-                            Stack(
-                              children: [
-                                LinearProgressIndicator(
-                                  value: duration > 0
-                                      ? (state.buffer.inMilliseconds /
-                                                1000 /
-                                                duration)
-                                            .clamp(0, 1)
-                                      : 0,
-                                  minHeight: 5,
-                                  color: Colors.white38,
-                                  backgroundColor: Colors.white24,
-                                ),
-                                LinearProgressIndicator(
-                                  value: duration > 0
-                                      ? (position / duration).clamp(0, 1)
-                                      : 0,
-                                  minHeight: 5,
-                                  backgroundColor: Colors.transparent,
-                                ),
-                              ],
-                            ),
-                            if (!casting)
-                              PlaybackBufferStatus(
-                                player: widget.player,
-                                enabled: widget.enabled,
-                              ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Text(
-                                  '${formatPosition(position)} / ${formatPosition(duration)}',
-                                  style: const TextStyle(fontSize: 16),
-                                ),
-                                const Spacer(),
-                                const Text(
-                                  '左右快轉 · 確認鍵暫停',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.white70,
+                        child: PlaybackProgressBuilder(
+                          player: widget.player,
+                          castController: widget.castController,
+                          enabled: widget.enabled,
+                          builder: (context, duration, position, buffered) =>
+                              Column(
+                                children: [
+                                  Stack(
+                                    children: [
+                                      LinearProgressIndicator(
+                                        value: duration > 0
+                                            ? (buffered / duration).clamp(0, 1)
+                                            : 0,
+                                        minHeight: 5,
+                                        color: Colors.white38,
+                                        backgroundColor: Colors.white24,
+                                      ),
+                                      LinearProgressIndicator(
+                                        value: duration > 0
+                                            ? (position / duration).clamp(0, 1)
+                                            : 0,
+                                        minHeight: 5,
+                                        backgroundColor: Colors.transparent,
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                  if (!casting)
+                                    PlaybackBufferStatus(
+                                      player: widget.player,
+                                      enabled: widget.enabled,
+                                    ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        '${formatPosition(position)} / ${formatPosition(duration)}',
+                                        style: const TextStyle(fontSize: 16),
+                                      ),
+                                      const Spacer(),
+                                      const Text(
+                                        '左右快轉 · 確認鍵暫停',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: Colors.white70,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                         ),
                       ),
                       const SizedBox(height: 8),

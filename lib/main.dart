@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'app_routes.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -343,6 +344,7 @@ class DuanjuApp extends StatelessWidget {
 
   Widget _application() => MaterialApp(
     navigatorKey: navigatorKey,
+    navigatorObservers: [appRouteObserver],
     title: appName,
     debugShowCheckedModeBanner: false,
     locale: const Locale('zh', 'TW'),

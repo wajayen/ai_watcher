@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'playback_progress_builder.dart';
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -73,9 +74,6 @@ class _PlayerControlsState extends State<PlayerControls> {
   void initState() {
     super.initState();
     for (final stream in [
-      widget.player.stream.position,
-      widget.player.stream.duration,
-      widget.player.stream.buffer,
       widget.player.stream.playing,
       widget.player.stream.buffering,
       widget.player.stream.volume,
@@ -108,7 +106,16 @@ class _PlayerControlsState extends State<PlayerControls> {
     if (mounted && widget.interactions.feedback.isNotEmpty) _show();
   }
 
+  Object? _castVisual;
   void _castChanged() {
+    final cast = widget.castController;
+    final visual = (
+      cast?.isCasting == true,
+      cast?.isPlaying == true,
+      cast?.isBuffering == true,
+    );
+    if (visual == _castVisual) return;
+    _castVisual = visual;
     if (mounted) setState(() {});
   }
 
@@ -184,11 +191,6 @@ class _PlayerControlsState extends State<PlayerControls> {
     final remote = widget.castController;
     final playing = casting ? remote!.isPlaying : state.playing;
     final buffering = casting ? remote!.isBuffering : state.buffering;
-    final playbackDuration = casting ? remote!.duration : state.duration;
-    final playbackPosition = casting ? remote!.position : state.position;
-    final duration = playbackDuration.inMilliseconds / 1000;
-    final position = playbackPosition.inMilliseconds / 1000;
-    final buffered = state.buffer.inMilliseconds / 1000;
     final visible = _visible || !playing || buffering || widget.panelOpen;
     return MouseRegion(
       onHover: (_) => _show(),
@@ -346,149 +348,179 @@ class _PlayerControlsState extends State<PlayerControls> {
                               ),
                             Align(
                               alignment: Alignment.bottomCenter,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SliderTheme(
-                                    data: SliderTheme.of(
+                              child: PlaybackProgressBuilder(
+                                player: widget.player,
+                                castController: widget.castController,
+                                enabled: widget.enabled && visible,
+                                builder:
+                                    (
                                       context,
-                                    ).copyWith(trackHeight: 3),
-                                    child: Slider(
-                                      key: const ValueKey('player-progress'),
-                                      value: (_seekValue ?? position).clamp(
-                                        0,
-                                        duration > 0 ? duration : 1,
-                                      ),
-                                      max: duration > 0 ? duration : 1,
-                                      secondaryTrackValue: buffered.clamp(
-                                        0,
-                                        duration > 0 ? duration : 1,
-                                      ),
-                                      semanticFormatterCallback: formatPosition,
-                                      onChangeStart:
-                                          widget.enabled && duration > 0
-                                          ? (_) {
-                                              widget.interactions.cancel();
-                                              _hideTimer?.cancel();
-                                            }
-                                          : null,
-                                      onChanged:
-                                          !widget.enabled || duration <= 0
-                                          ? null
-                                          : (value) {
-                                              _hideTimer?.cancel();
-                                              setState(
-                                                () => _seekValue = value,
-                                              );
+                                      duration,
+                                      position,
+                                      buffered,
+                                    ) => Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SliderTheme(
+                                          data: SliderTheme.of(
+                                            context,
+                                          ).copyWith(trackHeight: 3),
+                                          child: Slider(
+                                            key: const ValueKey(
+                                              'player-progress',
+                                            ),
+                                            value: (_seekValue ?? position)
+                                                .clamp(
+                                                  0,
+                                                  duration > 0 ? duration : 1,
+                                                ),
+                                            max: duration > 0 ? duration : 1,
+                                            secondaryTrackValue: buffered.clamp(
+                                              0,
+                                              duration > 0 ? duration : 1,
+                                            ),
+                                            semanticFormatterCallback:
+                                                formatPosition,
+                                            onChangeStart:
+                                                widget.enabled && duration > 0
+                                                ? (_) {
+                                                    widget.interactions
+                                                        .cancel();
+                                                    _hideTimer?.cancel();
+                                                  }
+                                                : null,
+                                            onChanged:
+                                                !widget.enabled || duration <= 0
+                                                ? null
+                                                : (value) {
+                                                    _hideTimer?.cancel();
+                                                    setState(
+                                                      () => _seekValue = value,
+                                                    );
+                                                  },
+                                            onChangeEnd: (value) {
+                                              if (widget.enabled &&
+                                                  duration > 0) {
+                                                (widget.onSeek ??
+                                                    (casting
+                                                        ? remote!.seek
+                                                        : widget.player.seek))(
+                                                  Duration(
+                                                    milliseconds: (value * 1000)
+                                                        .round(),
+                                                  ),
+                                                );
+                                              }
+                                              setState(() => _seekValue = null);
+                                              _show();
                                             },
-                                      onChangeEnd: (value) {
-                                        if (widget.enabled && duration > 0) {
-                                          (widget.onSeek ??
-                                              (casting
-                                                  ? remote!.seek
-                                                  : widget.player.seek))(
-                                            Duration(
-                                              milliseconds: (value * 1000)
-                                                  .round(),
+                                          ),
+                                        ),
+                                        if (!casting &&
+                                            constraints.maxHeight >= 240)
+                                          PlaybackBufferStatus(
+                                            player: widget.player,
+                                            enabled: widget.enabled && visible,
+                                          ),
+                                        Row(
+                                          children: [
+                                            if (constraints.maxHeight <
+                                                (widget.fullscreen ? 420 : 300))
+                                              IconButton(
+                                                tooltip: playing ? '暂停' : '播放',
+                                                onPressed: widget.enabled
+                                                    ? widget.onTogglePlayback
+                                                    : null,
+                                                icon: Icon(
+                                                  playing
+                                                      ? Icons.pause_rounded
+                                                      : Icons
+                                                            .play_arrow_rounded,
+                                                ),
+                                              ),
+                                            Expanded(
+                                              child: Text(
+                                                '${formatPosition(_seekValue ?? position)} / ${formatPosition(duration)}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                              ),
                                             ),
-                                          );
-                                        }
-                                        setState(() => _seekValue = null);
-                                        _show();
-                                      },
+                                            if (!widget.swipeEnabled)
+                                              IconButton(
+                                                tooltip: state.volume == 0
+                                                    ? '取消静音'
+                                                    : '静音',
+                                                onPressed: widget.enabled
+                                                    ? widget
+                                                          .interactions
+                                                          .toggleMute
+                                                    : null,
+                                                icon: Icon(
+                                                  state.volume == 0
+                                                      ? Icons.volume_off_rounded
+                                                      : Icons.volume_up_rounded,
+                                                ),
+                                              ),
+                                            IconButton(
+                                              tooltip: widget.fullscreen
+                                                  ? '退出全屏'
+                                                  : '旋轉與全螢幕',
+                                              onPressed: widget.onFullscreen,
+                                              icon: Icon(
+                                                widget.fullscreen
+                                                    ? Icons
+                                                          .fullscreen_exit_rounded
+                                                    : Icons.fullscreen_rounded,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (widget.fullscreen &&
+                                            constraints.maxHeight >= 240)
+                                          SingleChildScrollView(
+                                            scrollDirection: Axis.horizontal,
+                                            child: Row(
+                                              children: [
+                                                TextButton(
+                                                  key: const ValueKey(
+                                                    'player-speed',
+                                                  ),
+                                                  onPressed: () =>
+                                                      _panel(widget.onSpeed),
+                                                  child: Text(
+                                                    '${widget.speed}x',
+                                                  ),
+                                                ),
+                                                TextButton(
+                                                  key: const ValueKey(
+                                                    'player-quality',
+                                                  ),
+                                                  onPressed: () =>
+                                                      _panel(widget.onQuality),
+                                                  child: Text(
+                                                    widget.qualityLabel,
+                                                  ),
+                                                ),
+                                                TextButton.icon(
+                                                  key: const ValueKey(
+                                                    'player-episodes',
+                                                  ),
+                                                  onPressed: () =>
+                                                      _panel(widget.onEpisodes),
+                                                  icon: const Icon(
+                                                    Icons.grid_view_rounded,
+                                                    size: 18,
+                                                  ),
+                                                  label: const Text('選集'),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
                                     ),
-                                  ),
-                                  if (!casting && constraints.maxHeight >= 240)
-                                    PlaybackBufferStatus(
-                                      player: widget.player,
-                                      enabled: widget.enabled,
-                                    ),
-                                  Row(
-                                    children: [
-                                      if (constraints.maxHeight <
-                                          (widget.fullscreen ? 420 : 300))
-                                        IconButton(
-                                          tooltip: playing ? '暂停' : '播放',
-                                          onPressed: widget.enabled
-                                              ? widget.onTogglePlayback
-                                              : null,
-                                          icon: Icon(
-                                            playing
-                                                ? Icons.pause_rounded
-                                                : Icons.play_arrow_rounded,
-                                          ),
-                                        ),
-                                      Expanded(
-                                        child: Text(
-                                          '${formatPosition(_seekValue ?? position)} / ${formatPosition(duration)}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                      if (!widget.swipeEnabled)
-                                        IconButton(
-                                          tooltip: state.volume == 0
-                                              ? '取消静音'
-                                              : '静音',
-                                          onPressed: widget.enabled
-                                              ? widget.interactions.toggleMute
-                                              : null,
-                                          icon: Icon(
-                                            state.volume == 0
-                                                ? Icons.volume_off_rounded
-                                                : Icons.volume_up_rounded,
-                                          ),
-                                        ),
-                                      IconButton(
-                                        tooltip: widget.fullscreen
-                                            ? '退出全屏'
-                                            : '旋轉與全螢幕',
-                                        onPressed: widget.onFullscreen,
-                                        icon: Icon(
-                                          widget.fullscreen
-                                              ? Icons.fullscreen_exit_rounded
-                                              : Icons.fullscreen_rounded,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (widget.fullscreen &&
-                                      constraints.maxHeight >= 240)
-                                    SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: Row(
-                                        children: [
-                                          TextButton(
-                                            key: const ValueKey('player-speed'),
-                                            onPressed: () =>
-                                                _panel(widget.onSpeed),
-                                            child: Text('${widget.speed}x'),
-                                          ),
-                                          TextButton(
-                                            key: const ValueKey(
-                                              'player-quality',
-                                            ),
-                                            onPressed: () =>
-                                                _panel(widget.onQuality),
-                                            child: Text(widget.qualityLabel),
-                                          ),
-                                          TextButton.icon(
-                                            key: const ValueKey(
-                                              'player-episodes',
-                                            ),
-                                            onPressed: () =>
-                                                _panel(widget.onEpisodes),
-                                            icon: const Icon(
-                                              Icons.grid_view_rounded,
-                                              size: 18,
-                                            ),
-                                            label: const Text('選集'),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
                               ),
                             ),
                           ],
