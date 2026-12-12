@@ -86,21 +86,21 @@ extension LanDownloads on LanController {
     _downloadReleaseRetry = null;
     _downloadShareExpiry?.cancel();
     _downloadShareExpiry = null;
-    _remoteDownloadTokens.clear();
-    _remoteReleaseTokens.clear();
     _downloadAvoidUntil.clear();
-    _downloadRenewal?.cancel();
-    _downloadRenewal = null;
     final server = _downloadServer;
     _downloadServer = null;
     _downloadServerStarting = null;
-    try {
-      await server?.close(force: true);
-    } finally {
-      await Future.wait(
-        _pendingDownloadReleases.toList().map(_disposeDownloadShare),
-      );
-    }
+    await CleanupBatch().run({
+      '停止遠端租約續期': _remoteLeases.reset,
+      '停止分享服務': () async {
+        await server?.close(force: true);
+      },
+      '釋放分享檔案': () async {
+        await Future.wait(
+          _pendingDownloadReleases.toList().map(_disposeDownloadShare),
+        );
+      },
+    });
   }
 
   Future<Map<String, dynamic>> _downloadCatalog(
@@ -538,12 +538,8 @@ extension LanDownloads on LanController {
       if (!receiving || connection != remote) {
         return null;
       }
-      _remoteDownloadTokens[token] = remote;
+      _remoteLeases.add(token, remote);
       _markMediaActivity();
-      _downloadRenewal ??= Timer.periodic(
-        const Duration(minutes: 2),
-        (_) => unawaited(_renewDownloads()),
-      );
       accepted = true;
       return PlaybackPlan(
         origin: PlaybackOrigin.lan,
@@ -583,55 +579,11 @@ extension LanDownloads on LanController {
   }
 
   Future<void> releaseDownloadedPlayback(String session) async {
-    final token = session.substring('lan-media:'.length);
-    _remoteReleaseTokens.add(token);
-    final remote = _remoteDownloadTokens.remove(token);
-    if (_remoteDownloadTokens.isEmpty) {
-      _downloadRenewal?.cancel();
-      _downloadRenewal = null;
+    const prefix = 'lan-media:';
+    if (!session.startsWith(prefix) || session.length == prefix.length) {
+      throw ArgumentError('區網播放會話無效');
     }
-    Object? closeError;
-    StackTrace? closeStack;
-    try {
-      if (receiving) await _native('mediaClose', {'token': token});
-      _remoteReleaseTokens.remove(token);
-    } catch (error, stack) {
-      closeError = error;
-      closeStack = stack;
-    }
-    if (remote != null && connection == remote && receiving) {
-      try {
-        await _request('media/release', {
-          'token': token,
-        }, timeoutMs: 2000).timeout(const Duration(seconds: 3));
-      } catch (error) {
-        AppDiagnostics.record(
-          'shutdown_external_cleanup_failed',
-          stage: '通知遠端釋放影片租約',
-          message: '遠端租約停止續期並等待到期：$error',
-        );
-      }
-    }
-    if (closeError != null) Error.throwWithStackTrace(closeError, closeStack!);
-  }
-
-  Future<void> _renewDownloads() async {
-    if (_renewingDownloads || !receiving) return;
-    _renewingDownloads = true;
-    try {
-      for (final entry in _remoteDownloadTokens.entries.toList()) {
-        if (connection != entry.value ||
-            _remoteReleaseTokens.contains(entry.key) ||
-            !_remoteDownloadTokens.containsKey(entry.key)) {
-          continue;
-        }
-        await _request('media/renew', {
-          'token': entry.key,
-        }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{});
-      }
-    } finally {
-      _renewingDownloads = false;
-    }
+    await _remoteLeases.release(session.substring(prefix.length));
   }
 
   Future<void> _disposeDownloadShare(_LanDownloadShare share) {

@@ -30,6 +30,7 @@ import 'player_controls.dart';
 import 'player_interactions.dart';
 import 'player_menu.dart';
 import 'player_tracks.dart';
+import 'player_lifecycle.dart';
 import 'subtitle_import.dart';
 import 'player_video_viewport.dart';
 import 'television_controls.dart';
@@ -1315,79 +1316,33 @@ class _PlayerScreenState extends State<PlayerScreen>
     super.dispose();
   }
 
-  Future<void>? _closingPlayer;
-  final _shutdownSteps = ShutdownSteps(
+  bool _playbackNotifierDisposed = false;
+  late final _playerLifecycle = PlayerLifecycle(
+    begin: () {
+      _playback.stopAccepting();
+      _acceptErrors = false;
+      _playIntent = false;
+      _playback.invalidate();
+      _saveTimer?.cancel();
+      _healthTimer?.cancel();
+      _errorTimer?.cancel();
+    },
+    saveProgress: () => _saveProgress(flush: true, strict: true),
+    pause: _player.pause,
+    closePreparation: _playback.closePreparation,
+    waitSettings: () => _interactions.pendingRates.catchError((Object _) {}),
+    markStopped: _playback.markStopped,
+    disposePlayer: _player.dispose,
+    releaseSessions: _playback.releaseResources,
     onStage: (label) => ShutdownCoordinator.current.stage.value = label,
   );
-  bool _playerDisposed = false;
-  bool _playbackNotifierDisposed = false;
-  Future<void> _shutdownPlayer() => _closingPlayer ??= _drainPlayer()
-      .then((_) {
-        if (!mounted && !_playbackNotifierDisposed) {
-          _playbackNotifierDisposed = true;
-          _playback.dispose();
-          ShutdownCoordinator.current.unregister(this);
-        }
-      })
-      .catchError((Object error, StackTrace stack) {
-        _closingPlayer = null;
-        Error.throwWithStackTrace(error, stack);
-      });
-
-  Future<void> _drainPlayer() async {
-    _playback.stopAccepting();
-    _acceptErrors = false;
-    _playIntent = false;
-    _playback.invalidate();
-    _saveTimer?.cancel();
-    _healthTimer?.cancel();
-    _errorTimer?.cancel();
-    final cleanup = CleanupBatch();
-    await cleanup.attempt(
-      '保存觀看進度',
-      () => _shutdownSteps.run(
-        'progress',
-        '正在保存觀看進度',
-        () => _saveProgress(flush: true, strict: true),
-      ),
-    );
-    if (!_playerDisposed) {
-      await cleanup.attempt(
-        '暫停播放器',
-        () => _shutdownSteps.run('pause', '正在暫停播放器', _player.pause),
-      );
-      final prepared = await cleanup.attempt(
-        '取消播放準備',
-        _playback.closePreparation,
-      );
-      final rates = await cleanup.attempt(
-        '等待播放設定',
-        () => _shutdownSteps.run(
-          'rates',
-          '正在等待播放速度設定',
-          () => _interactions.pendingRates.catchError((Object _) {}),
-        ),
-      );
-      if (prepared && rates) {
-        _playback.markStopped();
-        _playerDisposed = await cleanup.attempt(
-          '釋放播放器',
-          () => _shutdownSteps.run('player', '正在釋放播放器', _player.dispose),
-        );
-      }
+  Future<void> _shutdownPlayer() => _playerLifecycle.close().then((_) {
+    if (!mounted && !_playbackNotifierDisposed) {
+      _playbackNotifierDisposed = true;
+      _playback.dispose();
+      ShutdownCoordinator.current.unregister(this);
     }
-    if (_playerDisposed) {
-      await cleanup.attempt(
-        '回收播放會話',
-        () => _shutdownSteps.run(
-          'session',
-          '正在回收播放會話',
-          _playback.releaseResources,
-        ),
-      );
-    }
-    cleanup.check();
-  }
+  });
 
   @override
   Widget build(BuildContext context) => Theme(

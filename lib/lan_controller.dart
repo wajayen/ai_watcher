@@ -17,6 +17,7 @@ import 'app_shutdown.dart';
 import 'lan_connection_health.dart';
 import 'lan_background.dart';
 import 'lan_network_policy.dart';
+import 'lan_playback_leases.dart';
 
 export 'lan_models.dart';
 export 'lan_sync_models.dart';
@@ -100,14 +101,26 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   final Map<String, _LanDownloadShare> _downloadShares = {};
   _LanCatalogSnapshot? _catalogSnapshot;
   final _pendingDownloadReleases = <_LanDownloadShare>{};
-  final _remoteReleaseTokens = <String>{};
   Timer? _downloadReleaseRetry;
   int _downloadReleaseAttempts = 0;
-  final Map<String, LanConnection> _remoteDownloadTokens = {};
+  late final _remoteLeases = LanPlaybackLeases<LanConnection>(
+    isCurrent: (remote) => receiving && connection == remote,
+    renewRemote: (token, remote) async {
+      await _request('media/renew', {'token': token}, timeoutMs: 2000);
+    },
+    closeLocal: (token) async {
+      if (receiving) await _native('mediaClose', {'token': token});
+    },
+    releaseRemote: (token, remote) async {
+      await _request('media/release', {
+        'token': token,
+      }, timeoutMs: 2000).timeout(const Duration(seconds: 3));
+    },
+    onExternalFailure: (error) =>
+        AppDiagnostics.record('lan_lease_remote_failed', message: error),
+  );
   final Map<String, DateTime> _downloadAvoidUntil = {};
-  Timer? _downloadRenewal;
   Timer? _downloadShareExpiry;
-  bool _renewingDownloads = false;
   _LanTransferGate _downloadGate = _LanTransferGate();
   HttpServer? _downloadServer;
   Future<HttpServer>? _downloadServerStarting;
