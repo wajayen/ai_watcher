@@ -18,6 +18,35 @@ def run(arguments, **kwargs):
     subprocess.run(arguments, cwd=kwargs.pop('cwd', root), check=True, **kwargs)
 
 
+def unsigned_xcode_arguments(derived, result):
+    return ['xcodebuild', '-workspace', str(root / 'ios/Runner.xcworkspace'),
+            '-scheme', 'Runner', '-configuration', 'Release', '-sdk', 'iphoneos',
+            '-destination', 'generic/platform=iOS', '-derivedDataPath', str(derived),
+            '-resultBundlePath', str(result), 'CODE_SIGNING_ALLOWED=NO',
+            'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGN_IDENTITY=', 'DEVELOPMENT_TEAM=', 'build']
+
+
+def build_unsigned(flutter, variant):
+    run([flutter, 'build', 'ios', '--config-only', '--release', '--no-codesign',
+         '--no-pub', *variant.flutter_arguments])
+    run(['pod', 'install'], cwd=root / 'ios')
+    derived = root / 'build' / 'ios-unsigned'
+    result = root / 'build' / 'ios-unsigned.xcresult'
+    if result.exists():
+        if not result.resolve().is_relative_to((root / 'build').resolve()):
+            raise ValueError('Xcode result path is outside the build directory')
+        shutil.rmtree(result)
+    log = root / 'build' / 'ios-unsigned-build.log'
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open('w', encoding='utf-8') as output:
+        completed = subprocess.run(unsigned_xcode_arguments(derived, result),
+                                   cwd=root, stdout=output, stderr=subprocess.STDOUT)
+    if completed.returncode:
+        print(log.read_text(encoding='utf-8', errors='replace')[-24000:], flush=True)
+        raise subprocess.CalledProcessError(completed.returncode, completed.args)
+    return derived / 'Build' / 'Products' / 'Release-iphoneos' / 'Runner.app'
+
+
 def build_core(simulator=False, variant=BuildVariant()):
     if platform.system() != 'Darwin':
         raise SystemExit('iOS 构建需要 macOS 和完整 Xcode。')
@@ -97,8 +126,7 @@ def main():
             shutil.copy2(package, destination)
             artifacts.append(destination)
     else:
-        run([flutter, 'build', 'ios', '--release', '--no-codesign', '--no-pub', *variant.flutter_arguments])
-        application = root / 'build' / 'ios' / 'iphoneos' / 'Runner.app'
+        application = build_unsigned(flutter, variant)
         symbols = subprocess.check_output(['xcrun', 'nm', '-gU', str(application / 'Runner')], text=True)
         for symbol in ['_DuanjuRequest', '_DuanjuFree']:
             if symbol not in symbols:

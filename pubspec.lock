@@ -500,12 +500,11 @@ packages:
     source: hosted
     version: "5.0.1"
   nsd_android:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: nsd_android
-      sha256: "96d2d451c5db0319c37b1b2a38f2d55eb56ae54c0b0d3144c03c19c97436de4a"
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/nsd_android"
+      relative: true
+    source: path
     version: "2.2.0"
   nsd_ios:
     dependency: transitive

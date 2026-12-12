@@ -22,6 +22,26 @@ void main() {
     });
   }
 
+  test(
+    '16 and 32 bit video and BT2020 are protected from lossy normalization',
+    () {
+      for (final pixel in ['gray16le', 'gbrpf32le', 'rgb48le']) {
+        final source = metadata({'pix_fmt': pixel, 'bits_per_raw_sample': '8'});
+        expect(source.bitDepth, greaterThan(8));
+        expect(source.protectedVideo, isTrue);
+        expect(
+          () => MergePlan.create([source, metadata({})]),
+          throwsA(anything),
+        );
+      }
+      final wide = metadata({
+        'color_primaries': 'bt2020',
+        'color_space': 'bt2020nc',
+      });
+      expect(wide.protectedVideo, isTrue);
+      expect(() => MergePlan.create([wide, metadata({})]), throwsA(anything));
+    },
+  );
   final sideData = {
     'side_data_type': 'Mastering display metadata',
     'red_x': '34000/50000',

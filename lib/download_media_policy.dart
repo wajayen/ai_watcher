@@ -1,5 +1,6 @@
 import 'app_failure.dart';
 import 'media_pipeline.dart';
+import 'media_metadata.dart';
 
 class DownloadMediaPolicy {
   DownloadMediaPolicy(this.source) {
@@ -84,14 +85,7 @@ class DownloadMediaPolicy {
       ? '字幕封裝'
       : '封裝';
 
-  static int _depth(Map<String, dynamic> stream) {
-    final explicit = int.tryParse('${stream['bits_per_raw_sample']}') ?? 0;
-    if (explicit > 0) return explicit;
-    final pixel = '${stream['pix_fmt']}';
-    final match = RegExp(r'(9|10|12|14|16|32)(?:le|be)?$').firstMatch(pixel);
-    if (match != null) return int.parse(match[1]!);
-    return pixel.contains('48') || pixel.contains('64') ? 16 : 8;
-  }
+  static int _depth(Map<String, dynamic> stream) => mediaBitDepth(stream);
 
   List<String> arguments(String input, String output, String key) {
     final options = <String>[

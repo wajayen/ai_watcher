@@ -56,10 +56,12 @@ class MediaProbe {
         ].join('|'),
       )
       .join(';');
+  int get bitDepth => mediaBitDepth(video);
   bool get protectedVideo =>
       hdrSideData(video).isNotEmpty ||
-      '${video['pix_fmt']}'.contains('10') ||
-      '${video['pix_fmt']}'.contains('12') ||
+      bitDepth > 8 ||
+      video['color_primaries'] == 'bt2020' ||
+      '${video['color_space']}'.startsWith('bt2020') ||
       {'smpte2084', 'arib-std-b67'}.contains(video['color_transfer']) ||
       '${video['side_data_list']}'.toLowerCase().contains('dovi');
   double get duration =>

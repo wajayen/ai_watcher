@@ -7,6 +7,17 @@ from app_build import project_version
 from source_manifest import source_files
 
 CONTEXT_KEY = 'WATCHER_BUILD_CONTEXT'
+TEXT_SOURCE_SUFFIXES = {
+    '.bat', '.c', '.cc', '.cmake', '.cpp', '.dart', '.go', '.gradle', '.h', '.in',
+    '.json', '.kt', '.kts', '.lock', '.m', '.manifest', '.md', '.mm', '.mod',
+    '.pbxproj', '.plist', '.podspec', '.properties', '.ps1', '.py', '.rc', '.sh',
+    '.storyboard', '.sum', '.swift', '.toml', '.txt', '.xcconfig', '.xcscheme',
+    '.xcsettings', '.xcworkspacedata', '.xml', '.yaml', '.yml',
+}
+TEXT_SOURCE_NAMES = {
+    '.metadata', '.gitignore', '.gitattributes', '.editorconfig',
+    'LICENSE', 'COPYING', 'NOTICE', 'Podfile',
+}
 
 
 def source_digest(root):
@@ -14,7 +25,7 @@ def source_digest(root):
     for name in sorted(source_files(root)):
         digest.update(name.encode('utf-8') + b'\0')
         data = (root / name).read_bytes()
-        if Path(name).suffix in {'.dart', '.go', '.py', '.yaml', '.yml', '.json', '.ps1', '.md', '.bat', '.kt', '.kts'}:
+        if Path(name).suffix in TEXT_SOURCE_SUFFIXES or Path(name).name in TEXT_SOURCE_NAMES:
             data = data.replace(b'\r\n', b'\n')
         digest.update(hashlib.sha256(data).digest())
     return digest.hexdigest()

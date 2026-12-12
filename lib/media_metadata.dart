@@ -1,6 +1,18 @@
 import 'dart:collection';
 import 'dart:convert';
 
+int mediaBitDepth(Map<String, dynamic> stream) {
+  final explicit = int.tryParse('${stream['bits_per_raw_sample']}') ?? 0;
+  final pixel = '${stream['pix_fmt']}';
+  final match = RegExp(r'(9|10|12|14|16|32)(?:le|be)?$').firstMatch(pixel);
+  final inferred = match != null
+      ? int.parse(match[1]!)
+      : pixel.contains('48') || pixel.contains('64')
+      ? 16
+      : 8;
+  return explicit > inferred ? explicit : inferred;
+}
+
 Object? _canonicalMetadata(Object? value) {
   if (value is Map) {
     return SplayTreeMap<String, Object?>.from({

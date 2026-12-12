@@ -246,6 +246,15 @@ jobs:
           cache: true
       - run: python3 scripts/build_ios.py ${{ matrix.arguments }}
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.edition }}-ios-build-diagnostics
+          path: |
+            build/ios-unsigned-build.log
+            build/ios-unsigned.xcresult
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.edition }}-ios-unsigned
           path: dist/ios/*

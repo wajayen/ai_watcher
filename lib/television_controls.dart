@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'cast_controller.dart';
 import 'models.dart';
+import 'episode_focus.dart';
 import 'playback_preferences.dart';
 import 'playback_buffer.dart';
 import 'remote_widgets.dart';
@@ -494,38 +495,41 @@ class TelevisionEpisodeDialog extends StatelessWidget {
   final int currentIndex;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('選集 · 共 ${episodes.length} 集'),
-    content: SizedBox(
-      width: 700,
-      height: MediaQuery.sizeOf(context).height * .55,
-      child: LayoutBuilder(
-        builder: (context, constraints) => RemoteGrid(
-          itemKeys: episodes.map((episode) => '${episode.number}').toList(),
-          columns: ((constraints.maxWidth - 12) / 96).floor().clamp(1, 8),
-          itemExtent: 64,
-          initialIndex: currentIndex,
-          autofocus: true,
-          padding: const EdgeInsets.all(6),
-          itemBuilder: (_, index, node, onFocus) => RemoteEpisodeButton(
-            key: ValueKey('tv-select-episode-${episodes[index].number}'),
-            number: episodes[index].number,
-            vip: episodes[index].vip,
-            current: index == currentIndex,
-            focusNode: node,
-            onFocus: onFocus,
-            onPressed: () => Navigator.pop(context, index),
+  Widget build(BuildContext context) {
+    final keys = episodeFocusKeys(episodes);
+    return AlertDialog(
+      title: Text('選集 · 共 ${episodes.length} 集'),
+      content: SizedBox(
+        width: 700,
+        height: MediaQuery.sizeOf(context).height * .55,
+        child: LayoutBuilder(
+          builder: (context, constraints) => RemoteGrid(
+            itemKeys: keys,
+            columns: ((constraints.maxWidth - 12) / 96).floor().clamp(1, 8),
+            itemExtent: 64,
+            initialIndex: currentIndex,
+            autofocus: true,
+            padding: const EdgeInsets.all(6),
+            itemBuilder: (_, index, node, onFocus) => RemoteEpisodeButton(
+              key: ValueKey('tv-select-episode-${keys[index]}'),
+              number: episodes[index].number,
+              vip: episodes[index].vip,
+              current: index == currentIndex,
+              focusNode: node,
+              onFocus: onFocus,
+              onPressed: () => Navigator.pop(context, index),
+            ),
           ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('返回播放'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('返回播放'),
+        ),
+      ],
+    );
+  }
 }
 
 class TelevisionPlaybackSetting {
