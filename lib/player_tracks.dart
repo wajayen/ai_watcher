@@ -1,0 +1,221 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
+
+import 'remote_widgets.dart';
+import 'subtitle_import.dart';
+
+class PlayerTracksDialog extends StatefulWidget {
+  const PlayerTracksDialog({
+    super.key,
+    required this.player,
+    required this.isCurrent,
+    required this.importBudget,
+    this.television = false,
+  });
+  final Player player;
+  final bool Function() isCurrent;
+  final SubtitleImportBudget importBudget;
+  final bool television;
+
+  @override
+  State<PlayerTracksDialog> createState() => _PlayerTracksDialogState();
+}
+
+class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
+  final _subscriptions = <StreamSubscription<dynamic>>[];
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscriptions.add(widget.player.stream.tracks.listen((_) => _refresh()));
+    _subscriptions.add(widget.player.stream.track.listen((_) => _refresh()));
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy || !widget.isCurrent()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } catch (_) {
+      if (mounted) setState(() => _error = '無法切換或讀取字幕，請確認檔案格式後重試。');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _import() => _run(() async {
+    if (!widget.importBudget.available) return;
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['srt', 'vtt', 'ass', 'ssa'],
+    );
+    if (file == null || !mounted || !widget.isCurrent()) return;
+    final size = await file.length();
+    if (size == null || size > subtitleImportLimit) {
+      throw const FormatException('字幕檔案過大');
+    }
+    final text = decodeSubtitle(await file.readAsBytes());
+    if (!mounted || !widget.isCurrent()) return;
+    widget.importBudget.consume();
+    await widget.player.setSubtitleTrack(
+      SubtitleTrack.data(text, title: '外掛字幕'),
+    );
+  });
+
+  Widget _option(
+    String key,
+    String label,
+    bool selected,
+    VoidCallback action, {
+    bool autofocus = false,
+  }) {
+    final enabled = !_busy && widget.isCurrent();
+    if (widget.television) {
+      return RemoteButton(
+        key: ValueKey(key),
+        label: label,
+        selected: selected,
+        autofocus: autofocus,
+        onPressed: enabled ? action : null,
+      );
+    }
+    return ListTile(
+      key: ValueKey(key),
+      title: Text(label),
+      autofocus: autofocus,
+      selected: selected,
+      leading: Icon(
+        selected ? Icons.radio_button_checked : Icons.radio_button_off,
+      ),
+      onTap: enabled ? action : null,
+    );
+  }
+
+  String _label(String? title, String? language, String? codec, int index) {
+    final parts = [title, language, codec]
+        .whereType<String>()
+        .where((part) => part.trim().isNotEmpty)
+        .join(' · ')
+        .replaceAll(RegExp(r'[\x00-\x1f]'), ' ');
+    return parts.isEmpty
+        ? '軌道 $index'
+        : parts.substring(0, parts.length.clamp(0, 100));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.player.state;
+    final audio = state.tracks.audio
+        .where((track) => track.id != 'auto' && track.id != 'no')
+        .take(128)
+        .toList();
+    final subtitles = state.tracks.subtitle
+        .where((track) => track.id != 'auto' && track.id != 'no')
+        .take(128)
+        .toList();
+    return AlertDialog(
+      title: const Text('音軌與字幕'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_busy) const LinearProgressIndicator(),
+              if (!widget.isCurrent()) const Text('影片已切換，請關閉後重新開啟選單。'),
+              if (_error != null) Text(_error!),
+              const Text('音軌'),
+              _option(
+                'audio-auto',
+                '自動',
+                state.track.audio.id == 'auto',
+                () =>
+                    _run(() => widget.player.setAudioTrack(AudioTrack.auto())),
+                autofocus: true,
+              ),
+              for (var i = 0; i < audio.length; i++)
+                _option(
+                  'audio-$i',
+                  _label(
+                    audio[i].title,
+                    audio[i].language,
+                    audio[i].codec,
+                    i + 1,
+                  ),
+                  state.track.audio == audio[i],
+                  () => _run(() => widget.player.setAudioTrack(audio[i])),
+                ),
+              const SizedBox(height: 12),
+              const Text('字幕'),
+              _option(
+                'subtitle-no',
+                '關閉字幕',
+                state.track.subtitle.id == 'no',
+                () => _run(
+                  () => widget.player.setSubtitleTrack(SubtitleTrack.no()),
+                ),
+              ),
+              _option(
+                'subtitle-auto',
+                '自動',
+                state.track.subtitle.id == 'auto',
+                () => _run(
+                  () => widget.player.setSubtitleTrack(SubtitleTrack.auto()),
+                ),
+              ),
+              for (var i = 0; i < subtitles.length; i++)
+                _option(
+                  'subtitle-$i',
+                  _label(
+                    subtitles[i].title,
+                    subtitles[i].language,
+                    subtitles[i].codec,
+                    i + 1,
+                  ),
+                  state.track.subtitle == subtitles[i],
+                  () =>
+                      _run(() => widget.player.setSubtitleTrack(subtitles[i])),
+                ),
+              _option(
+                'subtitle-import',
+                widget.importBudget.available
+                    ? '開啟外掛字幕（SRT／VTT／ASS）'
+                    : '匯入次數已滿，請重新開啟播放器',
+                false,
+                _import,
+              ),
+              const Text('外掛字幕僅套用目前影片；支援 UTF-8、UTF-16，最多 4 MB。'),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('返回播放設定'),
+        ),
+      ],
+    );
+  }
+}

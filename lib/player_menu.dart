@@ -27,6 +27,7 @@ class PlayerMenu extends StatefulWidget {
     this.danmakuStatus = '',
     this.onRetryDanmaku,
     this.preloadStatus = '',
+    this.onTracks,
   });
 
   final PlayerMenuSection section;
@@ -42,6 +43,7 @@ class PlayerMenu extends StatefulWidget {
   final String danmakuStatus;
   final VoidCallback? onRetryDanmaku;
   final String preloadStatus;
+  final VoidCallback? onTracks;
   final ValueChanged<int> onEpisode;
   final Future<void> Function(PlaybackPreferences) onPreferences;
   final Future<void> Function() onFavorite;
@@ -238,6 +240,13 @@ class _PlayerMenuState extends State<PlayerMenu> {
           const SizedBox(height: 8),
         ],
         if (all) ...[
+          if (widget.onTracks != null)
+            OutlinedButton.icon(
+              key: const ValueKey('player-tracks'),
+              onPressed: widget.onTracks,
+              icon: const Icon(Icons.subtitles),
+              label: const Text('音軌與字幕'),
+            ),
           SwitchListTile.adaptive(
             key: const ValueKey('player-preload-enabled'),
             contentPadding: EdgeInsets.zero,

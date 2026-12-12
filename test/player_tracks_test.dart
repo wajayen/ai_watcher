@@ -1,0 +1,124 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:watcher/player_tracks.dart';
+import 'package:watcher/subtitle_import.dart';
+
+import 'player_fixtures.dart';
+
+class TrackPlayer extends ScriptedPlayer {
+  final selectedAudio = <AudioTrack>[];
+  final selectedSubtitles = <SubtitleTrack>[];
+  @override
+  Future<void> setAudioTrack(AudioTrack value) async {
+    selectedAudio.add(value);
+    state = state.copyWith(track: state.track.copyWith(audio: value));
+    trackController.add(state.track);
+  }
+
+  @override
+  Future<void> setSubtitleTrack(SubtitleTrack value) async {
+    selectedSubtitles.add(value);
+    state = state.copyWith(track: state.track.copyWith(subtitle: value));
+    trackController.add(state.track);
+  }
+}
+
+void main() {
+  const srt = '1\n00:00:01,000 --> 00:00:02,000\n合成字幕\n';
+  test('subtitle import accepts UTF-8 and both UTF-16 byte orders', () {
+    expect(decodeSubtitle(Uint8List.fromList(utf8.encode(srt))), srt);
+    for (final endian in [Endian.little, Endian.big]) {
+      final bytes = ByteData(2 + srt.length * 2)..setUint16(0, 0xfeff, endian);
+      for (var i = 0; i < srt.length; i++) {
+        bytes.setUint16(2 + i * 2, srt.codeUnitAt(i), endian);
+      }
+      expect(decodeSubtitle(bytes.buffer.asUint8List()), srt);
+    }
+  });
+  test('invalid, oversized and incomplete subtitles are rejected', () {
+    for (final bytes in [
+      Uint8List(0),
+      Uint8List(subtitleImportLimit + 1),
+      Uint8List.fromList([0xff, 0xfe, 0x01]),
+      Uint8List.fromList(utf8.encode('<html>not subtitles</html>')),
+    ]) {
+      expect(() => decodeSubtitle(bytes), throwsFormatException);
+    }
+  });
+  test('external subtitle temporary storage has a session bound', () {
+    final budget = SubtitleImportBudget();
+    for (var i = 0; i < 16; i++) {
+      budget.consume();
+    }
+    expect(budget.available, isFalse);
+    expect(budget.consume, throwsStateError);
+  });
+  for (final television in [false, true]) {
+    testWidgets(
+      'track selection and stale media guard television=$television',
+      (tester) async {
+        final platform = TrackPlayer();
+        platform.state = platform.state.copyWith(
+          tracks: const Tracks(
+            audio: [
+              AudioTrack('1', '中文音軌', 'zh'),
+              AudioTrack('2', 'English', 'en'),
+            ],
+            subtitle: [SubtitleTrack('1', '繁體中文', 'zh')],
+          ),
+        );
+        var current = true;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PlayerTracksDialog(
+              player: Player(platformPlayer: platform),
+              isCurrent: () => current,
+              importBudget: SubtitleImportBudget(),
+              television: television,
+            ),
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey('audio-1')));
+        await tester.pump();
+        expect(platform.selectedAudio.single.id, '2');
+        final subtitle = find.byKey(const ValueKey('subtitle-0'));
+        await tester.ensureVisible(subtitle);
+        await tester.tap(subtitle);
+        await tester.pump();
+        expect(platform.selectedSubtitles.single.id, '1');
+        current = false;
+        await tester.tap(subtitle);
+        await tester.pump();
+        expect(platform.selectedSubtitles, hasLength(1));
+        await tester.pumpWidget(const SizedBox());
+        await platform.dispose();
+      },
+    );
+  }
+  testWidgets('television opens with an actionable keyboard focus', (
+    tester,
+  ) async {
+    final platform = TrackPlayer();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerTracksDialog(
+          player: Player(platformPlayer: platform),
+          isCurrent: () => true,
+          importBudget: SubtitleImportBudget(),
+          television: true,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(platform.selectedAudio.single.id, 'auto');
+    await tester.pumpWidget(const SizedBox());
+    await platform.dispose();
+  });
+}

@@ -558,6 +558,7 @@ class TelevisionSettingsDialog extends StatelessWidget {
     this.onRetryDanmaku,
     this.preload = true,
     this.preloadStatus = '',
+    this.onTracks,
   });
   final double speed;
   final int quality;
@@ -571,6 +572,7 @@ class TelevisionSettingsDialog extends StatelessWidget {
   final VoidCallback? onRetryDanmaku;
   final bool preload;
   final String preloadStatus;
+  final VoidCallback? onTracks;
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -582,6 +584,12 @@ class TelevisionSettingsDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (onTracks != null)
+              RemoteButton(
+                key: const ValueKey('tv-tracks'),
+                label: '音軌與字幕',
+                onPressed: onTracks,
+              ),
             const Text('倍速', style: TextStyle(fontSize: 18)),
             const SizedBox(height: 8),
             Wrap(

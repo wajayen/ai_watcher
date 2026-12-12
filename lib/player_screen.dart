@@ -29,6 +29,8 @@ import 'playback_preferences.dart';
 import 'player_controls.dart';
 import 'player_interactions.dart';
 import 'player_menu.dart';
+import 'player_tracks.dart';
+import 'subtitle_import.dart';
 import 'player_video_viewport.dart';
 import 'television_controls.dart';
 import 'sources_screen.dart';
@@ -1087,6 +1089,25 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
+  final _subtitleImportBudget = SubtitleImportBudget();
+
+  Future<void> _openTracks() async {
+    if (_closed || _plan == null || CastController.current.isCasting) {
+      _notice('請在本機播放影片時選擇音軌與字幕');
+      return;
+    }
+    final generation = _playback.generation;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => PlayerTracksDialog(
+        player: _player,
+        television: _television,
+        importBudget: _subtitleImportBudget,
+        isCurrent: () => mounted && !_closed && _playback.isCurrent(generation),
+      ),
+    );
+  }
+
   Future<void> _openPanel(PlayerMenuSection section) async {
     if (_panelOpen || _closed) return;
     _interactions.cancel();
@@ -1115,6 +1136,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               mobile: _mobile,
               onEpisode: (index) => Navigator.pop(menuContext, index),
               onPreferences: _setPreferences,
+              onTracks: _openTracks,
               showDanmaku: widget.detail.drama.source == 'hongguo',
               danmakuStatus: _danmaku.status,
               onRetryDanmaku: _danmaku.canRetry ? _danmaku.retry : null,
@@ -1218,6 +1240,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             qualities: _plan?.qualities ?? [],
             favorite: widget.store.isFavorite(widget.detail.drama.id),
             onFavorite: _toggleFavorite,
+            onTracks: _openTracks,
             autoAdvance: _autoAdvance,
             danmaku: _danmakuEnabled,
             showDanmaku: widget.detail.drama.source == 'hongguo',
