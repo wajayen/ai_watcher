@@ -34,25 +34,41 @@ abstract final class DiagnosticRedactor {
     return _sensitive.hasMatch(normalized.replaceAll('-', '_'));
   }
 
-  static Object? value(Object? input, [int depth = 0]) {
-    if (depth > 12) return '[redacted depth]';
+  static Object? value(Object? input, [int depth = 0]) =>
+      _value(input, depth, [0]);
+
+  static Object? _value(Object? input, int depth, List<int> visited) {
+    if (++visited[0] > 1024 || depth > 12) return '[truncated diagnostic]';
     if (input is Map) {
-      return <String, Object?>{
-        for (final entry in input.entries)
-          entry.key.toString(): sensitive(entry.key.toString())
-              ? '[redacted]'
-              : value(entry.value, depth + 1),
-      };
+      final result = <String, Object?>{};
+      for (final entry in input.entries.take(64)) {
+        final key = entry.key.toString();
+        if (key.length > 120) {
+          result['truncated_key_${result.length}'] = '[truncated]';
+          continue;
+        }
+        result[key] = sensitive(key)
+            ? '[redacted]'
+            : _value(entry.value, depth + 1, visited);
+      }
+      return result;
     }
     if (input is Iterable) {
-      return input.map((item) => value(item, depth + 1)).toList();
+      return input
+          .take(64)
+          .map((item) => _value(item, depth + 1, visited))
+          .toList();
     }
-    if (input is String) return text(input);
+    if (input is String) {
+      final safe = text(input);
+      return safe.length > 1200 ? safe.substring(0, 1200) : safe;
+    }
     if (input == null || input is num || input is bool) return input;
     return text(input.toString());
   }
 
   static String text(String input) {
+    if (input.length > 16384) return '[truncated oversized diagnostic text]';
     try {
       final document = jsonDecode(input);
       if (document is Map || document is List) {
@@ -88,6 +104,9 @@ abstract final class DiagnosticRedactor {
   }
 
   static String message(Object? input) {
+    if (input is String && input.length > 16384) {
+      return '[truncated oversized diagnostic text]';
+    }
     Object? structured = input;
     if (input is String) {
       try {
