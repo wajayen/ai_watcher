@@ -395,12 +395,23 @@ class PlaybackController extends ChangeNotifier {
   }
 
   Future<void> closePreparation() async {
-    await _shutdown.run('loader', '正在取消播放解析', _loader.close);
-    await _shutdown.run('preloader', '正在回收預載資源', preloader.close);
-    await _shutdown.run('commands', '正在等待播放操作', () async {
-      await Future.wait(_requests.toList());
-      await _session.pendingOperations.catchError((Object _) {});
-    });
+    final cleanup = CleanupBatch();
+    await cleanup.attempt(
+      '取消播放解析',
+      () => _shutdown.run('loader', '正在取消播放解析', _loader.close),
+    );
+    await cleanup.attempt(
+      '回收預載資源',
+      () => _shutdown.run('preloader', '正在回收預載資源', preloader.close),
+    );
+    await cleanup.attempt(
+      '等待播放操作',
+      () => _shutdown.run('commands', '正在等待播放操作', () async {
+        await Future.wait(_requests.toList());
+        await _session.pendingOperations.catchError((Object _) {});
+      }),
+    );
+    cleanup.check();
   }
 
   Future<void> releaseResources() async {

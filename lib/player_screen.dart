@@ -785,37 +785,52 @@ class _PlayerScreenState extends State<PlayerScreen>
     _syncDanmaku();
   }
 
+  WatchEntry? _shutdownProgress;
+  int? _shutdownProgressIndex;
   Future<void> _saveProgress({bool flush = false, bool strict = false}) async {
-    if (_openedIndex < 0 || widget.store.profileEpoch != _profileEpoch) {
+    final openedIndex =
+        (strict ? _shutdownProgressIndex : null) ?? _openedIndex;
+    if (openedIndex < 0 || widget.store.profileEpoch != _profileEpoch) {
       return;
     }
-    final position = CastController.current.isCasting
-        ? CastController.current.position.inMilliseconds / 1000
-        : _player.state.position.inMilliseconds / 1000;
-    final duration = CastController.current.isCasting
-        ? CastController.current.duration.inMilliseconds / 1000
-        : _player.state.duration.inMilliseconds / 1000;
+    final position =
+        (strict ? _shutdownProgress?.position : null) ??
+        (CastController.current.isCasting
+            ? CastController.current.position.inMilliseconds / 1000
+            : _player.state.position.inMilliseconds / 1000);
+    final duration =
+        (strict ? _shutdownProgress?.duration : null) ??
+        (CastController.current.isCasting
+            ? CastController.current.duration.inMilliseconds / 1000
+            : _player.state.duration.inMilliseconds / 1000);
     if (position < .1) {
       return;
     }
     final store = widget.store;
     final progressKey =
-        '${widget.mediaId ?? widget.detail.drama.id}:$_openedIndex:$position:$duration';
+        '${widget.mediaId ?? widget.detail.drama.id}:$openedIndex:$position:$duration';
     if (_savedProgressKey == progressKey && _saveWarning == null) {
       if (flush && widget.mediaId == null) LanController.current?.flush();
       return;
     }
-    final entry = WatchEntry(
-      drama: widget.repository.catalogUpdates.current(widget.detail.drama),
-      episode: widget.detail.episodes[_openedIndex].number,
-      episodeId: widget.detail.episodes[_openedIndex].id,
-      sequenceOrder: widget.detail.episodes[_openedIndex].sequenceOrder,
-      sequenceCount: widget.detail.episodes[_openedIndex].sequenceCount,
-      sequenceRevision: widget.detail.episodes[_openedIndex].sequenceRevision,
-      position: position,
-      duration: duration,
-      updatedAt: DateTime.now(),
-    );
+    final entry =
+        (strict ? _shutdownProgress : null) ??
+        WatchEntry(
+          drama: widget.repository.catalogUpdates.current(widget.detail.drama),
+          episode: widget.detail.episodes[openedIndex].number,
+          episodeId: widget.detail.episodes[openedIndex].id,
+          sequenceOrder: widget.detail.episodes[openedIndex].sequenceOrder,
+          sequenceCount: widget.detail.episodes[openedIndex].sequenceCount,
+          sequenceRevision:
+              widget.detail.episodes[openedIndex].sequenceRevision,
+          position: position,
+          duration: duration,
+          updatedAt: DateTime.now(),
+        );
+    if (strict) {
+      _shutdownProgress = entry;
+      _shutdownProgressIndex = openedIndex;
+    }
     try {
       await Future<void>.value();
       if (store.profileEpoch != _profileEpoch) return;
@@ -826,6 +841,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         await store.saveMediaWatch(widget.mediaId!, entry);
       }
       _savedProgressKey = progressKey;
+      if (strict) _shutdownProgress = null;
       if (mounted && !_closed && _saveWarning != null) {
         setState(() => _saveWarning = null);
       }
@@ -1259,14 +1275,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     _menuRevision.dispose();
     _events.dispose();
     unawaited(
-      _shutdownPlayer()
-          .then((_) {
-            _playback.dispose();
-            ShutdownCoordinator.current.unregister(this);
-          })
-          .catchError((Object error) {
-            AppDiagnostics.record('player_close_failed', message: error);
-          }),
+      _shutdownPlayer().catchError((Object error) {
+        AppDiagnostics.record('player_close_failed', message: error);
+      }),
     );
     if (Platform.isWindows) {
       unawaited(windowManager.setFullScreen(false));
@@ -1286,21 +1297,21 @@ class _PlayerScreenState extends State<PlayerScreen>
     onStage: (label) => ShutdownCoordinator.current.stage.value = label,
   );
   bool _playerDisposed = false;
+  bool _playbackNotifierDisposed = false;
   Future<void> _shutdownPlayer() => _closingPlayer ??= _drainPlayer()
+      .then((_) {
+        if (!mounted && !_playbackNotifierDisposed) {
+          _playbackNotifierDisposed = true;
+          _playback.dispose();
+          ShutdownCoordinator.current.unregister(this);
+        }
+      })
       .catchError((Object error, StackTrace stack) {
         _closingPlayer = null;
         Error.throwWithStackTrace(error, stack);
       });
 
   Future<void> _drainPlayer() async {
-    if (_playerDisposed) {
-      await _shutdownSteps.run(
-        'session',
-        '正在回收播放會話',
-        _playback.releaseResources,
-      );
-      return;
-    }
     _playback.stopAccepting();
     _acceptErrors = false;
     _playIntent = false;
@@ -1308,33 +1319,51 @@ class _PlayerScreenState extends State<PlayerScreen>
     _saveTimer?.cancel();
     _healthTimer?.cancel();
     _errorTimer?.cancel();
-    await Future.wait([
-      _shutdownSteps.run(
+    final cleanup = CleanupBatch();
+    await cleanup.attempt(
+      '保存觀看進度',
+      () => _shutdownSteps.run(
         'progress',
         '正在保存觀看進度',
         () => _saveProgress(flush: true, strict: true),
       ),
-      _shutdownSteps.run('pause', '正在暫停播放器', _player.pause),
-    ]);
-    await _playback.closePreparation();
-    await _shutdownSteps.run(
-      'rates',
-      '正在等待播放速度設定',
-      () => _interactions.pendingRates.catchError((Object _) {}),
     );
-    _playback.markStopped();
-    try {
-      await _shutdownSteps.run('player', '正在釋放播放器', _player.dispose);
-      _playerDisposed = true;
-    } finally {
-      if (_playerDisposed) {
-        await _shutdownSteps.run(
-          'session',
-          '正在回收播放會話',
-          _playback.releaseResources,
+    if (!_playerDisposed) {
+      await cleanup.attempt(
+        '暫停播放器',
+        () => _shutdownSteps.run('pause', '正在暫停播放器', _player.pause),
+      );
+      final prepared = await cleanup.attempt(
+        '取消播放準備',
+        _playback.closePreparation,
+      );
+      final rates = await cleanup.attempt(
+        '等待播放設定',
+        () => _shutdownSteps.run(
+          'rates',
+          '正在等待播放速度設定',
+          () => _interactions.pendingRates.catchError((Object _) {}),
+        ),
+      );
+      if (prepared && rates) {
+        _playback.markStopped();
+        _playerDisposed = await cleanup.attempt(
+          '釋放播放器',
+          () => _shutdownSteps.run('player', '正在釋放播放器', _player.dispose),
         );
       }
     }
+    if (_playerDisposed) {
+      await cleanup.attempt(
+        '回收播放會話',
+        () => _shutdownSteps.run(
+          'session',
+          '正在回收播放會話',
+          _playback.releaseResources,
+        ),
+      );
+    }
+    cleanup.check();
   }
 
   @override

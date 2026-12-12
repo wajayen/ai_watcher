@@ -582,25 +582,35 @@ extension LanDownloads on LanController {
 
   Future<void> releaseDownloadedPlayback(String session) async {
     final token = session.substring('lan-media:'.length);
-    if (receiving) await _native('mediaClose', {'token': token});
+    _remoteReleaseTokens.add(token);
     final remote = _remoteDownloadTokens.remove(token);
-    _remoteReleaseTokens.remove(token);
     if (_remoteDownloadTokens.isEmpty) {
       _downloadRenewal?.cancel();
       _downloadRenewal = null;
     }
-    if (remote == null || connection != remote || !receiving) return;
+    Object? closeError;
+    StackTrace? closeStack;
     try {
-      await _request('media/release', {
-        'token': token,
-      }, timeoutMs: 2000).timeout(const Duration(seconds: 3));
-    } catch (error) {
-      AppDiagnostics.record(
-        'shutdown_external_cleanup_failed',
-        stage: '通知遠端釋放影片租約',
-        message: '本機會話已回收，遠端租約停止續期並等待到期：$error',
-      );
+      if (receiving) await _native('mediaClose', {'token': token});
+      _remoteReleaseTokens.remove(token);
+    } catch (error, stack) {
+      closeError = error;
+      closeStack = stack;
     }
+    if (remote != null && connection == remote && receiving) {
+      try {
+        await _request('media/release', {
+          'token': token,
+        }, timeoutMs: 2000).timeout(const Duration(seconds: 3));
+      } catch (error) {
+        AppDiagnostics.record(
+          'shutdown_external_cleanup_failed',
+          stage: '通知遠端釋放影片租約',
+          message: '遠端租約停止續期並等待到期：$error',
+        );
+      }
+    }
+    if (closeError != null) Error.throwWithStackTrace(closeError, closeStack!);
   }
 
   Future<void> _renewDownloads() async {

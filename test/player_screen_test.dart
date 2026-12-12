@@ -1,3 +1,6 @@
+import 'package:watcher/app_shutdown.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'local_persistence_test.dart' show FailingPreferences;
 import 'package:watcher/local_store.dart';
 import 'package:watcher/models.dart';
 import 'package:watcher/player_screen.dart';
@@ -47,6 +50,47 @@ void main() {
     expect(player.disposed, isTrue);
     expect(tester.takeException(), isNull);
   }
+
+  testWidgets(
+    'failed final progress save still disposes and retries captured position',
+    (tester) async {
+      final preferences = FailingPreferences({});
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = preferences;
+      final store = LocalStore.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      final repository = RouteRepository();
+      final player = ScriptedPlayer();
+      final detail = await repository.detail(FixtureRepository.free);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerScreen(
+            detail: detail,
+            initialIndex: 0,
+            initialPosition: 7,
+            repository: repository,
+            store: store,
+            playerFactory: () => Player(platformPlayer: player),
+            videoBuilder: (controls) => controls,
+          ),
+        ),
+      );
+      await settleOperations(tester);
+      await player.seek(const Duration(seconds: 42));
+      await tester.pump();
+      preferences.failure = 'throw';
+      await tester.pumpWidget(const SizedBox.shrink());
+      await settleOperations(tester);
+      expect(player.disposed, isTrue);
+      preferences.failure = '';
+      await ShutdownCoordinator.current.settle();
+      await settleOperations(tester);
+      expect(store.history.first.position, 42);
+      expect(tester.takeException(), isNull);
+      SharedPreferences.setMockInitialValues({});
+    },
+  );
 
   testWidgets(
     'duplicate errors switch once while keeping progress, rate and pause state',
