@@ -9,6 +9,7 @@ import 'core_bridge.dart';
 import 'models.dart';
 import 'app_diagnostics.dart';
 import 'media_execution.dart';
+import 'media_metadata.dart';
 export 'media_execution.dart';
 
 class MediaProbe {
@@ -30,6 +31,18 @@ class MediaProbe {
       streams.where((s) => s['codec_type'] == 'audio').toList();
   List<Map<String, dynamic>> get subtitles =>
       streams.where((s) => s['codec_type'] == 'subtitle').toList();
+  List<Map<String, dynamic>> get attachments =>
+      streams.where((s) => s['codec_type'] == 'attachment').toList();
+  String get hdrSignature => mediaMetadataSignature(hdrSideData(video));
+  String get attachmentSignature => mediaMetadataSignature([
+    for (final stream in attachments)
+      {
+        'codec': stream['codec_name'],
+        'hash': stream['extradata_hash'],
+        'filename': (stream['tags'] as Map?)?['filename'],
+        'mimetype': (stream['tags'] as Map?)?['mimetype'],
+      },
+  ]);
   String get trackSignature => [...audioTracks, ...subtitles]
       .map(
         (s) => [
@@ -44,6 +57,7 @@ class MediaProbe {
       )
       .join(';');
   bool get protectedVideo =>
+      hdrSideData(video).isNotEmpty ||
       '${video['pix_fmt']}'.contains('10') ||
       '${video['pix_fmt']}'.contains('12') ||
       {'smpte2084', 'arib-std-b67'}.contains(video['color_transfer']) ||
@@ -60,6 +74,10 @@ class MediaProbe {
     video['sample_aspect_ratio'] ?? '1:1',
     video['color_transfer'] ?? 'unknown',
     video['color_primaries'] ?? 'unknown',
+    video['color_space'] ?? 'unknown',
+    video['color_range'] ?? 'unknown',
+    video['chroma_location'] ?? 'unknown',
+    hdrSignature,
   ].join('|');
   String get audioSignature => !hasAudio
       ? 'none'
@@ -71,6 +89,20 @@ class MediaProbe {
           audio['channel_layout'],
           audio['extradata_hash'] ?? 'unknown',
         ].join('|');
+}
+
+void verifyPreservedMediaMetadata(MediaProbe source, MediaProbe output) {
+  if (source.protectedVideo && source.videoSignature != output.videoSignature) {
+    throw AppFailure('HDR 色彩或中繼資料無法完整保留，原始檔案已保留。');
+  }
+  if (source.attachmentSignature != output.attachmentSignature ||
+      source.attachments.any(
+        (stream) =>
+            stream['extradata_hash'] is! String ||
+            (stream['extradata_hash'] as String).isEmpty,
+      )) {
+    throw AppFailure('字幕字型附件無法完整保留，原始檔案已保留。');
+  }
 }
 
 class MergePlan {
@@ -115,6 +147,17 @@ class MergePlan {
     if (probes.length < 2 ||
         probes.any((p) => p.videoCodec.isEmpty || p.duration <= 0)) {
       throw AppFailure('請至少選擇兩集完整影片');
+    }
+    final attachmentReference = probes.first.attachmentSignature;
+    if (probes.any((p) => p.attachmentSignature != attachmentReference) ||
+        probes
+            .expand((p) => p.attachments)
+            .any(
+              (s) =>
+                  s['extradata_hash'] is! String ||
+                  (s['extradata_hash'] as String).isEmpty,
+            )) {
+      throw AppFailure('分集的字幕字型附件不一致或缺少完整性資訊，原始檔案已保留。');
     }
     final video = _majority(probes, (p) => p.videoSignature);
     final withAudio = probes.where((p) => p.hasAudio).toList();
@@ -171,6 +214,7 @@ class MergePlan {
     }
     final transport =
         !multipleTracks &&
+        probes.every((p) => p.attachments.isEmpty) &&
         {'h264', 'hevc'}.contains(video.videoCodec) &&
         (audio == null ||
             {'aac', 'ac3', 'eac3', 'mp2'}.contains(audio.audio['codec_name']));
@@ -206,7 +250,16 @@ class MergePlan {
     }
     args.addAll(['-map', '0:V:0']);
     if (audio != null) args.addAll(['-map', addSilence ? '1:a:0' : '0:a']);
-    args.addAll(['-map', '0:s?', '-c:s', 'copy']);
+    args.addAll([
+      '-map',
+      '0:s?',
+      '-c:s',
+      'copy',
+      '-map',
+      '0:t?',
+      '-c:t',
+      'copy',
+    ]);
     if (videoChanges[index]) {
       final width = intValue(video.video['width']),
           height = intValue(video.video['height']);

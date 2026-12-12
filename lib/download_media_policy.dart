@@ -3,6 +3,12 @@ import 'media_pipeline.dart';
 
 class DownloadMediaPolicy {
   DownloadMediaPolicy(this.source) {
+    if (source.attachments.isNotEmpty) {
+      throw AppFailure(
+        '來源含 MP4 無法保留的字幕字型附件，請保留原始檔案或匯出 MKV',
+        code: 'media_policy',
+      );
+    }
     final videos = source.streams
         .where((stream) => stream['codec_type'] == 'video')
         .toList();
@@ -222,6 +228,8 @@ class DownloadMediaPolicy {
         'color_transfer',
         'color_primaries',
         'color_space',
+        'color_range',
+        'chroma_location',
       ]) {
         final expected = video[field];
         if (expected is String &&
@@ -232,6 +240,9 @@ class DownloadMediaPolicy {
           throw AppFailure('MP4 色彩資訊無法核對，原始下載已保留', code: 'media_policy');
         }
       }
+    }
+    if (copyVideo && source.hdrSignature != output.hdrSignature) {
+      throw AppFailure('MP4 HDR 中繼資料無法核對，原始下載已保留', code: 'media_policy');
     }
     for (var i = 0; i < audio.length; i++) {
       final expectedCodec = _copyAudio.contains(audio[i]['codec_name'])

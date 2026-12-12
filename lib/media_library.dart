@@ -483,6 +483,11 @@ class MediaLibrary extends ChangeNotifier {
       }
       status = '讀取第 ${job.episode.number} 集';
       notifyListeners();
+      final original = await executor.probe(
+        plan.url,
+        decryptionKey: plan.decryptionKey,
+      );
+      _check();
       await executor.run([
         ...mediaInputArguments(plan.url, decryptionKey: plan.decryptionKey),
         '-map',
@@ -491,6 +496,8 @@ class MediaLibrary extends ChangeNotifier {
         '0:a?',
         '-map',
         '0:s?',
+        '-map',
+        '0:t?',
         '-c',
         'copy',
         '-map_metadata',
@@ -502,7 +509,8 @@ class MediaLibrary extends ChangeNotifier {
       _check();
       final probe = await executor.probe(destination);
       _check();
-      verifyMediaDuration(probe, 0);
+      verifyMediaDuration(probe, original.duration);
+      verifyPreservedMediaMetadata(original, probe);
       progress = base + weight;
       notifyListeners();
       return probe;

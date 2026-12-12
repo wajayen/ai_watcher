@@ -133,7 +133,7 @@ extension MediaMergeOperations on MediaLibrary {
                 item.id == task.outputId &&
                 item.merged &&
                 item.decodeVerified &&
-                item.processingSchema >= 4,
+                item.processingSchema >= 5,
           )
           .firstOrNull;
       if (existing != null &&
@@ -215,7 +215,7 @@ extension MediaMergeOperations on MediaLibrary {
         if (plan != null) await repository.release(plan.session);
       }
     }
-    final fingerprint = _mergeDigest(['merge-v4', sources]);
+    final fingerprint = _mergeDigest(['merge-v5', sources]);
     final checkpointFile = File(path.join(temporary.path, 'checkpoint.json'));
     var checkpoint = <String, dynamic>{
       'fingerprint': fingerprint,
@@ -229,7 +229,10 @@ extension MediaMergeOperations on MediaLibrary {
       checkpoint = Map<String, dynamic>.from(
         jsonDecode(await checkpointFile.readAsString()) as Map,
       );
-      if (checkpoint['fingerprint'] == _mergeDigest(['merge-v3', sources])) {
+      if (['merge-v3', 'merge-v4'].any(
+        (version) =>
+            checkpoint['fingerprint'] == _mergeDigest([version, sources]),
+      )) {
         checkpoint = {
           'fingerprint': fingerprint,
           'prepared': <String, dynamic>{},
@@ -276,7 +279,8 @@ extension MediaMergeOperations on MediaLibrary {
         verifyMediaDuration(probe, saved.duration);
         if (probe.videoSignature != saved.videoSignature ||
             probe.audioSignature != saved.audioSignature ||
-            probe.trackSignature != saved.trackSignature) {
+            probe.trackSignature != saved.trackSignature ||
+            probe.attachmentSignature != saved.attachmentSignature) {
           return null;
         }
         return probe;
@@ -322,7 +326,7 @@ extension MediaMergeOperations on MediaLibrary {
     final planKey = _mergeDigest([
       plan.video.videoSignature,
       plan.audio?.audioSignature,
-      probes.map((p) => p.trackSignature).toList(),
+      probes.map((p) => [p.trackSignature, p.attachmentSignature]).toList(),
       plan.videoChanges,
       plan.audioChanges,
       plan.canonicalAac,
@@ -391,6 +395,8 @@ extension MediaMergeOperations on MediaLibrary {
         '0:a?',
         '-map',
         '0:s?',
+        '-map',
+        '0:t?',
         '-c',
         'copy',
         '-avoid_negative_ts',
@@ -420,6 +426,9 @@ extension MediaMergeOperations on MediaLibrary {
         checked.videoSignature != plan.video.videoSignature) {
       throw AppFailure('合併成品的 HDR 或畫面格式不一致，原始檔案已保留。');
     }
+    if (checked.attachmentSignature != probes.first.attachmentSignature) {
+      throw AppFailure('合併成品的字幕字型附件不完整，原始檔案已保留。');
+    }
     await _decodeOutput(output, checked.duration);
     final relative = path.join('library', id, 'full.mkv');
     final target = File(path.join(root!, relative));
@@ -438,7 +447,7 @@ extension MediaMergeOperations on MediaLibrary {
       audioTranscodes: plan.audioTranscodes,
       decodeVerified: true,
       sourceVersion: fingerprint,
-      processingSchema: 4,
+      processingSchema: 5,
     );
     final previous = List<LocalMediaItem>.of(_items);
     _items.removeWhere((item) => item.id == id);
