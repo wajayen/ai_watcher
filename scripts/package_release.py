@@ -94,4 +94,5 @@ report.write_text(json.dumps({
     'packageMetadataVerified': True,
     'artifacts': list(artifacts.values()),
 }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+shutil.copy2(report, output / f'release-{options.platform}-{version}.json')
 print(report)
