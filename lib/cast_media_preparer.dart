@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
+import 'media_pipeline.dart';
 
 class CastMediaPreparer {
   CastMediaPreparer({
@@ -20,7 +20,9 @@ class CastMediaPreparer {
   final HttpServer server;
   final String token;
   final String playlistUrl;
-  int? _sessionId;
+  final _executor = FFmpegExecutor();
+  Future<void>? _processing;
+  Future<void>? _disposing;
   bool _processFinished = false;
   bool _processSucceeded = false;
   bool _disposed = false;
@@ -117,19 +119,18 @@ class CastMediaPreparer {
         segmentPattern,
         output,
       ];
-      final run = await FFmpegKit.executeWithArgumentsAsync(args, (
-        session,
-      ) async {
-        try {
-          worker?._processSucceeded =
-              (await session.getReturnCode())?.isValueSuccess() ?? false;
-        } catch (_) {
-          worker?._processSucceeded = false;
-        } finally {
-          worker?._processFinished = true;
-        }
-      });
-      worker._sessionId = run.getSessionId();
+      final active = worker;
+      active._processing = active._executor
+          .run(args, duration: plan.duration.inMilliseconds / 1000)
+          .then((_) {
+            active._processSucceeded = true;
+          })
+          .catchError((Object _) {
+            active._processSucceeded = false;
+          })
+          .whenComplete(() {
+            active._processFinished = true;
+          });
       final deadline = DateTime.now().add(
         waitForCompletion
             ? const Duration(minutes: 3)
@@ -160,11 +161,12 @@ class CastMediaPreparer {
       }
       throw TimeoutException('加密影片準備逾時');
     } catch (_) {
-      if (worker?._sessionId case final sessionId?) {
-        await FFmpegKit.cancel(sessionId).catchError((_) {});
+      if (worker != null) {
+        await worker.dispose();
+      } else {
+        await server?.close(force: true);
+        await directory.delete(recursive: true).catchError((_) => directory);
       }
-      await server?.close(force: true);
-      await directory.delete(recursive: true).catchError((_) => directory);
       rethrow;
     }
   }
@@ -238,13 +240,17 @@ class CastMediaPreparer {
     await request.response.close();
   }
 
-  Future<void> dispose() async {
-    if (_disposed) return;
+  Future<void> dispose() =>
+      _disposing ??= _dispose().catchError((Object error, StackTrace stack) {
+        _disposing = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+
+  Future<void> _dispose() async {
     _disposed = true;
-    final sessionId = _sessionId;
-    if (sessionId != null && !_processFinished) {
-      await FFmpegKit.cancel(sessionId).catchError((_) {});
-    }
+    await _executor.cancel();
+    await waitForMediaTasks(_executor);
+    await _processing;
     await server.close(force: true);
     await directory.delete(recursive: true).catchError((_) => directory);
   }

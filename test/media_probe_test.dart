@@ -16,6 +16,27 @@ void main() {
   Matcher failure(String code) =>
       throwsA(isA<AppFailure>().having((e) => e.code, 'code', code));
 
+  test('timed out probe fences file cleanup until native completion', () async {
+    final result = Completer<MediaProbe>();
+    final executor = FFmpegExecutor(
+      probeStarter: (_) async => MediaProbeTask(88, result.future),
+      cancelSession: (_) async {},
+      probeTimeout: const Duration(milliseconds: 20),
+    );
+    await expectLater(
+      executor.probe('synthetic.mp4'),
+      failure('media_probe_timeout'),
+    );
+    var cleaned = false;
+    final drain = waitForMediaTasks(executor).then((_) => cleaned = true);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(cleaned, isFalse);
+    await expectLater(executor.run([]), failure('media_execution_busy'));
+    result.complete(probe);
+    await drain;
+    expect(cleaned, isTrue);
+  });
+
   test('probe and mux share local HLS and decryption input options', () {
     const key = '00112233445566778899aabbccddeeff';
     final args = mediaInputArguments('synthetic.m3u8', decryptionKey: key);

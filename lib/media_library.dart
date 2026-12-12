@@ -437,8 +437,10 @@ class MediaLibrary extends ChangeNotifier {
     } catch (failure) {
       error = failure.toString();
       status = _cancelled ? '已取消' : '處理未完成';
+      notifyListeners();
       rethrow;
     } finally {
+      await waitForMediaTasks(executor);
       if (workspace == null && temporary != null && await temporary.exists()) {
         try {
           await temporary.delete(recursive: true);
@@ -505,6 +507,7 @@ class MediaLibrary extends ChangeNotifier {
       notifyListeners();
       return probe;
     } finally {
+      await waitForMediaTasks(executor);
       if (plan != null) await repository.release(plan.session);
     }
   }

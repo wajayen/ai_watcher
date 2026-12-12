@@ -160,6 +160,19 @@ class DownloadMP4Worker {
       }
       AppDiagnostics.record('download_mp4_failed', message: error);
     } finally {
+      if (executor is FFmpegExecutor &&
+          (executor as FFmpegExecutor).pendingExecution) {
+        _phase = '等待原生工作停止';
+        try {
+          await repository.reportDownloadMP4Progress(
+            id,
+            session,
+            _progress,
+            phase: _phase,
+          );
+        } catch (_) {}
+      }
+      await waitForMediaTasks(executor);
       timer.cancel();
       _session = null;
       _jobID = null;
