@@ -177,24 +177,7 @@ extension MediaMergeOperations on MediaLibrary {
     status = '完整解碼驗證成品';
     notifyListeners();
     await executor.run(
-      [
-        '-xerror',
-        '-err_detect',
-        'explode',
-        '-i',
-        file,
-        '-map',
-        '0:V:0',
-        '-map',
-        '0:a?',
-        '-map',
-        '0:s?',
-        '-sn',
-        '-dn',
-        '-f',
-        'null',
-        '-',
-      ],
+      mediaDecodeArguments(file),
       duration: duration,
       progress: (value) {
         progress = base + weight * value;

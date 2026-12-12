@@ -24,12 +24,13 @@ type nativeMP4Claim struct {
 	deferRequested bool
 }
 type nativeMP4Commit struct {
-	Token  string               `json:"token"`
-	Input  string               `json:"input"`
-	Temp   string               `json:"temp"`
-	Size   int64                `json:"size"`
-	Digest string               `json:"digest"`
-	Record nativeDownloadRecord `json:"record"`
+	DecodeVerified bool                 `json:"decodeVerified"`
+	Token          string               `json:"token"`
+	Input          string               `json:"input"`
+	Temp           string               `json:"temp"`
+	Size           int64                `json:"size"`
+	Digest         string               `json:"digest"`
+	Record         nativeDownloadRecord `json:"record"`
 }
 
 func nativeMP4Digest(file string) (int64, string, error) {
@@ -355,7 +356,16 @@ func (manager *nativeDownloads) claimMP4Locked(id string) (map[string]any, error
 	if expected == 0 && strings.HasSuffix(record.File, ".m3u8") {
 		expected = nativeMP4Duration(manager.jobDirectory(record.nativeDownloadJob))
 	}
-	return map[string]any{"id": id, "session": token, "input": filepath.Join(manager.namedDirectory(record.nativeDownloadJob), record.File), "output": manager.mp4Temporary(record.nativeDownloadJob, token), "decryptionKey": record.Key, "duration": expected, "recovering": recovering != nil}, nil
+	return map[string]any{"id": id, "session": token, "input": filepath.Join(manager.namedDirectory(record.nativeDownloadJob), record.File), "output": manager.mp4Temporary(record.nativeDownloadJob, token), "verifyInput": manager.mp4VerificationInput(record.nativeDownloadJob, token, recovering != nil), "decryptionKey": record.Key, "duration": expected, "recovering": recovering != nil}, nil
+}
+func (manager *nativeDownloads) mp4VerificationInput(job nativeDownloadJob, token string, recovering bool) string {
+	temporary := manager.mp4Temporary(job, token)
+	if recovering {
+		if _, err := os.Stat(temporary); os.IsNotExist(err) {
+			return filepath.Join(manager.namedDirectory(job), nativeDownloadEntry(job, "media.mp4"))
+		}
+	}
+	return temporary
 }
 func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInput) (map[string]any, error) {
 	if input.Command == "next" {
@@ -431,7 +441,7 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 		return map[string]any{"pending": pending}, nil
 	}
 	if input.Command == "progress" {
-		if !claim.committing && input.Progress >= 0 && input.Progress <= 1 && (input.Phase == "封裝" || input.Phase == "視訊轉碼" || input.Phase == "音訊轉碼" || input.Phase == "字幕封裝") {
+		if !claim.committing && input.Progress >= 0 && input.Progress <= 1 && (input.Phase == "封裝" || input.Phase == "視訊轉碼" || input.Phase == "音訊轉碼" || input.Phase == "字幕封裝" || input.Phase == "完整解碼驗證") {
 			claim.phase, claim.progress = input.Phase, input.Progress
 		}
 		manager.mu.Unlock()
@@ -532,7 +542,9 @@ func (manager *nativeDownloads) processMP4(ctx context.Context, input nativeInpu
 		manager.mu.Unlock()
 		return nil, errors.New("MP4 處理已暫停")
 	}
-	if verified {
+	writeJournal := verified || !commit.DecodeVerified
+	commit.DecodeVerified = true
+	if writeJournal {
 		data, err := json.Marshal(commit)
 		if err == nil {
 			err = nativeDownloadWrite(manager.mp4Journal(job.nativeDownloadJob), data)
@@ -568,6 +580,12 @@ func (manager *nativeDownloads) recoverDownloadMP4() error {
 		commit, err := manager.readMP4Commit(*record)
 		if err != nil {
 			return err
+		}
+		if commit != nil && !commit.DecodeVerified {
+			record.State, record.RawReady, record.MP4Ready = "processing", true, false
+			record.ProcessingStage = "等待完整解碼驗證"
+			changed = true
+			continue
 		}
 		if commit != nil {
 			if err := manager.promoteMP4(*commit, false); err != nil {

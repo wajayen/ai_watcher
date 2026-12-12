@@ -268,6 +268,22 @@ class MergePlan {
   }
 }
 
+List<String> mediaDecodeArguments(String file) => [
+  '-xerror',
+  '-err_detect',
+  'explode',
+  ...mediaInputArguments(file),
+  '-map',
+  '0:V:0',
+  '-map',
+  '0:a?',
+  '-sn',
+  '-dn',
+  '-f',
+  'null',
+  '-',
+];
+
 List<String> mediaInputArguments(String file, {String decryptionKey = ''}) {
   if (file.isEmpty || file.contains('\u0000')) {
     throw AppFailure('無效的本機媒體路徑', code: 'media_input');

@@ -86,18 +86,18 @@ class DownloadMP4Worker {
         _check();
         verifyMediaDuration(probe, expected);
         if ((await File(output).length()) < 32) throw AppFailure('MP4 成品不完整');
-        await executor.run([
-          '-i',
-          output,
-          '-map',
-          '0:v:0',
-          '-frames:v',
-          '1',
-          '-f',
-          'null',
-          '-',
-        ]);
       }
+      _check();
+      final verificationInput = plan['verifyInput'] as String? ?? output;
+      final verifiedProbe = await executor.probe(verificationInput);
+      verifyMediaDuration(verifiedProbe, expected);
+      _phase = '完整解碼驗證';
+      _progress = 0;
+      await executor.run(
+        mediaDecodeArguments(verificationInput),
+        duration: verifiedProbe.duration,
+        progress: (value) => _progress = value,
+      );
       _check();
       _committing = true;
       final committing = Stopwatch()..start();

@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,7 +61,7 @@ func TestMP4PublicationKeepsRawUntilCommittedCleanup(t *testing.T) {
 			next.File = nativeDownloadEntry(record.nativeDownloadJob, "media.mp4")
 			next.MP4Ready = true
 			next.MP4Token = token
-			commit := nativeMP4Commit{Token: token, Input: record.File, Temp: filepath.Base(temporary), Size: size, Digest: digest, Record: next}
+			commit := nativeMP4Commit{DecodeVerified: true, Token: token, Input: record.File, Temp: filepath.Base(temporary), Size: size, Digest: digest, Record: next}
 			if !validMP4Commit(commit, *record) {
 				t.Fatal("valid commit rejected")
 			}
@@ -111,7 +112,7 @@ func TestMP4StagedCorruptionDoesNotReplaceRaw(t *testing.T) {
 	next := *record
 	next.MP4Ready = true
 	next.MP4Token = token
-	commit := nativeMP4Commit{Token: token, Input: record.File, Temp: filepath.Base(temporary), Size: size, Digest: digest, Record: next}
+	commit := nativeMP4Commit{DecodeVerified: true, Token: token, Input: record.File, Temp: filepath.Base(temporary), Size: size, Digest: digest, Record: next}
 	if err := os.WriteFile(temporary, []byte("corrupt"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -120,5 +121,49 @@ func TestMP4StagedCorruptionDoesNotReplaceRaw(t *testing.T) {
 	}
 	if data, err := os.ReadFile(target); err != nil || string(data) != "original" {
 		t.Fatal("raw media overwritten")
+	}
+}
+
+func TestLegacyMP4JournalRequiresFullDecodeBeforeCleanup(t *testing.T) {
+	manager, record := namingFixture(t, 1, ".m3u8")
+	if err := manager.assignNamedFolder(&record.nativeDownloadJob); err != nil {
+		t.Fatal(err)
+	}
+	directory := manager.jobDirectory(record.nativeDownloadJob)
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	record.File = nativeDownloadEntry(record.nativeDownloadJob, record.File)
+	original := filepath.Join(manager.namedDirectory(record.nativeDownloadJob), record.File)
+	if err := os.WriteFile(original, []byte("raw-original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("c", 32)
+	temporary := manager.mp4Temporary(record.nativeDownloadJob, token)
+	if err := os.WriteFile(temporary, syntheticMP4Container(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	size, digest, err := nativeMP4Digest(temporary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := *record
+	next.File = nativeDownloadEntry(record.nativeDownloadJob, "media.mp4")
+	next.MP4Ready, next.MP4Token = true, token
+	commit := nativeMP4Commit{Token: token, Input: record.File, Temp: filepath.Base(temporary), Size: size, Digest: digest, Record: next}
+	data, _ := json.Marshal(commit)
+	if err := os.WriteFile(manager.mp4Journal(record.nativeDownloadJob), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.recoverDownloadMP4(); err != nil {
+		t.Fatal(err)
+	}
+	if record.State != "processing" || record.MP4Ready {
+		t.Fatal("legacy journal published without full decode")
+	}
+	for _, file := range []string{original, temporary, manager.mp4Journal(record.nativeDownloadJob)} {
+		if _, err := os.Stat(file); err != nil {
+			t.Fatal("unverified input removed", err)
+		}
 	}
 }
