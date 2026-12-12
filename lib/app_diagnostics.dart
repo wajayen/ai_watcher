@@ -54,6 +54,7 @@ abstract final class AppDiagnostics {
     int? episode,
     int? durationMs,
     Object? message,
+    Map<String, Object?>? metrics,
   }) {
     _events.add({
       'time': DateTime.now().toUtc().toIso8601String(),
@@ -65,6 +66,7 @@ abstract final class AppDiagnostics {
       'episode': ?episode,
       'durationMs': ?durationMs,
       if (message != null) 'message': sanitize(message),
+      if (metrics != null) 'metrics': DiagnosticRedactor.value(metrics),
     });
     if (event.startsWith('shutdown_') || event == 'cleanup_failed') {
       _persistShutdown(_events.last);

@@ -342,6 +342,7 @@ extension LanDownloads on LanController {
         return;
       }
       if (share.transfers++ == 0) share.idle = Completer<void>();
+      _markMediaActivity();
       reading = share;
       final name = parts.skip(1).join('/');
       final entry = share.file.uri.pathSegments.last;
@@ -538,6 +539,7 @@ extension LanDownloads on LanController {
         return null;
       }
       _remoteDownloadTokens[token] = remote;
+      _markMediaActivity();
       _downloadRenewal ??= Timer.periodic(
         const Duration(minutes: 2),
         (_) => unawaited(_renewDownloads()),

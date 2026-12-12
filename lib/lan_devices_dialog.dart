@@ -39,7 +39,7 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
   Future<void> _start() async {
     try {
       await link.ensureEnabled();
-      if (widget.change) await link.rescan();
+      if (widget.change) await link.refreshConnection();
       _changed();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -149,7 +149,7 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
                 ),
                 IconButton(
                   tooltip: '重新搜尋',
-                  onPressed: _busy ? null : link.rescan,
+                  onPressed: _busy ? null : link.refreshConnection,
                   icon: const Icon(Icons.refresh_rounded),
                 ),
                 IconButton(

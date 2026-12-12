@@ -163,6 +163,15 @@ class MainActivity : FlutterActivity() {
                         applicationContext.stopService(android.content.Intent(applicationContext, LanConnectionService::class.java))
                         result.success(null)
                     }
+                } else if (call.method == "lanMode") {
+                    try {
+                        LanConnectionService.mode(call.argument<Boolean>("streaming") == true, call.argument<Boolean>("discovering") == true)
+                        result.success(null)
+                    } catch (error: Exception) {
+                        result.error("lan_resource", error.message, null)
+                    }
+                } else if (call.method == "lanStatus") {
+                    result.success(LanConnectionService.status())
                 } else if (call.method == "deviceInfo") {
                     val mode = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
                     val television = mode.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||

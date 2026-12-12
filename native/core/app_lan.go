@@ -84,6 +84,8 @@ type nativeLANRate struct {
 }
 
 type nativeLANServer struct {
+	mediaActive       int
+	mediaLastActivity time.Time
 	mediaShares       map[string]nativeMediaShare
 	mediaGateways     map[string]*nativeMediaGateway
 	mediaInboundSlots chan struct{}
@@ -340,12 +342,17 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 	link := engine.lan
 	engine.lanMu.Unlock()
 	if link == nil || input.Generation != link.generation {
+		if command == "networkState" || command == "networkChanged" {
+			return map[string]any{"alive": false}, nil
+		}
 		if command == "mediaClose" || command == "mediaUnpublish" {
 			return true, nil
 		}
 		return nil, errors.New("设备连接已失效，请重新连接")
 	}
 	switch command {
+	case "networkState", "networkChanged":
+		return link.networkInfo(command == "networkChanged"), nil
 	case "mediaPublish", "mediaUnpublish", "mediaOpen", "mediaClose":
 		return link.mediaCommand(command, input)
 	case "configure":
@@ -423,4 +430,22 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 	default:
 		return nil, errors.New("设备互联操作无效")
 	}
+}
+
+func (link *nativeLANServer) networkInfo(changed bool) map[string]any {
+	result := link.info(true)
+	link.mu.Lock()
+	result["alive"] = true
+	result["mediaActive"] = link.mediaActive > 0 || !link.mediaLastActivity.IsZero() && time.Since(link.mediaLastActivity) < 10*time.Second
+	var gateways []*nativeMediaGateway
+	if changed {
+		for _, gateway := range link.mediaGateways {
+			gateways = append(gateways, gateway)
+		}
+	}
+	link.mu.Unlock()
+	for _, gateway := range gateways {
+		gateway.transport.CloseIdleConnections()
+	}
+	return result
 }

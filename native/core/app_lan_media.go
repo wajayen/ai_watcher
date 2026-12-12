@@ -51,7 +51,7 @@ func nativeMediaPath(path string) bool {
 	return true
 }
 func nativeMediaTransport() *http.Transport {
-	return &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+	return &http.Transport{Proxy: nil, DialContext: nativeMediaDial,
 		TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 8 * time.Second,
 		DisableCompression: true, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second}
 }
@@ -165,7 +165,7 @@ func (link *nativeLANServer) mediaCommand(command string, input nativeLANInput) 
 			defer stopped()
 			defer stop()
 			target := &url.URL{Scheme: "https", Host: gateway.address, Path: "/zgj/media/" + gateway.token + "/" + path}
-			nativeForwardMedia(w, r.WithContext(requestCtx), target, gateway.transport, link.identity.ID)
+			link.forwardMedia(w, r.WithContext(requestCtx), target, gateway.transport, link.identity.ID)
 		})}
 	link.mu.Lock()
 	select {
@@ -235,7 +235,7 @@ func (link *nativeLANServer) serveMedia(w http.ResponseWriter, r *http.Request) 
 	transport := nativeMediaTransport()
 	defer transport.CloseIdleConnections()
 	target := &url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", nativeMediaPort(share.port)), Path: "/" + strings.Join(parts, "/")}
-	nativeForwardMedia(w, r, target, transport, "")
+	link.forwardMedia(w, r, target, transport, "")
 }
 func nativeMediaPort(port int) string { return strconv.Itoa(port) }
 
@@ -248,7 +248,7 @@ func (writer nativeMediaWriter) Write(data []byte) (int, error) {
 	_ = writer.controller.SetWriteDeadline(time.Now().Add(15 * time.Second))
 	return writer.writer.Write(data)
 }
-func nativeForwardMedia(w http.ResponseWriter, r *http.Request, target *url.URL, transport *http.Transport, deviceID string) {
+func (link *nativeLANServer) forwardMedia(w http.ResponseWriter, r *http.Request, target *url.URL, transport *http.Transport, deviceID string) {
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, target.String(), nil)
 	if err != nil {
 		http.Error(w, "影片連線無效", http.StatusBadGateway)
@@ -262,6 +262,11 @@ func nativeForwardMedia(w http.ResponseWriter, r *http.Request, target *url.URL,
 	if deviceID != "" {
 		request.Header.Set("X-Zgj-Device", deviceID)
 	}
+	link.mu.Lock()
+	link.mediaActive++
+	link.mediaLastActivity = time.Now()
+	link.mu.Unlock()
+	defer func() { link.mu.Lock(); link.mediaActive--; link.mediaLastActivity = time.Now(); link.mu.Unlock() }()
 	response, err := transport.RoundTrip(request)
 	if err != nil {
 		http.Error(w, "加密影片服務暫時無法回應", http.StatusBadGateway)
@@ -284,4 +289,23 @@ func nativeForwardMedia(w http.ResponseWriter, r *http.Request, target *url.URL,
 	if r.Method != "HEAD" {
 		_, _ = io.CopyBuffer(nativeMediaWriter{w, controller}, response.Body, make([]byte, 64*1024))
 	}
+}
+
+type nativeMediaIdleConn struct {
+	net.Conn
+	timeout time.Duration
+}
+
+func (connection nativeMediaIdleConn) Read(buffer []byte) (int, error) {
+	if err := connection.Conn.SetReadDeadline(time.Now().Add(connection.timeout)); err != nil {
+		return 0, err
+	}
+	return connection.Conn.Read(buffer)
+}
+func nativeMediaDial(ctx context.Context, network, address string) (net.Conn, error) {
+	connection, err := (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 20 * time.Second}).DialContext(ctx, network, address)
+	if err != nil {
+		return nil, err
+	}
+	return nativeMediaIdleConn{Conn: connection, timeout: 15 * time.Second}, nil
 }

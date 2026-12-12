@@ -16,6 +16,7 @@ import 'app_diagnostics.dart';
 import 'app_shutdown.dart';
 import 'lan_connection_health.dart';
 import 'lan_background.dart';
+import 'lan_network_policy.dart';
 
 export 'lan_models.dart';
 export 'lan_sync_models.dart';
@@ -24,6 +25,7 @@ part 'lan_sync.dart';
 part 'lan_playback.dart';
 part 'lan_downloads.dart';
 part 'lan_download_catalog.dart';
+part 'lan_network.dart';
 
 class LanController extends ChangeNotifier with WidgetsBindingObserver {
   LanController(this.repository, this.store, {required this.kind}) {
@@ -39,6 +41,25 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   final LocalStore store;
   final String kind;
   bool _disposed = false;
+  final _networkObservation = LanNetworkObservation();
+  final _discoverySchedule = LanDiscoverySchedule();
+  final _pendingScanStops = <nsd.Discovery>{};
+  bool _networkChecking = false,
+      _recoveringLocal = false,
+      _startingLocal = false;
+  bool _announcementPending = false,
+      _resourceWarning = false,
+      _scanStopWarning = false,
+      _networkWarning = false;
+  bool _networkMediaActive = false;
+  String _resourceMode = '';
+  Duration _streamingUntil = Duration.zero, _localRetryAt = Duration.zero;
+  DateTime _announcementRetry = DateTime(2000);
+  Duration? _lastResourceReport;
+  Map<String, dynamic> _resourceSnapshot = {};
+  Future<void>? _rescanWork;
+  Future<nsd.Registration>? _pendingAnnouncement;
+
   int _run = 0;
   String _configuration = '';
   String _generation = '';
@@ -343,8 +364,12 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _manualPeers.clear();
     _gather?.cancel();
     _urgent?.cancel();
-    final discovery = _discovery;
     final registration = _registration;
+    _networkObservation.reset();
+    _discoverySchedule.reset();
+    _resourceMode = '';
+    _networkMediaActive = false;
+    _streamingUntil = Duration.zero;
     try {
       await CleanupBatch().run({
         '停止區網背景服務': () => LanBackground.setActive(false),
@@ -356,19 +381,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           if (_stoppingGeneration == generation) _stoppingGeneration = '';
         },
         '取消播放交接': _cancelIncomingPlayback,
-        '停止區網探索': () async {
-          if (discovery == null) return;
-          discovery.removeListener(_discovered);
-          if (_disposed) {
-            await releaseExternalResource(
-              '停止區網探索',
-              () => nsd.stopDiscovery(discovery),
-            );
-          } else {
-            await nsd.stopDiscovery(discovery);
-          }
-          if (identical(_discovery, discovery)) _discovery = null;
-        },
+        '停止區網探索': _closeDiscovery,
         '撤銷區網公告': () async {
           if (registration == null) return;
           if (_disposed) {
@@ -388,6 +401,16 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _reconcile() async {
+    if (_startingLocal) return;
+    _startingLocal = true;
+    try {
+      await _reconcileLocal();
+    } finally {
+      _startingLocal = false;
+    }
+  }
+
+  Future<void> _reconcileLocal() async {
     final run = _run;
     await _stop();
     if (_disposed || run != _run || !enabled) return;
@@ -416,48 +439,29 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     discoveryMessage = '';
     unawaited(_poll(run, _generation));
-    try {
-      final registration = await nsd.register(
-        nsd.Service(
-          name: 'Zgj-${local!.id.substring(0, 12)}',
-          type: serviceType,
-          port: local!.port,
-          txt: {
-            for (final entry in {
-              'id': local!.id,
-              'name': deviceName,
-              'pin': local!.pin,
-              'kind': kind,
-              'v': '1',
-              'caps': 'sync,play,downloads',
-            }.entries)
-              entry.key: Uint8List.fromList(utf8.encode(entry.value)),
-          },
-        ),
-      );
-      if (_disposed || run != _run) {
-        await nsd.unregister(registration);
-        return;
-      }
-      _registration = registration;
-    } catch (_) {
-      discoveryMessage = '暫時無法自動尋找裝置，可使用下方本機位址手動連線';
-    }
+    _announcementPending = true;
+    await _refreshAnnouncement();
     if (_disposed || run != _run) return;
     await rescan();
     _notify();
   }
 
-  Future<void> rescan() async {
+  Future<void> rescan() => _rescanWork ??= _performRescan().whenComplete(() {
+    _rescanWork = null;
+  });
+
+  Future<void> _performRescan() async {
     if (!receiving) return;
     final run = _run;
     final previous = _discovery;
     _discovery = null;
     if (previous != null) {
-      previous.removeListener(_discovered);
-      await nsd.stopDiscovery(previous).catchError((Object _) {});
+      await _retireDiscovery(previous);
     }
+    if (_pendingScanStops.isNotEmpty) return;
     _scanStarted = DateTime.now();
+    _discoverySchedule.started();
+    await _updateBackgroundResources(discovering: true);
     _retryAt = DateTime(2000);
     try {
       final discovery = await nsd.startDiscovery(
@@ -472,6 +476,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       discovery.addListener(_discovered);
       _discovered();
     } catch (_) {
+      _discoverySchedule.stopped();
+      await _updateBackgroundResources();
       discoveryMessage = '無法自動尋找裝置。請檢查區域網路權限，或輸入對方的本機位址';
       _notify();
     }
@@ -1073,7 +1079,15 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _tick() async {
+    if (_disposed || !enabled || store.locked) return;
+    if (!receiving) {
+      await _recoverLocalReceiver();
+      return;
+    }
+    await _checkLocalNetwork();
     if (_disposed || !receiving) return;
+    await _maintainDiscovery();
+    await _updateBackgroundResources();
     if (_incomingSync != null &&
         DateTime.now().difference(_incomingSync!.updated) >
             const Duration(minutes: 2)) {
@@ -1156,6 +1170,17 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       }
     } finally {
       _pinging = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && enabled && !_disposed) {
+      unawaited(
+        refreshConnection().catchError((Object error) {
+          AppDiagnostics.record('lan_resume_failed', message: error);
+        }),
+      );
     }
   }
 
