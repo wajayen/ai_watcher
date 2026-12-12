@@ -83,6 +83,10 @@ class LocalDatabase {
   static LocalDatabase openAt(String path) =>
       LocalDatabase._local(_SqliteStore.openAt(path));
 
+  @visibleForTesting
+  static LocalDatabase openWithDatabaseForTesting(Database database) =>
+      LocalDatabase._local(_SqliteStore.initialize(database));
+
   static Future<LocalDatabase> openInBackground(String path) =>
       _openWithWorker(path, _databaseWorker);
 
@@ -355,9 +359,19 @@ class _SqliteStore {
   final Database _database;
   bool _closed = false;
 
-  static _SqliteStore openAt(String path) {
-    final database = sqlite3.open(path);
+  static _SqliteStore openAt(String path) => initialize(sqlite3.open(path));
+
+  static _SqliteStore initialize(Database database) {
     try {
+      final version =
+          database.select('PRAGMA user_version').single.values.single as int;
+      if (version > 1) {
+        throw StateError('資料庫由較新版本建立，請使用新版應用開啟；原始資料已保留');
+      }
+      final health = database.select('PRAGMA quick_check(1)');
+      if (health.length != 1 || health.single.values.single != 'ok') {
+        throw StateError('資料庫完整性檢查失敗，請從備份還原；原始資料已保留');
+      }
       database.execute('PRAGMA busy_timeout = 5000');
       database.execute('PRAGMA journal_mode = WAL');
       database.execute('''
@@ -454,9 +468,19 @@ class _SqliteStore {
       final committed = readValues();
       _database.execute('COMMIT');
       return committed;
-    } catch (_) {
-      _database.execute('ROLLBACK');
-      rethrow;
+    } catch (error, stack) {
+      if (!_database.autocommit) {
+        try {
+          _database.execute('ROLLBACK');
+        } catch (_) {
+          try {
+            close();
+          } catch (_) {
+            _closed = true;
+          }
+        }
+      }
+      Error.throwWithStackTrace(error, stack);
     }
   }
 
