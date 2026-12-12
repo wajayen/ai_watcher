@@ -161,6 +161,15 @@ func TestLegacyMP4JournalRequiresFullDecodeBeforeCleanup(t *testing.T) {
 	if record.State != "processing" || record.MP4Ready {
 		t.Fatal("legacy journal published without full decode")
 	}
+	for _, state := range []string{"paused", "failed"} {
+		record.State = state
+		if err := manager.recoverDownloadMP4(); err != nil {
+			t.Fatal(err)
+		}
+		if record.State != state {
+			t.Fatal("legacy recovery resumed a stopped job", state)
+		}
+	}
 	for _, file := range []string{original, temporary, manager.mp4Journal(record.nativeDownloadJob)} {
 		if _, err := os.Stat(file); err != nil {
 			t.Fatal("unverified input removed", err)

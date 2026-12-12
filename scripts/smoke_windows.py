@@ -12,6 +12,11 @@ from app_build import BuildVariant, add_variant_argument, project_version
 root = Path(__file__).resolve().parents[1]
 
 
+def player_environment(directory):
+    windows = Path(os.environ.get('SystemRoot', 'C:\\Windows'))
+    return {**os.environ, 'PATH': os.pathsep.join([str(Path(directory).resolve()), str(windows / 'System32'), str(windows)])}
+
+
 def main():
     parser = argparse.ArgumentParser()
     add_variant_argument(parser)
@@ -35,7 +40,7 @@ def main():
                         str(fixture / 'index.m3u8')], check=True)
         report = directory / 'result.json'
         player = subprocess.run([str(directory / (variant.slug + '.exe')), '--package-smoke', str(report), str(media)],
-                                cwd=directory, timeout=90)
+                                cwd=directory, env=player_environment(directory), timeout=90)
         evidence = json.loads(report.read_text(encoding='utf-8')) if report.is_file() else {}
         if player.returncode != 0 or evidence.get('ok') is not True:
             raise SystemExit(f"Windows 包启动验收未通过（{player.returncode}）：{evidence.get('error', '未產生驗證報告')}")
@@ -43,7 +48,8 @@ def main():
             ['go', 'test', './core', '-run', '^TestDirectVideoPlaybackPipeline$', '-count=1', '-v'],
             cwd=root / 'native',
             env={**os.environ, 'WATCHER_STREAM_SMOKE_FIXTURE': str(fixture),
-                 'WATCHER_STREAM_SMOKE_EXE': str(directory / (variant.slug + '.exe'))},
+                 'WATCHER_STREAM_SMOKE_EXE': str(directory / (variant.slug + '.exe')),
+                 'WATCHER_STREAM_SMOKE_PATH': player_environment(directory)['PATH']},
             check=True, timeout=180,
         )
         evidence['syntheticStreamPlayback'] = ['hls', 'mp4-seek']

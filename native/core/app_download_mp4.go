@@ -582,6 +582,9 @@ func (manager *nativeDownloads) recoverDownloadMP4() error {
 			return err
 		}
 		if commit != nil && !commit.DecodeVerified {
+			if record.State == "paused" || record.State == "failed" {
+				continue
+			}
 			record.State, record.RawReady, record.MP4Ready = "processing", true, false
 			record.ProcessingStage = "等待完整解碼驗證"
 			changed = true

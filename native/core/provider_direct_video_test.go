@@ -238,6 +238,14 @@ func TestDirectVideoPlaybackPipeline(t *testing.T) {
 				report := filepath.Join(t.TempDir(), "stream-result.json")
 				command := exec.CommandContext(ctx, playerExecutable, "--package-stream-smoke", report, plan.URL, stream.kind)
 				command.Dir = filepath.Dir(playerExecutable)
+				if cleanPath := os.Getenv("WATCHER_STREAM_SMOKE_PATH"); cleanPath != "" {
+					for _, entry := range os.Environ() {
+						if !strings.HasPrefix(strings.ToUpper(entry), "PATH=") {
+							command.Env = append(command.Env, entry)
+						}
+					}
+					command.Env = append(command.Env, "PATH="+cleanPath)
+				}
 				if output, err := command.CombinedOutput(); err != nil {
 					evidence, _ := os.ReadFile(report)
 					t.Fatalf("packaged player: %v, %s, %s", err, output, evidence)
