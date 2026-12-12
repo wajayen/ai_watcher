@@ -13,6 +13,8 @@ import 'background_work_monitor.dart';
 import 'core_bridge.dart';
 import 'local_store.dart';
 import 'media_pipeline.dart';
+import 'media_workspace.dart';
+import 'app_diagnostics.dart';
 import 'models.dart';
 
 part 'media_merge_queue.dart';
@@ -414,12 +416,12 @@ class MediaLibrary extends ChangeNotifier {
       await repository.workLease('media', 'start');
       lease = true;
       await reload(duringTask: true);
-      for (final entry in Directory(root!).listSync(followLinks: false)) {
-        if (entry is Directory &&
-            path.basename(entry.path).startsWith('.media-work-')) {
-          await entry.delete(recursive: true);
-        }
-      }
+      final sweep = await cleanMediaWorkspace(Directory(root!), check: _check);
+      AppDiagnostics.record(
+        'media_workspace_cleaned',
+        durationMs: sweep.duration.inMilliseconds,
+        metrics: {'scanned': sweep.scanned, 'removed': sweep.removed},
+      );
       if (workspace != null) {
         if (!RegExp(r'^[a-zA-Z0-9_-]{1,100}$').hasMatch(workspace)) {
           throw AppFailure('合併工作編號無效');
