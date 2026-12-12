@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "source": "gimy-anime",
+  "base": "https://gimy.tw",
+  "sourceId": "123",
+  "title": "合成劇集",
+  "catalog": "<a class=\"video-pic\" href=\"/voddetail/123.html\" title=\"合成劇集\"></a>",
+  "expiredStatus": 403,
+  "expiredBody": "<html>synthetic verification required</html>",
+  "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"
+}

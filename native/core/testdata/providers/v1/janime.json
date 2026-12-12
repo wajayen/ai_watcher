@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "source": "janime",
+  "base": "https://janime.cc",
+  "sourceId": "123",
+  "title": "合成劇集",
+  "catalog": "{\"ID\": 123, \"Title\": \"合成劇集\", \"Platform\": \"tv\"}",
+  "expiredStatus": 403,
+  "expiredBody": "<html>synthetic verification required</html>",
+  "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"
+}

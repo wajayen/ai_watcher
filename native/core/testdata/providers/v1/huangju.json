@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "source": "huangju",
+  "base": "https://huangju.example.test",
+  "sourceId": "sample-123",
+  "title": "合成劇集",
+  "catalog": "{\"id\": \"123\", \"slug\": \"sample\", \"title\": \"合成劇集\", \"totalEpisodes\": 2}",
+  "expiredStatus": 403,
+  "expiredBody": "<html>synthetic verification required</html>",
+  "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"
+}

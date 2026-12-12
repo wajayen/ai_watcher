@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "source": "dramaq",
+  "base": "https://tw.dramaq.io",
+  "sourceId": "123",
+  "title": "合成劇集",
+  "catalog": "<article class=\"card\"><a href=\"/vod/detail/123.html\"><h2 class=\"title\">合成劇集</h2></a></article>",
+  "expiredStatus": 403,
+  "expiredBody": "<html>synthetic verification required</html>",
+  "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"
+}

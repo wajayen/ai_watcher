@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "source": "hongguo",
+  "base": "https://hongguo.example.test",
+  "sourceId": "123",
+  "title": "合成劇集",
+  "catalog": "{\"series_id\": \"123\", \"series_title\": \"合成劇集\"}",
+  "expiredStatus": 403,
+  "expiredBody": "<html>synthetic verification required</html>",
+  "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"
+}

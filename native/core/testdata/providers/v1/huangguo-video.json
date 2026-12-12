@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "source": "huangguo-video",
+  "base": "https://huangguo.example.test",
+  "sourceId": "series/123",
+  "title": "合成劇集",
+  "catalog": "<article class=\"video-card\"><a href=\"/series/123\" title=\"合成劇集\">合成劇集</a></article>",
+  "expiredStatus": 403,
+  "expiredBody": "<html>synthetic verification required</html>",
+  "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"
+}

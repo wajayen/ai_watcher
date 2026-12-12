@@ -51,18 +51,22 @@ type nativeSourceCapabilities struct {
 	Casting      bool               `json:"casting"`
 }
 
+func (adapter nativeProviderAdapter) capabilities() nativeSourceCapabilities {
+	return nativeSourceCapabilities{
+		Search:       nativeSourceSearch{Online: adapter.search != nil, Paged: adapter.search != nil && adapter.pagedSearch, Suggestions: adapter.search != nil && adapter.searchSuggestions},
+		Categories:   adapter.categories != nil,
+		CatalogPaged: adapter.catalog != nil && !adapter.singlePageCatalog,
+		Downloads:    adapter.playback != nil && !adapter.disableDownloads,
+		Casting:      adapter.playback != nil && !adapter.disableCasting,
+	}
+}
+
 func nativeSourceCapabilitiesMap() map[string]nativeSourceCapabilities {
 	nativeProviderAdapterOnce.Do(func() { nativeProviderAdapters = buildNativeProviderAdapters() })
 	result := make(map[string]nativeSourceCapabilities, len(nativeProviderAdapters))
 	for id, adapter := range nativeProviderAdapters {
 		if nativeSourceAvailable(id) {
-			result[id] = nativeSourceCapabilities{
-				Search:       nativeSourceSearch{Online: adapter.search != nil, Paged: adapter.search != nil && adapter.pagedSearch, Suggestions: adapter.search != nil && adapter.searchSuggestions},
-				Categories:   adapter.categories != nil,
-				CatalogPaged: adapter.catalog != nil && !adapter.singlePageCatalog,
-				Downloads:    adapter.playback != nil && !adapter.disableDownloads,
-				Casting:      adapter.playback != nil && !adapter.disableCasting,
-			}
+			result[id] = adapter.capabilities()
 		}
 	}
 	return result

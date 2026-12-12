@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "source": "mvffm",
+  "base": "https://www.mvffm.net",
+  "sourceId": "sample",
+  "title": "合成劇集",
+  "catalog": "<article><a href=\"/movies/sample/\"><h3>合成劇集</h3></a></article>",
+  "expiredStatus": 403,
+  "expiredBody": "<html>synthetic verification required</html>",
+  "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"
+}
