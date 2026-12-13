@@ -158,14 +158,18 @@ extension LanDownloads on LanController {
 
   Future<({List<DownloadJob> items, String next})> completedDownloads({
     String after = '',
+    Set<String>? requestGroup,
   }) async {
     final remote = connection;
     if (remote == null || !receiving || !store.canDownload) {
       throw StateError('請先連線區網裝置');
     }
-    final data = await _request('media/catalog', {
-      'after': after,
-    }, timeoutMs: 8000);
+    final data = await _request(
+      'media/catalog',
+      {'after': after},
+      timeoutMs: 8000,
+      requestGroup: requestGroup,
+    );
     if (connection != remote || !receiving) throw StateError('裝置連線已變更');
     final rows = data['items'];
     if (rows is! List || rows.length > 60) {
@@ -468,6 +472,17 @@ extension LanDownloads on LanController {
     }
   }
 
+  void _cancelLookupRequests(Set<String> requests) {
+    for (final id in requests.toList()) {
+      unawaited(
+        _native('cancel', {'requestId': id}).catchError((Object error) {
+          AppDiagnostics.record('lan_lookup_cancel_failed', message: error);
+          return <String, dynamic>{};
+        }),
+      );
+    }
+  }
+
   void cancelDownloadedPlaybackLookups() {
     for (final lookup in _downloadLookups.toList()) {
       lookup.cancel();
@@ -505,6 +520,7 @@ extension LanDownloads on LanController {
     );
     if (_downloadAvoidUntil.containsKey(avoidKey)) return null;
     final epoch = store.profileEpoch;
+    final requestGroup = <String>{};
     final lookup = LanLookupDeadline(
       downloadLookupBudget,
       () =>
@@ -512,6 +528,7 @@ extension LanDownloads on LanController {
           receiving &&
           connection == remote &&
           store.profileEpoch == epoch,
+      onCancel: () => _cancelLookupRequests(requestGroup),
     );
     _downloadLookups.add(lookup);
     String? preparedToken;
@@ -521,7 +538,11 @@ extension LanDownloads on LanController {
       var selectedEpisode = episode;
       if (episode.id.isEmpty) {
         final candidates = await lookup.wait(
-          readCompletedSeason(drama, cancelled: () => !lookup.active),
+          readCompletedSeason(
+            drama,
+            cancelled: () => !lookup.active,
+            requestGroup: requestGroup,
+          ),
         );
         final match = LanPlaybackIntent(
           drama: drama,
@@ -546,6 +567,7 @@ extension LanDownloads on LanController {
           },
           timeoutMs: 4000,
           allowStale: true,
+          requestGroup: requestGroup,
         ),
         discard: (data) async {
           final token = data['token'];

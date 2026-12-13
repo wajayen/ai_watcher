@@ -99,6 +99,7 @@ extension LanDownloadCatalog on LanController {
     String snapshot = '',
     String after = '',
     String dramaId = '',
+    Set<String>? requestGroup,
   }) async {
     final remote = connection;
     if (remote == null ||
@@ -107,12 +108,17 @@ extension LanDownloadCatalog on LanController {
         remote.mediaCatalog < 2) {
       throw StateError('裝置尚未連線或不支援劇目索引');
     }
-    final data = await _request('media/catalog', {
-      'catalogVersion': 2,
-      'snapshot': snapshot,
-      'after': after,
-      'dramaId': dramaId,
-    }, timeoutMs: 8000);
+    final data = await _request(
+      'media/catalog',
+      {
+        'catalogVersion': 2,
+        'snapshot': snapshot,
+        'after': after,
+        'dramaId': dramaId,
+      },
+      timeoutMs: 8000,
+      requestGroup: requestGroup,
+    );
     if (connection != remote || !receiving) throw StateError('裝置連線已變更');
     final rows = data['items'];
     if (data['catalogVersion'] != 2 || rows is! List || rows.length > 60) {

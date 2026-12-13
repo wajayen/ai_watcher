@@ -5,13 +5,14 @@ class LanLookupStopped implements Exception {
 }
 
 class LanLookupDeadline {
-  LanLookupDeadline(Duration budget, this.isCurrent) {
+  LanLookupDeadline(Duration budget, this.isCurrent, {this.onCancel}) {
     _timer = Timer(budget, () {
       expired = true;
       cancel();
     });
   }
   final bool Function() isCurrent;
+  final void Function()? onCancel;
   final _ended = Completer<void>();
   late final Timer _timer;
   bool expired = false;
@@ -31,7 +32,9 @@ class LanLookupDeadline {
   }
 
   void cancel() {
+    if (_ended.isCompleted) return;
     _timer.cancel();
-    if (!_ended.isCompleted) _ended.complete();
+    _ended.complete();
+    onCancel?.call();
   }
 }

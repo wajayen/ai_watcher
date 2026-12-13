@@ -4,6 +4,7 @@ extension LanSeasonCatalog on LanController {
   Future<List<DownloadJob>> readCompletedSeason(
     Drama drama, {
     required bool Function() cancelled,
+    Set<String>? requestGroup,
   }) async {
     final remote = connection;
     final epoch = store.profileEpoch;
@@ -28,6 +29,7 @@ extension LanSeasonCatalog on LanController {
     if (remote!.mediaCatalog >= 2) {
       do {
         final page = await readIndexedDownloads(
+          requestGroup: requestGroup,
           snapshot: snapshot,
           after: cursor,
         );
@@ -63,6 +65,7 @@ extension LanSeasonCatalog on LanController {
       do {
         check();
         final page = await readIndexedDownloads(
+          requestGroup: requestGroup,
           snapshot: snapshot,
           after: cursor,
           dramaId: drama.id,
@@ -104,7 +107,10 @@ extension LanSeasonCatalog on LanController {
       var scanned = 0;
       do {
         check();
-        final page = await completedDownloads(after: cursor);
+        final page = await completedDownloads(
+          after: cursor,
+          requestGroup: requestGroup,
+        );
         check();
         for (final job in page.items) {
           if (job.drama.id == drama.id) jobs[job.id] = job;

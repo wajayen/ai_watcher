@@ -982,17 +982,20 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     String owner = '',
     int timeoutMs = 0,
     bool allowStale = false,
+    Set<String>? requestGroup,
     String? address,
   }) async {
     final remote = connection;
     if (remote == null || !receiving) throw StateError('請先連線裝置');
     final run = _run;
     final request = lanID();
-    final requests = owner == 'sync'
-        ? _syncRequests
-        : owner == 'play'
-        ? _playRequests
-        : null;
+    final requests =
+        requestGroup ??
+        (owner == 'sync'
+            ? _syncRequests
+            : owner == 'play'
+            ? _playRequests
+            : null);
     requests?.add(request);
     try {
       final result = await _native('request', {
