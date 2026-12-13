@@ -966,14 +966,30 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     } catch (error) {
       failure = error.toString();
     }
-    await repository
+    final acknowledgement = await repository
         .lan('respond', {
           'generation': generation,
           'eventId': event['id'],
           'payload': result ?? {},
           'error': failure,
         })
-        .catchError((Object _) => <String, dynamic>{});
+        .catchError((Object error) {
+          AppDiagnostics.record('lan_response_unconfirmed', message: error);
+          return <String, dynamic>{};
+        });
+    if (acknowledgement['accepted'] == false &&
+        result is Map &&
+        {'media/prepare', 'media/transfer/prepare'}.contains(event['path'])) {
+      final token = result['token'];
+      if (token is String && RegExp(r'^[a-f0-9]{32}$').hasMatch(token)) {
+        await _releaseDownloadShare(token).catchError((Object error) {
+          AppDiagnostics.record(
+            'lan_unclaimed_share_release_failed',
+            message: error,
+          );
+        });
+      }
+    }
   }
 
   Future<Map<String, dynamic>> _request(
