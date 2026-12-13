@@ -12,6 +12,7 @@ import 'lan_models.dart';
 import 'lan_sync_models.dart';
 import 'local_store.dart';
 import 'models.dart';
+import 'episode_order.dart';
 import 'app_diagnostics.dart';
 import 'app_shutdown.dart';
 import 'lan_connection_health.dart';

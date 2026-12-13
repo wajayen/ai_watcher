@@ -121,9 +121,8 @@ extension LanSeasonCatalog on LanController {
         }
       } while (cursor.isNotEmpty);
     }
-    return jobs.values.toList()..sort((a, b) {
-      final order = a.episode.number.compareTo(b.episode.number);
-      return order == 0 ? a.id.compareTo(b.id) : order;
-    });
+    final rows = jobs.values.toList();
+    sortEpisodeItems(rows, (job) => job.episode);
+    return rows;
   }
 }

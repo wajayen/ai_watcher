@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'episode_order.dart';
 
 class LanFileTransferReceipt {
   const LanFileTransferReceipt(this.message, {this.sourceRemoved = false});
@@ -56,11 +57,8 @@ Future<LanSeasonResult> transferSeasonFiles(
 }) async {
   final entries = <LanSeasonEntry>[];
   final existing = local.map(_episodeKey).toSet();
-  final sorted = jobs.toList()
-    ..sort((a, b) {
-      final order = a.episode.number.compareTo(b.episode.number);
-      return order == 0 ? a.id.compareTo(b.id) : order;
-    });
+  final sorted = jobs.toList();
+  sortEpisodeItems(sorted, (job) => job.episode);
   final seen = <String>{};
   for (final job in sorted) {
     if (!job.completed ||

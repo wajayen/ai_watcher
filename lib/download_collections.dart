@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'core_bridge.dart';
 import 'local_store.dart';
 import 'models.dart';
+import 'episode_order.dart';
 
 class DownloadBatchResult {
   const DownloadBatchResult({
@@ -71,10 +72,7 @@ List<DownloadCollection> downloadCollections(
   }
   final collections = [
     for (final rows in groups.values)
-      DownloadCollection(
-        rows.first.drama,
-        rows..sort((a, b) => a.episode.number.compareTo(b.episode.number)),
-      ),
+      DownloadCollection(rows.first.drama, orderedDownloadJobs(rows)),
   ];
   collections.sort(
     (a, b) => b.jobs
@@ -135,10 +133,11 @@ class DownloadCollectionUpdater extends ChangeNotifier {
       await store.refreshDrama(detail.drama);
       _check(drama.source);
       final preferences = store.downloadPreferences;
-      final episodes = {
-        for (final episode in detail.episodes)
-          if (preferences.includeVip || !episode.vip) episode.number: episode,
-      }.values.toList();
+      final episodes = uniqueDownloadEpisodes(
+        detail.episodes.where(
+          (episode) => preferences.includeVip || !episode.vip,
+        ),
+      );
       for (var offset = 0; offset < episodes.length; offset += 500) {
         _check(drama.source);
         status =
@@ -166,4 +165,9 @@ class DownloadCollectionUpdater extends ChangeNotifier {
     _stop = true;
     super.dispose();
   }
+}
+
+List<DownloadJob> orderedDownloadJobs(List<DownloadJob> jobs) {
+  sortEpisodeItems(jobs, (job) => job.episode);
+  return jobs;
 }
