@@ -18,6 +18,40 @@ void main() {
     );
   });
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('content identity includes source drama and stable episode ID', () {
+    const a = Drama(id: 'source:a', source: 'hongguo', title: 'same');
+    const b = Drama(id: 'source:b', source: 'hongguo', title: 'same');
+    final first = Episode({'id': 'a', 'currentEpisode': 1}, 1);
+    final second = Episode({'id': 'b', 'currentEpisode': 1}, 1);
+    expect(
+      castContentIdentity(a, first),
+      isNot(castContentIdentity(a, second)),
+    );
+    expect(castContentIdentity(a, first), isNot(castContentIdentity(b, first)));
+  });
+  test(
+    'route change revalidates selected audio even if the session is unchanged',
+    () {
+      const choice = CastTrackSelection(
+        sourceSession: 'session',
+        sourceRouteIndex: 0,
+        audio: CastTrackChoice(1, language: 'jpn'),
+      );
+      final probe = MediaProbe({
+        'streams': [
+          {
+            'codec_type': 'audio',
+            'tags': {'language': 'jpn'},
+          },
+          {
+            'codec_type': 'audio',
+            'tags': {'language': 'eng'},
+          },
+        ],
+      });
+      expect(choice.resolve(probe, 'session', routeIndex: 1).audio, 0);
+    },
+  );
   test(
     'changed download version resolves selected language despite reordered tracks',
     () {
@@ -80,11 +114,17 @@ void main() {
   test('external subtitle is never reused on another episode', () {
     const selection = CastTrackSelection(
       sourceSession: 'episode-1',
+      contentID: 'episode-1',
       externalSubtitle: 'WEBVTT',
       audio: CastTrackChoice(1, language: 'jpn'),
     );
-    expect(selection.forPlan('episode-1').externalSubtitle, 'WEBVTT');
-    final next = selection.forPlan('episode-2');
+    expect(
+      selection
+          .forPlan('retry-session', contentID: 'episode-1')
+          .externalSubtitle,
+      'WEBVTT',
+    );
+    final next = selection.forPlan('episode-1', contentID: 'episode-2');
     expect(next.externalSubtitle, isNull);
     expect(next.subtitlesOff, isTrue);
     expect(next.audio?.language, 'jpn');

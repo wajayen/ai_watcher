@@ -66,7 +66,11 @@ class CastMediaPreparer {
         final probe = executor is FFmpegExecutor
             ? await executor.probePlayback(plan)
             : await executor.probe(plan.url, decryptionKey: plan.decryptionKey);
-        resolved = tracks.resolve(probe, plan.session);
+        resolved = tracks.resolve(
+          probe,
+          plan.session,
+          routeIndex: plan.routeIndex,
+        );
         if (resolved.subtitle != null || tracks.externalSubtitle != null) {
           final external = tracks.externalSubtitle;
           String source = plan.url;

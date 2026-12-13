@@ -526,7 +526,13 @@ class _PlayerScreenState extends State<PlayerScreen>
         if (!current()) throw StateError('播放內容已變更，請重新開啟投放');
         final castPlan = await _castPlayback.play(
           isCurrent: current,
-          tracks: _castTracks.forPlan(plan.session),
+          tracks: _castTracks.forPlan(
+            plan.session,
+            contentID: castContentIdentity(
+              widget.detail.drama,
+              widget.detail.episodes[index],
+            ),
+          ),
           device: device,
           plan: plan,
           drama: widget.detail.drama,
@@ -922,7 +928,13 @@ class _PlayerScreenState extends State<PlayerScreen>
           CastController.current.isCasting &&
           CastController.current.device != null,
       openCast: (plan) => _castPlayback.play(
-        tracks: _castTracks.forPlan(plan.session),
+        tracks: _castTracks.forPlan(
+          plan.session,
+          contentID: castContentIdentity(
+            widget.detail.drama,
+            widget.detail.episodes[index],
+          ),
+        ),
         isCurrent: () =>
             mounted &&
             !_closed &&
@@ -1118,11 +1130,21 @@ class _PlayerScreenState extends State<PlayerScreen>
         onAudioSelected: (track) => _castTracks = CastTrackSelection.capture(
           _player,
           _plan!.session,
+          contentID: castContentIdentity(
+            widget.detail.drama,
+            widget.detail.episodes[_index],
+          ),
+          routeIndex: _plan!.routeIndex,
           selectedAudio: track,
         ),
         onSubtitleSelected: (track) => _castTracks = CastTrackSelection.capture(
           _player,
           _plan!.session,
+          contentID: castContentIdentity(
+            widget.detail.drama,
+            widget.detail.episodes[_index],
+          ),
+          routeIndex: _plan!.routeIndex,
           selectedSubtitle: track,
         ),
         isCurrent: () => mounted && !_closed && _playback.isCurrent(generation),

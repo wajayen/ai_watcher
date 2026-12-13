@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'media_pipeline.dart';
 import 'subtitle_import.dart';
+import 'models.dart';
+
+String castContentIdentity(Drama drama, Episode episode) =>
+    jsonEncode([drama.source, drama.id, episode.identity]);
 
 class CastTrackChoice {
   const CastTrackChoice(this.index, {this.language = '', this.title = ''});
@@ -53,13 +57,16 @@ class CastResolvedTracks {
 class CastTrackSelection {
   const CastTrackSelection({
     this.sourceSession = '',
+    this.contentID = '',
+    this.sourceRouteIndex = 0,
     this.audio,
     this.subtitle,
     this.externalSubtitle,
     this.mute = false,
     this.subtitlesOff = false,
   });
-  final String sourceSession;
+  final String sourceSession, contentID;
+  final int sourceRouteIndex;
   final CastTrackChoice? audio, subtitle;
   final String? externalSubtitle;
   final bool mute, subtitlesOff;
@@ -73,6 +80,8 @@ class CastTrackSelection {
   factory CastTrackSelection.capture(
     mk.Player player,
     String session, {
+    required String contentID,
+    int routeIndex = 0,
     mk.AudioTrack? selectedAudio,
     mk.SubtitleTrack? selectedSubtitle,
   }) {
@@ -92,6 +101,8 @@ class CastTrackSelection {
     }
     return CastTrackSelection(
       sourceSession: session,
+      contentID: contentID,
+      sourceRouteIndex: routeIndex,
       audio: ai < 0
           ? null
           : CastTrackChoice(
@@ -112,19 +123,28 @@ class CastTrackSelection {
     );
   }
 
-  CastTrackSelection forPlan(String session) =>
-      session == sourceSession || externalSubtitle == null
+  CastTrackSelection forPlan(String session, {required String contentID}) =>
+      externalSubtitle == null ||
+          this.contentID.isNotEmpty && this.contentID == contentID
       ? this
       : CastTrackSelection(
           sourceSession: sourceSession,
+          sourceRouteIndex: sourceRouteIndex,
+          contentID: contentID,
           audio: audio,
           mute: mute,
           subtitlesOff: true,
         );
 
-  CastResolvedTracks resolve(MediaProbe probe, String session) {
-    final a = audio?.resolve(probe.audioTracks, sourceSession == session);
-    final s = subtitle?.resolve(probe.subtitles, sourceSession == session);
+  CastResolvedTracks resolve(
+    MediaProbe probe,
+    String session, {
+    int routeIndex = 0,
+  }) {
+    final sameMedia =
+        sourceSession == session && sourceRouteIndex == routeIndex;
+    final a = audio?.resolve(probe.audioTracks, sameMedia);
+    final s = subtitle?.resolve(probe.subtitles, sameMedia);
     if (s != null &&
         !{
           'subrip',
