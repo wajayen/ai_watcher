@@ -79,9 +79,13 @@ Future<void> runPackageSmoke(List<String> arguments) async {
   if (stream ? arguments.length != 4 : arguments.length != 3) exit(2);
   final report = File(arguments[1]), input = arguments[2];
   Player? player;
+  final timings = <String, int>{};
+  final clock = Stopwatch()..start();
   try {
     final repository = NativeRepository();
     await repository.initialize();
+    timings['nativeInitializeMs'] = clock.elapsedMilliseconds;
+    clock.reset();
     var playbackInput = input;
     if (stream) {
       final address = Uri.parse(input);
@@ -109,6 +113,8 @@ Future<void> runPackageSmoke(List<String> arguments) async {
       verifyMediaDuration(await executor.probe(remuxed.path), 3);
       playbackInput = remuxed.path;
     }
+    timings['mediaPreparationMs'] = clock.elapsedMilliseconds;
+    clock.reset();
     player = Player(
       configuration: const PlayerConfiguration(muted: true, vo: 'null'),
     );
@@ -117,15 +123,19 @@ Future<void> runPackageSmoke(List<String> arguments) async {
     final advancing = player.stream.position.firstWhere(
       (time) => time.inMilliseconds >= 400,
     );
+    clock.reset();
     await player.open(Media(playbackInput));
     await advancing.timeout(const Duration(seconds: 20));
-    if (stream && arguments[3] == 'mp4') {
+    timings['firstPosition400Ms'] = clock.elapsedMilliseconds;
+    if (!stream || arguments[3] == 'mp4') {
+      clock.reset();
       await player.pause();
       final seek = player.stream.position.firstWhere(
         (time) => time.inMilliseconds >= 1400,
       );
       await player.seek(const Duration(milliseconds: 1600));
       await seek.timeout(const Duration(seconds: 10));
+      timings['seek1600Ms'] = clock.elapsedMilliseconds;
     }
     await report.writeAsString(
       jsonEncode({
@@ -134,6 +144,11 @@ Future<void> runPackageSmoke(List<String> arguments) async {
         if (!stream) ...{'ffprobe': true, 'remux': true},
         if (stream) 'stream': arguments[3],
         'mediaKitPlayback': true,
+        'timingsMs': timings,
+        'memoryBytes': {
+          'rss': ProcessInfo.currentRss,
+          'peakRss': ProcessInfo.maxRss,
+        },
       }),
       flush: true,
     );
