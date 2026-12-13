@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -6,6 +7,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
+import 'cast_tracks.dart';
+import 'subtitle_import.dart';
+import 'package:dart_cast/dart_cast.dart';
 import 'media_pipeline.dart';
 
 class CastMediaPreparer {
@@ -14,13 +18,15 @@ class CastMediaPreparer {
     required this.server,
     required this.token,
     required this.playlistUrl,
-  });
+    MediaExecutor? executor,
+  }) : _executor = executor ?? FFmpegExecutor();
 
   final Directory directory;
   final HttpServer server;
   final String token;
   final String playlistUrl;
-  final _executor = FFmpegExecutor();
+  final MediaExecutor _executor;
+  CastSubtitle? selectedSubtitle;
   Future<void>? _processing;
   Future<void>? _disposing;
   bool _processFinished = false;
@@ -32,9 +38,12 @@ class CastMediaPreparer {
     required Duration position,
     bool waitForCompletion = false,
     bool forceCompatibleCodecs = false,
+    CastTrackSelection tracks = const CastTrackSelection(),
+    MediaExecutor? executor,
+    Directory? temporaryRoot,
   }) async {
-    final temporaryRoot = await getTemporaryDirectory();
-    final directory = await temporaryRoot.createTemp('watcher-cast-');
+    final root = temporaryRoot ?? await getTemporaryDirectory();
+    final directory = await root.createTemp('watcher-cast-');
     HttpServer? server;
     CastMediaPreparer? worker;
     try {
@@ -48,8 +57,89 @@ class CastMediaPreparer {
         server: server,
         token: token,
         playlistUrl: 'http://127.0.0.1:${server.port}/$token/index.m3u8',
+        executor: executor,
       );
       server.listen(worker._serve);
+      var resolved = const CastResolvedTracks(null, null);
+      if (tracks.requiresPreparation) {
+        final executor = worker._executor;
+        final probe = executor is FFmpegExecutor
+            ? await executor.probePlayback(plan)
+            : await executor.probe(plan.url, decryptionKey: plan.decryptionKey);
+        resolved = tracks.resolve(probe, plan.session);
+        if (resolved.subtitle != null || tracks.externalSubtitle != null) {
+          final external = tracks.externalSubtitle;
+          String source = plan.url;
+          if (external != null) {
+            if (utf8.encode(external).length >= subtitleImportLimit) {
+              throw const FormatException('字幕檔案過大');
+            }
+            final extension = external.trimLeft().startsWith('WEBVTT')
+                ? 'vtt'
+                : external.contains('[Script Info]')
+                ? 'ass'
+                : 'srt';
+            source = p.join(directory.path, 'source-subtitle.$extension');
+            await File(source).writeAsString(external, flush: true);
+          }
+          final subtitleFile = File(p.join(directory.path, 'selected.vtt'));
+          await executor
+              .run([
+                '-hide_banner',
+                '-loglevel',
+                'error',
+                '-nostdin',
+                '-y',
+                '-protocol_whitelist',
+                'file,http,https,tcp,tls,crypto,data',
+                '-rw_timeout',
+                '20000000',
+                if (position > Duration.zero) ...[
+                  '-ss',
+                  (position.inMilliseconds / 1000).toStringAsFixed(3),
+                ],
+                if (external == null && plan.headers.isNotEmpty) ...[
+                  '-headers',
+                  '${plan.headers.entries.map((entry) => '${entry.key}: ${entry.value}').join('\r\n')}\r\n',
+                ],
+                if (external == null && plan.decryptionKey.isNotEmpty) ...[
+                  '-decryption_key',
+                  plan.decryptionKey,
+                ],
+                '-i',
+                source,
+                '-map',
+                '0:s:${external == null ? resolved.subtitle : 0}',
+                '-c:s',
+                'webvtt',
+                '-f',
+                'webvtt',
+                '-fs',
+                '$subtitleImportLimit',
+                subtitleFile.path,
+              ])
+              .timeout(
+                const Duration(seconds: 45),
+                onTimeout: () {
+                  throw StateError('字幕準備逾時，請關閉字幕或改用外掛文字字幕後重試');
+                },
+              );
+          if (await subtitleFile.length() >= subtitleImportLimit) {
+            throw const FormatException('字幕檔案過大');
+          }
+          if (!(await subtitleFile.readAsString()).trimLeft().startsWith(
+            'WEBVTT',
+          )) {
+            throw const FormatException('字幕轉換失敗');
+          }
+          worker.selectedSubtitle = CastSubtitle(
+            url: 'http://127.0.0.1:${server.port}/$token/selected.vtt',
+            label: '選取字幕',
+            language: tracks.subtitle?.language ?? '',
+            format: 'vtt',
+          );
+        }
+      }
       final output = p.join(directory.path, 'index.m3u8');
       final segmentPattern = p.join(directory.path, 'segment-%06d.ts');
       final args = <String>[
@@ -78,8 +168,14 @@ class CastMediaPreparer {
         plan.url,
         '-map',
         '0:v:0?',
-        '-map',
-        '0:a:0?',
+        if (tracks.mute)
+          '-an'
+        else ...[
+          '-map',
+          resolved.audio == null ? '0:a:0?' : '0:a:${resolved.audio}',
+        ],
+        '-sn',
+        '-dn',
         if (forceCompatibleCodecs) ...[
           '-c:v',
           'libx264',
@@ -226,7 +322,9 @@ class CastMediaPreparer {
     }
     request.response.headers.set(
       HttpHeaders.contentTypeHeader,
-      parts.last.endsWith('.m3u8')
+      parts.last.endsWith('.vtt')
+          ? 'text/vtt; charset=utf-8'
+          : parts.last.endsWith('.m3u8')
           ? 'application/vnd.apple.mpegurl'
           : 'video/mp2t',
     );

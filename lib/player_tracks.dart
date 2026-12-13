@@ -14,11 +14,15 @@ class PlayerTracksDialog extends StatefulWidget {
     required this.isCurrent,
     required this.importBudget,
     this.television = false,
+    this.onAudioSelected,
+    this.onSubtitleSelected,
   });
   final Player player;
   final bool Function() isCurrent;
   final SubtitleImportBudget importBudget;
   final bool television;
+  final void Function(AudioTrack)? onAudioSelected;
+  final void Function(SubtitleTrack)? onSubtitleSelected;
 
   @override
   State<PlayerTracksDialog> createState() => _PlayerTracksDialogState();
@@ -63,6 +67,15 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
     }
   }
 
+  Future<void> _audio(AudioTrack track) => _run(() async {
+    await widget.player.setAudioTrack(track);
+    if (widget.isCurrent()) widget.onAudioSelected?.call(track);
+  });
+  Future<void> _subtitle(SubtitleTrack track) => _run(() async {
+    await widget.player.setSubtitleTrack(track);
+    if (widget.isCurrent()) widget.onSubtitleSelected?.call(track);
+  });
+
   Future<void> _import() => _run(() async {
     if (!widget.importBudget.available) return;
     final file = await FilePicker.pickFile(
@@ -80,9 +93,9 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
     );
     if (text == null || !mounted || !widget.isCurrent()) return;
     widget.importBudget.consume();
-    await widget.player.setSubtitleTrack(
-      SubtitleTrack.data(text, title: '外掛字幕'),
-    );
+    final track = SubtitleTrack.data(text, title: '外掛字幕');
+    await widget.player.setSubtitleTrack(track);
+    if (widget.isCurrent()) widget.onSubtitleSelected?.call(track);
   });
 
   Widget _option(
@@ -145,6 +158,7 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Text('投影會沿用選擇的音軌與文字字幕；文字字幕樣式可能簡化。'),
               if (_busy) const LinearProgressIndicator(),
               if (!widget.isCurrent()) const Text('影片已切換，請關閉後重新開啟選單。'),
               if (_error != null) Text(_error!),
@@ -153,8 +167,7 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                 'audio-auto',
                 '自動',
                 state.track.audio.id == 'auto',
-                () =>
-                    _run(() => widget.player.setAudioTrack(AudioTrack.auto())),
+                () => _audio(AudioTrack.auto()),
                 autofocus: true,
               ),
               for (var i = 0; i < audio.length; i++)
@@ -167,7 +180,7 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                     i + 1,
                   ),
                   state.track.audio == audio[i],
-                  () => _run(() => widget.player.setAudioTrack(audio[i])),
+                  () => _audio(audio[i]),
                 ),
               const SizedBox(height: 12),
               const Text('字幕'),
@@ -175,17 +188,13 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                 'subtitle-no',
                 '關閉字幕',
                 state.track.subtitle.id == 'no',
-                () => _run(
-                  () => widget.player.setSubtitleTrack(SubtitleTrack.no()),
-                ),
+                () => _subtitle(SubtitleTrack.no()),
               ),
               _option(
                 'subtitle-auto',
                 '自動',
                 state.track.subtitle.id == 'auto',
-                () => _run(
-                  () => widget.player.setSubtitleTrack(SubtitleTrack.auto()),
-                ),
+                () => _subtitle(SubtitleTrack.auto()),
               ),
               for (var i = 0; i < subtitles.length; i++)
                 _option(
@@ -197,8 +206,7 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                     i + 1,
                   ),
                   state.track.subtitle == subtitles[i],
-                  () =>
-                      _run(() => widget.player.setSubtitleTrack(subtitles[i])),
+                  () => _subtitle(subtitles[i]),
                 ),
               _option(
                 'subtitle-import',

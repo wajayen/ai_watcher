@@ -1,3 +1,4 @@
+import 'cast_tracks.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -525,6 +526,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         if (!current()) throw StateError('播放內容已變更，請重新開啟投放');
         final castPlan = await _castPlayback.play(
           isCurrent: current,
+          tracks: _castTracks.forPlan(plan.session),
           device: device,
           plan: plan,
           drama: widget.detail.drama,
@@ -920,6 +922,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           CastController.current.isCasting &&
           CastController.current.device != null,
       openCast: (plan) => _castPlayback.play(
+        tracks: _castTracks.forPlan(plan.session),
         isCurrent: () =>
             mounted &&
             !_closed &&
@@ -1098,6 +1101,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   final _subtitleImportBudget = SubtitleImportBudget();
+  CastTrackSelection _castTracks = const CastTrackSelection();
 
   Future<void> _openTracks() async {
     if (_closed || _plan == null || CastController.current.isCasting) {
@@ -1111,6 +1115,16 @@ class _PlayerScreenState extends State<PlayerScreen>
         player: _player,
         television: _television,
         importBudget: _subtitleImportBudget,
+        onAudioSelected: (track) => _castTracks = CastTrackSelection.capture(
+          _player,
+          _plan!.session,
+          selectedAudio: track,
+        ),
+        onSubtitleSelected: (track) => _castTracks = CastTrackSelection.capture(
+          _player,
+          _plan!.session,
+          selectedSubtitle: track,
+        ),
         isCurrent: () => mounted && !_closed && _playback.isCurrent(generation),
       ),
     );

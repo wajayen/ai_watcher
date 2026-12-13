@@ -1,3 +1,4 @@
+import 'package:watcher/cast_tracks.dart';
 import 'dart:io';
 import 'dart:async';
 import 'package:dart_cast/dart_cast.dart';
@@ -82,6 +83,7 @@ class PriorityRepository extends NativeRepository {
 
 class RecordingCast implements CastController {
   PlaybackPlan? selected;
+  CastTrackSelection? selectedTracks;
   bool fail = false;
   @override
   Future<void> cast(
@@ -90,8 +92,10 @@ class RecordingCast implements CastController {
     required String title,
     required Duration position,
     required Duration duration,
+    CastTrackSelection tracks = const CastTrackSelection(),
   }) async {
     selected = plan;
+    selectedTracks = tracks;
     if (fail) throw StateError('synthetic cast failure');
   }
 
@@ -102,8 +106,9 @@ class RecordingCast implements CastController {
 Future<PlaybackPlan> cast(
   PriorityRepository repository,
   RecordingCast controller,
-  PlaybackPlan plan,
-) => CastPlaybackCoordinator(repository, controller).play(
+  PlaybackPlan plan, {
+  CastTrackSelection tracks = const CastTrackSelection(),
+}) => CastPlaybackCoordinator(repository, controller).play(
   device: CastDevice(
     id: 'synthetic',
     name: 'Synthetic',
@@ -112,6 +117,7 @@ Future<PlaybackPlan> cast(
     port: 8009,
   ),
   plan: plan,
+  tracks: tracks,
   drama: FixtureRepository.free,
   episode: episode,
   position: Duration.zero,
@@ -119,6 +125,20 @@ Future<PlaybackPlan> cast(
 );
 
 void main() {
+  test(
+    'casting forwards selected tracks when promoting an online plan to a download',
+    () async {
+      final repository = PriorityRepository()..local = localPlan;
+      final controller = RecordingCast();
+      const tracks = CastTrackSelection(
+        sourceSession: 'online',
+        audio: CastTrackChoice(1, language: 'jpn'),
+      );
+      await cast(repository, controller, onlinePlan, tracks: tracks);
+      expect(controller.selected, same(localPlan));
+      expect(controller.selectedTracks, same(tracks));
+    },
+  );
   test('normal playback uses local before LAN or online', () async {
     final repository = PriorityRepository()
       ..local = localPlan

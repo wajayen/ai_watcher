@@ -1,3 +1,4 @@
+import 'cast_tracks.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -290,6 +291,7 @@ class CastController extends ChangeNotifier {
     required String title,
     required Duration position,
     required Duration duration,
+    CastTrackSelection tracks = const CastTrackSelection(),
   }) async {
     if (_connecting) throw StateError('投放連線正在進行');
     _connecting = true;
@@ -308,7 +310,7 @@ class CastController extends ChangeNotifier {
     _timeline.beginMedia(
       position: position,
       duration: mediaDuration,
-      transformed: plan.decryptionKey.isNotEmpty,
+      transformed: plan.decryptionKey.isNotEmpty || tracks.requiresPreparation,
     );
     notifyListeners();
     CastMediaPreparer? prepared;
@@ -454,8 +456,10 @@ class CastController extends ChangeNotifier {
           ? plan.duration
           : duration;
       var knownDuration = mediaDuration > Duration.zero ? mediaDuration : null;
-      if (plan.decryptionKey.isNotEmpty) {
-        if (_nextTransmuxSession == plan.session) {
+      if (plan.decryptionKey.isNotEmpty || tracks.requiresPreparation) {
+        if (tracks.requiresPreparation) await _discardNextTransmuxer();
+        if (!tracks.requiresPreparation &&
+            _nextTransmuxSession == plan.session) {
           final pending = _nextTransmuxReady;
           prepared = pending == null ? _nextTransmuxer : await pending;
           _nextTransmuxer = null;
@@ -465,6 +469,7 @@ class CastController extends ChangeNotifier {
         prepared ??= await CastMediaPreparer.start(
           plan: plan,
           position: position,
+          tracks: tracks,
         );
         mediaUrl = prepared.playlistUrl;
         mediaType = CastMediaType.hls;
@@ -497,6 +502,10 @@ class CastController extends ChangeNotifier {
               title: title,
               startPosition: startPosition,
               duration: knownDuration,
+              subtitles: prepared?.selectedSubtitle == null
+                  ? const []
+                  : [prepared!.selectedSubtitle!],
+              defaultSubtitle: prepared?.selectedSubtitle,
             );
       try {
         await session.loadMedia(media);
@@ -518,13 +527,25 @@ class CastController extends ChangeNotifier {
           plan: plan,
           position: position,
           forceCompatibleCodecs: true,
+          tracks: tracks,
+        );
+        _timeline.beginMedia(
+          position: position,
+          duration: mediaDuration,
+          transformed: true,
         );
         final compatibleMedia = CastMedia(
           url: prepared.playlistUrl,
           type: CastMediaType.hls,
           title: title,
           startPosition: Duration.zero,
-          duration: knownDuration,
+          duration: mediaDuration > position
+              ? mediaDuration - position
+              : knownDuration,
+          subtitles: prepared.selectedSubtitle == null
+              ? const []
+              : [prepared.selectedSubtitle!],
+          defaultSubtitle: prepared.selectedSubtitle,
         );
         try {
           await session.loadMedia(compatibleMedia);
@@ -547,7 +568,7 @@ class CastController extends ChangeNotifier {
       _orphanedPlayback = false;
       await _transmuxer?.dispose();
       _transmuxer = prepared;
-      _activeTransmuxSession = plan.decryptionKey.isEmpty ? null : plan.session;
+      _activeTransmuxSession = prepared == null ? null : plan.session;
       prepared = null;
     } catch (error) {
       _playbackError = error;

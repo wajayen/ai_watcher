@@ -1,3 +1,4 @@
+import 'cast_tracks.dart';
 import 'package:dart_cast/dart_cast.dart';
 
 import 'cast_controller.dart';
@@ -19,6 +20,7 @@ class CastPlaybackCoordinator {
     required Duration position,
     required Duration fallbackDuration,
     bool Function()? isCurrent,
+    CastTrackSelection tracks = const CastTrackSelection(),
   }) async {
     if (isCurrent?.call() == false) throw StateError('播放內容已變更，請重新投放');
     if (!repository.canUseDownloadedPlayback &&
@@ -38,6 +40,7 @@ class CastPlaybackCoordinator {
       await controller.cast(
         device,
         selectedPlan,
+        tracks: tracks,
         title: '${drama.title} · 第 ${episode.number} 集',
         position: position,
         duration: selectedPlan.duration > Duration.zero

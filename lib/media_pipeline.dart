@@ -440,7 +440,36 @@ class FFmpegExecutor implements MediaExecutor {
   }
 
   @override
-  Future<MediaProbe> probe(String file, {String decryptionKey = ''}) async {
+  Future<MediaProbe> probe(String file, {String decryptionKey = ''}) async =>
+      _probeInputs(mediaInputArguments(file, decryptionKey: decryptionKey));
+
+  Future<MediaProbe> probePlayback(PlaybackPlan plan) async {
+    if (plan.local) return probe(plan.url, decryptionKey: plan.decryptionKey);
+    final uri = Uri.tryParse(plan.url);
+    if (uri == null ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw AppFailure('投放媒體位址無效', code: 'media_input');
+    }
+    final inputs = mediaInputArguments(
+      plan.url,
+      decryptionKey: plan.decryptionKey,
+    );
+    inputs[inputs.indexOf('file,crypto,data')] =
+        'file,http,https,tcp,tls,crypto,data';
+    return _probeInputs([
+      '-rw_timeout',
+      '20000000',
+      if (plan.headers.isNotEmpty) ...[
+        '-headers',
+        '${plan.headers.entries.map((entry) => '${entry.key}: ${entry.value}').join('\r\n')}\r\n',
+      ],
+      ...inputs,
+    ]);
+  }
+
+  Future<MediaProbe> _probeInputs(List<String> inputs) async {
     if (pendingExecution) {
       throw AppFailure('上一個媒體工作尚未停止，檔案已保留', code: 'media_execution_busy');
     }
@@ -454,7 +483,7 @@ class FFmpegExecutor implements MediaExecutor {
       '-show_streams',
       '-show_data_hash',
       'sha256',
-      ...mediaInputArguments(file, decryptionKey: decryptionKey),
+      ...inputs,
     ];
     final generation = _cancelGeneration;
     final clock = Stopwatch()..start();
