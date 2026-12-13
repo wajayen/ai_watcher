@@ -7,6 +7,7 @@ class _LanDownloadShare {
   final LanConnection remote;
   final String host, source;
   Map<String, dynamic>? fileTransfer;
+  String? preparation, verifiedPreparation;
   bool moveAllowed = false;
   int transfers = 0;
   bool closing = false;
@@ -682,6 +683,17 @@ extension LanDownloads on LanController {
     return share.releasing ??= (() async {
       try {
         await share.idle?.future;
+        if (share.preparation != null) {
+          await repository
+              .downloadTransfer('describeCancel', id: share.preparation!)
+              .catchError((Object error) {
+                AppDiagnostics.record(
+                  'lan_preparation_cancel_failed',
+                  message: error,
+                );
+                return <String, dynamic>{};
+              });
+        }
         if (receiving) {
           await _native('mediaUnpublish', {
             'token':

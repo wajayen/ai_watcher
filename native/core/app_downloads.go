@@ -73,37 +73,39 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
-	lanReceipts    map[string]bool
-	finalizing     map[string]*nativeMP4Claim
-	closeOnce      sync.Once
-	quiescing      bool
-	fileWorkers    sync.WaitGroup
-	removals       map[string]bool
-	persistence    *nativeDownloadPersistence
-	policySnapshot nativeDownloadPolicySnapshot
-	policyWake     chan struct{}
-	readers        map[string]string
-	onlyUnmetered  bool
-	onlyCharging   bool
-	minFreeMiB     int
-	environment    nativeDownloadEnvironment
-	policyDirty    bool
-	policyStop     chan struct{}
-	policyStopOnce sync.Once
-	mu             sync.Mutex
-	root           string
-	engine         *nativeEngine
-	jobs           map[string]*nativeDownloadRecord
-	active         map[string]context.CancelFunc
-	closed         bool
-	moving         bool
-	mediaBusy      bool
-	loadErr        error
-	workers        sync.WaitGroup
-	lastSaved      time.Time
-	concurrency    int
-	bySource       bool
-	resolve        func(context.Context, nativeDownloadJob) (providerMedia, error)
+	lanDescriptions map[string]*nativeLANDescription
+	describeDigest  func(context.Context, string, func(int64, int64)) (int64, string, error)
+	lanReceipts     map[string]bool
+	finalizing      map[string]*nativeMP4Claim
+	closeOnce       sync.Once
+	quiescing       bool
+	fileWorkers     sync.WaitGroup
+	removals        map[string]bool
+	persistence     *nativeDownloadPersistence
+	policySnapshot  nativeDownloadPolicySnapshot
+	policyWake      chan struct{}
+	readers         map[string]string
+	onlyUnmetered   bool
+	onlyCharging    bool
+	minFreeMiB      int
+	environment     nativeDownloadEnvironment
+	policyDirty     bool
+	policyStop      chan struct{}
+	policyStopOnce  sync.Once
+	mu              sync.Mutex
+	root            string
+	engine          *nativeEngine
+	jobs            map[string]*nativeDownloadRecord
+	active          map[string]context.CancelFunc
+	closed          bool
+	moving          bool
+	mediaBusy       bool
+	loadErr         error
+	workers         sync.WaitGroup
+	lastSaved       time.Time
+	concurrency     int
+	bySource        bool
+	resolve         func(context.Context, nativeDownloadJob) (providerMedia, error)
 }
 
 func nativeDownloadID(drama string, episode int, chapterIDs ...string) string {
@@ -723,6 +725,9 @@ func (manager *nativeDownloads) closeDownloads() {
 	})
 	manager.mu.Lock()
 	manager.closed = true
+	for _, item := range manager.lanDescriptions {
+		item.cancel()
+	}
 	for id, cancel := range manager.active {
 		if job := manager.jobs[id]; job != nil && job.State == "downloading" {
 			job.State = "paused"

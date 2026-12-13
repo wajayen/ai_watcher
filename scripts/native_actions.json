@@ -130,6 +130,9 @@
     ],
     "workLease": [
       "end"
+    ],
+    "downloadTransfer": [
+      "describeCancel"
     ]
   }
 }

@@ -47,7 +47,9 @@ class LanFileTransferButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<bool>(
-    tooltip: link.connection?.fileTransfer == 1 ? '複製或搬移影片' : '請更新兩端應用以傳輸影片',
+    tooltip: (link.connection?.fileTransfer ?? 0) >= 1
+        ? '複製或搬移影片'
+        : '請更新兩端應用以傳輸影片',
     enabled: link.connection?.fileTransfer == 1,
     icon: const Icon(Icons.drive_file_move_outline),
     onSelected: (move) => unawaited(_transfer(context, move)),
@@ -74,6 +76,7 @@ class _TransferDialog extends StatefulWidget {
 class _TransferDialogState extends State<_TransferDialog> {
   bool _cancelled = false, _done = false;
   int _bytes = 0, _total = 0;
+  String _phase = '準備傳輸';
   String? _message;
   @override
   void initState() {
@@ -94,6 +97,15 @@ class _TransferDialogState extends State<_TransferDialog> {
         widget.job,
         move: widget.move,
         cancelled: () => _cancelled,
+        onPhase: (phase) {
+          if (mounted) {
+            setState(() {
+              _phase = phase;
+              _bytes = 0;
+              _total = 0;
+            });
+          }
+        },
         onProgress: (bytes, total) {
           if (mounted) {
             setState(() {
@@ -131,6 +143,7 @@ class _TransferDialogState extends State<_TransferDialog> {
         children: [
           Text('${widget.job.drama.title} · 第 ${widget.job.episode.number} 集'),
           if (!_done) ...[
+            Text(_phase),
             const SizedBox(height: 16),
             LinearProgressIndicator(
               value: _total > 0 ? (_bytes / _total).clamp(0, 1) : null,

@@ -61,6 +61,8 @@ class NativeCoreTransport {
   ) async {
     final action = input['action'] as String;
     if (ShutdownCoordinator.current.requested &&
+        !(action == NativeAction.downloadTransfer &&
+            input['command'] == 'describeCancel') &&
         !{
           NativeAction.release,
           NativeAction.cancelRead,
@@ -105,6 +107,11 @@ class NativeCoreTransport {
             action == NativeAction.prepareExit ||
             action == NativeAction.cancelRead ||
             action == NativeAction.updateDownloadEnvironment ||
+            action == NativeAction.downloadTransfer &&
+                {
+                  'describeStatus',
+                  'describeCancel',
+                }.contains(input['command']) ||
             action == NativeAction.downloadMP4 &&
                 {
                   'status',
@@ -221,6 +228,15 @@ class NativeCoreTransport {
     final data = response.data;
     final session = data is Map ? data['session'] : null;
     final cleanup = <Map<String, dynamic>>[
+      if (input['action'] == NativeAction.downloadTransfer &&
+          input['command'] == 'describeStart' &&
+          data is Map &&
+          data['operation'] is String)
+        {
+          'action': NativeAction.downloadTransfer,
+          'command': 'describeCancel',
+          'jobId': data['operation'],
+        },
       if (input['action'] == NativeAction.lan &&
           input['command'] == 'mediaOpen' &&
           input['lan'] is Map)

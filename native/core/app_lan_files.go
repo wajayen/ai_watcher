@@ -22,6 +22,9 @@ type nativeLANTransferInput struct {
 }
 
 func (manager *nativeDownloads) lanTransfer(ctx context.Context, input nativeInput) (any, error) {
+	if input.Command == "describeStart" || input.Command == "describeStatus" || input.Command == "describeCancel" {
+		return manager.lanDescription(input)
+	}
 	if input.Command == "describe" {
 		manager.mu.Lock()
 		job := manager.jobs[input.JobID]

@@ -45,6 +45,7 @@ extension LanFileTransfer on LanController {
       await journal.save(jobs);
       final remaining = {for (final job in jobs) job.id: job};
       final local = await repository.downloads();
+      var phase = '準備傳輸';
       final result = await transferSeasonFiles(
         jobs,
         local: local,
@@ -56,11 +57,24 @@ extension LanFileTransfer on LanController {
         },
         move: move,
         current: current,
-        onProgress: onProgress,
+        onProgress: (progress) => onProgress(
+          LanSeasonProgress(
+            processed: progress.processed,
+            total: progress.total,
+            current: progress.current,
+            bytes: progress.bytes,
+            fileBytes: progress.fileBytes,
+            phase: phase,
+          ),
+        ),
         receive: (job, progress) => _receiveCompletedFile(
           job,
           move: move,
           onProgress: progress,
+          onPhase: (value) {
+            phase = value;
+            progress(0, 0);
+          },
           cancelled: () => !current(),
           owner: owner,
         ),
@@ -93,18 +107,134 @@ extension LanFileTransfer on LanController {
       final job =
           intent.completedDownload(jobs) ??
           (throw StateError('已完成影片已變更或分集不唯一'));
-      final info = await repository.downloadTransfer('describe', id: job.id);
+      final asynchronous = body['async'] == true;
+      final info = await repository.downloadTransfer(
+        asynchronous ? 'describeStart' : 'describe',
+        id: job.id,
+      );
       final share = _downloadShares[token];
       if (share == null || connection != remote || !store.canDownload) {
+        if (asynchronous && info['operation'] is String) {
+          await repository.downloadTransfer(
+            'describeCancel',
+            id: info['operation'] as String,
+          );
+        }
         throw StateError('裝置連線已變更');
       }
-      share.fileTransfer = info;
+      if (asynchronous) {
+        share.preparation = lanText(info['operation'], 32);
+      } else {
+        share.fileTransfer = info;
+      }
       share.moveAllowed = body['move'] == true;
       return {...data, ...info};
     } catch (_) {
       await _releaseDownloadShare(token);
       rethrow;
     }
+  }
+
+  _LanDownloadShare _preparationShare(
+    Map<String, dynamic> body,
+    LanConnection remote,
+  ) {
+    final share = _downloadShares[lanText(body['token'], 32)];
+    if (share == null ||
+        share.remote != remote ||
+        share.closing ||
+        !store.canDownload ||
+        !store.allowsSource(share.source)) {
+      throw StateError('來源分享已結束');
+    }
+    share.used = DateTime.now();
+    return share;
+  }
+
+  Future<Map<String, dynamic>> _filePreparationStatus(
+    Map<String, dynamic> body,
+    LanConnection remote,
+  ) async {
+    final share = _preparationShare(body, remote);
+    final operation = lanText(body['operation'], 32);
+    if (share.preparation != operation) throw StateError('來源核對工作不相符');
+    final info = await repository.downloadTransfer(
+      'describeStatus',
+      id: operation,
+    );
+    if (info['state'] == 'completed') {
+      if (body['verify'] == true) {
+        final expected = share.fileTransfer;
+        if (expected == null ||
+            info['digest'] != expected['digest'] ||
+            info['version'] != expected['version']) {
+          throw StateError('來源檔案已變更，已保留');
+        }
+        share.verifiedPreparation = operation;
+      } else {
+        share.fileTransfer = info;
+      }
+    }
+    return info;
+  }
+
+  Future<Map<String, dynamic>> _startFileVerification(
+    Map<String, dynamic> body,
+    LanConnection remote,
+  ) async {
+    final share = _preparationShare(body, remote);
+    final expected = share.fileTransfer;
+    if (!share.moveAllowed || expected == null) throw StateError('此分享不允許搬移');
+    if (share.preparation != null) {
+      await repository.downloadTransfer(
+        'describeCancel',
+        id: share.preparation!,
+      );
+    }
+    final result = await repository.downloadTransfer(
+      'describeStart',
+      id: lanText(expected['id'], 512),
+    );
+    final operation = lanText(result['operation'], 32);
+    if (connection != remote || share.closing) {
+      await repository.downloadTransfer('describeCancel', id: operation);
+      throw StateError('來源連線已變更');
+    }
+    share.preparation = operation;
+    share.verifiedPreparation = null;
+    return {...result, 'token': body['token']};
+  }
+
+  Future<Map<String, dynamic>> _waitFilePreparation(
+    String token,
+    String operation, {
+    required bool Function() valid,
+    required void Function(int, int) onProgress,
+    bool verify = false,
+  }) async {
+    final clock = Stopwatch()..start();
+    var changed = Duration.zero, previous = -1;
+    while (valid() && clock.elapsed < const Duration(minutes: 30)) {
+      final data = await _request('media/transfer/status', {
+        'token': token,
+        'operation': operation,
+        'verify': verify,
+      }, timeoutMs: 8000);
+      if (!valid()) throw StateError('來源核對已取消');
+      final bytes = intValue(data['bytes']);
+      onProgress(bytes, intValue(data['total']));
+      if (bytes != previous) {
+        previous = bytes;
+        changed = clock.elapsed;
+      }
+      if (data['state'] == 'completed') return data;
+      if (data['state'] != 'preparing' ||
+          clock.elapsed - changed > const Duration(seconds: 60)) {
+        throw StateError('來源核對中斷或無進展，原檔已保留');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    }
+    throw StateError('來源核對已取消或超時，原檔已保留');
   }
 
   Future<Map<String, dynamic>> _commitFileMove(
@@ -124,7 +254,16 @@ extension LanFileTransfer on LanController {
       throw StateError('搬移憑證無效或已過期');
     }
     final id = lanText(expected['id'], 512);
-    final current = await repository.downloadTransfer('describe', id: id);
+    final operation = body['operation'];
+    final asynchronous =
+        operation is String && operation == share.verifiedPreparation;
+    final current = await repository.downloadTransfer(
+      asynchronous ? 'describeStatus' : 'describe',
+      id: asynchronous ? operation : id,
+    );
+    if (asynchronous && current['state'] != 'completed') {
+      throw StateError('來源再次核對未完成');
+    }
     if (current['digest'] != expected['digest'] ||
         current['version'] != expected['version'] ||
         connection != remote ||
@@ -145,12 +284,14 @@ extension LanFileTransfer on LanController {
     DownloadJob job, {
     required bool move,
     required void Function(int, int) onProgress,
+    void Function(String)? onPhase,
     required bool Function() cancelled,
   }) async {
     return (await _receiveCompletedFile(
       job,
       move: move,
       onProgress: onProgress,
+      onPhase: onPhase,
       cancelled: cancelled,
     )).message;
   }
@@ -159,6 +300,7 @@ extension LanFileTransfer on LanController {
     DownloadJob job, {
     required bool move,
     required void Function(int, int) onProgress,
+    void Function(String)? onPhase,
     required bool Function() cancelled,
     Object? owner,
   }) async {
@@ -184,8 +326,10 @@ extension LanFileTransfer on LanController {
     String? token, localID;
     var saved = false;
     try {
-      final data = await _request('media/transfer/prepare', {
+      onPhase?.call('核對來源');
+      var data = await _request('media/transfer/prepare', {
         'move': move,
+        'async': remote.fileTransfer >= 2,
         'intent': LanPlaybackIntent(
           drama: job.drama,
           episodeID: job.episode.id,
@@ -194,6 +338,15 @@ extension LanFileTransfer on LanController {
         ).toJson(),
       }, timeoutMs: 45000);
       token = lanText(data['token'], 32);
+      if (data['operation'] is String) {
+        final info = await _waitFilePreparation(
+          token,
+          lanText(data['operation'], 32),
+          valid: valid,
+          onProgress: onProgress,
+        );
+        data = {...data, ...info};
+      }
       final file = lanText(data['file'], 128);
       final digest = lanText(data['digest'], 64);
       final size = intValue(data['size']);
@@ -205,6 +358,7 @@ extension LanFileTransfer on LanController {
           size < 32) {
         throw StateError('區網檔案資訊無效');
       }
+      onPhase?.call('接收檔案');
       final opened = await _native('mediaOpen', {
         'token': token,
         'deviceId': remote.peer.id,
@@ -244,9 +398,25 @@ extension LanFileTransfer on LanController {
         return const LanFileTransferReceipt('本機已完整保存；連線已變更，來源檔案已保留');
       }
       try {
+        String? verified;
+        if (remote.fileTransfer >= 2) {
+          onPhase?.call('再次核對來源');
+          final preparation = await _request('media/transfer/verify', {
+            'token': token,
+          }, timeoutMs: 8000);
+          verified = lanText(preparation['operation'], 32);
+          await _waitFilePreparation(
+            token,
+            verified,
+            valid: valid,
+            onProgress: onProgress,
+            verify: true,
+          );
+        }
         final committed = await _request('media/transfer/commit', {
           'token': token,
           'digest': digest,
+          'operation': ?verified,
         }, timeoutMs: 45000);
         if (committed['removed'] == true) {
           return const LanFileTransferReceipt(

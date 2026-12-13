@@ -266,7 +266,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     ..._config(),
     'mediaCatalog': 2,
     'mediaTransport': 2,
-    'fileTransfer': 1,
+    'fileTransfer': 2,
     'sources': store.sources
         .map((source) => source.id)
         .where(lanLegacySources.contains)
@@ -935,6 +935,10 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             remote,
             lanText(event['host'], 128),
           );
+        } else if (path == 'media/transfer/status') {
+          result = await _filePreparationStatus(body, remote);
+        } else if (path == 'media/transfer/verify') {
+          result = await _startFileVerification(body, remote);
         } else if (path == 'media/transfer/commit') {
           result = await _commitFileMove(body, remote);
         } else if (path == 'media/catalog') {
@@ -979,7 +983,11 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         });
     if (acknowledgement['accepted'] == false &&
         result is Map &&
-        {'media/prepare', 'media/transfer/prepare'}.contains(event['path'])) {
+        {
+          'media/prepare',
+          'media/transfer/prepare',
+          'media/transfer/verify',
+        }.contains(event['path'])) {
       final token = result['token'];
       if (token is String && RegExp(r'^[a-f0-9]{32}$').hasMatch(token)) {
         await _releaseDownloadShare(token).catchError((Object error) {

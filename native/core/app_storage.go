@@ -237,6 +237,9 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string, ex
 		engine.mu.Unlock()
 		return err
 	}
+	for _, item := range manager.lanDescriptions {
+		item.cancel()
+	}
 	for _, cancel := range manager.active {
 		cancel()
 	}

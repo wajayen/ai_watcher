@@ -117,6 +117,7 @@ class SeasonRepository extends FileTransferRepository {
 Future<NetworkController> controller(
   SeasonRepository repository, {
   int catalog = 2,
+  int fileTransfer = 1,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final store = LocalStore.forTesting(await SharedPreferences.getInstance());
@@ -138,7 +139,7 @@ Future<NetworkController> controller(
     sources: {'hongguo'},
     autoSync: false,
     mediaTransport: 2,
-    fileTransfer: 1,
+    fileTransfer: fileTransfer,
     mediaCatalog: catalog,
   );
   return link;

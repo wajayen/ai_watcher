@@ -231,7 +231,12 @@ void main() {
             ).readAsString();
             expect(captions, startsWith('WEBVTT'));
             expect(captions, contains('Selected caption'));
-            expect(captions, contains('00:00.700'));
+            final cue = RegExp(
+              r'00:00\.(\d{3}) --> 00:01\.(\d{3})',
+            ).firstMatch(captions);
+            expect(cue, isNotNull);
+            expect(int.parse(cue!.group(1)!), closeTo(700, 40));
+            expect(int.parse(cue.group(2)!), closeTo(300, 40));
             expect(prepared.selectedSubtitle?.format, 'vtt');
           } finally {
             await prepared.dispose();

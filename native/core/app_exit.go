@@ -22,6 +22,9 @@ func (engine *nativeEngine) prepareExit(ctx context.Context) error {
 	manager := engine.downloads
 	manager.mu.Lock()
 	manager.quiescing = true
+	for _, item := range manager.lanDescriptions {
+		item.cancel()
+	}
 	for id, job := range manager.jobs {
 		if job.State == "queued" || job.State == "downloading" || job.State == "waiting" {
 			job.State, job.StopReason = "paused", "interrupted"

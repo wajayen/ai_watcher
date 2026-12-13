@@ -23,9 +23,11 @@ class LanSeasonProgress {
     required this.current,
     this.bytes = 0,
     this.fileBytes = 0,
+    this.phase = '',
   });
   final int processed, total, bytes, fileBytes;
   final DownloadJob? current;
+  final String phase;
 }
 
 class LanSeasonResult {

@@ -155,6 +155,8 @@ class _LanSeasonTransferDialogState extends State<LanSeasonTransferDialog> {
                     '第 ${job.episode.number} 集 · ${progress!.fileBytes > 0 ? '${storageSize(progress.bytes)} / ${storageSize(progress.fileBytes)}' : '準備與核對中'}',
                   ),
               ],
+              if (progress != null && progress.phase.isNotEmpty && !_done)
+                Text(progress.phase),
               if (_error != null) Text(_error!),
               if (result != null) ...[
                 Text(result.summary),

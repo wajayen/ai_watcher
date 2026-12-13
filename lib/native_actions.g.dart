@@ -135,5 +135,6 @@ abstract final class NativeAction {
   static const unrestrictedCommands = <String, Set<String>>{
     lan: {'stop', 'respond', 'cancel', 'disconnect'},
     workLease: {'end'},
+    downloadTransfer: {'describeCancel'},
   };
 }
