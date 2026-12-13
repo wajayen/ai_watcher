@@ -29,15 +29,20 @@ class LanSeasonProgress {
 }
 
 class LanSeasonResult {
-  LanSeasonResult(Iterable<LanSeasonEntry> entries, this.total, this.stopped)
-    : entries = List.unmodifiable(entries);
+  LanSeasonResult(
+    Iterable<LanSeasonEntry> entries,
+    this.total,
+    this.stopped, {
+    this.notice,
+  }) : entries = List.unmodifiable(entries);
   final List<LanSeasonEntry> entries;
   final int total;
   final bool stopped;
+  final String? notice;
   int count(LanSeasonEntryState state) =>
       entries.where((entry) => entry.state == state).length;
   String get summary =>
-      '${stopped ? '已停止' : '處理完成'}：複製 ${count(LanSeasonEntryState.copied)} 集、搬移 ${count(LanSeasonEntryState.moved)} 集、本機已保存但來源刪除未確認 ${count(LanSeasonEntryState.retained)} 集、略過 ${count(LanSeasonEntryState.skipped)} 集、失敗 ${count(LanSeasonEntryState.failed)} 集、未處理 ${total - entries.length} 集。';
+      '${notice == null ? '' : '$notice\n'}${stopped ? '已停止' : '處理完成'}：複製 ${count(LanSeasonEntryState.copied)} 集、搬移 ${count(LanSeasonEntryState.moved)} 集、本機已保存但來源刪除未確認 ${count(LanSeasonEntryState.retained)} 集、略過 ${count(LanSeasonEntryState.skipped)} 集、失敗 ${count(LanSeasonEntryState.failed)} 集、未處理 ${total - entries.length} 集。';
 }
 
 String _episodeKey(DownloadJob job) =>

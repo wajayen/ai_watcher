@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:watcher/lan_season_journal.dart';
+import 'package:watcher/local_store.dart';
 import 'package:watcher/lan_season_transfer.dart';
 import 'package:watcher/models.dart';
 import 'fixtures.dart';
@@ -11,21 +12,23 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
+      final store = LocalStore.forTesting(prefs);
+      addTearDown(store.dispose);
       final job = DownloadJob(
         id: 'pending',
         drama: FixtureRepository.free,
         episode: Episode({'id': 'special', 'currentEpisode': 1}, 1),
         state: 'completed',
       );
-      await LanSeasonJournal(prefs, 'test').save([job]);
-      final restored = LanSeasonJournal(prefs, 'test').restore(job.drama);
+      await LanSeasonJournal(store, 'test').save([job]);
+      final restored = await LanSeasonJournal(store, 'test').restore(job.drama);
       expect(restored.single.episode.id, 'special');
       expect(
-        LanSeasonJournal(prefs, 'other-profile').restore(job.drama),
+        await LanSeasonJournal(store, 'other-profile').restore(job.drama),
         isEmpty,
       );
-      await LanSeasonJournal(prefs, 'test').clear();
-      expect(LanSeasonJournal(prefs, 'test').restore(job.drama), isEmpty);
+      await LanSeasonJournal(store, 'test').clear();
+      expect(await LanSeasonJournal(store, 'test').restore(job.drama), isEmpty);
     },
   );
   test(

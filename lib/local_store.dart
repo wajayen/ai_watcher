@@ -36,7 +36,7 @@ class LocalStore extends ChangeNotifier {
     this.preferences,
     Future<LocalDatabase> Function()? openDatabase, {
     this.rebuildDatabase,
-  }) {
+  }) : _allowMemoryJournal = openDatabase == null {
     _initialize();
     ready = openDatabase == null
         ? Future<void>.value()
@@ -46,7 +46,20 @@ class LocalStore extends ChangeNotifier {
   final Future<LocalDatabase> Function(Map<String, Object>)? rebuildDatabase;
   final SharedPreferences preferences;
   late final Future<void> ready;
+  final bool _allowMemoryJournal;
+  LocalDatabase? _memoryJournal;
   LocalDatabase? _database;
+  Future<Map<String, String>> transferJournal(Map<String, Object?> data) async {
+    await ready;
+    final database =
+        _database ??
+        (_allowMemoryJournal
+            ? (_memoryJournal ??= LocalDatabase.inMemory())
+            : null);
+    if (database == null) throw StateError('恢復資料庫尚未就緒');
+    return database.transferJournal(data);
+  }
+
   LocalSnapshot? _snapshot;
   LanDocument? _lanDocumentCache;
   int _lanRevision = 0;
@@ -870,6 +883,18 @@ class LocalStore extends ChangeNotifier {
   Future<void> deleteProfile(String id) => _queue(() async {
     _requireAdmin();
     if (id == 'default') throw StateError('無法刪除管理員');
+    await transferJournal({'operation': 'profileClear', 'profile': id});
+    for (final key in preferences.getKeys().where(
+      (key) => key.startsWith('lan-season-v1:'),
+    )) {
+      try {
+        if ((jsonDecode(key.substring(14)) as List).first == id) {
+          if (!await preferences.remove(key)) throw StateError('舊傳輸資料清理失敗');
+        }
+      } on FormatException {
+        continue;
+      }
+    }
     final profiles = _profiles.where((profile) => profile.id != id).toList();
     await _commit({
       'profiles': jsonEncode(
@@ -886,6 +911,10 @@ class LocalStore extends ChangeNotifier {
     final content = jsonEncode({
       'schema': 1,
       'app': 'zhenguojian',
+      'transferRecovery': {
+        'policy': 'revalidate-on-device',
+        'pending': await transferJournal({'operation': 'summary'}),
+      },
       'profiles': _profiles.map((profile) => profile.toJson()).toList(),
       'displayMode': displayMode,
       'themeMode': themeMode,
@@ -1182,10 +1211,14 @@ class LocalStore extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _closing = Future.wait([
-      ready.catchError((Object _) {}),
-      _writes.catchError((Object _) {}),
-    ]).then((_) async => _database?.close());
+    _closing =
+        Future.wait([
+          ready.catchError((Object _) {}),
+          _writes.catchError((Object _) {}),
+        ]).then((_) async {
+          await _database?.close();
+          await _memoryJournal?.close();
+        });
     unawaited(_closing!.catchError((Object _) {}));
     super.dispose();
   }

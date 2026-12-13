@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'transfer_journal_store.dart';
 
 class LocalDatabase {
   LocalDatabase._local(this._local) : _commands = null;
@@ -135,6 +136,19 @@ class LocalDatabase {
     }
   }
 
+  static LocalDatabase inMemory() =>
+      LocalDatabase._local(_SqliteStore.initialize(sqlite3.openInMemory()));
+
+  Future<Map<String, String>> transferJournal(Map<String, Object?> data) async {
+    _ensureOpen();
+    if (_local case final local?) {
+      return TransferJournalStore(local._database).command(data);
+    }
+    return Map<String, String>.from(
+      await _request('transferJournal', data) as Map,
+    );
+  }
+
   Future<Map<String, Object>> readValues() async {
     _ensureOpen();
     if (_local case final local?) return local.readValues();
@@ -252,6 +266,13 @@ void _databaseWorker((String, SendPort) input) async {
           store.close();
           response.send([true, null]);
           break;
+        }
+        if (operation == 'transferJournal') {
+          response.send([
+            true,
+            TransferJournalStore(store._database).command(data!),
+          ]);
+          continue;
         }
         final result = operation == 'read'
             ? store.readValues()

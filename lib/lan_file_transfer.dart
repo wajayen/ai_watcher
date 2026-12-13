@@ -28,10 +28,10 @@ extension LanFileTransfer on LanController {
     _fileTransferBatchOwner = owner;
     try {
       final journal = LanSeasonJournal(
-        store.preferences,
+        store,
         'lan-season-v1:${jsonEncode([store.profile.id, remote.peer.id, drama.source, drama.id, move])}',
       );
-      final savedJobs = journal.restore(drama);
+      final savedJobs = await journal.restore(drama);
       final freshJobs = await readCompletedSeason(
         drama,
         cancelled: () => !current(),
@@ -51,8 +51,8 @@ extension LanFileTransfer on LanController {
         checkpoint: (entry) async {
           if (entry.state != LanSeasonEntryState.failed) {
             remaining.remove(entry.job.id);
+            await journal.complete(entry.job.id);
           }
-          await journal.save(remaining.values.toList());
         },
         move: move,
         current: current,
@@ -66,7 +66,12 @@ extension LanFileTransfer on LanController {
         ),
       );
       if (remaining.isEmpty) await journal.clear();
-      return result;
+      return LanSeasonResult(
+        result.entries,
+        result.total,
+        result.stopped,
+        notice: journal.warning,
+      );
     } finally {
       if (identical(_fileTransferBatchOwner, owner)) {
         _fileTransferBatchOwner = null;
