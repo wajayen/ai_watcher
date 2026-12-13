@@ -837,6 +837,10 @@ class NativeRepository extends AppRepository {
       );
   @override
   Future<void> cancelPlayback() async {
+    final lan = LanController.current;
+    if (identical(lan?.repository, this)) {
+      lan?.cancelDownloadedPlaybackLookups();
+    }
     await _call({
       'action': NativeAction.cancelPlayback,
       'sequence': ++_playbackSequence,

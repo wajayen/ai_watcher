@@ -468,6 +468,27 @@ extension LanDownloads on LanController {
     }
   }
 
+  void cancelDownloadedPlaybackLookups() {
+    for (final lookup in _downloadLookups.toList()) {
+      lookup.cancel();
+    }
+  }
+
+  Future<void> _discardDownloadLookup(
+    String token,
+    LanConnection remote,
+  ) async {
+    await Future.wait([
+      _native('mediaClose', {'token': token})
+          .timeout(const Duration(seconds: 3))
+          .catchError((Object _) => <String, dynamic>{}),
+      if (receiving && connection == remote)
+        _request('media/release', {
+          'token': token,
+        }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{}),
+    ]);
+  }
+
   Future<PlaybackPlan?> downloadedPlayback(Drama drama, Episode episode) async {
     final remote = connection;
     if (remote == null ||
@@ -483,14 +504,24 @@ extension LanDownloads on LanController {
       (_, until) => !until.isAfter(DateTime.now()),
     );
     if (_downloadAvoidUntil.containsKey(avoidKey)) return null;
+    final epoch = store.profileEpoch;
+    final lookup = LanLookupDeadline(
+      downloadLookupBudget,
+      () =>
+          !_disposed &&
+          receiving &&
+          connection == remote &&
+          store.profileEpoch == epoch,
+    );
+    _downloadLookups.add(lookup);
     String? preparedToken;
+    var stage = 'catalog';
     var accepted = false;
     try {
       var selectedEpisode = episode;
       if (episode.id.isEmpty) {
-        final candidates = await readCompletedSeason(
-          drama,
-          cancelled: () => !receiving || connection != remote,
+        final candidates = await lookup.wait(
+          readCompletedSeason(drama, cancelled: () => !lookup.active),
         );
         final match = LanPlaybackIntent(
           drama: drama,
@@ -501,16 +532,31 @@ extension LanDownloads on LanController {
         if (match == null) return null;
         selectedEpisode = match.episode;
       }
-      final data = await _request('media/prepare', {
-        'intent': LanPlaybackIntent(
-          drama: drama,
-          episodeID: selectedEpisode.id,
-          episode: selectedEpisode.number,
-          position: 0,
-        ).toJson(),
-      }, timeoutMs: 4000);
+      stage = 'prepare';
+      final data = await lookup.wait(
+        _request(
+          'media/prepare',
+          {
+            'intent': LanPlaybackIntent(
+              drama: drama,
+              episodeID: selectedEpisode.id,
+              episode: selectedEpisode.number,
+              position: 0,
+            ).toJson(),
+          },
+          timeoutMs: 4000,
+          allowStale: true,
+        ),
+        discard: (data) async {
+          final token = data['token'];
+          if (token is String && RegExp(r'^[a-f0-9]{32}$').hasMatch(token)) {
+            await _discardDownloadLookup(token, remote);
+          }
+        },
+      );
       if (data['found'] != true || data['secure'] != true) return null;
       final token = lanText(data['token'], 32);
+      if (RegExp(r'^[a-f0-9]{32}$').hasMatch(token)) preparedToken = token;
       final file = lanText(data['file'], 128);
       final port = data['port'];
       if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(token) ||
@@ -521,13 +567,17 @@ extension LanDownloads on LanController {
         return null;
       }
       preparedToken = token;
-      final opened = await _native('mediaOpen', {
-        'token': token,
-        'deviceId': remote.peer.id,
-        'pin': remote.peer.pin,
-        'address': remote.address,
-        'mediaFile': file,
-      });
+      stage = 'gateway';
+      final opened = await lookup.wait(
+        _native('mediaOpen', {
+          'token': token,
+          'deviceId': remote.peer.id,
+          'pin': remote.peer.pin,
+          'address': remote.address,
+          'mediaFile': file,
+        }),
+        discard: (_) => _discardDownloadLookup(token, remote),
+      );
       final url = Uri.parse(lanText(opened['url'], 1024));
       if (url.scheme != 'http' ||
           url.host != '127.0.0.1' ||
@@ -535,20 +585,17 @@ extension LanDownloads on LanController {
           url.hasQuery) {
         throw StateError('本機影片代理位址無效');
       }
+      stage = 'head';
       final client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 5);
       try {
-        final request = await client
-            .headUrl(url)
-            .timeout(const Duration(seconds: 5));
-        final response = await request.close().timeout(
-          const Duration(seconds: 5),
-        );
+        final request = await lookup.wait(client.headUrl(url));
+        final response = await lookup.wait(request.close());
         if (response.statusCode != 200) return null;
       } finally {
         client.close(force: true);
       }
-      if (!receiving || connection != remote) {
+      if (!lookup.active) {
         return null;
       }
       final plan = PlaybackPlan(
@@ -564,19 +611,26 @@ extension LanDownloads on LanController {
       _markMediaActivity();
       accepted = true;
       return plan;
-    } catch (_) {
+    } catch (error) {
+      AppDiagnostics.record(
+        'lan_lookup_fallback',
+        code: lookup.expired ? 'deadline' : 'unavailable',
+        message: '$stage: $error',
+      );
       return null;
     } finally {
-      if (!accepted &&
-          preparedToken != null &&
-          connection == remote &&
-          receiving) {
-        await _native('mediaClose', {
-          'token': preparedToken,
-        }).catchError((Object _) => <String, dynamic>{});
-        await _request('media/release', {
-          'token': preparedToken,
-        }, timeoutMs: 2000).catchError((Object _) => <String, dynamic>{});
+      if (!accepted && (lookup.active || lookup.expired)) {
+        _downloadAvoidUntil[avoidKey] = DateTime.now().add(
+          const Duration(seconds: 5),
+        );
+        while (_downloadAvoidUntil.length > 256) {
+          _downloadAvoidUntil.remove(_downloadAvoidUntil.keys.first);
+        }
+      }
+      lookup.cancel();
+      _downloadLookups.remove(lookup);
+      if (!accepted && preparedToken != null) {
+        unawaited(_discardDownloadLookup(preparedToken, remote));
       }
     }
   }

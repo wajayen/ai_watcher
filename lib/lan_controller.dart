@@ -21,6 +21,7 @@ import 'lan_network_policy.dart';
 import 'lan_playback_leases.dart';
 import 'lan_season_transfer.dart';
 import 'lan_season_journal.dart';
+import 'lan_lookup_deadline.dart';
 
 export 'lan_models.dart';
 export 'lan_season_transfer.dart';
@@ -42,6 +43,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _storeChanged();
   }
 
+  final Set<LanLookupDeadline> _downloadLookups = {};
+  Duration get downloadLookupBudget => const Duration(seconds: 6);
   static LanController? current;
   static const serviceType = '_zgj-link._tcp';
   final AppRepository repository;
@@ -291,6 +294,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           );
         }
         _configuration = configuration;
+        cancelDownloadedPlaybackLookups();
         _run++;
         final scheduledRun = _run;
         _syncTicket++;
@@ -618,6 +622,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> disconnect({bool automatic = false}) {
+    cancelDownloadedPlaybackLookups();
     if (!automatic) _retryAt = DateTime.now().add(const Duration(minutes: 5));
     return _disconnecting ??= _disconnect(
       automatic,
@@ -976,6 +981,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, dynamic> payload, {
     String owner = '',
     int timeoutMs = 0,
+    bool allowStale = false,
     String? address,
   }) async {
     final remote = connection;
@@ -999,10 +1005,11 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         'payload': payload,
         'requestId': request,
       });
-      if (_disposed ||
-          run != _run ||
-          connection != remote ||
-          store.profileEpoch != _sessionEpoch) {
+      if (!allowStale &&
+          (_disposed ||
+              run != _run ||
+              connection != remote ||
+              store.profileEpoch != _sessionEpoch)) {
         throw StateError('裝置或使用者已變更，請重新操作');
       }
       return result;
@@ -1217,6 +1224,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    cancelDownloadedPlaybackLookups();
     _disposed = true;
     _run++;
     _syncTicket++;
@@ -1238,6 +1246,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     Error.throwWithStackTrace(error, stack);
   });
   Future<void> _closeLink() async {
+    cancelDownloadedPlaybackLookups();
     _disposed = true;
     _timer?.cancel();
     _gather?.cancel();
