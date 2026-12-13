@@ -20,6 +20,7 @@ import 'models.dart';
 part 'media_merge_queue.dart';
 part 'media_merge.dart';
 part 'media_exports.dart';
+part 'media_health.dart';
 part 'media_file_commit.dart';
 
 class LocalMediaItem {
@@ -558,6 +559,7 @@ class MediaLibrary extends ChangeNotifier {
   Future<void> exportJobs(
     List<DownloadJob> selected, {
     bool automatic = false,
+    bool force = false,
   }) async {
     final jobs = selected.where((job) => job.completed).toList()
       ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
@@ -573,7 +575,8 @@ class MediaLibrary extends ChangeNotifier {
             _items.any(
               (item) => item.id != id && path.equals(item.file, existing.file),
             );
-        if (!shared &&
+        if (!force &&
+            !shared &&
             existing?.sourceVersion == _sourceVersion(job) &&
             await File(fileFor(existing!)).exists()) {
           if (!automatic) {

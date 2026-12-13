@@ -117,6 +117,66 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
     }
   }
 
+  Future<void> _inspectHealth() async {
+    try {
+      final rows = await library.inspectHealth();
+      if (!mounted) return;
+      final problems = rows.where((row) => !row.healthy).toList();
+      final repair = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('媒體檢查：${problems.length} 筆問題'),
+          content: SizedBox(
+            width: 480,
+            height: 320,
+            child: problems.isEmpty
+                ? Text('已檢查 ${rows.length} 筆，檔案大小、格式與時長均可讀取。')
+                : ListView(
+                    children: [
+                      const Text('可從原始下載重建匯出檔；合併成品需保留原始分集再重新合併。檢查不會刪除影片。'),
+                      for (final row in problems)
+                        ListTile(
+                          title: Text(row.item.drama.title),
+                          subtitle: Text(
+                            '${row.item.episodes.join(', ')} · ${row.label}',
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('關閉'),
+            ),
+            if (problems.any(
+              (row) =>
+                  row.item.kind == 'export' &&
+                  row.state != MediaHealthState.unsafe,
+            ))
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('重建問題匯出檔'),
+              ),
+          ],
+        ),
+      );
+      if (repair == true && mounted) {
+        final count = await library.repairExports(
+          problems.map((row) => row.item.id),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('已重建 $count 筆匯出檔')));
+        }
+        await _refresh();
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
   Future<void> _play(LocalMediaItem item) async {
     final watch = widget.store.mediaWatched(item.id);
     final episode = Episode({
@@ -200,6 +260,11 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
         appBar: AppBar(
           title: const Text('本機媒體'),
           actions: [
+            IconButton(
+              tooltip: '檢查媒體',
+              onPressed: library.busy ? null : _inspectHealth,
+              icon: const Icon(Icons.health_and_safety_outlined),
+            ),
             IconButton(
               tooltip: '刷新',
               onPressed: library.busy ? null : _refresh,
