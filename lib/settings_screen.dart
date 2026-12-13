@@ -19,6 +19,7 @@ import 'lan_screen.dart';
 import 'app_diagnostics.dart';
 import 'background_work_monitor.dart';
 import 'background_work_tile.dart';
+import 'download_storage.dart';
 
 String storageSize(int bytes) {
   if (bytes < 0) return '暫不可用';
@@ -404,66 +405,117 @@ class _StorageScreenState extends State<StorageScreen> {
     }
   }
 
-  Future<void> _move() async {
-    String? parent;
-    if (Platform.isAndroid || Platform.isIOS) {
-      final support = await getApplicationSupportDirectory();
-      final directories = <String, String>{support.path: '應用程式內部儲存空間'};
-      if (Platform.isAndroid) {
-        final external = await getExternalStorageDirectories() ?? [];
-        for (var i = 0; i < external.length; i++) {
-          directories[external[i].path] = i == 0
-              ? '裝置共用儲存空間（應用程式目錄）'
-              : 'SD 卡 ${i + 1}（應用程式目錄）';
-        }
-      } else {
-        final documents = await getApplicationDocumentsDirectory();
-        directories[documents.path] = '檔案 App 可見目錄';
+  Future<String?> _chooseDirectory() async {
+    final support = await getApplicationSupportDirectory();
+    final directories = <String, String>{
+      '${support.path}/downloads': '應用程式內部儲存空間',
+    };
+    if (DownloadStorage.android) {
+      final external = await getExternalStorageDirectories() ?? [];
+      for (var i = 0; i < external.length; i++) {
+        directories['${external[i].path}/downloads'] = i == 0
+            ? '裝置共用儲存空間（應用程式目錄）'
+            : 'SD 卡 ${i + 1}（應用程式目錄）';
       }
-      if (!mounted) return;
-      parent = await showDialog<String>(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: const Text('選擇下載位置'),
-          children: [
-            for (final entry in directories.entries)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, entry.key),
-                child: Text(entry.value),
-              ),
-          ],
-        ),
-      );
-    } else {
-      parent = await FilePicker.getDirectoryPath(dialogTitle: '選擇下載儲存位置');
+    } else if (Platform.isIOS) {
+      directories['${(await getApplicationDocumentsDirectory()).path}/downloads'] =
+          '檔案 App 可見目錄';
     }
-    if (parent == null || !mounted) return;
-    final yes = await showDialog<bool>(
+    if (!mounted) return null;
+    final selected = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('移轉已下載內容？'),
-        content: Text(
-          '將影片、合併成品及匯出內容移轉至：\n$parent\n\n下載會先暫停，複製成功後再清理舊目錄。請確認目標有足夠空間，並在完成後繼續下載。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+      builder: (context) => SimpleDialog(
+        title: const Text('選擇下載位置'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, '@browse'),
+            child: const Text('選擇自訂資料夾'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('移轉'),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, '@manual'),
+            child: const Text('輸入完整路徑'),
           ),
+          for (final entry in directories.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, entry.key),
+              child: Text(entry.value),
+            ),
         ],
       ),
     );
-    if (yes != true || !mounted) return;
+    if (selected == '@browse') return DownloadStorage.chooseDirectory();
+    if (selected != '@manual' || !mounted) return selected;
+    final input = TextEditingController(
+      text: _info?['directory'] as String? ?? '',
+    );
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('自訂下載目錄'),
+          content: TextField(
+            controller: input,
+            autofocus: true,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: '完整資料夾路徑',
+              helperText: '可輸入尚未建立的目錄；目標須為空資料夾。',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, input.text.trim()),
+              child: const Text('使用此路徑'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      input.dispose();
+    }
+  }
+
+  Future<void> _move() async {
+    if (_busy || !widget.store.profile.admin) return;
+    final epoch = widget.store.profileEpoch;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await widget.repository.moveDownloads(parent);
+      final target = await _chooseDirectory();
+      if (target == null || !mounted) return;
+      if (target.trim().isEmpty) throw AppFailure('請輸入完整的下載目錄路徑');
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('變更下載目錄並移轉內容？'),
+          content: Text(
+            '實際下載目錄：\n$target\n\n目標須為空資料夾。下載會先暫停，影片、合併成品及匯出內容會在核對成功後移轉；失敗時保留原目錄。Android 權限不足時會開啟系統讀寫授權。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('移轉'),
+            ),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+      if (widget.store.profileEpoch != epoch || !widget.store.profile.admin) {
+        throw AppFailure('使用者已變更，請重新操作');
+      }
+      await widget.repository.moveDownloads(target);
       await _refresh();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -511,7 +563,7 @@ class _StorageScreenState extends State<StorageScreen> {
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: LinearProgressIndicator(),
                 ),
-              if (_busy) const Text('正在移轉，請保持應用執行…'),
+              if (_busy) const Text('正在處理下載目錄，請保持應用執行…'),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),

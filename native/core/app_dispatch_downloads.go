@@ -19,6 +19,14 @@ func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nati
 		}
 		return value, true, err
 	case "downloadDirectory":
+		if input.Command == "retryAccess" {
+			if err := engine.downloads.retryStorageAccess(); err != nil {
+				return nil, true, err
+			}
+			if err := engine.downloads.flushDownloads(ctx); err != nil {
+				return nil, true, err
+			}
+		}
 		engine.downloads.mu.Lock()
 		root := engine.downloads.root
 		engine.downloads.mu.Unlock()
@@ -27,7 +35,7 @@ func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nati
 		value, err := engine.storage()
 		return value, true, err
 	case "moveDownloads":
-		return true, true, engine.moveDownloads(ctx, input.Directory)
+		return true, true, engine.moveDownloads(ctx, input.Directory, input.DirectoryExact)
 	case "workLease":
 		count, err := engine.workLease(input.JobID, input.Command)
 		return map[string]int{"count": count}, true, err

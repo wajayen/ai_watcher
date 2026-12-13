@@ -76,6 +76,7 @@ kotlin {
 flutter { source = "../.." }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("com.google.android.gms:play-services-cast-framework:23.0.0")
 }
 

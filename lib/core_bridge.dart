@@ -17,6 +17,7 @@ import 'source_status.dart';
 import 'ranking_models.dart';
 import 'cover_decoder.dart';
 import 'download_collections.dart';
+import 'download_storage.dart';
 import 'native_protocol.dart';
 import 'native_core_transport.dart';
 import 'resource_settings.dart';
@@ -433,9 +434,23 @@ class NativeRepository extends AppRepository {
         '';
   }
 
+  Future<void>? _storageAccess;
+  Future<void> _ensureDownloadAccess() {
+    if (background || !DownloadStorage.android) return Future.value();
+    return _storageAccess ??= (() async {
+      final path = await downloadDirectory();
+      await DownloadStorage.ensureAccess(path);
+      await _call({
+        'action': NativeAction.downloadDirectory,
+        'command': 'retryAccess',
+      });
+    })().whenComplete(() => _storageAccess = null);
+  }
+
   @override
   Future<Map<String, dynamic>> storage() async {
     _downloadPermission();
+    await _ensureDownloadAccess();
     return _call({'action': NativeAction.storage});
   }
 
@@ -445,17 +460,21 @@ class NativeRepository extends AppRepository {
     if (access != null && !access!.profile.admin) {
       throw AppFailure('僅管理員可變更下載目錄');
     }
+    final epoch = access?.profileEpoch;
+    await _ensureDownloadAccess();
+    await DownloadStorage.ensureAccess(directory);
+    _downloadPermission();
+    if (epoch != access?.profileEpoch ||
+        access != null && !access!.profile.admin) {
+      throw AppFailure('使用者已變更，請重新選擇目錄');
+    }
     await refreshDownloadEnvironment();
     await BackgroundDownloads.ensureStarted();
-    await workLease('storage', 'start');
-    try {
-      await _call({
-        'action': NativeAction.moveDownloads,
-        'directory': directory,
-      });
-    } finally {
-      await workLease('storage', 'end');
-    }
+    await _call({
+      'action': NativeAction.moveDownloads,
+      'directory': directory,
+      'directoryExact': true,
+    });
   }
 
   @override
@@ -627,6 +646,13 @@ class NativeRepository extends AppRepository {
       };
     }
     await refreshDownloadEnvironment();
+    if (!background && DownloadStorage.android) {
+      try {
+        await _ensureDownloadAccess();
+      } catch (error) {
+        AppDiagnostics.record('download_directory_access', message: error);
+      }
+    }
     if (!background) await BackgroundDownloads.prepare();
     if (!background) {
       SystemProxyMonitor.start((value) async {
@@ -837,7 +863,10 @@ class NativeRepository extends AppRepository {
   }) async {
     _downloadPermission();
     if (job != null) _authorize(job.drama.source, download: true);
-    if (command == 'begin') await BackgroundDownloads.ensureStarted();
+    if (command == 'begin') {
+      await _ensureDownloadAccess();
+      await BackgroundDownloads.ensureStarted();
+    }
     return _call({
       'action': NativeAction.downloadTransfer,
       'command': command,
@@ -879,6 +908,7 @@ class NativeRepository extends AppRepository {
       throw AppFailure('此站源不支援下載');
     }
     final epoch = access?.profileEpoch;
+    await _ensureDownloadAccess();
     await refreshDownloadEnvironment();
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
@@ -904,6 +934,7 @@ class NativeRepository extends AppRepository {
       throw AppFailure('此站源不支援下載');
     }
     final epoch = access?.profileEpoch;
+    await _ensureDownloadAccess();
     await refreshDownloadEnvironment();
     await BackgroundDownloads.ensureStarted();
     if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
@@ -948,6 +979,7 @@ class NativeRepository extends AppRepository {
   Future<void> controlDownloads(String command, {String id = ''}) async {
     _downloadPermission();
     if (command == 'resume' || command == 'resumeAll') {
+      await _ensureDownloadAccess();
       await refreshDownloadEnvironment();
       await BackgroundDownloads.ensureStarted();
     }

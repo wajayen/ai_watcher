@@ -31,6 +31,18 @@ import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 
 class MainActivity : FlutterActivity() {
+    private var storageAccess: StorageAccessChannel? = null
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        if (storageAccess?.activityResult(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        storageAccess?.permissionsResult(requestCode)
+    }
+
     private var castMulticastLock: android.net.wifi.WifiManager.MulticastLock? = null
     private var castWifiLock: android.net.wifi.WifiManager.WifiLock? = null
     private var castCpuLock: PowerManager.WakeLock? = null
@@ -149,6 +161,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        storageAccess = StorageAccessChannel(this, flutterEngine)
         DownloadEnvironmentChannel.attach(applicationContext, flutterEngine)
         initializeNativeCast(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "duanju/device")
@@ -528,6 +541,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        storageAccess?.close()
+        storageAccess = null
         castSessionManager?.removeSessionManagerListener(castSessionListener, CastSession::class.java)
         mediaRouter?.removeCallback(castRouteCallback)
         unbindRemoteMediaClient()

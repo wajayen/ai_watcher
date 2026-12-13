@@ -161,9 +161,18 @@ func nativeMovePathsOverlap(first, second string) bool {
 	return false
 }
 
-func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) error {
+func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string, exact ...bool) error {
 	if !filepath.IsAbs(parent) {
 		return errors.New("請選擇有效的儲存目錄")
+	}
+	useExact := len(exact) > 0 && exact[0]
+	target := ""
+	if useExact {
+		target = filepath.Clean(parent)
+		parent = filepath.Dir(target)
+		if err := os.MkdirAll(parent, 0700); err != nil {
+			return errors.New("無法建立所選目錄的父目錄")
+		}
 	}
 	parent, err := filepath.EvalSymlinks(parent)
 	if err != nil {
@@ -173,7 +182,11 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) er
 	if err != nil {
 		return err
 	}
-	target := filepath.Join(parent, "zhenguojian-downloads")
+	if useExact {
+		target = filepath.Join(parent, filepath.Base(target))
+	} else {
+		target = filepath.Join(parent, "zhenguojian-downloads")
+	}
 	manager := engine.downloads
 	engine.mu.Lock()
 	manager.mu.Lock()
@@ -253,8 +266,18 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) er
 	if err != nil {
 		return errors.New("無法核對原下載索引")
 	}
-	if _, err := os.Stat(target); !os.IsNotExist(err) {
-		return errors.New("目標已有下載目錄，原目錄已保留")
+	targetExists := false
+	if info, err := os.Lstat(target); err == nil {
+		if !useExact || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return errors.New("目標已有內容或不是一般目錄，原目錄已保留")
+		}
+		entries, err := os.ReadDir(target)
+		if err != nil || len(entries) > 0 {
+			return errors.New("請選擇空資料夾；目標已有檔案，原目錄已保留")
+		}
+		targetExists = true
+	} else if !os.IsNotExist(err) {
+		return err
 	}
 	staging, err := os.MkdirTemp(parent, ".watcher-move-")
 	if err != nil {
@@ -293,7 +316,20 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string) er
 		engine.mu.Unlock()
 		return errors.New("遷移狀態已變更，原目錄已保留")
 	}
-	if _, err := os.Stat(target); !os.IsNotExist(err) {
+	if targetExists {
+		info, statErr := os.Lstat(target)
+		entries, readErr := os.ReadDir(target)
+		if statErr != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || readErr != nil || len(entries) > 0 {
+			manager.mu.Unlock()
+			engine.mu.Unlock()
+			return errors.New("目標已改變，原目錄已保留")
+		}
+		if err := os.Remove(target); err != nil {
+			manager.mu.Unlock()
+			engine.mu.Unlock()
+			return errors.New("目標已出現內容或無法使用，原目錄已保留")
+		}
+	} else if _, err := os.Lstat(target); !os.IsNotExist(err) {
 		manager.mu.Unlock()
 		engine.mu.Unlock()
 		return errors.New("目標目錄已出現，原目錄已保留")

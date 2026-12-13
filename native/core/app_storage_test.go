@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -159,5 +160,98 @@ func TestMigrationRejectsContainmentAndSymbolicLinks(t *testing.T) {
 	}
 	if _, err := os.Stat(outside); err != nil {
 		t.Fatal("removed linked directory")
+	}
+}
+
+func TestCustomDownloadDirectoryUsesExactPathAndSurvivesRestart(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		engine, id := storageFixture(t)
+		target := filepath.Join(t.TempDir(), "My Videos", "Download Here")
+		if existing {
+			if err := os.MkdirAll(target, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := engine.moveDownloads(context.Background(), target, true); err != nil {
+			t.Fatal(err)
+		}
+		if engine.downloads.root != target || nativeDownloadLocation(engine.directory) != target {
+			t.Fatal("custom path was changed", engine.downloads.root)
+		}
+		if _, err := os.Stat(filepath.Join(target, "zhenguojian-downloads")); !os.IsNotExist(err) {
+			t.Fatal("fixed child folder was added")
+		}
+		reopened := newNativeDownloads(engine)
+		if reopened.loadErr != nil || reopened.jobs[id] == nil {
+			t.Fatal("custom location did not survive restart", reopened.loadErr)
+		}
+		reopened.close()
+	}
+}
+func TestCustomDownloadDirectoryPreservesNonemptyAndCurrentTargets(t *testing.T) {
+	engine, _ := storageFixture(t)
+	target := t.TempDir()
+	keep := filepath.Join(target, "keep.txt")
+	if err := os.WriteFile(keep, []byte("preserved"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	original := engine.downloads.root
+	if err := engine.moveDownloads(context.Background(), target, true); err == nil {
+		t.Fatal("nonempty custom directory overwritten")
+	}
+	if data, err := os.ReadFile(keep); err != nil || string(data) != "preserved" {
+		t.Fatal("user file lost", err)
+	}
+	if engine.downloads.root != original {
+		t.Fatal("failed move changed location")
+	}
+	if err := engine.moveDownloads(context.Background(), original, true); err != nil {
+		t.Fatal("current location should be idempotent", err)
+	}
+}
+func TestStorageAccessRetryRecoversAfterUnavailableDirectory(t *testing.T) {
+	directory := t.TempDir()
+	external := filepath.Join(t.TempDir(), "external")
+	if err := os.WriteFile(external, []byte("unavailable"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	pointer := []byte(`{"directory":` + strconv.Quote(external) + `}`)
+	if err := os.WriteFile(filepath.Join(directory, "download-location.json"), pointer, 0600); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := newNativeEngine(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer engine.downloads.close()
+	if engine.downloads.loadErr == nil {
+		t.Fatal("unavailable directory accepted")
+	}
+	if err := os.Remove(external); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(external, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(external, "index.json"), []byte("not-json"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.downloads.retryStorageAccess(); err == nil {
+		t.Fatal("corrupt index accepted after permission retry")
+	}
+	if body, err := os.ReadFile(filepath.Join(external, "index.json")); err != nil || string(body) != "not-json" {
+		t.Fatal("corrupt original changed", err)
+	}
+	if err := os.WriteFile(filepath.Join(external, "index.json"), []byte("[]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.downloads.retryStorageAccess(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.downloads.snapshot(); err != nil {
+		t.Fatal("downloads remained unavailable", err)
+	}
+	if err := engine.downloads.retryStorageAccess(); err != nil {
+		t.Fatal("repeat retry failed", err)
 	}
 }

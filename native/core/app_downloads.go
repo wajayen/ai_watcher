@@ -149,6 +149,27 @@ func newNativeDownloads(engine *nativeEngine) *nativeDownloads {
 	return manager
 }
 
+func (manager *nativeDownloads) retryStorageAccess() error {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	if manager.loadErr == nil {
+		return nil
+	}
+	if manager.closed || manager.moving || len(manager.active) > 0 || manager.persistence != nil {
+		return manager.loadErr
+	}
+	previous := manager.jobs
+	manager.jobs = map[string]*nativeDownloadRecord{}
+	manager.loadErr = nil
+	if err := manager.load(); err != nil {
+		manager.loadErr = err
+		manager.jobs = previous
+		return err
+	}
+	go manager.watchDownloadPolicy()
+	return nil
+}
+
 func (manager *nativeDownloads) load() error {
 	if err := os.MkdirAll(manager.root, 0700); err != nil {
 		return errors.New("无法创建下载目录，请检查存储空间和权限")
