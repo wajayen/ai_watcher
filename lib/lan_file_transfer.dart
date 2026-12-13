@@ -1,6 +1,60 @@
 part of 'lan_controller.dart';
 
 extension LanFileTransfer on LanController {
+  Future<LanSeasonResult> receiveCompletedSeason(
+    Drama drama, {
+    required bool move,
+    required bool Function() cancelled,
+    required void Function(LanSeasonProgress) onProgress,
+  }) async {
+    final remote = connection;
+    final epoch = store.profileEpoch;
+    bool current() =>
+        !_disposed &&
+        receiving &&
+        connection == remote &&
+        store.profileEpoch == epoch &&
+        store.canDownload &&
+        store.allowsSource(drama.source) &&
+        !cancelled();
+    if (remote == null ||
+        remote.fileTransfer < 1 ||
+        _fileTransferActive ||
+        _fileTransferBatchOwner != null ||
+        !current()) {
+      throw StateError('請連線並等待目前傳輸結束');
+    }
+    final owner = Object();
+    _fileTransferBatchOwner = owner;
+    try {
+      final jobs = await readCompletedSeason(
+        drama,
+        cancelled: () => !current(),
+      );
+      if (!current()) throw StateError('已取消或連線已變更，尚未開始傳輸');
+      if (jobs.isEmpty) throw StateError('此季沒有可傳輸的已完成下載');
+      final local = await repository.downloads();
+      return await transferSeasonFiles(
+        jobs,
+        local: local,
+        move: move,
+        current: current,
+        onProgress: onProgress,
+        receive: (job, progress) => _receiveCompletedFile(
+          job,
+          move: move,
+          onProgress: progress,
+          cancelled: () => !current(),
+          owner: owner,
+        ),
+      );
+    } finally {
+      if (identical(_fileTransferBatchOwner, owner)) {
+        _fileTransferBatchOwner = null;
+      }
+    }
+  }
+
   Future<Map<String, dynamic>> _prepareFileTransfer(
     Map<String, dynamic> body,
     LanConnection remote,
@@ -74,6 +128,21 @@ extension LanFileTransfer on LanController {
     required void Function(int, int) onProgress,
     required bool Function() cancelled,
   }) async {
+    return (await _receiveCompletedFile(
+      job,
+      move: move,
+      onProgress: onProgress,
+      cancelled: cancelled,
+    )).message;
+  }
+
+  Future<LanFileTransferReceipt> _receiveCompletedFile(
+    DownloadJob job, {
+    required bool move,
+    required void Function(int, int) onProgress,
+    required bool Function() cancelled,
+    Object? owner,
+  }) async {
     final remote = connection;
     final epoch = store.profileEpoch;
     bool valid() =>
@@ -87,6 +156,8 @@ extension LanFileTransfer on LanController {
     if (remote == null ||
         remote.fileTransfer < 1 ||
         _fileTransferActive ||
+        (_fileTransferBatchOwner != null &&
+            !identical(owner, _fileTransferBatchOwner)) ||
         !valid()) {
       throw StateError('請更新並連線兩端應用，且等待目前傳輸結束');
     }
@@ -144,18 +215,25 @@ extension LanFileTransfer on LanController {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
       if (!saved) throw StateError('傳輸已取消或連線已變更，來源檔案已保留');
-      if (!move) return '複製完成，影片已加入本機下載';
-      if (!valid()) return '本機已完整保存；連線已變更，來源檔案已保留';
+      if (!move) return const LanFileTransferReceipt('複製完成，影片已加入本機下載');
+      if (!valid()) {
+        return const LanFileTransferReceipt('本機已完整保存；連線已變更，來源檔案已保留');
+      }
       try {
         final committed = await _request('media/transfer/commit', {
           'token': token,
           'digest': digest,
         }, timeoutMs: 45000);
-        if (committed['removed'] == true) return '搬移完成，影片已加入本機下載';
+        if (committed['removed'] == true) {
+          return const LanFileTransferReceipt(
+            '搬移完成，影片已加入本機下載',
+            sourceRemoved: true,
+          );
+        }
       } catch (_) {
-        return '本機已完整保存；來源刪除未確認，請重新整理對方清單';
+        return const LanFileTransferReceipt('本機已完整保存；來源刪除未確認，請重新整理對方清單');
       }
-      return '本機已完整保存，來源檔案已保留';
+      return const LanFileTransferReceipt('本機已完整保存，來源檔案已保留');
     } finally {
       if (!saved && localID != null) {
         await repository

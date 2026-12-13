@@ -19,6 +19,7 @@ class LanFileTransferButton extends StatelessWidget {
     final approved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(move ? '搬移到本機？' : '複製到本機？'),
         content: Text(
           '${job.drama.title} · 第 ${job.episode.number} 集\n${move ? '本機完整保存並核對成功後，才刪除對方檔案。' : '對方檔案會保留。'}\n同集檔案不會被覆寫；傳輸中斷時來源檔案會保留。',
@@ -41,7 +42,7 @@ class LanFileTransferButton extends StatelessWidget {
       barrierDismissible: false,
       builder: (_) => _TransferDialog(link: link, job: job, move: move),
     );
-    onChanged?.call();
+    if (context.mounted) onChanged?.call();
   }
 
   @override
@@ -117,6 +118,7 @@ class _TransferDialogState extends State<_TransferDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: _done,
     child: AlertDialog(
+      scrollable: true,
       title: Text(
         _done
             ? '傳輸結果'

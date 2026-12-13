@@ -1,3 +1,4 @@
+import 'lan_season_transfer_button.dart';
 import 'lan_file_transfer_button.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -282,7 +283,16 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
                     'indexed:${widget.connection.peer.id}:$id',
                   ),
                   leading: const Icon(Icons.lan_outlined),
-                  title: Text(title.drama.title),
+                  title: Row(
+                    children: [
+                      Expanded(child: Text(title.drama.title)),
+                      LanSeasonTransferButton(
+                        link: widget.link,
+                        drama: title.drama,
+                        onChanged: () => unawaited(_refresh()),
+                      ),
+                    ],
+                  ),
                   subtitle: Text(
                     '${title.count} 集 · ${storageSize(title.bytes)}',
                   ),

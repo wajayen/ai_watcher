@@ -18,14 +18,17 @@ import 'lan_connection_health.dart';
 import 'lan_background.dart';
 import 'lan_network_policy.dart';
 import 'lan_playback_leases.dart';
+import 'lan_season_transfer.dart';
 
 export 'lan_models.dart';
+export 'lan_season_transfer.dart';
 export 'lan_sync_models.dart';
 
 part 'lan_sync.dart';
 part 'lan_playback.dart';
 part 'lan_downloads.dart';
 part 'lan_file_transfer.dart';
+part 'lan_season_catalog.dart';
 part 'lan_download_catalog.dart';
 part 'lan_network.dart';
 
@@ -63,6 +66,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   Future<nsd.Registration>? _pendingAnnouncement;
 
   bool _fileTransferActive = false;
+  Object? _fileTransferBatchOwner;
   int _run = 0;
   String _configuration = '';
   String _generation = '';

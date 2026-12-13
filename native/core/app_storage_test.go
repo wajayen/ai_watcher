@@ -175,8 +175,12 @@ func TestCustomDownloadDirectoryUsesExactPathAndSurvivesRestart(t *testing.T) {
 		if err := engine.moveDownloads(context.Background(), target, true); err != nil {
 			t.Fatal(err)
 		}
-		if engine.downloads.root != target || nativeDownloadLocation(engine.directory) != target {
-			t.Fatal("custom path was changed", engine.downloads.root)
+		canonical, err := filepath.EvalSymlinks(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if engine.downloads.root != canonical || nativeDownloadLocation(engine.directory) != canonical {
+			t.Fatalf("custom path was changed: actual=%q canonical=%q selected=%q", engine.downloads.root, canonical, target)
 		}
 		if _, err := os.Stat(filepath.Join(target, "zhenguojian-downloads")); !os.IsNotExist(err) {
 			t.Fatal("fixed child folder was added")

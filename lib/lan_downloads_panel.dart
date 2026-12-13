@@ -1,3 +1,4 @@
+import 'lan_season_transfer_button.dart';
 import 'lan_file_transfer_button.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -277,7 +278,16 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
                     'lan:${remote.peer.id}:${collection.drama.id}',
                   ),
                   leading: const Icon(Icons.lan_outlined),
-                  title: Text(collection.drama.title),
+                  title: Row(
+                    children: [
+                      Expanded(child: Text(collection.drama.title)),
+                      LanSeasonTransferButton(
+                        link: _lan!,
+                        drama: collection.drama,
+                        onChanged: () => unawaited(_refresh()),
+                      ),
+                    ],
+                  ),
                   subtitle: Text(
                     '${collection.jobs.length} 集 · ${_loading ? '自動補齊中' : '區網影片'}',
                   ),
