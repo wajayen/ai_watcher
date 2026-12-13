@@ -6,6 +6,8 @@ class _LanDownloadShare {
   final PlaybackPlan plan;
   final LanConnection remote;
   final String host, source;
+  Map<String, dynamic>? fileTransfer;
+  bool moveAllowed = false;
   int transfers = 0;
   bool closing = false;
   bool released = false;

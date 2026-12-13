@@ -98,11 +98,19 @@ void main() {
         final database = LocalDatabase.openAt(path);
         await database.commit({'stable': 'committed'});
         await database.close();
-        writer = await Process.start(Platform.isWindows ? 'py' : 'python3', [
-          if (Platform.isWindows) '-3',
+        final interpreter = await Process.run(
+          Platform.isWindows ? 'py' : 'python3',
+          [
+            if (Platform.isWindows) '-3',
+            '-c',
+            'import sys; print(sys.executable)',
+          ],
+        );
+        expect(interpreter.exitCode, 0);
+        writer = await Process.start((interpreter.stdout as String).trim(), [
           '-u',
           '-c',
-          'import sqlite3,sys\ndb=sqlite3.connect(sys.argv[1])\ndb.execute("BEGIN IMMEDIATE")\ndb.execute("INSERT INTO local_values VALUES (?, ?, ?)", ("uncommitted",0,"lost"))\nprint("ready",flush=True)\nsys.stdin.read()',
+          'import sqlite3,sys,os\ndb=sqlite3.connect(sys.argv[1])\ndb.execute("BEGIN IMMEDIATE")\ndb.execute("INSERT INTO local_values VALUES (?, ?, ?)", ("uncommitted",0,"lost"))\nprint("ready:"+str(os.getpid()),flush=True)\nsys.stdin.read()',
           path,
         ]);
         final errors = writer.stderr.transform(utf8.decoder).join();
@@ -112,7 +120,7 @@ void main() {
               .transform(const LineSplitter())
               .first
               .timeout(const Duration(seconds: 15)),
-          'ready',
+          'ready:${writer.pid}',
         );
         writer.kill();
         await writer.exitCode.timeout(const Duration(seconds: 10));

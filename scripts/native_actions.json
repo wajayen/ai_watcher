@@ -116,6 +116,9 @@
     ],
     "downloadMP4": [
       "downloads"
+    ],
+    "downloadTransfer": [
+      "downloads"
     ]
   },
   "unrestrictedCommands": {

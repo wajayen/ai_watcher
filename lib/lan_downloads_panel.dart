@@ -1,3 +1,4 @@
+import 'lan_file_transfer_button.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core_bridge.dart';
@@ -288,7 +289,17 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
                         subtitle: Text(
                           '${storageSize(job.bytes)} · ${remote.peer.name}',
                         ),
-                        trailing: const Icon(Icons.play_circle_outline),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.play_circle_outline),
+                            LanFileTransferButton(
+                              link: _lan!,
+                              job: job,
+                              onChanged: () => unawaited(_refresh()),
+                            ),
+                          ],
+                        ),
                         onTap: _opening ? null : () => _play(job),
                       ),
                   ],

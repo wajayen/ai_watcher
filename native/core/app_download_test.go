@@ -196,8 +196,16 @@ func TestNativeDownloadRangeResumeAndAddressIsolation(t *testing.T) {
 		mu.Lock()
 		ranges = append(ranges, r.Header.Get("Range"))
 		validators = append(validators, r.Header.Get("If-Range"))
+		first := len(ranges) == 1
 		mu.Unlock()
 		w.Header().Set("ETag", "\"v1\"")
+		if first {
+			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+			_, _ = w.Write(data[:4096])
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			return
+		}
 		http.ServeContent(w, r, "media.mp4", time.Time{}, bytes.NewReader(data))
 	}))
 	t.Cleanup(upstream.Close)

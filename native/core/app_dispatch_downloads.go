@@ -4,6 +4,9 @@ import "context"
 
 func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nativeInput) (any, bool, error) {
 	switch input.Action {
+	case "downloadTransfer":
+		value, err := engine.downloads.lanTransfer(ctx, input)
+		return value, true, err
 	case "downloadMP4":
 		value, err := engine.downloads.processMP4(ctx, input)
 		return value, true, err

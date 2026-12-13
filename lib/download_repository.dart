@@ -3,6 +3,12 @@ import 'download_collections.dart';
 import 'models.dart';
 
 mixin DownloadRepository {
+  Future<Map<String, dynamic>> downloadTransfer(
+    String command, {
+    String id = '',
+    DownloadJob? job,
+    Map<String, dynamic> transfer = const {},
+  }) async => throw AppFailure('請更新兩端應用後再傳輸');
   Future<void> prepareExit() async {}
   String get downloadSaveWarning => '';
   bool get downloadSavePending => false;

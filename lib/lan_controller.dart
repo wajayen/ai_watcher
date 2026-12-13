@@ -25,6 +25,7 @@ export 'lan_sync_models.dart';
 part 'lan_sync.dart';
 part 'lan_playback.dart';
 part 'lan_downloads.dart';
+part 'lan_file_transfer.dart';
 part 'lan_download_catalog.dart';
 part 'lan_network.dart';
 
@@ -61,6 +62,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void>? _rescanWork;
   Future<nsd.Registration>? _pendingAnnouncement;
 
+  bool _fileTransferActive = false;
   int _run = 0;
   String _configuration = '';
   String _generation = '';
@@ -255,6 +257,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     ..._config(),
     'mediaCatalog': 2,
     'mediaTransport': 2,
+    'fileTransfer': 1,
     'sources': store.sources
         .map((source) => source.id)
         .where(lanLegacySources.contains)
@@ -748,6 +751,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       autoSync: data['autoSync'] == true,
       mediaCatalog: intValue(data['mediaCatalog']),
       mediaTransport: intValue(data['mediaTransport']),
+      fileTransfer: intValue(data['fileTransfer']),
     );
   }
 
@@ -914,6 +918,14 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             }
           });
           result = await completer.future;
+        } else if (path == 'media/transfer/prepare') {
+          result = await _prepareFileTransfer(
+            body,
+            remote,
+            lanText(event['host'], 128),
+          );
+        } else if (path == 'media/transfer/commit') {
+          result = await _commitFileMove(body, remote);
         } else if (path == 'media/catalog') {
           result = await _downloadCatalog(body, remote);
         } else if (path == 'media/prepare') {

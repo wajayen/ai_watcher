@@ -132,6 +132,7 @@ type nativeDrama struct {
 }
 
 type nativeInput struct {
+	LANTransfer         nativeLANTransferInput    `json:"transfer"`
 	MP4Error            string                    `json:"mp4Error"`
 	Phase               string                    `json:"phase"`
 	Progress            float64                   `json:"progress"`

@@ -829,6 +829,30 @@ class NativeRepository extends AppRepository {
   bool get downloadSavePending => _downloadSavePending;
 
   @override
+  Future<Map<String, dynamic>> downloadTransfer(
+    String command, {
+    String id = '',
+    DownloadJob? job,
+    Map<String, dynamic> transfer = const {},
+  }) async {
+    _downloadPermission();
+    if (job != null) _authorize(job.drama.source, download: true);
+    if (command == 'begin') await BackgroundDownloads.ensureStarted();
+    return _call({
+      'action': NativeAction.downloadTransfer,
+      'command': command,
+      'jobId': id,
+      if (job != null) ...{
+        'drama': job.drama.toJson(),
+        'chapter': job.episode.raw,
+        'index': job.episode.number,
+        'quality': job.actualQuality,
+      },
+      'transfer': transfer,
+    });
+  }
+
+  @override
   Future<List<DownloadJob>> downloads() async {
     final result = await _call({'action': NativeAction.downloads});
     _downloadSaveWarning = result['warning'] as String? ?? '';

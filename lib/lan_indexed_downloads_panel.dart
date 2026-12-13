@@ -1,3 +1,4 @@
+import 'lan_file_transfer_button.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core_bridge.dart';
@@ -312,7 +313,17 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
                           leading: const Icon(Icons.lan_outlined),
                           title: Text('第 ${job.episode.number} 集'),
                           subtitle: Text(storageSize(job.bytes)),
-                          trailing: const Icon(Icons.play_circle_outline),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.play_circle_outline),
+                              LanFileTransferButton(
+                                link: widget.link,
+                                job: job,
+                                onChanged: () => unawaited(_refresh()),
+                              ),
+                            ],
+                          ),
                           onTap: _opening ? null : () => _play(title, job),
                         ),
                   ],

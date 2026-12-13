@@ -52,6 +52,7 @@ type nativeDownloadJob struct {
 }
 
 type nativeDownloadRecord struct {
+	LANTransfer      bool    `json:"lanTransfer,omitempty"`
 	RawReady         bool    `json:"rawReady,omitempty"`
 	MP4Ready         bool    `json:"mp4Ready,omitempty"`
 	MP4Token         string  `json:"mp4Token,omitempty"`
@@ -69,6 +70,7 @@ type nativeDownloadResult struct {
 }
 
 type nativeDownloads struct {
+	lanReceipts    map[string]bool
 	finalizing     map[string]*nativeMP4Claim
 	closeOnce      sync.Once
 	quiescing      bool
@@ -424,7 +426,7 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 				job.StopReason = "user"
 				cancelIDs = append(cancelIDs, job.ID)
 			}
-			if action == "resumeAll" && (job.State == "paused" || job.State == "failed" || job.State == "waiting") {
+			if action == "resumeAll" && !job.LANTransfer && (job.State == "paused" || job.State == "failed" || job.State == "waiting") {
 				remember(job)
 				job.State, job.Error, job.Archived = "queued", "", false
 				if job.RawReady && !job.MP4Ready {
@@ -458,6 +460,9 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 				cancelIDs = append(cancelIDs, id)
 			}
 		case "resume":
+			if job.LANTransfer {
+				return errors.New("請刪除未完成的區網傳輸，再從區網影片重新複製")
+			}
 			if job.State == "paused" || job.State == "failed" || job.State == "waiting" {
 				job.State, job.Error, job.Archived = "queued", "", false
 				if job.RawReady && !job.MP4Ready {

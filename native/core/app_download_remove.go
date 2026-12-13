@@ -83,6 +83,7 @@ func (manager *nativeDownloads) removeDownload(ctx context.Context, id, version 
 	manager.mu.Lock()
 	if err == nil {
 		delete(manager.jobs, id)
+		delete(manager.lanReceipts, id)
 	} else if current := manager.jobs[id]; current != nil {
 		current.Error = "刪除尚未完成，請重試；重啟時會依已保存的刪除意圖續作"
 	}
