@@ -3,6 +3,23 @@ import 'dart:typed_data';
 
 const subtitleImportLimit = 4 * 1024 * 1024;
 
+Future<String?> readSubtitle(
+  Stream<List<int>> chunks, {
+  bool Function()? isCurrent,
+}) async {
+  if (isCurrent != null && !isCurrent()) return null;
+  final bytes = BytesBuilder(copy: true);
+  await for (final chunk in chunks) {
+    if (isCurrent != null && !isCurrent()) return null;
+    if (chunk.length > subtitleImportLimit - bytes.length) {
+      throw const FormatException('字幕檔案超過 4 MB');
+    }
+    bytes.add(chunk);
+  }
+  if (isCurrent != null && !isCurrent()) return null;
+  return decodeSubtitle(bytes.takeBytes());
+}
+
 String decodeSubtitle(Uint8List bytes) {
   if (bytes.isEmpty || bytes.length > subtitleImportLimit) {
     throw const FormatException('字幕檔案為空或超過 4 MB');

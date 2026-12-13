@@ -70,12 +70,15 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
       allowedExtensions: ['srt', 'vtt', 'ass', 'ssa'],
     );
     if (file == null || !mounted || !widget.isCurrent()) return;
-    final size = await file.length();
-    if (size == null || size > subtitleImportLimit) {
+    final size = file.lengthSync();
+    if (size != null && size > subtitleImportLimit) {
       throw const FormatException('字幕檔案過大');
     }
-    final text = decodeSubtitle(await file.readAsBytes());
-    if (!mounted || !widget.isCurrent()) return;
+    final text = await readSubtitle(
+      file.readAsByteStream(),
+      isCurrent: () => mounted && widget.isCurrent(),
+    );
+    if (text == null || !mounted || !widget.isCurrent()) return;
     widget.importBudget.consume();
     await widget.player.setSubtitleTrack(
       SubtitleTrack.data(text, title: '外掛字幕'),
