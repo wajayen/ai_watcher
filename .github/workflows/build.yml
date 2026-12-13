@@ -150,6 +150,8 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - run: python scripts/build_android.py ${{ matrix.arguments }}
+      - name: Verify Android discovery lifecycle
+        run: bash android/gradlew -p android :nsd_android:testDebugUnitTest
       - name: Remove signing files
         if: always()
         run: python scripts/configure_signing.py --clean

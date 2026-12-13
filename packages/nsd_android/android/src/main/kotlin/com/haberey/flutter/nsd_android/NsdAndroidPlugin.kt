@@ -17,7 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import java.util.concurrent.Semaphore
-import kotlin.collections.HashMap
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
 private const val CHANNEL_NAME = "com.haberey/nsd"
@@ -30,9 +30,11 @@ class NsdAndroidPlugin : FlutterPlugin, MethodCallHandler {
 
     private var multicastLock: WifiManager.MulticastLock? = null
 
-    private val discoveryListeners = HashMap<String, NsdManager.DiscoveryListener>()
-    private val resolveListeners = HashMap<String, NsdManager.ResolveListener>()
-    private val registrationListeners = HashMap<String, NsdManager.RegistrationListener>()
+    private var attached = false
+    private val discoveries = DiscoverySessions<NsdManager.DiscoveryListener>(
+        { multicastLock!!.acquire() }, { multicastLock!!.release() })
+    private val resolveListeners = ConcurrentHashMap<String, NsdManager.ResolveListener>()
+    private val registrationListeners = ConcurrentHashMap<String, NsdManager.RegistrationListener>()
 
     private val resolveSemaphore = Semaphore(1)
 
@@ -49,6 +51,7 @@ class NsdAndroidPlugin : FlutterPlugin, MethodCallHandler {
         }
 
         methodChannel = MethodChannel(flutterPluginBinding.binaryMessenger, CHANNEL_NAME)
+        attached = true
         methodChannel.setMethodCallHandler(this)
     }
 
@@ -93,44 +96,33 @@ class NsdAndroidPlugin : FlutterPlugin, MethodCallHandler {
             )
         }
 
-        multicastLock?.acquire()
-
+        val listener = createDiscoveryListener(handle)
+        discoveries.begin(handle, listener)
         try {
-
-            val discoveryListener = createDiscoveryListener(handle)
-            discoveryListeners[handle] = discoveryListener
-
-            nsdManager.discoverServices(
-                serviceType,
-                NsdManager.PROTOCOL_DNS_SD,
-                discoveryListener
-            )
-
+            nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
             result.success(null)
-
-        } catch (e: Throwable) {
-            multicastLock?.release()
-            throw e
+        } catch (failure: Throwable) {
+            discoveries.finish(handle, listener)
+            throw failure
         }
-
     }
 
     private fun stopDiscovery(methodCall: MethodCall, result: Result) {
         val handle = deserializeHandle(methodCall.arguments()) ?: throw NsdError(
-            ErrorCause.ILLEGAL_ARGUMENT,
-            "Cannot stop discovery: expected handle"
-        )
-
-        if (multicastLock == null) {
-            throw NsdError(
-                ErrorCause.SECURITY_ISSUE,
-                "Missing required permission CHANGE_WIFI_MULTICAST_STATE"
-            )
+            ErrorCause.ILLEGAL_ARGUMENT, "Cannot stop discovery: expected handle")
+        if (!discoveries.stop(handle) { listener ->
+                val ticket = discoveries.stopTicket(handle, listener)!!
+                nsdManager.stopServiceDiscovery(listener)
+                Handler(Looper.getMainLooper()).postDelayed({
+                    if (discoveries.timeout(handle, listener, ticket)) {
+                        invokeMethod("onDiscoveryStopFailed", serializeHandle(handle) +
+                            serializeErrorCause(getErrorCause(NsdManager.FAILURE_INTERNAL_ERROR)) +
+                            serializeErrorMessage("Discovery stop timed out; retry is available"))
+                    }
+                }, 3000)
+            }) {
+            invokeMethod("onDiscoveryStopSuccessful", serializeHandle(handle))
         }
-
-        multicastLock?.release()
-
-        nsdManager.stopServiceDiscovery(discoveryListeners[handle])
         result.success(null)
     }
 
@@ -202,11 +194,12 @@ class NsdAndroidPlugin : FlutterPlugin, MethodCallHandler {
             val serviceInfos = ArrayList<NsdServiceInfo>()
 
             override fun onDiscoveryStarted(serviceType: String) {
+                if (!discoveries.current(handle, this)) return
                 invokeMethod("onDiscoveryStartSuccessful", serializeHandle(handle))
             }
 
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                discoveryListeners.remove(handle)
+                if (!discoveries.finish(handle, this)) return
                 val arguments = serializeHandle(handle) +
                         serializeErrorCause(getErrorCause(errorCode)) +
                         serializeErrorMessage(getErrorMessage(errorCode))
@@ -214,12 +207,12 @@ class NsdAndroidPlugin : FlutterPlugin, MethodCallHandler {
             }
 
             override fun onDiscoveryStopped(serviceType: String) {
-                discoveryListeners.remove(handle)
+                if (!discoveries.finish(handle, this)) return
                 invokeMethod("onDiscoveryStopSuccessful", serializeHandle(handle))
             }
 
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
-                discoveryListeners.remove(handle)
+                if (!discoveries.stopFailed(handle, this)) return
                 val arguments = serializeHandle(handle) +
                         serializeErrorCause(getErrorCause(errorCode)) +
                         serializeErrorMessage(getErrorMessage(errorCode))
@@ -227,6 +220,7 @@ class NsdAndroidPlugin : FlutterPlugin, MethodCallHandler {
             }
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (!discoveries.current(handle, this)) return
                 // NsdManager finds services residing on the same machine multiple (3) times - most likely a bug.
                 // The code example at https://developer.android.com/training/connect-devices-wirelessly/nsd
                 // filters out any services on the same machine, but that won't suffice for all use cases.
@@ -238,6 +232,7 @@ class NsdAndroidPlugin : FlutterPlugin, MethodCallHandler {
             }
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                if (!discoveries.current(handle, this)) return
                 val existingServiceInfo = serviceInfos.find { isSameService(it, serviceInfo) }
                 if (existingServiceInfo != null) {
                     serviceInfos.remove(existingServiceInfo)
@@ -304,11 +299,17 @@ class NsdAndroidPlugin : FlutterPlugin, MethodCallHandler {
 
     private fun invokeMethod(method: String, arguments: Any?) {
         Handler(Looper.getMainLooper()).post {
-            methodChannel.invokeMethod(method, arguments)
+            if (attached) methodChannel.invokeMethod(method, arguments)
         }
     }
 
     override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
+        attached = false
+        discoveries.close { nsdManager.stopServiceDiscovery(it) }
+        registrationListeners.values.toList().forEach {
+            runCatching { nsdManager.unregisterService(it) }
+        }
+        registrationListeners.clear()
         methodChannel.setMethodCallHandler(null)
     }
 

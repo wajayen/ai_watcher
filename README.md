@@ -2,6 +2,17 @@
 
 觀影者是以 Flutter、Dart 與 Go 建置的多平台短劇、電影、劇集與動漫瀏覽播放應用。站源請求、播放解析、下載、媒體處理及本機媒體管理由應用程式執行；播放來源可用性依各站源當下提供的服務而定。
 
+## 本輪修正
+
+| 版本 | 修正 | 狀態 |
+|---|---|---|
+| 0.5.35 | 區網探索失敗恢復與鎖生命週期 | 7 項原生測試與完整集中回歸通過 |
+| 0.5.36 | 日誌跨輪替讀取與中斷恢復 | 待修正 |
+| 0.5.37 | TV 音軌長標題版面 | 待修正 |
+| 0.5.38 | 字幕串流讀取上限 | 待修正 |
+
+- `0.5.35` 探索工作各自管理鎖；啟動失敗、停止完成及引擎卸載時僅釋放一次。停止失敗保留工作供重試，停止回呼逾時後亦可重試；過期回呼不影響新工作。原生 7 項測試、Flutter 單站源 228 項與全站源 229 項、Go 兩種完整競態、24 項 Python 測試及靜態分析通過；Android 實機切網仍需裝置驗證。
+
 ## 功能
 
 診斷事件保存在應用資料目錄 `logs/events.log`，每份最多 1 MB，保留一份輪替日誌；匯出包含最近的重啟前紀錄，記錄前遮罩憑證與敏感參數。
@@ -235,4 +246,4 @@ py -3 scripts/smoke_android.py dist/android/watcher-0.4.31-arm64-v8a.apk
 
 功能版本依序逐版提供全站源 Android v7a／arm64 APK，每五個 patch 版同步 Windows x64 執行檔與完整 ZIP。已恢復集中驗證：Windows 本機 Go 單站源／全站源完整競態與合成解碼測試通過，Flutter 兩種版本完整測試及媒體探測專項通過，靜態分析零問題。Android 實機、Android TV 實機及 iOS 行為未在本輪執行驗證。
 
-Android 區網探索相容原始碼位於 `packages/nsd_android`，以 [nsd_android 2.2.0](https://github.com/sebastianhaberey/nsd/tree/main/nsd_android) 為基礎調整 Gradle 設定，保留套件內 MIT LICENSE；非 SDK 或套件快取副本。
+Android 區網探索相容原始碼位於 `packages/nsd_android`，以 [nsd_android 2.2.0](https://github.com/sebastianhaberey/nsd/tree/main/nsd_android) 為基礎維護 Gradle 相容設定與探索生命週期，保留套件內 MIT LICENSE；非 SDK 或套件快取副本。
