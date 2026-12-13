@@ -114,10 +114,10 @@ String embyShowNfo(Drama drama, {bool localPoster = false}) {
       '<season>1</season><episode>${drama.episodes}</episode></tvshow>\n';
 }
 
-String embyEpisodeNfo(DownloadJob job) =>
+String embyEpisodeNfo(DownloadJob job, {int? exportNumber}) =>
     '<?xml version="1.0" encoding="utf-8"?>\n'
     '<episodedetails><title>${xmlText(job.episode.title)}</title>'
-    '<showtitle>${xmlText(job.drama.title)}</showtitle><season>1</season><episode>${job.episode.number}</episode>'
+    '<showtitle>${xmlText(job.drama.title)}</showtitle><season>1</season><episode>${exportNumber ?? job.episode.number}</episode>'
     '<plot>${xmlText(job.drama.description)}</plot>'
     '<uniqueid type="zhenguojian" default="true">${xmlText(job.id)}</uniqueid></episodedetails>\n';
 
@@ -297,6 +297,21 @@ class MediaLibrary extends ChangeNotifier {
       if (items.map((item) => item.id).toSet().length != items.length) {
         throw AppFailure('本機媒體記錄重複，原始檔案已保留');
       }
+      final counts = <String, int>{};
+      for (final item in items) {
+        counts.update(
+          path.normalize(item.file),
+          (n) => n + 1,
+          ifAbsent: () => 1,
+        );
+      }
+      items = [
+        for (final item in items)
+          if (!item.merged && counts[path.normalize(item.file)]! > 1)
+            LocalMediaItem.fromJson({...item.toJson(), 'sourceVersion': ''})
+          else
+            item,
+      ];
       skipped.addAll((data['skipped'] as List? ?? []).cast<String>());
       for (final entry in (data['showFolders'] as Map? ?? {}).entries) {
         final folder = entry.value as String;
@@ -530,7 +545,10 @@ class MediaLibrary extends ChangeNotifier {
       {
         File(path.join(target.parent.parent.path, 'tvshow.nfo')):
             await _showMetadataContent(job.drama, target.parent.parent),
-        File(path.setExtension(target.path, '.nfo')): embyEpisodeNfo(job),
+        File(path.setExtension(target.path, '.nfo')): embyEpisodeNfo(
+          job,
+          exportNumber: exportEpisodeNumber(target.path),
+        ),
       };
 
   Future<void> _exportMetadata(DownloadJob job, File target) async {
@@ -550,7 +568,13 @@ class MediaLibrary extends ChangeNotifier {
         final job = jobs[i], id = 'export-${jobs[i].id}';
         if (automatic && _skipped.contains(job.id)) continue;
         final existing = _items.where((item) => item.id == id).firstOrNull;
-        if (existing?.sourceVersion == _sourceVersion(job) &&
+        final shared =
+            existing != null &&
+            _items.any(
+              (item) => item.id != id && path.equals(item.file, existing.file),
+            );
+        if (!shared &&
+            existing?.sourceVersion == _sourceVersion(job) &&
             await File(fileFor(existing!)).exists()) {
           if (!automatic) {
             await _exportMetadata(job, File(fileFor(existing)));
@@ -570,11 +594,7 @@ class MediaLibrary extends ChangeNotifier {
         status = '匯出第 ${job.episode.number} 集';
         notifyListeners();
         final show = await _showDirectory(job.drama);
-        final relative = path.join(
-          show,
-          'Season 01',
-          'S01E${job.episode.number.toString().padLeft(3, '0')}.mkv',
-        );
+        final relative = await _episodeExportPath(job, show);
         final target = File(path.join(root!, relative));
         await target.parent.create(recursive: true);
         final texts = await _exportTexts(job, target);
@@ -681,8 +701,13 @@ class MediaLibrary extends ChangeNotifier {
       if (!item.merged && item.jobId.isNotEmpty) _skipped.add(item.jobId);
       _items.removeWhere((entry) => entry.id == item.id);
       try {
+        final shared = _items.any(
+          (entry) => path.equals(entry.file, item.file),
+        );
         await _commitMediaFiles(
-          files: {file: null, File(path.setExtension(file.path, '.nfo')): null},
+          files: shared
+              ? const {}
+              : {file: null, File(path.setExtension(file.path, '.nfo')): null},
         );
       } catch (_) {
         _items = previous;

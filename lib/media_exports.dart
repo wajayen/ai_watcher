@@ -18,7 +18,46 @@ String embySpecialNfo(LocalMediaItem item, int number) =>
     '<plot>${xmlText('合併第 ${item.episodes.first}–${item.episodes.last} 集，共 ${item.episodes.length} 集。\n${item.drama.description}')}</plot>'
     '<uniqueid type="zhenguojian" default="true">${xmlText(item.special ? item.id : 'special-${item.id}')}</uniqueid></episodedetails>\n';
 
+int? exportEpisodeNumber(String file) => int.tryParse(
+  RegExp(r'^S01E([0-9]+)\.mkv$').firstMatch(path.basename(file))?.group(1) ??
+      '',
+);
+
 extension MediaExportOperations on MediaLibrary {
+  Future<String> _episodeExportPath(DownloadJob job, String show) async {
+    final id = 'export-${job.id}';
+    final previous = _items.where((item) => item.id == id).firstOrNull;
+    if (previous != null &&
+        exportEpisodeNumber(previous.file) != null &&
+        !_items.any(
+          (item) => item.id != id && path.equals(item.file, previous.file),
+        )) {
+      return previous.file;
+    }
+    final used = _items.map((item) => path.normalize(item.file)).toSet();
+    var number = job.episode.number;
+    for (var attempt = 0; attempt < 100000; attempt++, number++) {
+      final relative = path.join(
+        show,
+        'Season 01',
+        'S01E${number.toString().padLeft(3, '0')}.mkv',
+      );
+      if (used.contains(path.normalize(relative))) continue;
+      final file = File(path.join(root!, relative));
+      if (await FileSystemEntity.type(file.path, followLinks: false) !=
+              FileSystemEntityType.notFound ||
+          await FileSystemEntity.type(
+                path.setExtension(file.path, '.nfo'),
+                followLinks: false,
+              ) !=
+              FileSystemEntityType.notFound) {
+        continue;
+      }
+      return relative;
+    }
+    throw AppFailure('匯出集數位置已滿，原始檔案已保留');
+  }
+
   Future<String> _showDirectory(Drama drama) async {
     final existing = _showFolders[drama.id];
     if (existing != null) return existing;
