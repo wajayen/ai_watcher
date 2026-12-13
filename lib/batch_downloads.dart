@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'core_bridge.dart';
+import 'episode_order.dart';
 import 'local_store.dart';
 import 'models.dart';
 
@@ -18,10 +19,11 @@ class BatchDownloadItem {
   int existing = 0;
   final _submitted = <String>{};
 
-  List<Episode> episodes(bool includeVip) => {
-    for (final episode in detail?.episodes ?? <Episode>[])
-      if (includeVip || !episode.vip) episode.identity: episode,
-  }.values.toList()..sort((a, b) => a.number.compareTo(b.number));
+  List<Episode> episodes(bool includeVip) => uniqueDownloadEpisodes(
+    (detail?.episodes ?? <Episode>[]).where(
+      (episode) => includeVip || !episode.vip,
+    ),
+  );
 
   List<Episode> pending(bool includeVip) => episodes(
     includeVip,
