@@ -27,16 +27,33 @@ extension LanFileTransfer on LanController {
     final owner = Object();
     _fileTransferBatchOwner = owner;
     try {
-      final jobs = await readCompletedSeason(
+      final journal = LanSeasonJournal(
+        store.preferences,
+        'lan-season-v1:${jsonEncode([store.profile.id, remote.peer.id, drama.source, drama.id, move])}',
+      );
+      final savedJobs = journal.restore(drama);
+      final freshJobs = await readCompletedSeason(
         drama,
         cancelled: () => !current(),
       );
       if (!current()) throw StateError('已取消或連線已變更，尚未開始傳輸');
+      final jobs = <String, DownloadJob>{
+        for (final job in savedJobs) job.id: job,
+        for (final job in freshJobs) job.id: job,
+      }.values.toList();
       if (jobs.isEmpty) throw StateError('此季沒有可傳輸的已完成下載');
+      await journal.save(jobs);
+      final remaining = {for (final job in jobs) job.id: job};
       final local = await repository.downloads();
-      return await transferSeasonFiles(
+      final result = await transferSeasonFiles(
         jobs,
         local: local,
+        checkpoint: (entry) async {
+          if (entry.state != LanSeasonEntryState.failed) {
+            remaining.remove(entry.job.id);
+          }
+          await journal.save(remaining.values.toList());
+        },
         move: move,
         current: current,
         onProgress: onProgress,
@@ -48,6 +65,8 @@ extension LanFileTransfer on LanController {
           owner: owner,
         ),
       );
+      if (remaining.isEmpty) await journal.clear();
+      return result;
     } finally {
       if (identical(_fileTransferBatchOwner, owner)) {
         _fileTransferBatchOwner = null;
@@ -193,7 +212,12 @@ extension LanFileTransfer on LanController {
       final started = await repository.downloadTransfer(
         'begin',
         job: job,
-        transfer: {'url': opened['url'], 'digest': digest, 'size': size},
+        transfer: {
+          'url': opened['url'],
+          'digest': digest,
+          'size': size,
+          'peer': remote.peer.id,
+        },
       );
       localID = lanText(started['id'], 512);
       while (valid()) {
@@ -205,7 +229,7 @@ extension LanFileTransfer on LanController {
           break;
         }
         if (!{'downloading', 'verifying'}.contains(status['state'])) {
-          throw StateError('傳輸未完成，來源檔案已保留；刪除未完成工作後可重試');
+          throw StateError('傳輸未完成，來源檔案已保留；重新操作可接續傳輸');
         }
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }

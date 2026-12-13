@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -17,6 +18,7 @@ type nativeLANTransferInput struct {
 	URL    string `json:"url"`
 	Digest string `json:"digest"`
 	Size   int64  `json:"size"`
+	Peer   string `json:"peer"`
 }
 
 func (manager *nativeDownloads) lanTransfer(ctx context.Context, input nativeInput) (any, error) {
@@ -70,7 +72,8 @@ func (manager *nativeDownloads) lanTransfer(ctx context.Context, input nativeInp
 		return nil, errors.New("下載儲存區尚未就緒")
 	}
 	id := nativeDownloadID(input.Drama.ID, input.Index, input.Chapter.ID)
-	if manager.jobs[id] != nil {
+	existing := manager.jobs[id]
+	if existing != nil && (!existing.LANTransfer || existing.LANDigest != input.LANTransfer.Digest || existing.LANPeer != input.LANTransfer.Peer || existing.Total != input.LANTransfer.Size || manager.active[id] != nil || (existing.State != "paused" && existing.State != "failed")) {
 		manager.mu.Unlock()
 		return nil, errors.New("本機已有同集資料，請先保留或刪除後重試；不會覆寫既有影片")
 	}
@@ -82,12 +85,15 @@ func (manager *nativeDownloads) lanTransfer(ctx context.Context, input nativeInp
 		manager.mu.Unlock()
 		return nil, errors.New("儲存空間不足，來源檔案已保留")
 	}
-	job := &nativeDownloadRecord{LANTransfer: true, nativeDownloadJob: nativeDownloadJob{ID: id, Drama: input.Drama, Chapter: input.Chapter, Index: input.Index, ActualQuality: input.Quality, State: "downloading", StopReason: "lan-transfer", Total: input.LANTransfer.Size, Created: time.Now().UnixMilli()}}
+	job := &nativeDownloadRecord{LANDigest: input.LANTransfer.Digest, LANPeer: input.LANTransfer.Peer, LANTransfer: true, nativeDownloadJob: nativeDownloadJob{ID: id, Drama: input.Drama, Chapter: input.Chapter, Index: input.Index, ActualQuality: input.Quality, State: "downloading", StopReason: "lan-transfer", Total: input.LANTransfer.Size, Created: time.Now().UnixMilli()}}
 	if !nativeDownloadAvailable(job.nativeDownloadJob) {
 		manager.mu.Unlock()
 		return nil, errNativeBuildSource
 	}
-	if err := manager.assignNamedFolder(&job.nativeDownloadJob); err != nil {
+	if existing != nil {
+		job = existing
+		job.State, job.Error, job.StopReason = "downloading", "", "lan-transfer"
+	} else if err := manager.assignNamedFolder(&job.nativeDownloadJob); err != nil {
 		manager.mu.Unlock()
 		return nil, err
 	}
@@ -125,7 +131,7 @@ func (manager *nativeDownloads) receiveLANFile(ctx context.Context, cancel conte
 	manager.mu.Lock()
 	delete(manager.active, job.ID)
 	if err != nil && manager.jobs[job.ID] == job && (job.State == "downloading" || job.State == "completed") {
-		job.State, job.Error = "failed", "區網傳輸中斷或檔案核對失敗，來源已保留；刪除此工作後可重新複製"
+		job.State, job.Error = "failed", "區網傳輸中斷或檔案核對失敗，來源已保留；連線原裝置後可接續複製"
 	}
 	_ = manager.saveLocked()
 	manager.mu.Unlock()
@@ -153,57 +159,124 @@ func (manager *nativeDownloads) receiveLANFileData(ctx context.Context, job *nat
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return err
 	}
+
+	published := filepath.Join(manager.namedDirectory(snapshot), nativeDownloadEntry(snapshot, "media.mp4"))
+	if info, statErr := os.Lstat(published); statErr == nil {
+		if !info.Mode().IsRegular() {
+			return errors.New("目的檔案無效，已保留")
+		}
+		size, digest, verifyErr := nativeMP4DigestContext(ctx, published, nil)
+		if verifyErr != nil || size != input.Size || digest != input.Digest {
+			return errors.New("目的檔案已存在且內容不同，已保留")
+		}
+		manager.mu.Lock()
+		defer manager.mu.Unlock()
+		if ctx.Err() != nil || manager.jobs[job.ID] != job || job.State != "downloading" {
+			return errors.New("傳輸已停止")
+		}
+		job.File, job.MimeType, job.Key = nativeDownloadEntry(snapshot, "media.mp4"), "video/mp4", ""
+		job.MP4Ready, job.LANTransfer = true, false
+		job.State, job.StopReason, job.Progress, job.Bytes = "completed", "", 1, input.Size
+		job.Revision++
+		return manager.saveLocked()
+	} else if !os.IsNotExist(statErr) {
+		return statErr
+	}
 	staging := filepath.Join(directory, "lan.part")
-	output, err := os.OpenFile(staging, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = output.Close(); _ = os.Remove(staging) }()
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
-	idle := time.AfterFunc(30*time.Second, stop)
-	defer idle.Stop()
-	client := &http.Client{Transport: &http.Transport{Proxy: nil, ResponseHeaderTimeout: 8 * time.Second}, Timeout: 24 * time.Hour, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
-	defer client.CloseIdleConnections()
-	request, err := http.NewRequestWithContext(ctx, "GET", input.URL, nil)
-	if err != nil {
-		return err
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != 200 || response.ContentLength != input.Size {
-		return errors.New("檔案大小已變更")
-	}
-	buffer := make([]byte, 256*1024)
-	var done int64
-	reader := io.LimitReader(response.Body, input.Size+1)
-	for {
-		n, readErr := reader.Read(buffer)
-		if n > 0 {
-			idle.Reset(30 * time.Second)
-			done += int64(n)
-			if done > input.Size {
-				return errors.New("檔案超出預期大小")
+	intermediate := filepath.Join(directory, "media.mp4")
+	if _, err := os.Lstat(staging); os.IsNotExist(err) {
+		if info, err := os.Lstat(intermediate); err == nil {
+			if !info.Mode().IsRegular() {
+				return errors.New("傳輸中間檔案無效")
 			}
-			if _, err := output.Write(buffer[:n]); err != nil {
+			if err := os.Rename(intermediate, staging); err != nil {
 				return err
 			}
-			manager.mu.Lock()
-			job.Bytes = done
-			job.Progress = float64(done) / float64(input.Size)
-			manager.mu.Unlock()
-		}
-		if readErr == io.EOF {
-			break
-		}
-		if readErr != nil {
-			return readErr
+		} else if !os.IsNotExist(err) {
+			return err
 		}
 	}
-	idle.Stop()
+	offset := int64(0)
+	if info, err := os.Lstat(staging); err == nil {
+		if !info.Mode().IsRegular() || info.Size() > input.Size {
+			return errors.New("傳輸暫存檔案無效")
+		}
+		offset = info.Size()
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	output, err := os.OpenFile(staging, os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = output.Sync(); _ = output.Close() }()
+	done := offset
+	if offset < input.Size {
+		ctx, stop := context.WithCancel(ctx)
+		defer stop()
+		idle := time.AfterFunc(30*time.Second, stop)
+		defer idle.Stop()
+		client := &http.Client{Transport: &http.Transport{Proxy: nil, ResponseHeaderTimeout: 8 * time.Second}, Timeout: 24 * time.Hour, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+		defer client.CloseIdleConnections()
+		request, err := http.NewRequestWithContext(ctx, "GET", input.URL, nil)
+		if err != nil {
+			return err
+		}
+		if offset > 0 {
+			request.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			return err
+		}
+		defer response.Body.Close()
+		if response.StatusCode == http.StatusOK {
+			offset = 0
+			if err := output.Truncate(0); err != nil {
+				return err
+			}
+		} else if response.StatusCode == http.StatusPartialContent {
+			start, end, total, valid := nativeDownloadRange(response.Header.Get("Content-Range"))
+			if !valid || start != offset || total != input.Size || end != input.Size-1 {
+				return errors.New("續傳範圍無效")
+			}
+		} else {
+			return errors.New("檔案回應無效")
+		}
+		if response.ContentLength != input.Size-offset {
+			return errors.New("檔案大小已變更")
+		}
+		if _, err := output.Seek(offset, io.SeekStart); err != nil {
+			return err
+		}
+		buffer := make([]byte, 256*1024)
+		done = offset
+		reader := io.LimitReader(response.Body, input.Size-offset+1)
+		for {
+			n, readErr := reader.Read(buffer)
+			if n > 0 {
+				idle.Reset(30 * time.Second)
+				done += int64(n)
+				if done > input.Size {
+					return errors.New("檔案超出預期大小")
+				}
+				if _, err := output.Write(buffer[:n]); err != nil {
+					return err
+				}
+				manager.mu.Lock()
+				job.Bytes = done
+				job.Progress = float64(done) / float64(input.Size)
+				manager.mu.Unlock()
+			}
+			if readErr == io.EOF {
+				break
+			}
+			if readErr != nil {
+				return readErr
+			}
+		}
+		idle.Stop()
+	}
 	if done != input.Size {
 		return io.ErrUnexpectedEOF
 	}
@@ -215,9 +288,13 @@ func (manager *nativeDownloads) receiveLANFileData(ctx context.Context, job *nat
 	}
 	size, digest, err := nativeMP4DigestContext(ctx, staging, nil)
 	if err != nil {
+		if ctx.Err() == nil {
+			_ = os.Remove(staging)
+		}
 		return err
 	}
 	if size != input.Size || digest != input.Digest {
+		_ = os.Remove(staging)
 		return errors.New("檔案 SHA-256 不一致")
 	}
 	manager.mu.Lock()

@@ -20,6 +20,7 @@ import 'lan_background.dart';
 import 'lan_network_policy.dart';
 import 'lan_playback_leases.dart';
 import 'lan_season_transfer.dart';
+import 'lan_season_journal.dart';
 
 export 'lan_models.dart';
 export 'lan_season_transfer.dart';

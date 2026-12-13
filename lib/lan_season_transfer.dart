@@ -46,6 +46,7 @@ String _episodeKey(DownloadJob job) =>
 Future<LanSeasonResult> transferSeasonFiles(
   List<DownloadJob> jobs, {
   required List<DownloadJob> local,
+  Future<void> Function(LanSeasonEntry)? checkpoint,
   required bool move,
   required bool Function() current,
   required void Function(LanSeasonProgress) onProgress,
@@ -56,7 +57,10 @@ Future<LanSeasonResult> transferSeasonFiles(
   receive,
 }) async {
   final entries = <LanSeasonEntry>[];
-  final existing = local.map(_episodeKey).toSet();
+  final existing = local
+      .where((job) => !job.lanPending)
+      .map(_episodeKey)
+      .toSet();
   final sorted = jobs.toList();
   sortEpisodeItems(sorted, (job) => job.episode);
   final seen = <String>{};
@@ -112,6 +116,7 @@ Future<LanSeasonResult> transferSeasonFiles(
         );
       }
     }
+    if (checkpoint != null) await checkpoint(entries.last);
     progress(null);
   }
   return LanSeasonResult(

@@ -21,7 +21,7 @@ class LanSeasonTransferButton extends StatelessWidget {
         scrollable: true,
         title: Text(move ? '整季搬移到本機？' : '整季複製到本機？'),
         content: Text(
-          '${drama.title}\n將重新讀取此劇目全部已完成下載的分集，包含尚未展開或載入的集數。\n${move ? '逐集完整保存並核對後才刪除來源；取消時，已搬移的集數不會回復。' : '複製後保留來源檔案。'}\n本機已有資料的集數會略過並保留來源；失敗會逐集列出，尚未處理的集數保留來源。',
+          '${drama.title}\n將重新讀取此劇目全部已完成下載的分集，包含尚未展開或載入的集數。\n${move ? '逐集完整保存並核對後才刪除來源；取消時，已搬移的集數不會回復。' : '複製後保留來源檔案。'}\n本機已有成品或一般下載工作的集數會略過；中斷傳輸可續傳，再次操作同一整季可接續未完成清單。',
         ),
         actions: [
           TextButton(

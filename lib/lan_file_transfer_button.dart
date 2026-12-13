@@ -22,7 +22,7 @@ class LanFileTransferButton extends StatelessWidget {
         scrollable: true,
         title: Text(move ? '搬移到本機？' : '複製到本機？'),
         content: Text(
-          '${job.drama.title} · 第 ${job.episode.number} 集\n${move ? '本機完整保存並核對成功後，才刪除對方檔案。' : '對方檔案會保留。'}\n同集檔案不會被覆寫；傳輸中斷時來源檔案會保留。',
+          '${job.drama.title} · 第 ${job.episode.number} 集\n${move ? '本機完整保存並核對成功後，才刪除對方檔案。' : '對方檔案會保留。'}\n同集成品不會被覆寫；中斷時保留來源與暫存，再次操作可接續傳輸。',
         ),
         actions: [
           TextButton(

@@ -128,7 +128,7 @@ func TestLANFileRejectsCorruptShortAndRedirectedTransfers(t *testing.T) {
 		})
 	}
 }
-func TestLANFileCancellationKeepsSourceAndRemovesTemporary(t *testing.T) {
+func TestLANFileCancellationKeepsSourceAndTemporary(t *testing.T) {
 	entered := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { close(entered); <-r.Context().Done() }))
 	defer server.Close()
@@ -150,8 +150,8 @@ func TestLANFileCancellationKeepsSourceAndRemovesTemporary(t *testing.T) {
 	if job.State != "paused" {
 		t.Fatal(job.State)
 	}
-	if _, err := os.Stat(filepath.Join(manager.jobDirectory(job.nativeDownloadJob), "lan.part")); !os.IsNotExist(err) {
-		t.Fatal("temporary file retained")
+	if _, err := os.Stat(filepath.Join(manager.jobDirectory(job.nativeDownloadJob), "lan.part")); err != nil {
+		t.Fatal("temporary file missing", err)
 	}
 }
 func TestLANFileRejectsNonLoopbackAndInvalidDescriptions(t *testing.T) {
@@ -160,5 +160,122 @@ func TestLANFileRejectsNonLoopbackAndInvalidDescriptions(t *testing.T) {
 		if _, err := manager.lanTransfer(context.Background(), lanFileInput(address, syntheticMP4Container())); err == nil {
 			t.Fatal(address)
 		}
+	}
+}
+
+func TestLANFileResumesAfterRestartWithFreshURL(t *testing.T) {
+	for _, mode := range []string{"range", "full", "invalid-range"} {
+		t.Run(mode, func(t *testing.T) {
+			body := syntheticMP4Container()
+			first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Length", fmt.Sprint(len(body)))
+				_, _ = w.Write(body[:20])
+			}))
+			manager := downloadTestManager(t)
+			input := lanFileInput(first.URL, body)
+			input.LANTransfer.Peer = "paired-device"
+			value, err := manager.lanTransfer(context.Background(), input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := value.(map[string]any)["id"].(string)
+			if state := waitLANFile(t, manager, id)["state"]; state != "failed" {
+				t.Fatal(state)
+			}
+			manager.close()
+			first.Close()
+			reopened := newNativeDownloads(manager.engine)
+			defer reopened.close()
+			requested := make(chan string, 1)
+			next := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requested <- r.Header.Get("Range")
+				if mode == "full" {
+					w.Header().Set("Content-Length", fmt.Sprint(len(body)))
+					_, _ = w.Write(body)
+					return
+				}
+				start := 20
+				if mode == "invalid-range" {
+					start = 19
+				}
+				w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, len(body)-1, len(body)))
+				w.Header().Set("Content-Length", fmt.Sprint(len(body)-start))
+				w.WriteHeader(http.StatusPartialContent)
+				_, _ = w.Write(body[start:])
+			}))
+			defer next.Close()
+			input.LANTransfer.URL = next.URL
+			changed := input
+			changed.LANTransfer.Peer = "other-device"
+			if _, err := reopened.lanTransfer(context.Background(), changed); err == nil {
+				t.Fatal("resumed from different device")
+			}
+			if _, err := reopened.lanTransfer(context.Background(), input); err != nil {
+				t.Fatal(err)
+			}
+			state := waitLANFile(t, reopened, id)["state"]
+			if got := <-requested; got != "bytes=20-" {
+				t.Fatal("not resumed", got)
+			}
+			if mode == "invalid-range" {
+				if state != "failed" {
+					t.Fatal(state)
+				}
+				return
+			}
+			if state != "completed" {
+				t.Fatal(state)
+			}
+			plan, _, err := reopened.localPlan(input.Drama.ID, 1, input.Chapter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer reopened.releaseRead(plan.Session)
+			data, err := os.ReadFile(plan.URL)
+			if err != nil || string(data) != string(body) {
+				t.Fatal("invalid resumed media", err)
+			}
+		})
+	}
+}
+
+func TestLANFileRecoversPublishedAndIntermediateAfterInterruptedCommit(t *testing.T) {
+	for _, mode := range []string{"published", "intermediate"} {
+		t.Run(mode, func(t *testing.T) {
+			body := syntheticMP4Container()
+			manager := downloadTestManager(t)
+			input := lanFileInput("http://127.0.0.1:1/fresh", body)
+			id := nativeDownloadID(input.Drama.ID, input.Index, input.Chapter.ID)
+			job := &nativeDownloadRecord{LANTransfer: true, LANDigest: input.LANTransfer.Digest,
+				nativeDownloadJob: nativeDownloadJob{ID: id, Drama: input.Drama, Chapter: input.Chapter, Index: 1, State: "paused", Total: int64(len(body))}}
+			manager.mu.Lock()
+			if err := manager.assignNamedFolder(&job.nativeDownloadJob); err != nil {
+				t.Fatal(err)
+			}
+			manager.jobs[id] = job
+			if err := manager.saveLocked(); err != nil {
+				t.Fatal(err)
+			}
+			manager.mu.Unlock()
+			target := filepath.Join(manager.jobDirectory(job.nativeDownloadJob), "media.mp4")
+			if mode == "published" {
+				target = filepath.Join(manager.namedDirectory(job.nativeDownloadJob), nativeDownloadEntry(job.nativeDownloadJob, "media.mp4"))
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(target, body, 0600); err != nil {
+				t.Fatal(err)
+			}
+			manager.close()
+			reopened := newNativeDownloads(manager.engine)
+			defer reopened.close()
+			if _, err := reopened.lanTransfer(context.Background(), input); err != nil {
+				t.Fatal(err)
+			}
+			if state := waitLANFile(t, reopened, id)["state"]; state != "completed" {
+				t.Fatal(state)
+			}
+		})
 	}
 }

@@ -26,6 +26,7 @@ type nativeDownloadEpisode struct {
 }
 
 type nativeDownloadJob struct {
+	LANPending         bool        `json:"lanPending,omitempty"`
 	ProcessingStage    string      `json:"processingStage,omitempty"`
 	ProcessingProgress float64     `json:"processingProgress,omitempty"`
 	Layout             int         `json:"layout,omitempty"`
@@ -52,6 +53,8 @@ type nativeDownloadJob struct {
 }
 
 type nativeDownloadRecord struct {
+	LANDigest        string  `json:"lanDigest,omitempty"`
+	LANPeer          string  `json:"lanPeer,omitempty"`
 	LANTransfer      bool    `json:"lanTransfer,omitempty"`
 	RawReady         bool    `json:"rawReady,omitempty"`
 	MP4Ready         bool    `json:"mp4Ready,omitempty"`
@@ -277,6 +280,7 @@ func (manager *nativeDownloads) snapshot() ([]nativeDownloadJob, error) {
 	for _, record := range manager.jobs {
 		if nativeDownloadAvailable(record.nativeDownloadJob) {
 			job := record.nativeDownloadJob
+			job.LANPending = record.LANTransfer
 			if claim := manager.finalizing[record.ID]; claim != nil && record.State == "processing" {
 				job.ProcessingStage, job.ProcessingProgress = claim.phase, claim.progress
 			}
@@ -482,7 +486,7 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 			}
 		case "resume":
 			if job.LANTransfer {
-				return errors.New("請刪除未完成的區網傳輸，再從區網影片重新複製")
+				return errors.New("請連線原來源裝置，再從區網影片選擇複製或搬移以接續傳輸")
 			}
 			if job.State == "paused" || job.State == "failed" || job.State == "waiting" {
 				job.State, job.Error, job.Archived = "queued", "", false

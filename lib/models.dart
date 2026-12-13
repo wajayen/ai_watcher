@@ -414,6 +414,7 @@ class DownloadJob {
     this.quality = 0,
     this.actualQuality = 0,
     this.error = '',
+    this.lanPending = false,
     this.processingStage = '',
     this.processingProgress = 0,
     this.stopReason = '',
@@ -446,6 +447,7 @@ class DownloadJob {
     return '${actualQuality}P';
   }
 
+  final bool lanPending;
   final String processingStage;
   final double processingProgress;
   final String error;
@@ -491,6 +493,7 @@ class DownloadJob {
     quality: quality,
     actualQuality: actualQuality,
     error: error,
+    lanPending: lanPending,
     processingStage: processingStage,
     processingProgress: processingProgress,
     stopReason: stopReason,
@@ -516,6 +519,7 @@ class DownloadJob {
     quality: intValue(value['quality']),
     actualQuality: intValue(value['actualQuality']),
     error: value['error'] as String? ?? '',
+    lanPending: value['lanPending'] == true,
     processingStage: value['processingStage'] as String? ?? '',
     processingProgress: ((value['processingProgress'] as num?)?.toDouble() ?? 0)
         .clamp(0, 1),
