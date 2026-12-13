@@ -124,22 +124,32 @@ class RemoteButton extends StatelessWidget {
     focusNode: focusNode,
     onFocus: onFocus,
     label: label,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[Icon(icon, size: 22), const SizedBox(width: 8)],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 17,
-              color: onPressed == null
-                  ? Theme.of(context).disabledColor
-                  : Theme.of(context).colorScheme.onSurface,
+    child: ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 22),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              fit: FlexFit.loose,
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 17,
+                  color: onPressed == null
+                      ? Theme.of(context).disabledColor
+                      : Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
