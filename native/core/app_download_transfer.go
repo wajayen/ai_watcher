@@ -118,11 +118,7 @@ func nativeDownloadValidator(header http.Header) string {
 }
 
 func nativeDownloadRange(value string) (int64, int64, int64, bool) {
-	var start, end, total int64
-	if count, err := fmt.Sscanf(value, "bytes %d-%d/%d", &start, &end, &total); err != nil || count != 3 {
-		return 0, 0, 0, false
-	}
-	return start, end, total, start >= 0 && end >= start && total > end
+	return nativeContentRange(value)
 }
 
 func (manager *nativeDownloads) downloadFile(ctx context.Context, address, referer, target string, key bool, progress func(int64, int64)) (int64, error) {

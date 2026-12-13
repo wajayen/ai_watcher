@@ -108,8 +108,23 @@ jobs:
           name: native-tests-${{ matrix.os }}-${{ matrix.all_sources }}
           path: build/test-results
 
+  parser-fuzz:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/go.mod
+          cache-dependency-path: native/go.sum
+      - run: go test ./core -run '^$' -fuzz '^FuzzProviderCatalogs$' -fuzztime 15s -parallel 2
+        working-directory: native
+      - run: go test ./core -run '^$' -fuzz '^FuzzDownloadContentRange$' -fuzztime 15s -parallel 2
+        working-directory: native
+
   android:
-    needs: [checks, flutter-tests, native-tests]
+    needs: [checks, flutter-tests, native-tests, parser-fuzz]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -183,7 +198,7 @@ jobs:
           name: android-package-smoke
           path: build/android-package-smoke.json
   windows:
-    needs: [checks, flutter-tests, native-tests]
+    needs: [checks, flutter-tests, native-tests, parser-fuzz]
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
@@ -221,7 +236,7 @@ jobs:
           retention-days: 14
 
   ios:
-    needs: [checks, flutter-tests, native-tests]
+    needs: [checks, flutter-tests, native-tests, parser-fuzz]
     runs-on: macos-latest
     timeout-minutes: 60
     strategy:
