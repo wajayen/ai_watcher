@@ -106,9 +106,20 @@ class DiagnosticJournal {
   }
 
   Future<List<Map<String, Object?>>> readRecent() async {
+    final events = <Map<String, Object?>>[];
+    for (final target in [file, File('${file.path}.previous')]) {
+      events.addAll(await _readRecentFile(target, 64 - events.length));
+      if (events.length == 64) break;
+    }
+    return events.reversed.toList();
+  }
+
+  Future<List<Map<String, Object?>>> _readRecentFile(
+    File target,
+    int limit,
+  ) async {
     try {
-      if (!await file.exists()) return [];
-      final reader = await file.open();
+      final reader = await target.open();
       late List<int> bytes;
       var offset = 0;
       try {
@@ -125,7 +136,7 @@ class DiagnosticJournal {
       if (offset > 0 && lines.isNotEmpty) lines = lines.skip(1).toList();
       final events = <Map<String, Object?>>[];
       for (final line in lines.reversed) {
-        if (events.length == 64) break;
+        if (events.length == limit) break;
         if (line.length > 16384) continue;
         try {
           final value = jsonDecode(line);
@@ -138,7 +149,7 @@ class DiagnosticJournal {
           continue;
         }
       }
-      return events.reversed.toList();
+      return events;
     } catch (_) {
       return [];
     }

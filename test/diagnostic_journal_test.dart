@@ -82,6 +82,50 @@ void main() {
       }
     },
   );
+  for (final current in [null, '', '{"interrupted":', '{"event":"new"}\n']) {
+    test('recovers rotated history with current=$current', () async {
+      final root = await Directory.systemTemp.createTemp('watcher-rotation-');
+      final file = File('${root.path}/events.log');
+      try {
+        await File('${file.path}.previous').writeAsString(
+          '${jsonEncode({'event': 'old', 'token': 'legacy-secret'})}\n',
+        );
+        if (current != null) await file.writeAsString(current);
+        final recent = await DiagnosticJournal(file).readRecent();
+        expect(
+          recent.map((event) => event['event']),
+          current == '{"event":"new"}\n' ? ['old', 'new'] : ['old'],
+        );
+        expect(recent.first['token'], '[redacted]');
+        expect(jsonEncode(recent), isNot(contains('legacy-secret')));
+      } finally {
+        await root.delete(recursive: true);
+      }
+    });
+  }
+  test('combined history keeps the newest 64 in append order', () async {
+    final root = await Directory.systemTemp.createTemp('watcher-history-');
+    final file = File('${root.path}/events.log');
+    try {
+      String entries(int start, int end) {
+        final lines = [
+          for (var i = start; i < end; i++)
+            jsonEncode({'event': i, 'time': 100 - i}),
+        ];
+        return '${lines.join('\n')}\n';
+      }
+
+      await File('${file.path}.previous').writeAsString(entries(0, 40));
+      await file.writeAsString(entries(40, 70));
+      final recent = await DiagnosticJournal(file).readRecent();
+      expect(
+        recent.map((event) => event['event']),
+        List.generate(64, (i) => i + 6),
+      );
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
   test(
     'write failure is nonfatal and recovers after storage becomes usable',
     () async {
