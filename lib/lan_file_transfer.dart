@@ -66,14 +66,9 @@ extension LanFileTransfer on LanController {
     try {
       final intent = LanPlaybackIntent.fromJson(body['intent']);
       final jobs = await repository.downloads();
-      final job = jobs
-          .where(
-            (job) =>
-                job.completed &&
-                job.drama.id == intent.drama.id &&
-                intent.matchesEpisode(job.episode),
-          )
-          .first;
+      final job =
+          intent.completedDownload(jobs) ??
+          (throw StateError('已完成影片已變更或分集不唯一'));
       final info = await repository.downloadTransfer('describe', id: job.id);
       final share = _downloadShares[token];
       if (share == null || connection != remote || !store.canDownload) {

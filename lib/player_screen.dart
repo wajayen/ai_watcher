@@ -524,6 +524,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             identical(_plan, plan);
         if (!current()) throw StateError('播放內容已變更，請重新開啟投放');
         final castPlan = await _castPlayback.play(
+          isCurrent: current,
           device: device,
           plan: plan,
           drama: widget.detail.drama,
@@ -919,6 +920,12 @@ class _PlayerScreenState extends State<PlayerScreen>
           CastController.current.isCasting &&
           CastController.current.device != null,
       openCast: (plan) => _castPlayback.play(
+        isCurrent: () =>
+            mounted &&
+            !_closed &&
+            index == _index &&
+            _profileEpoch == widget.store.profileEpoch &&
+            !widget.store.locked,
         device: CastController.current.device!,
         plan: plan,
         drama: widget.detail.drama,

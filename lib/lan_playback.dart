@@ -209,6 +209,28 @@ extension LanPlayback on LanController {
         }
         return;
       }
+      if (plan == null && store.canDownload && repository.supportsDownloads) {
+        final requested = Episode({
+          'id': pending.intent.episodeID,
+          'title': '第 ${pending.intent.episode} 集',
+          'currentEpisode': pending.intent.episode,
+        }, pending.intent.episode);
+        plan = await repository.downloadedPlayback(
+          pending.intent.drama,
+          requested,
+        );
+        if (plan != null) {
+          detail = DramaDetail(pending.intent.drama, [
+            requested,
+          ], warning: '目前僅列出接收裝置取得的區網下載分集');
+        }
+      }
+      if (pending.cancelled || _preparedPlayback != pending || _run != run) {
+        if (plan != null) {
+          await repository.release(plan.session).catchError((Object _) {});
+        }
+        return;
+      }
       detail ??= await repository.detail(pending.intent.drama);
       if (pending.cancelled || _preparedPlayback != pending || _run != run) {
         if (plan != null) {

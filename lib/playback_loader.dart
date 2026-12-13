@@ -23,13 +23,7 @@ class PlaybackLoader {
       return repository.resolveOnline(drama, episode, quality: quality);
     }
     if (localOnly) {
-      PlaybackPlan? local;
-      try {
-        local = await repository.localPlayback(drama, episode);
-      } on AppFailure catch (failure) {
-        if (failure.code != 'local_media') rethrow;
-      }
-      final plan = local ?? await repository.downloadedPlayback(drama, episode);
+      final plan = await repository.preferredDownloadedPlayback(drama, episode);
       if (plan == null || !(plan.local || plan.origin == PlaybackOrigin.lan)) {
         throw AppFailure('本機或區網影片無法使用，請確認檔案與裝置連線後重試。', code: 'local_media');
       }
@@ -46,11 +40,46 @@ class PlaybackLoader {
     return repository.resolve(drama, episode, quality: quality);
   });
 
-  Future<PlaybackPlan?> fallback(PlaybackPlan current) =>
-      _load(() => repository.fallback(current));
+  Future<PlaybackPlan?> fallback(
+    PlaybackPlan current, {
+    Drama? drama,
+    Episode? episode,
+    bool online = false,
+  }) => _load(() async {
+    if (!online && drama != null && episode != null) {
+      final downloaded = await repository.preferredDownloadedPlayback(
+        drama,
+        episode,
+      );
+      if (downloaded != null) return downloaded;
+    }
+    return repository.fallback(current);
+  });
 
-  Future<PlaybackPlan?> use(PlaybackPlan prepared) =>
-      _load(() async => prepared);
+  Future<PlaybackPlan?> use(
+    PlaybackPlan prepared, {
+    Drama? drama,
+    Episode? episode,
+    bool online = false,
+  }) => _load(() async {
+    if (online || drama == null || episode == null) return prepared;
+    final selected =
+        await repository.preferredDownloadedPlayback(
+          drama,
+          episode,
+          current: prepared,
+        ) ??
+        prepared;
+    if (!identical(selected, prepared)) {
+      try {
+        await _release(prepared.session);
+      } catch (_) {
+        await _release(selected.session);
+        rethrow;
+      }
+    }
+    return selected;
+  });
 
   Future<PlaybackPlan?> _load(Future<PlaybackPlan> Function() resolve) async {
     if (_closed) {

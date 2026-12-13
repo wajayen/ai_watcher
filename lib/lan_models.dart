@@ -193,6 +193,20 @@ class LanPlaybackIntent {
   bool matchesEpisode(Episode candidate) => episodeID.isNotEmpty
       ? candidate.id == episodeID
       : candidate.number == episode;
+  DownloadJob? completedDownload(Iterable<DownloadJob> jobs) {
+    DownloadJob? selected;
+    for (final job in jobs) {
+      if (!job.completed ||
+          job.drama.id != drama.id ||
+          job.drama.source != drama.source ||
+          !matchesEpisode(job.episode)) {
+        continue;
+      }
+      if (selected != null) return null;
+      selected = job;
+    }
+    return selected;
+  }
 }
 
 class LanIncomingPlayback {

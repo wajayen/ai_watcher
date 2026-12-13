@@ -281,9 +281,19 @@ class PlaybackController extends ChangeNotifier {
       });
       if (!isCurrent(ticket)) return null;
       prepared = retained != null
-          ? await _loader.fallback(retained!)
+          ? await _loader.fallback(
+              retained!,
+              drama: detail.drama,
+              episode: detail.episodes[index],
+              online: online,
+            )
           : warmed != null
-          ? await _loader.use(warmed)
+          ? await _loader.use(
+              warmed,
+              drama: detail.drama,
+              episode: detail.episodes[index],
+              online: online,
+            )
           : await _loader.load(
               detail.drama,
               detail.episodes[index],

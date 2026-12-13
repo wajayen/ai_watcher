@@ -208,14 +208,7 @@ extension LanDownloads on LanController {
     }
     final run = _run;
     final jobs = await repository.downloads();
-    final job = jobs
-        .where(
-          (job) =>
-              job.completed &&
-              job.drama.id == intent.drama.id &&
-              intent.matchesEpisode(job.episode),
-        )
-        .firstOrNull;
+    final job = intent.completedDownload(jobs);
     if (job == null) return {'found': false};
     final plan = await repository.localPlayback(job.drama, job.episode);
     if (plan == null || !plan.local || plan.url.isEmpty) {
@@ -490,11 +483,26 @@ extension LanDownloads on LanController {
     String? preparedToken;
     var accepted = false;
     try {
+      var selectedEpisode = episode;
+      if (episode.id.isEmpty) {
+        final candidates = await readCompletedSeason(
+          drama,
+          cancelled: () => !receiving || connection != remote,
+        );
+        final match = LanPlaybackIntent(
+          drama: drama,
+          episodeID: '',
+          episode: episode.number,
+          position: 0,
+        ).completedDownload(candidates);
+        if (match == null) return null;
+        selectedEpisode = match.episode;
+      }
       final data = await _request('media/prepare', {
         'intent': LanPlaybackIntent(
           drama: drama,
-          episodeID: episode.id,
-          episode: episode.number,
+          episodeID: selectedEpisode.id,
+          episode: selectedEpisode.number,
           position: 0,
         ).toJson(),
       }, timeoutMs: 4000);
@@ -540,10 +548,7 @@ extension LanDownloads on LanController {
       if (!receiving || connection != remote) {
         return null;
       }
-      _remoteLeases.add(token, remote);
-      _markMediaActivity();
-      accepted = true;
-      return PlaybackPlan(
+      final plan = PlaybackPlan(
         origin: PlaybackOrigin.lan,
         peerID: remote.peer.id,
         url: url.toString(),
@@ -552,6 +557,10 @@ extension LanDownloads on LanController {
         quality: intValue(data['quality']),
         session: 'lan-media:$token',
       );
+      _remoteLeases.add(token, remote);
+      _markMediaActivity();
+      accepted = true;
+      return plan;
     } catch (_) {
       return null;
     } finally {

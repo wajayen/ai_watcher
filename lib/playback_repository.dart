@@ -28,6 +28,35 @@ mixin PlaybackRepository {
     Drama drama,
     Episode episode,
   ) async => null;
+  bool get canUseDownloadedPlayback => true;
+  Future<PlaybackPlan?> preferredDownloadedPlayback(
+    Drama drama,
+    Episode episode, {
+    PlaybackPlan? current,
+  }) async {
+    if (!canUseDownloadedPlayback) {
+      if (current?.local == true || current?.origin == PlaybackOrigin.lan) {
+        throw AppFailure('目前使用者沒有使用下載影片的權限');
+      }
+      return null;
+    }
+    if (current?.local == true) return current;
+    try {
+      final local = await localPlayback(drama, episode);
+      if (local?.local == true) return local;
+      if (local != null) await release(local.session);
+    } on AppFailure catch (failure) {
+      if (failure.code != 'local_media') rethrow;
+    }
+    if (current?.origin == PlaybackOrigin.lan) return current;
+    try {
+      return await downloadedPlayback(drama, episode);
+    } on AppFailure catch (failure) {
+      if (failure.code != 'local_media') rethrow;
+      return null;
+    }
+  }
+
   Future<PlaybackPlan> resolveOnline(
     Drama drama,
     Episode episode, {

@@ -2,6 +2,7 @@ import 'package:dart_cast/dart_cast.dart';
 
 import 'cast_controller.dart';
 import 'models.dart';
+import 'app_failure.dart';
 import 'playback_repository.dart';
 
 class CastPlaybackCoordinator {
@@ -17,16 +18,23 @@ class CastPlaybackCoordinator {
     required Episode episode,
     required Duration position,
     required Duration fallbackDuration,
+    bool Function()? isCurrent,
   }) async {
-    var selectedPlan = plan;
-    if (!plan.local) {
-      try {
-        final local = await repository.localPlayback(drama, episode);
-        if (local?.local == true) selectedPlan = local!;
-      } catch (_) {}
+    if (isCurrent?.call() == false) throw StateError('播放內容已變更，請重新投放');
+    if (!repository.canUseDownloadedPlayback &&
+        (plan.local || plan.origin == PlaybackOrigin.lan)) {
+      throw AppFailure('目前使用者沒有使用下載影片的權限');
     }
+    final selectedPlan =
+        await repository.preferredDownloadedPlayback(
+          drama,
+          episode,
+          current: plan,
+        ) ??
+        plan;
 
     try {
+      if (isCurrent?.call() == false) throw StateError('播放內容已變更，請重新投放');
       await controller.cast(
         device,
         selectedPlan,

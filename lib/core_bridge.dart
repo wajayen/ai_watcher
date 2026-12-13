@@ -152,13 +152,21 @@ class NativeRepository extends AppRepository {
     Episode episode, {
     int quality = 0,
   }) async {
+    _authorize(drama.source);
+    final epoch = access?.profileEpoch;
+    final downloaded = await preferredDownloadedPlayback(drama, episode);
+    if (epoch != access?.profileEpoch) {
+      if (downloaded != null) await release(downloaded.session);
+      throw AppFailure('使用者已切換，請重新操作');
+    }
+    if (downloaded != null) return downloaded;
     final data = await _read('handoff', {
       'action': NativeAction.prepareHandoff,
       'drama': drama.toJson(),
       'chapter': episode.raw,
       'index': episode.number,
       'quality': quality,
-      'force': access != null && !access!.canDownload,
+      'force': true,
     });
     return PlaybackPlan.fromJson(data);
   }
@@ -244,18 +252,15 @@ class NativeRepository extends AppRepository {
     int quality = 0,
     bool online = false,
   }) async {
-    if (!online && !background && LanController.current?.connection != null) {
+    if (!online) {
       _authorize(drama.source);
       final epoch = access?.profileEpoch;
-      final lan = LanController.current;
-      final shared = identical(lan?.repository, this)
-          ? await lan?.downloadedPlayback(drama, episode)
-          : null;
+      final downloaded = await preferredDownloadedPlayback(drama, episode);
       if (epoch != access?.profileEpoch) {
-        if (shared != null) await release(shared.session);
+        if (downloaded != null) await release(downloaded.session);
         throw AppFailure('使用者已切換，請重新操作');
       }
-      if (shared != null) return shared;
+      if (downloaded != null) return downloaded;
     }
     return PlaybackPlan.fromJson(
       await _read('preload', {
@@ -264,7 +269,7 @@ class NativeRepository extends AppRepository {
         'chapter': episode.raw,
         'index': episode.number,
         'quality': quality,
-        'force': online || access?.canDownload == false,
+        'force': true,
       }),
     );
   }
@@ -755,6 +760,9 @@ class NativeRepository extends AppRepository {
     await _call({'action': NativeAction.detail, 'drama': drama.toJson()}),
   );
   @override
+  bool get canUseDownloadedPlayback => access?.canDownload ?? true;
+
+  @override
   Future<PlaybackPlan?> downloadedPlayback(Drama drama, Episode episode) async {
     _authorize(drama.source);
     final epoch = access?.profileEpoch;
@@ -777,25 +785,13 @@ class NativeRepository extends AppRepository {
   }) async {
     _authorize(drama.source);
     final epoch = access?.profileEpoch;
-    final lan = background ? null : LanController.current;
-    final shared = identical(lan?.repository, this)
-        ? await lan?.downloadedPlayback(drama, episode)
-        : null;
+    final downloaded = await preferredDownloadedPlayback(drama, episode);
     if (epoch != access?.profileEpoch) {
-      if (shared != null) await release(shared.session);
+      if (downloaded != null) await release(downloaded.session);
       throw AppFailure('使用者已切換，請重新操作');
     }
-    if (shared != null) return shared;
-    return PlaybackPlan.fromJson(
-      await _call({
-        'action': NativeAction.resolve,
-        'drama': drama.toJson(),
-        'chapter': episode.raw,
-        'index': episode.number,
-        'quality': quality,
-        'sequence': ++_playbackSequence,
-      }),
-    );
+    if (downloaded != null) return downloaded;
+    return resolveOnline(drama, episode, quality: quality);
   }
 
   @override
@@ -817,7 +813,10 @@ class NativeRepository extends AppRepository {
     if (access?.canDownload != false) {
       try {
         final local = await localPlayback(drama, episode);
-        if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
+        if (epoch != access?.profileEpoch) {
+          if (local != null) await release(local.session);
+          throw AppFailure('使用者已切換，請重新操作');
+        }
         if (local?.local == true) return local!;
       } on AppFailure {
         _authorize(drama.source);
