@@ -62,6 +62,52 @@ Future<void> main(List<String> arguments) async {
   runApp(const AppBootstrap());
 }
 
+Future<void> showShutdownFailureDialog({
+  required BuildContext? context,
+  required Object failure,
+  required VoidCallback onRetry,
+  required Future<void> Function() onForceDestroy,
+}) async {
+  if (context == null || !context.mounted) {
+    AppDiagnostics.record('shutdown_dialog_unavailable', message: failure);
+    await AppDiagnostics.flushShutdownLog();
+    await onForceDestroy();
+    return;
+  }
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: const Text('尚未安全關閉'),
+        content: Text('資料保存或資源釋放尚未完成：$failure\n\n可重試保存，或選擇仍然關閉。尚未保存的變更可能遺失。'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              onRetry();
+            },
+            child: const Text('重試保存並關閉'),
+          ),
+          TextButton(
+            onPressed: () async {
+              AppDiagnostics.record(
+                'shutdown_forced_by_user',
+                message: failure,
+              );
+              await AppDiagnostics.flushShutdownLog();
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              await onForceDestroy();
+            },
+            child: const Text('仍然關閉'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class AppBootstrap extends StatefulWidget {
   const AppBootstrap({super.key});
   @override
@@ -135,43 +181,29 @@ class _AppBootstrapState extends State<AppBootstrap>
       AppDiagnostics.record('shutdown_failed', message: failure);
       await AppDiagnostics.flushShutdownLog();
       if (!mounted) return;
-      await showDialog<void>(
-        context: navigator.currentContext!,
-        barrierDismissible: false,
-        builder: (context) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            title: const Text('尚未安全關閉'),
-            content: Text(
-              '資料保存或資源釋放尚未完成：$failure\n\n可重試保存，或選擇仍然關閉。尚未保存的變更可能遺失。',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _windowClosing = false;
-                  onWindowClose();
-                },
-                child: const Text('重試保存並關閉'),
-              ),
-              TextButton(
-                onPressed: () async {
-                  AppDiagnostics.record(
-                    'shutdown_forced_by_user',
-                    message: failure,
-                  );
-                  await AppDiagnostics.flushShutdownLog();
-                  if (context.mounted) Navigator.pop(context);
-                  await windowManager.destroy();
-                },
-                child: const Text('仍然關閉'),
-              ),
-            ],
-          ),
-        ),
+      await presentShutdownFailureDialog(
+        context: navigator.currentContext,
+        failure: failure,
+        onRetry: () {
+          _windowClosing = false;
+          onWindowClose();
+        },
+        onForceDestroy: windowManager.destroy,
       );
     }
   }
+
+  Future<void> presentShutdownFailureDialog({
+    required BuildContext? context,
+    required Object failure,
+    required VoidCallback onRetry,
+    required Future<void> Function() onForceDestroy,
+  }) => showShutdownFailureDialog(
+    context: context,
+    failure: failure,
+    onRetry: onRetry,
+    onForceDestroy: onForceDestroy,
+  );
 
   @override
   void dispose() {
