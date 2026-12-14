@@ -298,7 +298,7 @@ Android 區網探索相容原始碼位於 `packages/nsd_android`，以 [nsd_andr
 7. 已完成（`0.5.53`）：離線媒體健康檢查及從原始下載重建問題匯出檔。
 8. 已完成（`0.5.54`）：十三種目錄解析 fuzz、嚴格 Content-Range 及 CI 異常輸入驗證。
 9. 已完成（`0.5.55`）：Windows 重複起播／跳轉／記憶體基準及 Android 資源採樣工具。
-10. 雙機與平台故障驗證矩陣。
+10. 已完成工具（`0.5.56`）：雙端 TLS 故障恢復與平台驗證矩陣；實體雙機案例待設備驗證。
 11. 播放、區網及本機儲存架構拆分。
 12. 建置快取診斷、受控重建及逐次日誌。
 
@@ -307,3 +307,5 @@ Android 區網探索相容原始碼位於 `packages/nsd_android`，以 [nsd_andr
 效能基準：先建置 Windows 全站源 ZIP，再執行 `py -3 scripts/benchmark_windows.py --runs 3`。報告包含套件雜湊、合成影片規格、各次樣本與 p50／p95；起播指標包含播放進度達 400 ms 的等待時間，非純解碼首幀時間。比較版本時使用相同硬體與電源設定。
 
 Android 資源採樣：連接 ADB 裝置後，在固定情境執行 `py -3 scripts/profile_android.py --serial 裝置序號 --scenario idle --seconds 60`，另以 playback／download 重複採樣。工具不重設電池統計、不切換 Wi-Fi、不更改電量；電池計數差包含整機活動，不能視為本程式的瓦數。無裝置時報告會明確標示不可用。
+
+平台矩陣可執行 `py -3 scripts/validate_matrix.py`，報告區分原生雙端 TLS／重啟／範圍讀取、控制器網路恢復與 TV 合成操作，並列出 ADB 裝置。實體雙機的背景串流、Wi-Fi／IP 切換、休眠、程序重啟與 Android TV 遙控案例固定標為待實機驗證，不以本機兩個服務或模擬事件取代。工具不自動切換使用者網路或讓電腦休眠。
