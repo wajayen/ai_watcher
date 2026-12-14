@@ -50,7 +50,7 @@ class LanFileTransferButton extends StatelessWidget {
     tooltip: (link.connection?.fileTransfer ?? 0) >= 1
         ? '複製或搬移影片'
         : '請更新兩端應用以傳輸影片',
-    enabled: link.connection?.fileTransfer == 1,
+    enabled: (link.connection?.fileTransfer ?? 0) >= 1,
     icon: const Icon(Icons.drive_file_move_outline),
     onSelected: (move) => unawaited(_transfer(context, move)),
     itemBuilder: (_) => const [
