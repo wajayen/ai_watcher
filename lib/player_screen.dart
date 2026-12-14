@@ -38,6 +38,30 @@ import 'sources_screen.dart';
 import 'lan_controller.dart';
 import 'lan_screen.dart';
 
+bool isPlaybackForegroundState(
+  AppLifecycleState state,
+  TargetPlatform platform,
+) {
+  if (state == AppLifecycleState.resumed) return true;
+  if (state == AppLifecycleState.inactive &&
+      platform != TargetPlatform.android &&
+      platform != TargetPlatform.iOS) {
+    return true;
+  }
+  return false;
+}
+
+bool shouldPauseOnLifecycleState(
+  AppLifecycleState state,
+  TargetPlatform platform,
+) {
+  if (state == AppLifecycleState.paused) return true;
+  if (state == AppLifecycleState.inactive) {
+    return platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+  }
+  return false;
+}
+
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
     super.key,
@@ -687,13 +711,12 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
+    _foreground = isPlaybackForegroundState(state, defaultTargetPlatform);
     _syncDanmaku();
     _syncPreload();
     _health.reset();
     if (!_foreground) _interactions.cancel();
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
+    if (shouldPauseOnLifecycleState(state, defaultTargetPlatform)) {
       _playIntent = false;
       _player.pause();
       _saveProgress(flush: true);
