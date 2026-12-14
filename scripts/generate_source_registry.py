@@ -21,6 +21,8 @@ def generate():
             raise ValueError('Invalid source metadata: ' + identifier)
         if source.get('group') != identifier and source.get('group') not in data['groups']:
             raise ValueError('Invalid source group: ' + identifier)
+        if not isinstance(source.get('catalogPausedReason', ''), str):
+            raise ValueError('Invalid catalog pause reason: ' + identifier)
         if not isinstance(source.get('aliases'), list) or any(not isinstance(alias, str) for alias in source['aliases']):
             raise ValueError('Invalid source aliases: ' + identifier)
         if identifier in ids or source['status'] not in {'active', 'experimental', 'retired'}:
@@ -49,6 +51,7 @@ def generate():
         ('Groups', {s['id']: s['group'] for s in sources}),
         ('Entries', {s['id']: s['entryName'] for s in sources}),
         ('Status', {s['id']: s['status'] for s in sources}),
+        ('CatalogPausedReasons', {s['id']: s['catalogPausedReason'] for s in sources if s.get('catalogPausedReason')}),
         ('GroupNames', data['groups']),
     ]:
         dart += ['const sourceRegistry' + name + ' = <String, String>{']

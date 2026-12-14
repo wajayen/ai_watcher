@@ -99,6 +99,7 @@ class LibraryUpdater extends ChangeNotifier {
   Future<void> update(Iterable<SourceSite> sources) async {
     if (!_valid || !repository.supportsSourceManagement) return;
     final selected = sources
+        .where((source) => source.catalogEnabled)
         .map((source) => source.id)
         .toSet()
         .where((source) => store.allowsSource(source) && !busy(source))

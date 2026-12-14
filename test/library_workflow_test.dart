@@ -80,11 +80,17 @@ void main() {
       await updater.update(SourceSite.knownValues);
       expect(
         repository.starts,
-        store.sources.map((source) => '${source.id}:update').toList(),
+        store.sources
+            .where((source) => source.catalogEnabled)
+            .map((source) => '${source.id}:update')
+            .toList(),
       );
       expect(updater.error('hongguo'), contains('合成站源启动失败'));
+      for (final id in ['18jav', 'avjoy']) {
+        expect(updater.busy(id), isFalse);
+      }
       for (final source in store.sources.where(
-        (source) => source.id != 'hongguo',
+        (source) => source.id != 'hongguo' && source.catalogEnabled,
       )) {
         expect(updater.busy(source.id), isTrue);
       }

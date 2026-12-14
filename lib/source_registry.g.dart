@@ -40,7 +40,7 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("avjoy", "AVJoy", "成人影片"),
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
 ];
-const sourceRegistryFingerprint = "abd7119fa4661a62514fc8575317e13a91ffd6718a657d3f5ee8055a3494e040";
+const sourceRegistryFingerprint = "1b2f1aebd681d1221e9e7afaafb2c3469b0f588003e5cbf36646f9adaebb1833";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",
@@ -106,6 +106,10 @@ const sourceRegistryStatus = <String, String>{
   "xiaoyakankan": "active",
   "missav": "retired",
   "agedm": "retired",
+};
+const sourceRegistryCatalogPausedReasons = <String, String>{
+  "18jav": "來源要求瀏覽器驗證（HTTP 403），暫停自動瀏覽；既有下載與觀看記錄保留。",
+  "avjoy": "來源目前無法連線，暫停自動瀏覽；既有下載與觀看記錄保留。",
 };
 const sourceRegistryGroupNames = <String, String>{
   "huangguo": "黃果",

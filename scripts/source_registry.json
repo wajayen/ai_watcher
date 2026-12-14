@@ -200,7 +200,8 @@
         "18jav",
         "18jav.tv",
         "www.18jav.tv"
-      ]
+      ],
+      "catalogPausedReason": "來源要求瀏覽器驗證（HTTP 403），暫停自動瀏覽；既有下載與觀看記錄保留。"
     },
     {
       "id": "tinyavideo",
@@ -226,7 +227,8 @@
         "avjoy",
         "avjoy.me",
         "www.avjoy.me"
-      ]
+      ],
+      "catalogPausedReason": "來源目前無法連線，暫停自動瀏覽；既有下載與觀看記錄保留。"
     },
     {
       "id": "xiaoyakankan",

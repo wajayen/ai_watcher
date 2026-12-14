@@ -249,8 +249,11 @@ class LocalStore extends ChangeNotifier {
 
   Set<String> get visibleSourceIDs =>
       locked ? const {} : _visibleSourceIDs(_current);
-  List<SourceSite> get visibleSources =>
-      sources.where((site) => visibleSourceIDs.contains(site.id)).toList();
+  List<SourceSite> get visibleSources => sources
+      .where(
+        (site) => site.catalogEnabled && visibleSourceIDs.contains(site.id),
+      )
+      .toList();
   bool isSourceVisible(String source) => visibleSourceIDs.contains(source);
 
   void _loadLibrary() {

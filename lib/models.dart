@@ -55,6 +55,9 @@ class SourceSite {
   String get groupId => sourceRegistryGroups[id] ?? id;
   String get groupName => sourceRegistryGroupNames[groupId] ?? name;
   String get entryName => sourceRegistryEntries[id] ?? name;
+  String get catalogPausedReason =>
+      sourceRegistryCatalogPausedReasons[id] ?? '';
+  bool get catalogEnabled => catalogPausedReason.isEmpty;
   String get stage => sourceRegistryStatus[id] ?? 'retired';
 
   static const hongguo = SourceSite('hongguo', '紅果', '短劇 · 漫劇 · AI 劇');
