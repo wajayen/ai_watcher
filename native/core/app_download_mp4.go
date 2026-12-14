@@ -37,7 +37,7 @@ func nativeMP4Digest(file string) (int64, string, error) {
 	return nativeMP4DigestContext(context.Background(), file, nil)
 }
 func nativeMP4DigestContext(ctx context.Context, file string, progress func(int64, int64)) (int64, string, error) {
-	input, err := os.OpenFile(file, os.O_RDWR, 0600)
+	input, err := os.Open(file)
 	if err != nil {
 		return 0, "", err
 	}
@@ -110,9 +110,6 @@ func nativeMP4DigestContext(ctx context.Context, file string, progress func(int6
 		return 0, "", errors.New("MP4 驗證期間檔案大小變更")
 	}
 	if err := ctx.Err(); err != nil {
-		return 0, "", err
-	}
-	if err := input.Sync(); err != nil {
 		return 0, "", err
 	}
 	return info.Size(), hex.EncodeToString(hash.Sum(nil)), nil

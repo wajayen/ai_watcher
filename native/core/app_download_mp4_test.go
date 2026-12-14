@@ -32,6 +32,21 @@ func TestMP4ContainerRejectsTruncation(t *testing.T) {
 	}
 }
 
+func TestMP4DigestReadsReadOnlyFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "readonly.mp4")
+	if err := os.WriteFile(file, syntheticMP4Container(), 0444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(file, 0600) })
+	size, digest, err := nativeMP4Digest(file)
+	if err != nil {
+		t.Fatalf("expected read-only MP4 digest to succeed, got %v", err)
+	}
+	if size != int64(len(syntheticMP4Container())) || len(digest) != 64 {
+		t.Fatalf("unexpected size/digest: size=%d digest=%q", size, digest)
+	}
+}
+
 func TestMP4PublicationKeepsRawUntilCommittedCleanup(t *testing.T) {
 	for _, extension := range []string{".mp4", ".m3u8"} {
 		t.Run(extension, func(t *testing.T) {
