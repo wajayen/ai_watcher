@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
 
-import '../lib/src/core/hls_parser.dart';
+import 'package:dart_cast/src/core/hls_parser.dart';
 
 void main() {
   group('HLS cast rewrite', () {

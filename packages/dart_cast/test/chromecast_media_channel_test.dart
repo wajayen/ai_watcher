@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 
-import '../lib/src/protocols/chromecast/cast_media_channel.dart';
+import 'package:dart_cast/src/protocols/chromecast/cast_media_channel.dart';
 
 void main() {
   group('CastMediaChannel', () {
