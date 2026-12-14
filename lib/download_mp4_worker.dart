@@ -6,10 +6,14 @@ import 'media_pipeline.dart';
 import 'download_media_policy.dart';
 
 class DownloadMP4Worker {
-  DownloadMP4Worker(this.repository, {MediaExecutor? executor})
-    : executor = executor ?? FFmpegExecutor();
+  DownloadMP4Worker(
+    this.repository, {
+    MediaExecutor? executor,
+    this.pollInterval = const Duration(seconds: 2),
+  }) : executor = executor ?? FFmpegExecutor();
   final AppRepository repository;
   final MediaExecutor executor;
+  final Duration pollInterval;
   Future<void>? _running;
   bool _closed = false, _cancelled = false, _committing = false;
   String? _session, _jobID;
@@ -37,7 +41,9 @@ class DownloadMP4Worker {
     _phase = '封裝';
     String failureMessage = '後製未完成，原始下載已保留';
     var checking = false, failed = false, uncertain = false;
-    final timer = Timer.periodic(const Duration(seconds: 2), (_) async {
+    var statusFailures = 0;
+    const maxStatusFailures = 3;
+    final timer = Timer.periodic(pollInterval, (_) async {
       if (checking || _committing || _session != session) return;
       checking = true;
       try {
@@ -56,13 +62,22 @@ class DownloadMP4Worker {
           id: id,
           session: session,
         );
+        statusFailures = 0;
         if (_session == session &&
             status['active'] != true &&
             status['completed'] != true) {
           await cancel();
         }
-      } catch (_) {
-        if (_session == session) await cancel();
+      } catch (error) {
+        statusFailures++;
+        AppDiagnostics.record(
+          'download_mp4_status_poll_failed',
+          message: error,
+          metrics: {'failures': statusFailures},
+        );
+        if (statusFailures >= maxStatusFailures && _session == session) {
+          await cancel();
+        }
       } finally {
         checking = false;
       }
