@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_routes.dart';
 import 'core_bridge.dart';
 import 'local_store.dart';
 import 'models.dart';
@@ -34,12 +35,14 @@ class SourcesScreen extends StatefulWidget {
   State<SourcesScreen> createState() => _SourcesScreenState();
 }
 
-class _SourcesScreenState extends State<SourcesScreen> {
+class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
   final _statuses = <String, SourceStatus>{};
   final _errors = <String, String>{};
   final _pending = <String>{};
   final _revisions = <String, int>{};
   final _expandedHealth = <String>{};
+  ModalRoute<dynamic>? _route;
+  bool _visible = true;
   Timer? _timer;
   bool _polling = false;
   int _ticks = 0;
@@ -48,7 +51,13 @@ class _SourcesScreenState extends State<SourcesScreen> {
   void initState() {
     super.initState();
     unawaited(_refresh());
+    _startPolling();
+  }
+
+  void _startPolling() {
+    if (_timer != null || !_visible) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!_visible) return;
       _ticks++;
       if (_statuses.values.any((status) => status.retryAt != null)) {
         setState(() {});
@@ -61,8 +70,42 @@ class _SourcesScreenState extends State<SourcesScreen> {
     });
   }
 
+  void _setVisible(bool visible) {
+    if (_visible == visible) return;
+    _visible = visible;
+    if (!visible) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _startPolling();
+    unawaited(_refresh());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (_route != route) {
+      appRouteObserver.unsubscribe(this);
+      _route = route;
+      if (route != null) appRouteObserver.subscribe(this, route);
+    }
+    _setVisible(route?.isCurrent ?? true);
+  }
+
+  @override
+  void didPushNext() => _setVisible(false);
+
+  @override
+  void didPopNext() => _setVisible(true);
+
+  @override
+  void didPop() => _setVisible(false);
+
   @override
   void dispose() {
+    appRouteObserver.unsubscribe(this);
     _timer?.cancel();
     super.dispose();
   }
