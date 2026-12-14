@@ -32,28 +32,36 @@ class LanConnectionService : Service() {
             instance?.applyMode(streaming, discovering)
         }
         fun start(context: Context, complete: (Exception?) -> Unit) {
-            if (active) {
-                complete(null)
-                return
+            synchronized(waiting) {
+                if (active) {
+                    complete(null)
+                    return
+                }
+                waiting.add(complete)
             }
-            waiting.add(complete)
             try {
                 androidx.core.content.ContextCompat.startForegroundService(
                     context, Intent(context, LanConnectionService::class.java))
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    if (waiting.remove(complete)) {
+                    val timedOut = synchronized(waiting) { waiting.remove(complete) }
+                    if (timedOut) {
                         complete(IllegalStateException("區網背景服務啟動逾時"))
-                        if (!active) context.stopService(Intent(context, LanConnectionService::class.java))
+                        val stillInactive = synchronized(waiting) { !active }
+                        if (stillInactive) context.stopService(Intent(context, LanConnectionService::class.java))
                     }
                 }, 10000)
             } catch (error: Exception) {
-                waiting.remove(complete)
+                synchronized(waiting) { waiting.remove(complete) }
                 complete(error)
             }
         }
         private fun ready(error: Exception?) {
-            val callbacks = waiting.toList()
-            waiting.clear()
+            val callbacks = synchronized(waiting) {
+                active = error == null
+                val snapshot = waiting.toList()
+                waiting.clear()
+                snapshot
+            }
             callbacks.forEach { it(error) }
         }
     }
@@ -100,7 +108,8 @@ class LanConnectionService : Service() {
     }
     private fun snapshot(): Map<String, Any> {
         observe()
-        return mapOf("active" to active, "networkRevision" to networkRevision,
+        val isActive = synchronized(waiting) { active }
+        return mapOf("active" to isActive, "networkRevision" to networkRevision,
             "streaming" to streaming, "discovering" to discovering,
             "cpuLockHeld" to (cpuLock?.isHeld == true), "wifiLockHeld" to (wifiLock?.isHeld == true),
             "multicastLockHeld" to (multicastLock?.isHeld == true), "cpuRequestedMs" to cpuMs,
@@ -187,10 +196,8 @@ class LanConnectionService : Service() {
                 networkRegistered = true
             }
             instance = this
-            active = true
             ready(null)
         } catch (error: Exception) {
-            active = false
             ready(error)
             android.util.Log.e("WatcherLAN", "LAN service failed", error)
             stopSelf()
@@ -206,7 +213,6 @@ class LanConnectionService : Service() {
     override fun onDestroy() {
         destroyed = true
         observe()
-        active = false
         if (networkRegistered) {
             runCatching { (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(networkCallback) }
             networkRegistered = false
