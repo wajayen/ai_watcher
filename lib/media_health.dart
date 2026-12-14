@@ -11,12 +11,13 @@ enum MediaHealthState {
 }
 
 class MediaHealthEntry {
-  const MediaHealthEntry(this.item, this.state);
+  const MediaHealthEntry(this.item, this.state, {this.decodeVerified = false});
   final LocalMediaItem item;
   final MediaHealthState state;
+  final bool decodeVerified;
   bool get healthy => state == MediaHealthState.healthy;
   String get label => switch (state) {
-    MediaHealthState.healthy => '可讀取',
+    MediaHealthState.healthy => decodeVerified ? '完整解碼通過' : '快速檢查通過（未驗證解碼）',
     MediaHealthState.missing => '檔案遺失',
     MediaHealthState.changed => '大小已改變',
     MediaHealthState.duplicate => '多筆記錄共用路徑',
@@ -48,6 +49,7 @@ extension MediaHealth on MediaLibrary {
 
   Future<List<MediaHealthEntry>> inspectHealth({
     bool probeMedia = true,
+    bool deep = true,
   }) => _task('檢查本機媒體', (_) async {
     final visible = items;
     if (visible.length > 10000) throw AppFailure('一次最多檢查一萬筆媒體');
@@ -60,6 +62,7 @@ extension MediaHealth on MediaLibrary {
       _check();
       if (!store.allowsSource(item.drama.source)) throw AppFailure('站源權限已變更');
       var state = MediaHealthState.healthy;
+      var verified = false;
       try {
         if (!await _healthPathSafe(item)) {
           state = MediaHealthState.unsafe;
@@ -71,11 +74,34 @@ extension MediaHealth on MediaLibrary {
             state = MediaHealthState.duplicate;
           } else if (await file.length() != item.bytes) {
             state = MediaHealthState.changed;
-          } else if (probeMedia) {
+          } else if (probeMedia || deep) {
             try {
+              final before = await file.stat();
               final probe = await executor.probe(file.path);
               verifyMediaDuration(probe, item.duration);
               if (probe.video.isEmpty) throw AppFailure('沒有影片軌');
+              _check();
+              if (deep) {
+                status = '完整解碼 ${result.length + 1}/${visible.length}';
+                notifyListeners();
+                await executor.run(
+                  mediaDecodeArguments(file.path),
+                  duration: probe.duration,
+                  progress: (value) {
+                    progress =
+                        (result.length + value.clamp(0, 1)) / visible.length;
+                    notifyListeners();
+                  },
+                );
+                _check();
+                final after = await file.stat();
+                if (before.size != after.size ||
+                    before.modified != after.modified) {
+                  state = MediaHealthState.changed;
+                } else {
+                  verified = true;
+                }
+              }
             } catch (_) {
               _check();
               state = MediaHealthState.invalid;
@@ -86,7 +112,7 @@ extension MediaHealth on MediaLibrary {
         state = MediaHealthState.unreadable;
       }
       _check();
-      result.add(MediaHealthEntry(item, state));
+      result.add(MediaHealthEntry(item, state, decodeVerified: verified));
       progress = result.length / visible.length;
       status = '檢查 ${result.length}/${visible.length}';
       notifyListeners();

@@ -119,7 +119,24 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
 
   Future<void> _inspectHealth() async {
     try {
-      final rows = await library.inspectHealth();
+      final deep = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('選擇媒體檢查方式'),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('快速檢查 · 檔案大小、格式與時長'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('深度檢查 · 完整解碼，時間較長，可取消'),
+            ),
+          ],
+        ),
+      );
+      if (deep == null || !mounted) return;
+      final rows = await library.inspectHealth(deep: deep);
       if (!mounted) return;
       final problems = rows.where((row) => !row.healthy).toList();
       final repair = await showDialog<bool>(
@@ -130,7 +147,11 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
             width: 480,
             height: 320,
             child: problems.isEmpty
-                ? Text('已檢查 ${rows.length} 筆，檔案大小、格式與時長均可讀取。')
+                ? Text(
+                    deep
+                        ? '已檢查 ${rows.length} 筆，全部通過完整解碼。'
+                        : '已檢查 ${rows.length} 筆，檔案大小、格式與時長可讀取；尚未驗證完整解碼。',
+                  )
                 : ListView(
                     children: [
                       const Text('可從原始下載重建匯出檔；合併成品需保留原始分集再重新合併。檢查不會刪除影片。'),
