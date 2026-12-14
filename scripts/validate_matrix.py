@@ -16,7 +16,7 @@ def test_count(output, kind):
             continue
         if kind == 'go' and row.get('Action') == 'pass' and row.get('Test'):
             count += 1
-        if kind == 'flutter' and row.get('type') == 'testDone' and row.get('result') == 'success' and not row.get('skipped'):
+        if kind == 'flutter' and row.get('type') == 'testDone' and row.get('result') == 'success' and not row.get('skipped') and not row.get('hidden'):
             count += 1
     return count
 

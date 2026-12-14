@@ -9,3 +9,6 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(test_count('{"Action":"pass","Test":"Recovery"}', 'go'), 1)
         self.assertEqual(test_count('{"type":"testDone","result":"success","skipped":true}', 'flutter'), 0)
         self.assertEqual(test_count('{"type":"testDone","result":"success","skipped":false}', 'flutter'), 1)
+
+    def test_hidden_loader_events_are_not_test_cases(self):
+        self.assertEqual(test_count('{"type":"testDone","result":"success","hidden":true}', 'flutter'), 0)

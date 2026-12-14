@@ -312,4 +312,4 @@ Android 資源採樣：連接 ADB 裝置後，在固定情境執行 `py -3 scrip
 
 Android／Windows 的 Flutter 建置步驟會在 `build/build-attempts` 保存每次日誌及 JSON 摘要。一般編譯錯誤直接失敗；確認 output-metadata.json 損毀或工具明確指出 depfile 無效時，僅能清理本專案的 `build/app`／`.dart_tool/flutter_build`，路徑或子目錄含連結則拒絕自動清理。依賴下載遇到 429／502／503／504 時等待 30 秒，最多追加一次建置；不清 SDK、套件快取、原始碼或發行檔。CI 成敗都上傳建置日誌。
 
-本輪 Windows 三次合成播放基準（`0.5.55`）的起播進度指標 p50 為 395 ms、p95 為 548 ms，尖峰 RSS 中位數約 133.5 MiB。此為固定合成影片與本機硬體的觀察值，無跨版本加速比例或 Android 耗電結論。平台矩陣通過 10 個原生雙端案例及 23 個控制器／TV 合成案例；ADB 裝置為零，實體雙機與 Android TV 行為仍待驗證。
+本輪 Windows 三次合成播放基準（`0.5.55`）的起播進度指標 p50 為 395 ms、p95 為 548 ms，尖峰 RSS 中位數約 133.5 MiB。此為固定合成影片與本機硬體的觀察值，無跨版本加速比例或 Android 耗電結論。平台矩陣通過 10 個原生雙端案例及 17 個控制器／TV 合成案例；ADB 裝置為零，實體雙機與 Android TV 行為仍待驗證。
