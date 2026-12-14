@@ -22,6 +22,7 @@ import 'lan_playback_leases.dart';
 import 'lan_season_transfer.dart';
 import 'lan_season_journal.dart';
 import 'lan_lookup_deadline.dart';
+import 'lan_request_registry.dart';
 
 export 'lan_models.dart';
 export 'lan_season_transfer.dart';
@@ -136,8 +137,13 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   HttpServer? _downloadServer;
   Future<HttpServer>? _downloadServerStarting;
   List<LanPeer> _peers = [];
-  final Set<String> _syncRequests = {};
-  final Set<String> _playRequests = {};
+  late final _requests = LanRequestRegistry(
+    (id) async {
+      if (receiving) await _native('cancel', {'requestId': id});
+    },
+    onFailure: (error) =>
+        AppDiagnostics.record('lan_request_cancel_failed', message: error),
+  );
   _LanIncomingSync? _incomingSync;
   _LanPreparedPlayback? _preparedPlayback;
   final Map<String, Map<String, dynamic>> _playReceipts = {};
@@ -1013,36 +1019,31 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     if (remote == null || !receiving) throw StateError('請先連線裝置');
     final run = _run;
     final request = lanID();
-    final requests =
-        requestGroup ??
-        (owner == 'sync'
-            ? _syncRequests
-            : owner == 'play'
-            ? _playRequests
-            : null);
-    requests?.add(request);
-    try {
-      final result = await _native('request', {
-        'deviceId': remote.peer.id,
-        'pin': remote.peer.pin,
-        'address': address ?? remote.address,
-        'token': remote.token,
-        'path': path,
-        if (timeoutMs > 0) 'timeoutMs': timeoutMs,
-        'payload': payload,
-        'requestId': request,
-      });
-      if (!allowStale &&
-          (_disposed ||
-              run != _run ||
-              connection != remote ||
-              store.profileEpoch != _sessionEpoch)) {
-        throw StateError('裝置或使用者已變更，請重新操作');
-      }
-      return result;
-    } finally {
-      requests?.remove(request);
-    }
+    return _requests.track(
+      request,
+      () async {
+        final result = await _native('request', {
+          'deviceId': remote.peer.id,
+          'pin': remote.peer.pin,
+          'address': address ?? remote.address,
+          'token': remote.token,
+          'path': path,
+          if (timeoutMs > 0) 'timeoutMs': timeoutMs,
+          'payload': payload,
+          'requestId': request,
+        });
+        if (!allowStale &&
+            (_disposed ||
+                run != _run ||
+                connection != remote ||
+                store.profileEpoch != _sessionEpoch)) {
+          throw StateError('裝置或使用者已變更，請重新操作');
+        }
+        return result;
+      },
+      owner: owner,
+      group: requestGroup,
+    );
   }
 
   void flush() {

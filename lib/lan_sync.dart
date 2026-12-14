@@ -70,13 +70,7 @@ extension LanSynchronization on LanController {
     _syncTicket++;
     if (_syncing) syncMessage = '正在取消，已儲存的記錄會保留';
     _notify();
-    final requests = _syncRequests.toList();
-    for (final request in requests) {
-      if (!receiving) break;
-      await _native('cancel', {
-        'requestId': request,
-      }).catchError((Object _) => <String, dynamic>{});
-    }
+    await _requests.cancel(owner: 'sync');
     if (_incomingSync != null) {
       final committing = _incomingSync!.committing;
       _incomingSync = null;

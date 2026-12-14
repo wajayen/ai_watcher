@@ -1,4 +1,3 @@
-import 'cast_tracks.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -32,7 +31,7 @@ import 'player_interactions.dart';
 import 'player_menu.dart';
 import 'player_tracks.dart';
 import 'player_lifecycle.dart';
-import 'subtitle_import.dart';
+import 'playback_track_preferences.dart';
 import 'player_video_viewport.dart';
 import 'television_controls.dart';
 import 'sources_screen.dart';
@@ -526,12 +525,10 @@ class _PlayerScreenState extends State<PlayerScreen>
         if (!current()) throw StateError('播放內容已變更，請重新開啟投放');
         final castPlan = await _castPlayback.play(
           isCurrent: current,
-          tracks: _castTracks.forPlan(
-            plan.session,
-            contentID: castContentIdentity(
-              widget.detail.drama,
-              widget.detail.episodes[index],
-            ),
+          tracks: _trackPreferences.forPlan(
+            plan,
+            widget.detail.drama,
+            widget.detail.episodes[index],
           ),
           device: device,
           plan: plan,
@@ -928,12 +925,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           CastController.current.isCasting &&
           CastController.current.device != null,
       openCast: (plan) => _castPlayback.play(
-        tracks: _castTracks.forPlan(
-          plan.session,
-          contentID: castContentIdentity(
-            widget.detail.drama,
-            widget.detail.episodes[index],
-          ),
+        tracks: _trackPreferences.forPlan(
+          plan,
+          widget.detail.drama,
+          widget.detail.episodes[index],
         ),
         isCurrent: () =>
             mounted &&
@@ -1112,8 +1107,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
-  final _subtitleImportBudget = SubtitleImportBudget();
-  CastTrackSelection _castTracks = const CastTrackSelection();
+  final _trackPreferences = PlaybackTrackPreferences();
 
   Future<void> _openTracks() async {
     if (_closed || _plan == null || CastController.current.isCasting) {
@@ -1126,26 +1120,20 @@ class _PlayerScreenState extends State<PlayerScreen>
       builder: (_) => PlayerTracksDialog(
         player: _player,
         television: _television,
-        importBudget: _subtitleImportBudget,
-        onAudioSelected: (track) => _castTracks = CastTrackSelection.capture(
+        importBudget: _trackPreferences.importBudget,
+        onAudioSelected: (track) => _trackPreferences.capture(
           _player,
-          _plan!.session,
-          contentID: castContentIdentity(
-            widget.detail.drama,
-            widget.detail.episodes[_index],
-          ),
-          routeIndex: _plan!.routeIndex,
-          selectedAudio: track,
+          _plan!,
+          widget.detail.drama,
+          widget.detail.episodes[_index],
+          audio: track,
         ),
-        onSubtitleSelected: (track) => _castTracks = CastTrackSelection.capture(
+        onSubtitleSelected: (track) => _trackPreferences.capture(
           _player,
-          _plan!.session,
-          contentID: castContentIdentity(
-            widget.detail.drama,
-            widget.detail.episodes[_index],
-          ),
-          routeIndex: _plan!.routeIndex,
-          selectedSubtitle: track,
+          _plan!,
+          widget.detail.drama,
+          widget.detail.episodes[_index],
+          subtitle: track,
         ),
         isCurrent: () => mounted && !_closed && _playback.isCurrent(generation),
       ),

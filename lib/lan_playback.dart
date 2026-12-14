@@ -416,12 +416,7 @@ extension LanPlayback on LanController {
   Future<void> cancelPush() async {
     _pushSequence++;
     _pushing = false;
-    for (final id in _playRequests.toList()) {
-      if (!receiving) break;
-      await _native('cancel', {
-        'requestId': id,
-      }).catchError((Object _) => <String, dynamic>{});
-    }
+    await _requests.cancel(owner: 'play');
     pushMessage = '已取消推送，本機繼續播放';
     _notify();
   }

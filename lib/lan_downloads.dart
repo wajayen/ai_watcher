@@ -474,14 +474,7 @@ extension LanDownloads on LanController {
   }
 
   void _cancelLookupRequests(Set<String> requests) {
-    for (final id in requests.toList()) {
-      unawaited(
-        _native('cancel', {'requestId': id}).catchError((Object error) {
-          AppDiagnostics.record('lan_lookup_cancel_failed', message: error);
-          return <String, dynamic>{};
-        }),
-      );
-    }
+    unawaited(_requests.cancel(group: requests));
   }
 
   void cancelDownloadedPlaybackLookups() {

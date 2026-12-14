@@ -12,34 +12,6 @@ extension LocalStoreSync on LocalStore {
     };
   }
 
-  Map<String, LanRecord>? _readBackupFollowSync(Map library) {
-    final raw = library['followSync'];
-    if (raw == null) return null;
-    if (raw is! List || raw.length > LanDocument.limit) {
-      throw const FormatException('備份同步記錄數量無效');
-    }
-    final records = <String, LanRecord>{};
-    for (final row in raw) {
-      final record = LanRecord.fromJson(row);
-      if (records.containsKey(record.id)) {
-        throw const FormatException('備份同步記錄重複');
-      }
-      records[record.id] = record;
-    }
-    final favorites = (library['favorites'] as List)
-        .map((row) => (row as Map)['id'])
-        .toSet();
-    final followed = records.values
-        .where((record) => record.followed)
-        .map((record) => record.id)
-        .toSet();
-    if (favorites.length != followed.length ||
-        !followed.containsAll(favorites)) {
-      throw const FormatException('備份同步記錄與追劇清單不一致');
-    }
-    return records;
-  }
-
   LanDocument get lanDocument {
     if (locked) throw StateError('請先解鎖目前使用者');
     final cached = _lanDocumentCache;
