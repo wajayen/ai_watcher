@@ -846,7 +846,7 @@ class CastController extends ChangeNotifier {
     _session = null;
     _device = null;
     _phase = CastPhase.idle;
-    notifyListeners();
+    if (!_disposed) notifyListeners();
     try {
       if (active != null) {
         if (closing) {
@@ -873,6 +873,23 @@ class CastController extends ChangeNotifier {
         '釋放下一集投放串流': () => _discardNextTransmuxer(),
       });
     }
+  }
+
+  Future<void> reset() async {
+    _scanning = false;
+    _connecting = false;
+    _discoveryError = null;
+    _playbackError = null;
+    _disconnectDetail = null;
+    _mediaEndDetail = null;
+    _castService.stopDiscovery();
+    await _discovery?.cancel();
+    _discovery = null;
+    await _releaseMulticastLock();
+    await stop(closing: true);
+    final service = _service;
+    _service = null;
+    await service?.dispose();
   }
 
   @override

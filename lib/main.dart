@@ -229,7 +229,11 @@ class _AppBootstrapState extends State<AppBootstrap>
         }
       }());
     }
-    CastController.current.dispose();
+    unawaited(
+      CastController.current.reset().catchError((Object error) {
+        AppDiagnostics.record('cast_reset_failed', message: error);
+      }),
+    );
     LanController.current?.dispose();
     LanController.current = null;
     MediaLibrary.current?.dispose();
