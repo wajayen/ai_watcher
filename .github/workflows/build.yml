@@ -171,6 +171,13 @@ jobs:
         if: always()
         run: python scripts/configure_signing.py --clean
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.edition }}-android-build-attempts
+          path: build/build-attempts
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.edition }}-android
           path: dist/android/*
@@ -228,6 +235,13 @@ jobs:
       - run: python scripts/build_windows.py ${{ matrix.arguments }}
       - run: choco install ffmpeg --no-progress -y
       - run: python scripts/smoke_windows.py ${{ matrix.arguments }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.edition }}-windows-build-attempts
+          path: build/build-attempts
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.edition }}-windows

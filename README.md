@@ -231,9 +231,9 @@ Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版�
 | 平台 | 建置與交付 | 播放驗證 |
 |---|---|---|
 | Android 手機 | 全站源 APK 提供 `armeabi-v7a`、`arm64-v8a` | 實機播放、投放及背景下載待驗證 |
-| Windows 10／11 x64 | 發行 EXE 和包含執行相依的 ZIP | `0.5.45` 的打包播放器已通過合成 HLS 起播、MP4 起播與跳轉；驗證子程序的 PATH 僅含套件及系統目錄 |
+| Windows 10／11 x64 | 發行 EXE 和包含執行相依的 ZIP | `0.5.55` 的打包播放器已通過合成 HLS 起播、MP4 起播與跳轉；驗證子程序的 PATH 僅含套件及系統目錄 |
 | Android TV | 使用 Android APK | 實機播放、遙控焦點與電視版面待驗證 |
-| iOS | 目前未列入主要交付 | `0.5.45` 兩種站源模式的 unsigned CI 建置均通過；簽署交付與實機播放仍待驗證 |
+| iOS | 目前未列入主要交付 | `0.5.55` 兩種站源模式的 unsigned CI 建置均通過；簽署交付與實機播放仍待驗證 |
 
 `0.4.19` 的 AVBebe、18JAV、TinyAVideo 和 AVJoy 各抽測三個實站影片。12 個樣本皆透過原生播放代理與 Windows libmpv 起播。此紀錄涵蓋起播階段。
 
@@ -300,7 +300,7 @@ Android 區網探索相容原始碼位於 `packages/nsd_android`，以 [nsd_andr
 9. 已完成（`0.5.55`）：Windows 重複起播／跳轉／記憶體基準及 Android 資源採樣工具。
 10. 已完成工具（`0.5.56`）：雙端 TLS 故障恢復與平台驗證矩陣；實體雙機案例待設備驗證。
 11. 已完成（`0.5.57`）：軌道偏好、區網請求生命週期及本機備份驗證獨立模組。
-12. 建置快取診斷、受控重建及逐次日誌。
+12. 已完成（`0.5.58`）：建置快取診斷、最多一次追加重建及逐次日誌。
 
 各項完成後建立獨立功能版本並編譯全站源 Android APK；實機量測與驗證狀態依可用設備記錄。
 
@@ -309,3 +309,7 @@ Android 區網探索相容原始碼位於 `packages/nsd_android`，以 [nsd_andr
 Android 資源採樣：連接 ADB 裝置後，在固定情境執行 `py -3 scripts/profile_android.py --serial 裝置序號 --scenario idle --seconds 60`，另以 playback／download 重複採樣。工具不重設電池統計、不切換 Wi-Fi、不更改電量；電池計數差包含整機活動，不能視為本程式的瓦數。無裝置時報告會明確標示不可用。
 
 平台矩陣可執行 `py -3 scripts/validate_matrix.py`，報告區分原生雙端 TLS／重啟／範圍讀取、控制器網路恢復與 TV 合成操作，並列出 ADB 裝置。實體雙機的背景串流、Wi-Fi／IP 切換、休眠、程序重啟與 Android TV 遙控案例固定標為待實機驗證，不以本機兩個服務或模擬事件取代。工具不自動切換使用者網路或讓電腦休眠。
+
+Android／Windows 的 Flutter 建置步驟會在 `build/build-attempts` 保存每次日誌及 JSON 摘要。一般編譯錯誤直接失敗；確認 output-metadata.json 損毀或工具明確指出 depfile 無效時，僅能清理本專案的 `build/app`／`.dart_tool/flutter_build`，路徑或子目錄含連結則拒絕自動清理。依賴下載遇到 429／502／503／504 時等待 30 秒，最多追加一次建置；不清 SDK、套件快取、原始碼或發行檔。CI 成敗都上傳建置日誌。
+
+本輪 Windows 三次合成播放基準（`0.5.55`）的起播進度指標 p50 為 395 ms、p95 為 548 ms，尖峰 RSS 中位數約 133.5 MiB。此為固定合成影片與本機硬體的觀察值，無跨版本加速比例或 Android 耗電結論。平台矩陣通過 10 個原生雙端案例及 23 個控制器／TV 合成案例；ADB 裝置為零，實體雙機與 Android TV 行為仍待驗證。

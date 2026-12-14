@@ -9,6 +9,7 @@ from pathlib import Path
 from build_mirrors import china_mirror_environment, mirrored_pub_lockfile
 from app_build import BuildVariant, add_variant_argument
 from build_context import capture_build, CONTEXT_KEY
+from build_runner import run_build
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -32,6 +33,6 @@ with china_mirror_environment(environment, options.cn_mirrors, gradle=False) as 
         subprocess.run([sys.executable, str(root / 'scripts' / 'build_native.py'), '--platform', 'windows', *variant.arguments],
                        cwd=root, env=env, check=True)
         subprocess.run([flutter, 'pub', 'get', '--enforce-lockfile'], cwd=root, env=env, check=True)
-        subprocess.run([flutter, 'build', 'windows', '--release', '--no-pub', *variant.flutter_arguments], cwd=root, env=env, check=True)
+        run_build([flutter, 'build', 'windows', '--release', '--no-pub', *variant.flutter_arguments], root=root, environment=env, platform='windows')
         subprocess.run([sys.executable, str(root / 'scripts' / 'package_release.py'), '--platform', 'windows', *variant.arguments],
                        cwd=root, env=env, check=True)

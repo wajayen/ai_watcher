@@ -10,6 +10,7 @@ from pathlib import Path
 from build_mirrors import china_mirror_environment, mirrored_pub_lockfile
 from app_build import BuildVariant, add_variant_argument
 from build_context import capture_build, CONTEXT_KEY
+from build_runner import run_build
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -43,6 +44,6 @@ with china_mirror_environment(environment, options.cn_mirrors) as env, mirrored_
     build_args = [flutter, 'build', 'apk', '--release', '--split-per-abi', '--no-pub', *variant.flutter_arguments]
     targets = {'armeabi-v7a': 'android-arm', 'arm64-v8a': 'android-arm64'}
     build_args += ['--target-platform', ','.join(targets[abi] for abi in abis)]
-    subprocess.run(build_args, cwd=root, env=env, check=True)
+    run_build(build_args, root=root, environment=env, platform='android')
     subprocess.run([sys.executable, str(root / 'scripts' / 'package_release.py'), '--platform', 'android', *abi_args, *variant.arguments],
                    cwd=root, env=env, check=True)

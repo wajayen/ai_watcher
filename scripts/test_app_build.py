@@ -97,7 +97,7 @@ class AppBuildTests(unittest.TestCase):
                             mock.patch('platform.system', return_value='Windows'), \
                             mock.patch('build_context.capture_build', return_value={'version': '0.4.45', 'buildNumber': 40045, 'sourceDigest': 'fixture'}), \
                             mock.patch('shutil.which', return_value='/tools/flutter'), \
-                            mock.patch('subprocess.run') as run:
+                            mock.patch('subprocess.run', return_value=subprocess.CompletedProcess([], 0)) as run:
                         runpy.run_path(str(script), run_name='__main__')
                     calls = [call.args[0] for call in run.call_args_list]
                     native = next(call for call in calls if any(str(arg).endswith('build_native.py') for arg in call))
