@@ -13,14 +13,23 @@ import (
 	"strings"
 )
 
-var nativeDownloadAttributes = regexp.MustCompile(`([A-Z0-9-]+)=("[^"]*"|[^,]*)`)
+var nativeDownloadAttributes = regexp.MustCompile(`([A-Za-z0-9-]+)=("[^"]*"|[^,]*)`)
 
 func nativeHLSAttributes(line string) map[string]string {
 	result := map[string]string{}
 	for _, match := range nativeDownloadAttributes.FindAllStringSubmatch(line, -1) {
-		result[match[1]] = strings.Trim(match[2], "\"")
+		result[strings.ToUpper(match[1])] = strings.Trim(match[2], "\"")
 	}
 	return result
+}
+
+func nativeHLSHasEndList(lines []string) bool {
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "#EXT-X-ENDLIST" {
+			return true
+		}
+	}
+	return false
 }
 
 func nativeHLSSelect(lines []string, quality int) ([]string, int, bool) {
@@ -134,11 +143,12 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 		if !strings.HasPrefix(body, "#EXTM3U") || len(body) > 4<<20 {
 			return "", errors.New("下载播放列表无效")
 		}
-		lines, height, master := nativeHLSSelect(strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n"), quality)
+		rawLines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+		lines, height, master := nativeHLSSelect(rawLines, quality)
 		if depth == 0 && height > 0 {
 			bundle.quality = height
 		}
-		if !master && !strings.Contains(body, "#EXT-X-ENDLIST") {
+		if !master && !nativeHLSHasEndList(rawLines) {
 			return "", errors.New("暂不支持下载直播或尚未结束的播放列表")
 		}
 		parsed, err := url.Parse(base)
