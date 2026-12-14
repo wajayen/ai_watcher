@@ -23,6 +23,7 @@ import 'lan_season_transfer.dart';
 import 'lan_season_journal.dart';
 import 'lan_lookup_deadline.dart';
 import 'lan_request_registry.dart';
+import 'lan_retry_policy.dart';
 
 export 'lan_models.dart';
 export 'lan_season_transfer.dart';
@@ -37,7 +38,12 @@ part 'lan_download_catalog.dart';
 part 'lan_network.dart';
 
 class LanController extends ChangeNotifier with WidgetsBindingObserver {
-  LanController(this.repository, this.store, {required this.kind}) {
+  LanController(
+    this.repository,
+    this.store, {
+    required this.kind,
+    LanRetryPolicy? retryPolicy,
+  }) : retryPolicy = retryPolicy ?? LanRetryPolicy() {
     store.addListener(_storeChanged);
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _tick());
@@ -48,6 +54,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   Duration get downloadLookupBudget => const Duration(seconds: 6);
   static LanController? current;
   static const serviceType = '_zgj-link._tcp';
+  final LanRetryPolicy retryPolicy;
   final AppRepository repository;
   final LocalStore store;
   final String kind;
@@ -300,6 +307,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           );
         }
         _configuration = configuration;
+        retryPolicy.clear();
         cancelDownloadedPlaybackLookups();
         _run++;
         final scheduledRun = _run;
@@ -494,7 +502,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _scanStarted = DateTime.now();
     _discoverySchedule.started();
     await _updateBackgroundResources(discovering: true);
-    _retryAt = DateTime(2000);
     try {
       final discovery = await nsd.startDiscovery(
         serviceType,
@@ -555,8 +562,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           continue;
         }
         map[peer.id] = peer.withAddresses([
-          ...?previous?.addresses,
           ...peer.addresses,
+          ...?previous?.addresses,
         ]);
       } catch (_) {}
     }
@@ -658,6 +665,12 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  String _retryFailureCode(Object error) => error is AppFailure
+      ? error.code
+      : error is FormatException
+      ? 'lan_protocol'
+      : 'unknown';
+
   Future<void> connect(LanPeer peer, {bool automatic = false}) async {
     final epoch = store.profileEpoch;
     await _disconnecting;
@@ -668,6 +681,19 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_connecting || _pairing != null) throw StateError('正在連線裝置，請稍候');
     _checkPin(peer);
+    retryPolicy.observe(peer.id, peer.addresses);
+    if (!automatic) retryPolicy.manual(peer.id);
+    if (automatic && !retryPolicy.ready(peer.id)) {
+      throw AppFailure('等待裝置重試，亦可手動重新連線', code: 'lan_retry_wait');
+    }
+    final addresses = retryPolicy.candidates(
+      peer.id,
+      peer.addresses,
+      automatic: automatic,
+    );
+    if (addresses.isEmpty) {
+      throw AppFailure('目前沒有可用的裝置位址', code: 'lan_retry_wait');
+    }
     if (connection != null) await disconnect();
     _checkUser(epoch);
     final run = _run;
@@ -683,8 +709,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       if (_disposed || run != _run || _selected != peer.id || !receiving) {
         throw StateError('連線已取消');
       }
-      Object? lastError;
-      for (final address in peer.addresses) {
+      Object? lastError, trustError;
+      for (final address in addresses) {
         try {
           final data = await _native('request', {
             'deviceId': peer.id,
@@ -711,6 +737,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             throw StateError('連線已取消');
           }
           connection = remote;
+          retryPolicy.succeeded(peer.id, address);
           _healthy();
           syncMessage = autoSync && remote.autoSync
               ? '已連線，等待同步'
@@ -723,9 +750,14 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         } catch (failure) {
           lastError = failure;
           if (_disposed || run != _run) rethrow;
+          final code = _retryFailureCode(failure);
+          if (LanRetryPolicy.terminal(code)) trustError ??= failure;
+          if (!LanRetryPolicy.busy(code)) {
+            retryPolicy.endpointFailed(peer.id, address);
+          }
         }
       }
-      throw lastError ?? StateError('尚未解析出裝置可用位址');
+      throw trustError ?? lastError ?? StateError('尚未解析出裝置可用位址');
     } catch (failure) {
       if (run == _run) {
         error = failure.toString();
@@ -735,7 +767,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             'disconnect',
           ).catchError((Object _) => <String, dynamic>{});
         }
-        _retryAt = DateTime.now().add(const Duration(seconds: 15));
+        retryPolicy.failed(peer.id, _retryFailureCode(failure));
+        _retryAt = DateTime(2000);
       }
       rethrow;
     } finally {
@@ -788,6 +821,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           : _peers.where((peer) => peer.id == previous.id).firstOrNull ??
                 previous;
       if (peer == null) return;
+      retryPolicy.observe(peer.id, peer.addresses);
+      if (!retryPolicy.ready(peer.id)) return;
       if (previous == null &&
           local!.id.compareTo(peer.id) > 0 &&
           DateTime.now().difference(_scanStarted) <
@@ -797,7 +832,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       await connect(peer, automatic: true);
     } catch (failure) {
       error = failure.toString();
-      _retryAt = DateTime.now().add(const Duration(seconds: 15));
       _notify();
     }
   }

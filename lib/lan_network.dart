@@ -73,6 +73,7 @@ extension LanNetworkMaintenance on LanController {
           throw AppFailure('本機區網身分已變更，請重新啟動服務', code: 'lan_identity');
         }
         local = peer;
+        retryPolicy.networkChanged();
         _health.healthy();
         _retryAt = DateTime(2000);
         _lastAutomatic = DateTime(2000);

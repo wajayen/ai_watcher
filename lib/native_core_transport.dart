@@ -5,8 +5,20 @@ import 'app_shutdown.dart';
 import 'app_diagnostics.dart';
 import 'native_protocol.dart';
 import 'native_worker.dart';
+import 'diagnostic_coalescer.dart';
 
 class NativeCoreTransport {
+  static final _lanDiagnostics = DiagnosticCoalescer();
+  static const _transientLanCodes = {'lan_network', 'lan_timeout'};
+  static String? _diagnosticKey(Map<String, dynamic> input, String code) {
+    final lan = input['lan'];
+    return input['action'] == NativeAction.lan &&
+            input['command'] == 'request' &&
+            lan is Map
+        ? '${lan['deviceId']}|${lan['path']}|$code'
+        : null;
+  }
+
   static const _cancellableActions = {
     'catalog',
     'categories',
@@ -27,6 +39,17 @@ class NativeCoreTransport {
         (drama is Map ? drama['source']?.toString() : null);
     try {
       final result = await _performRequest(input);
+      var recovered = 0;
+      for (final code in _transientLanCodes) {
+        final key = _diagnosticKey(input, code);
+        if (key != null) recovered += _lanDiagnostics.forget(key);
+      }
+      if (recovered > 0) {
+        AppDiagnostics.record(
+          'lan_transient_recovered',
+          metrics: {'suppressed': recovered},
+        );
+      }
       if ({
         'catalog',
         'detail',
@@ -43,15 +66,23 @@ class NativeCoreTransport {
       }
       return result;
     } catch (error) {
-      AppDiagnostics.record(
-        'native_failure',
-        source: source,
-        operation: action,
-        stage: error is AppFailure ? error.playbackStage : null,
-        code: error is AppFailure ? error.code : 'unknown',
-        durationMs: clock.elapsedMilliseconds,
-        message: error,
-      );
+      final code = error is AppFailure ? error.code : 'unknown';
+      final key = _transientLanCodes.contains(code)
+          ? _diagnosticKey(input, code)
+          : null;
+      final suppressed = key == null ? 0 : _lanDiagnostics.admit(key);
+      if (suppressed != null) {
+        AppDiagnostics.record(
+          'native_failure',
+          source: source,
+          operation: action,
+          stage: error is AppFailure ? error.playbackStage : null,
+          code: code,
+          durationMs: clock.elapsedMilliseconds,
+          message: error,
+          metrics: suppressed > 0 ? {'suppressed': suppressed} : const {},
+        );
+      }
       rethrow;
     }
   }
