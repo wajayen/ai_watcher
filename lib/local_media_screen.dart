@@ -117,6 +117,33 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
     }
   }
 
+  Future<void> _repairIndex() async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('保存救援索引？'),
+        content: const Text('將保存目前可驗證的索引資料。原始損毀索引會另存備份，影片檔案保持原位。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('保存救援結果'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    try {
+      await library.repairMediaIndex();
+      await _refresh();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
   Future<void> _inspectHealth() async {
     try {
       final deep = await showDialog<bool>(
@@ -142,7 +169,9 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
       final repair = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('媒體檢查：${problems.length} 筆問題'),
+          title: Text(
+            '媒體檢查：${problems.length} 筆問題${library.indexReadOnly ? ' · 索引待救援' : ''}',
+          ),
           content: SizedBox(
             width: 480,
             height: 320,
@@ -340,6 +369,20 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                         ),
                       ],
                     ),
+                  ],
+                ),
+              ),
+            if (library.indexWarning.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    Text(library.indexWarning),
+                    if (library.canRepairMediaIndex)
+                      OutlinedButton(
+                        onPressed: library.busy ? null : _repairIndex,
+                        child: const Text('保存救援索引'),
+                      ),
                   ],
                 ),
               ),

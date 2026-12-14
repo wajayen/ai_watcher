@@ -21,6 +21,7 @@ part 'media_merge_queue.dart';
 part 'media_merge.dart';
 part 'media_exports.dart';
 part 'media_health.dart';
+part 'media_index.dart';
 part 'media_file_commit.dart';
 
 class LocalMediaItem {
@@ -182,6 +183,11 @@ class MediaLibrary extends ChangeNotifier {
   Future<void>? _closing;
   MediaLibrary? _automatic;
   String? root;
+  _MediaIndexSnapshot? _indexSnapshot;
+  String indexWarning = '';
+  bool get indexReadOnly => _indexSnapshot?.damaged == true;
+  bool get canRepairMediaIndex =>
+      indexReadOnly && _indexSnapshot?.usable == true;
   List<LocalMediaItem> _items = [];
   final _skipped = <String>{};
   bool busy = false, _checking = false, _cancelled = false, _suspended = false;
@@ -278,16 +284,21 @@ class MediaLibrary extends ChangeNotifier {
     if (busy && !duringTask) return;
     final directory = await repository.downloadDirectory();
     if (directory.isEmpty) throw AppFailure('無法讀取下載位置');
-    final file = File(path.join(directory, 'media-library.json'));
+    final snapshot = await _readMediaIndex(directory);
+    _indexSnapshot = snapshot;
+    indexWarning = !snapshot.usable
+        ? '索引與備份無法讀取；原影片與索引已保留，可重新匯出已下載分集。'
+        : snapshot.backup
+        ? '目前使用最後有效索引；原索引已保留，請確認後保存救援結果。'
+        : snapshot.rejected > 0
+        ? '已隔離 ${snapshot.rejected} 筆無效索引資料；正常資料可讀，確認後可保存救援結果。'
+        : '';
     var items = <LocalMediaItem>[];
     final skipped = <String>{},
         folders = <String, String>{},
         numbers = <String, int>{};
-    if (await file.exists()) {
-      if (await file.length() > 16 * 1024 * 1024) {
-        throw AppFailure('本機媒體記錄過大，原始檔案已保留');
-      }
-      final data = jsonDecode(await file.readAsString()) as Map;
+    {
+      final data = snapshot.data;
       items = (data['items'] as List)
           .map(
             (value) => LocalMediaItem.fromJson(
@@ -392,6 +403,10 @@ class MediaLibrary extends ChangeNotifier {
       File(path.join(root!, 'media-library.json')),
       _mediaContent(),
     );
+    await _writeText(
+      File(path.join(root!, 'media-library.last-good.json')),
+      _mediaContent(),
+    );
   }
 
   void _check() {
@@ -410,6 +425,8 @@ class MediaLibrary extends ChangeNotifier {
     Future<T> Function(Directory temporary) action, {
     String? workspace,
     Set<String> sources = const {},
+    bool readOnly = false,
+    bool allowDamagedIndex = false,
   }) async {
     if (busy) throw AppFailure('已有本機媒體工作正在處理');
     if (!store.canDownload ||
@@ -432,13 +449,23 @@ class MediaLibrary extends ChangeNotifier {
       await repository.workLease('media', 'start');
       lease = true;
       await reload(duringTask: true);
-      final sweep = await cleanMediaWorkspace(Directory(root!), check: _check);
-      AppDiagnostics.record(
-        'media_workspace_cleaned',
-        durationMs: sweep.duration.inMilliseconds,
-        metrics: {'scanned': sweep.scanned, 'removed': sweep.removed},
-      );
-      if (workspace != null) {
+      if (indexReadOnly && !readOnly && !allowDamagedIndex) {
+        throw AppFailure('索引需要救援，請先確認並保存救援索引；原資料已保留');
+      }
+      if (!readOnly) {
+        final sweep = await cleanMediaWorkspace(
+          Directory(root!),
+          check: _check,
+        );
+        AppDiagnostics.record(
+          'media_workspace_cleaned',
+          durationMs: sweep.duration.inMilliseconds,
+          metrics: {'scanned': sweep.scanned, 'removed': sweep.removed},
+        );
+      }
+      if (readOnly) {
+        temporary = Directory(root!);
+      } else if (workspace != null) {
         if (!RegExp(r'^[a-zA-Z0-9_-]{1,100}$').hasMatch(workspace)) {
           throw AppFailure('合併工作編號無效');
         }
@@ -459,7 +486,10 @@ class MediaLibrary extends ChangeNotifier {
       rethrow;
     } finally {
       await waitForMediaTasks(executor);
-      if (workspace == null && temporary != null && await temporary.exists()) {
+      if (!readOnly &&
+          workspace == null &&
+          temporary != null &&
+          await temporary.exists()) {
         try {
           await temporary.delete(recursive: true);
         } catch (_) {}

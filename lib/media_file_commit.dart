@@ -96,6 +96,8 @@ extension MediaFileCommit on MediaLibrary {
     final contents = <File, String>{
       ...texts,
       File(path.join(directory, 'media-library.json')): _mediaContent(),
+      File(path.join(directory, 'media-library.last-good.json')):
+          _mediaContent(),
     };
     final sources = <File, File?>{
       ...files,

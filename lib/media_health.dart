@@ -118,7 +118,7 @@ extension MediaHealth on MediaLibrary {
       notifyListeners();
     }
     return result;
-  });
+  }, readOnly: true);
 
   Future<int> repairExports(Iterable<String> selected) async {
     if (busy) throw AppFailure('請先等待目前工作結束');
