@@ -3,7 +3,6 @@ import json
 import os
 import platform
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -16,8 +15,11 @@ root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--abi', action='append', choices=['armeabi-v7a', 'arm64-v8a'])
 parser.add_argument('--cn-mirrors', action='store_true', help='使用 Flutter 中国镜像和阿里云 Maven 镜像')
+parser.add_argument('--build-timeout', type=int, default=1800, help='每個建置步驟的最長秒數（60–7200）')
 add_variant_argument(parser)
 options = parser.parse_args()
+if not 60 <= options.build_timeout <= 7200:
+    parser.error('--build-timeout 必須介於 60 與 7200 秒')
 context = capture_build(root, options.all_sources)
 variant = BuildVariant(options.all_sources, (context['version'], context['buildNumber']))
 abis = options.abi or ['armeabi-v7a', 'arm64-v8a']
@@ -38,12 +40,10 @@ with china_mirror_environment(environment, options.cn_mirrors) as env, mirrored_
     env[CONTEXT_KEY] = json.dumps(context)
     if options.cn_mirrors:
         print('本次构建启用国内依赖镜像，保留官方 Maven 仓库备用。', flush=True)
-    subprocess.run([sys.executable, str(root / 'scripts' / 'build_native.py'), '--platform', 'android', *abi_args, *variant.arguments],
-                   cwd=root, env=env, check=True)
-    subprocess.run([flutter, 'pub', 'get', '--enforce-lockfile'], cwd=root, env=env, check=True)
+    run_build([sys.executable, str(root / 'scripts' / 'build_native.py'), '--platform', 'android', *abi_args, *variant.arguments], root=root, environment=env, platform='android-native', timeout_seconds=options.build_timeout)
+    run_build([flutter, 'pub', 'get', '--enforce-lockfile'], root=root, environment=env, platform='android-pub', timeout_seconds=options.build_timeout)
     build_args = [flutter, 'build', 'apk', '--release', '--split-per-abi', '--no-pub', *variant.flutter_arguments]
     targets = {'armeabi-v7a': 'android-arm', 'arm64-v8a': 'android-arm64'}
     build_args += ['--target-platform', ','.join(targets[abi] for abi in abis)]
-    run_build(build_args, root=root, environment=env, platform='android')
-    subprocess.run([sys.executable, str(root / 'scripts' / 'package_release.py'), '--platform', 'android', *abi_args, *variant.arguments],
-                   cwd=root, env=env, check=True)
+    run_build(build_args, root=root, environment=env, platform='android', timeout_seconds=options.build_timeout)
+    run_build([sys.executable, str(root / 'scripts' / 'package_release.py'), '--platform', 'android', *abi_args, *variant.arguments], root=root, environment=env, platform='android-package', timeout_seconds=options.build_timeout)

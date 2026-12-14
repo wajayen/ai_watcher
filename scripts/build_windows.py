@@ -2,7 +2,6 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -14,8 +13,11 @@ from build_runner import run_build
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--cn-mirrors', action='store_true', help='使用 Flutter 中国镜像')
+parser.add_argument('--build-timeout', type=int, default=1800, help='每個建置步驟的最長秒數（60–7200）')
 add_variant_argument(parser)
 options = parser.parse_args()
+if not 60 <= options.build_timeout <= 7200:
+    parser.error('--build-timeout 必須介於 60 與 7200 秒')
 context = capture_build(root, options.all_sources)
 variant = BuildVariant(options.all_sources, (context['version'], context['buildNumber']))
 environment = os.environ.copy()
@@ -30,9 +32,7 @@ with china_mirror_environment(environment, options.cn_mirrors, gradle=False) as 
         context['sourceDigest'] = capture_build(root, options.all_sources)['sourceDigest']
         variant = BuildVariant(options.all_sources, (context['version'], context['buildNumber']), context['sourceDigest'])
         env[CONTEXT_KEY] = json.dumps(context)
-        subprocess.run([sys.executable, str(root / 'scripts' / 'build_native.py'), '--platform', 'windows', *variant.arguments],
-                       cwd=root, env=env, check=True)
-        subprocess.run([flutter, 'pub', 'get', '--enforce-lockfile'], cwd=root, env=env, check=True)
-        run_build([flutter, 'build', 'windows', '--release', '--no-pub', *variant.flutter_arguments], root=root, environment=env, platform='windows')
-        subprocess.run([sys.executable, str(root / 'scripts' / 'package_release.py'), '--platform', 'windows', *variant.arguments],
-                       cwd=root, env=env, check=True)
+        run_build([sys.executable, str(root / 'scripts' / 'build_native.py'), '--platform', 'windows', *variant.arguments], root=root, environment=env, platform='windows-native', timeout_seconds=options.build_timeout)
+        run_build([flutter, 'pub', 'get', '--enforce-lockfile'], root=root, environment=env, platform='windows-pub', timeout_seconds=options.build_timeout)
+        run_build([flutter, 'build', 'windows', '--release', '--no-pub', *variant.flutter_arguments], root=root, environment=env, platform='windows', timeout_seconds=options.build_timeout)
+        run_build([sys.executable, str(root / 'scripts' / 'package_release.py'), '--platform', 'windows', *variant.arguments], root=root, environment=env, platform='windows-package', timeout_seconds=options.build_timeout)
