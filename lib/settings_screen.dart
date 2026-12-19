@@ -10,6 +10,7 @@ import 'core_bridge.dart';
 import 'app_theme.dart';
 import 'background_downloads.dart';
 import 'local_store.dart';
+import 'local_backup_codec.dart';
 import 'profiles_screen.dart';
 import 'app_build.dart';
 import 'sources_screen.dart';
@@ -136,16 +137,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
         if (saved != null && mounted) setState(() => _message = '備份已儲存');
       } else {
+        final epoch = widget.store.profileEpoch;
+        bool isCurrent() => mounted && widget.store.profileEpoch == epoch;
         final file = await FilePicker.pickFile(
           type: FileType.custom,
           allowedExtensions: ['json'],
         );
-        if (file == null || !mounted) return;
-        final size = await file.length();
-        if (size == null || size > 8 * 1024 * 1024) {
-          throw const FormatException('備份檔案過大或無法讀取');
-        }
-        final content = utf8.decode(await file.readAsBytes());
+        if (file == null || !isCurrent()) return;
+        final content = await LocalBackupCodec.read(
+          file.readAsByteStream(),
+          isCurrent: isCurrent,
+        );
+        if (content == null || !isCurrent()) return;
         final data = widget.store.validateBackup(content);
         if (!mounted) return;
         final accepted = await showDialog<bool>(
@@ -167,7 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         );
-        if (accepted != true || !mounted) return;
+        if (accepted != true || !isCurrent()) return;
         await widget.store.importBackup(content);
         if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
       }

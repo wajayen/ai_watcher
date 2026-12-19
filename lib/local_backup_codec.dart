@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'local_profiles.dart';
 import 'lan_sync_models.dart';
 import 'models.dart';
@@ -8,6 +9,24 @@ import 'download_preferences.dart';
 import 'catalog_sort.dart';
 
 class LocalBackupCodec {
+  static const byteLimit = 8 * 1024 * 1024;
+
+  static Future<String?> read(
+    Stream<List<int>> stream, {
+    required bool Function() isCurrent,
+  }) async {
+    if (!isCurrent()) return null;
+    final bytes = BytesBuilder(copy: true);
+    await for (final chunk in stream) {
+      if (!isCurrent()) return null;
+      if (chunk.length > byteLimit - bytes.length) {
+        throw const FormatException('備份檔案過大');
+      }
+      bytes.add(chunk);
+    }
+    return isCurrent() ? utf8.decode(bytes.takeBytes()) : null;
+  }
+
   static List<LocalProfile> readProfiles(dynamic records) {
     final profiles = (records as List)
         .map(
@@ -55,7 +74,7 @@ class LocalBackupCodec {
   }
 
   static Map<String, dynamic> decode(String content) {
-    if (utf8.encode(content).length > 8 * 1024 * 1024) {
+    if (utf8.encode(content).length > byteLimit) {
       throw const FormatException('備份檔案過大');
     }
     final data = jsonDecode(content) as Map<String, dynamic>;

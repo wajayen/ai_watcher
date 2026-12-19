@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'local_profiles.dart';
 import 'background_downloads.dart';
 import 'local_store.dart';
+import 'local_backup_codec.dart';
 import 'models.dart';
 import 'app_build.dart';
 
@@ -39,16 +40,18 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
           mimeType: 'application/json',
         );
       } else {
+        final epoch = widget.store.profileEpoch;
+        bool isCurrent() => mounted && widget.store.profileEpoch == epoch;
         final file = await FilePicker.pickFile(
           type: FileType.custom,
           allowedExtensions: ['json'],
         );
-        if (file == null || !mounted) return;
-        final size = await file.length();
-        if (size == null || size > 8 * 1024 * 1024) {
-          throw const FormatException('備份檔案過大或無法讀取');
-        }
-        final content = utf8.decode(await file.readAsBytes());
+        if (file == null || !isCurrent()) return;
+        final content = await LocalBackupCodec.read(
+          file.readAsByteStream(),
+          isCurrent: isCurrent,
+        );
+        if (content == null || !isCurrent()) return;
         widget.store.validateBackup(content);
         if (!mounted) return;
         final accepted = await showDialog<bool>(
@@ -70,12 +73,16 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
             ],
           ),
         );
-        if (accepted != true || !mounted) return;
+        if (accepted != true ||
+            !mounted ||
+            epoch != widget.store.profileEpoch) {
+          return;
+        }
         final pin = await showDialog<String>(
           context: context,
           builder: (_) => const _PasswordDialog(name: '管理員（原設定或備份中的密碼）'),
         );
-        if (pin == null || !mounted) return;
+        if (pin == null || !isCurrent()) return;
         await BackgroundDownloads.stopForRecovery();
         await widget.store.recoverBackup(content, pin: pin);
       }
