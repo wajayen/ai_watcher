@@ -1,12 +1,12 @@
 part of 'lan_controller.dart';
 
 class _LanCatalogSnapshot {
-  _LanCatalogSnapshot(this.remote, this.groups)
+  _LanCatalogSnapshot(this.remote, this.groups, {this.dramaId = ''})
     : id = lanID(),
       ids = groups.keys.toList()..sort();
   final LanConnection remote;
   final Map<String, List<DownloadJob>> groups;
-  final String id;
+  final String id, dramaId;
   final List<String> ids;
   DateTime used = DateTime.now();
 }
@@ -19,14 +19,22 @@ extension LanDownloadCatalog on LanController {
     final snapshotID = lanText(body['snapshot'] ?? '', 32, empty: true);
     final after = lanText(body['after'] ?? '', 512, empty: true);
     final dramaID = lanText(body['dramaId'] ?? '', 512, empty: true);
-    var snapshot = _catalogSnapshot;
+    final direct = body['catalogVersion'] == 3;
+    if (direct && dramaID.isEmpty) throw const FormatException('缺少整季查詢的劇目識別');
+    var snapshot = direct ? _seasonCatalogSnapshot : _catalogSnapshot;
     if (snapshotID.isEmpty) {
-      if (after.isNotEmpty || dramaID.isNotEmpty) throw StateError('請先讀取劇目索引');
+      if (after.isNotEmpty || !direct && dramaID.isNotEmpty) {
+        throw StateError('請先讀取劇目索引');
+      }
+      final epoch = store.profileEpoch;
       final jobs = await repository.downloads();
-      if (!receiving || connection != remote) throw StateError('裝置連線已變更');
+      if (!receiving || connection != remote || store.profileEpoch != epoch) {
+        throw StateError('裝置連線已變更');
+      }
       final groups = <String, List<DownloadJob>>{};
       for (final job in jobs) {
         if (job.completed &&
+            (!direct || job.drama.id == dramaID) &&
             store.allowsSource(job.drama.source) &&
             remote.sources.contains(job.drama.source)) {
           (groups[job.drama.id] ??= []).add(job);
@@ -35,11 +43,20 @@ extension LanDownloadCatalog on LanController {
       for (final rows in groups.values) {
         rows.sort((a, b) => a.id.compareTo(b.id));
       }
-      snapshot = _LanCatalogSnapshot(remote, groups);
-      _catalogSnapshot = snapshot;
+      snapshot = _LanCatalogSnapshot(
+        remote,
+        groups,
+        dramaId: direct ? dramaID : '',
+      );
+      if (direct) {
+        _seasonCatalogSnapshot = snapshot;
+      } else {
+        _catalogSnapshot = snapshot;
+      }
     }
     if (snapshot == null ||
         snapshot.remote != remote ||
+        direct && snapshot.dramaId != dramaID ||
         snapshotID.isNotEmpty && snapshotID != snapshot.id ||
         DateTime.now().difference(snapshot.used) > const Duration(minutes: 5)) {
       throw StateError('區網目錄已更新或過期，請重新整理');
@@ -88,7 +105,8 @@ extension LanDownloadCatalog on LanController {
       if (rows.length > 60) next = rows[59].id;
     }
     return {
-      'catalogVersion': 2,
+      'catalogVersion': direct ? 3 : 2,
+      if (direct) 'total': snapshot.groups[dramaID]?.length ?? 0,
       'snapshot': snapshot.id,
       'items': items,
       'next': next,
@@ -99,19 +117,21 @@ extension LanDownloadCatalog on LanController {
     String snapshot = '',
     String after = '',
     String dramaId = '',
+    bool direct = false,
     Set<String>? requestGroup,
   }) async {
     final remote = connection;
+    final version = direct ? 3 : 2;
     if (remote == null ||
         !receiving ||
         !store.canDownload ||
-        remote.mediaCatalog < 2) {
+        remote.mediaCatalog < version) {
       throw StateError('裝置尚未連線或不支援劇目索引');
     }
     final data = await _request(
       'media/catalog',
       {
-        'catalogVersion': 2,
+        'catalogVersion': version,
         'snapshot': snapshot,
         'after': after,
         'dramaId': dramaId,
@@ -121,7 +141,9 @@ extension LanDownloadCatalog on LanController {
     );
     if (connection != remote || !receiving) throw StateError('裝置連線已變更');
     final rows = data['items'];
-    if (data['catalogVersion'] != 2 || rows is! List || rows.length > 60) {
+    if (data['catalogVersion'] != version ||
+        rows is! List ||
+        rows.length > 60) {
       throw const FormatException('區網索引無效');
     }
     lanText(data['snapshot'], 32);

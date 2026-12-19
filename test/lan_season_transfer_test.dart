@@ -29,6 +29,8 @@ Map<String, dynamic> row(DownloadJob job) => {
 
 class SeasonRepository extends FileTransferRepository {
   bool mismatch = false, changed = false, legacy = false;
+  final requestsByVersion = <int>[];
+  int rootRequests = 0;
   int preparing = 0, currentEpisode = 0;
   bool failThird = false, skipFirst = false;
   final committed = <int>[];
@@ -63,6 +65,9 @@ class SeasonRepository extends FileTransferRepository {
       if (data['path'] == 'media/catalog') {
         final body = data['payload'] as Map;
         final after = body['after'] as String;
+        final version = body['catalogVersion'] as int? ?? 1;
+        requestsByVersion.add(version);
+        if ((body['dramaId'] as String? ?? '').isEmpty) rootRequests++;
         if (!legacy && (body['dramaId'] as String? ?? '').isEmpty) {
           return {
             'catalogVersion': 2,
@@ -88,7 +93,8 @@ class SeasonRepository extends FileTransferRepository {
         final start = after.isEmpty ? 1 : 61;
         return {
           if (!legacy) ...{
-            'catalogVersion': 2,
+            'catalogVersion': version,
+            if (version == 3) 'total': mismatch ? 66 : 65,
             'snapshot': changed && start == 61 ? 'b' * 32 : 'a' * 32,
           },
           'items': [
@@ -254,23 +260,55 @@ void main() {
       expect(called, isFalse);
     },
   );
-  for (final legacy in [false, true]) {
-    test('complete season reads all pages legacy=$legacy', () async {
-      final repository = SeasonRepository()..legacy = legacy;
-      final link = await controller(repository, catalog: legacy ? 1 : 2);
+  for (final catalog in [1, 2, 3]) {
+    test(
+      'complete season reads all pages with catalog version $catalog',
+      () async {
+        final repository = SeasonRepository()..legacy = catalog == 1;
+        final link = await controller(repository, catalog: catalog);
+        try {
+          final jobs = await link.readCompletedSeason(
+            FixtureRepository.free,
+            cancelled: () => false,
+          );
+          expect(jobs, hasLength(65));
+          expect(jobs.last.episode.number, 65);
+          expect(
+            repository.requestsByVersion,
+            List.filled(catalog == 2 ? 4 : 2, catalog),
+          );
+          expect(repository.rootRequests, catalog == 3 ? 0 : 2);
+        } finally {
+          await link.close();
+          link.dispose();
+        }
+      },
+    );
+  }
+
+  test(
+    'direct season lookup rejects a list that does not match its count',
+    () async {
+      final repository = SeasonRepository()..mismatch = true;
+      final link = await controller(repository, catalog: 3);
       try {
-        final jobs = await link.readCompletedSeason(
-          FixtureRepository.free,
-          cancelled: () => false,
+        await expectLater(
+          link.receiveCompletedSeason(
+            FixtureRepository.free,
+            move: true,
+            cancelled: () => false,
+            onProgress: (_) {},
+          ),
+          throwsFormatException,
         );
-        expect(jobs, hasLength(65));
-        expect(jobs.last.episode.number, 65);
+        expect(repository.preparing, 0);
+        expect(repository.rootRequests, 0);
       } finally {
         await link.close();
         link.dispose();
       }
-    });
-  }
+    },
+  );
   for (final mode in ['count', 'snapshot']) {
     test('invalid season $mode never starts a partial transfer', () async {
       final repository = SeasonRepository()

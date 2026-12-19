@@ -118,7 +118,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   nsd.Registration? _registration;
   final Map<String, LanPeer> _manualPeers = {};
   final Map<String, _LanDownloadShare> _downloadShares = {};
-  _LanCatalogSnapshot? _catalogSnapshot;
+  _LanCatalogSnapshot? _catalogSnapshot, _seasonCatalogSnapshot;
   final _pendingDownloadReleases = <_LanDownloadShare>{};
   Timer? _downloadReleaseRetry;
   int _downloadReleaseAttempts = 0;
@@ -277,7 +277,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   Map<String, dynamic> _peerConfig() => {
     ..._config(),
-    'mediaCatalog': 2,
+    'mediaCatalog': 3,
     'mediaTransport': 2,
     'fileTransfer': 2,
     'sources': store.sources
@@ -392,6 +392,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _generation = '';
     connection = null;
     _catalogSnapshot = null;
+    _seasonCatalogSnapshot = null;
     _health.reset();
     _heartbeatWarning = null;
     local = null;

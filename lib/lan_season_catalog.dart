@@ -27,52 +27,77 @@ extension LanSeasonCatalog on LanController {
     int? expected;
     var scannedTitles = 0;
     if (remote!.mediaCatalog >= 2) {
-      do {
-        final page = await readIndexedDownloads(
+      final direct = remote.mediaCatalog >= 3;
+      Map<String, dynamic>? initialPage;
+      if (direct) {
+        initialPage = await readIndexedDownloads(
           requestGroup: requestGroup,
-          snapshot: snapshot,
-          after: cursor,
+          dramaId: drama.id,
+          direct: true,
         );
         check();
-        final value = lanText(page['snapshot'], 32);
-        if (snapshot.isNotEmpty && snapshot != value) {
-          throw const FormatException('整季清單快照已變更');
+        snapshot = lanText(initialPage['snapshot'], 32);
+        final total = initialPage['total'];
+        if (total is! int || total < 0 || total > 100000) {
+          throw const FormatException('整季集數無效');
         }
-        snapshot = value;
-        scannedTitles += (page['items'] as List).length;
-        if (scannedTitles > 100000) throw const FormatException('整季劇目清單過大');
-        for (final row in page['items'] as List) {
-          final value = lanMap(row);
-          if (lanDrama(value['drama']).id == drama.id) {
-            expected = intValue(value['count']);
-            if (expected < 1 || expected > 100000) {
-              throw const FormatException('整季集數無效');
+        expected = total;
+      } else {
+        do {
+          final page = await readIndexedDownloads(
+            requestGroup: requestGroup,
+            snapshot: snapshot,
+            after: cursor,
+          );
+          check();
+          final value = lanText(page['snapshot'], 32);
+          if (snapshot.isNotEmpty && snapshot != value) {
+            throw const FormatException('整季清單快照已變更');
+          }
+          snapshot = value;
+          scannedTitles += (page['items'] as List).length;
+          if (scannedTitles > 100000) throw const FormatException('整季劇目清單過大');
+          for (final row in page['items'] as List) {
+            final value = lanMap(row);
+            if (lanDrama(value['drama']).id == drama.id) {
+              expected = intValue(value['count']);
+              if (expected < 1 || expected > 100000) {
+                throw const FormatException('整季集數無效');
+              }
             }
           }
-        }
-        final next = lanText(page['next'], 512, empty: true);
-        if (next.isNotEmpty &&
-            (next.compareTo(cursor) <= 0 || (page['items'] as List).isEmpty)) {
-          throw const FormatException('整季劇目分頁無效');
-        }
-        cursor = next;
-        if (cursor.isNotEmpty) {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-        }
-      } while (expected == null && cursor.isNotEmpty);
+          final next = lanText(page['next'], 512, empty: true);
+          if (next.isNotEmpty &&
+              (next.compareTo(cursor) <= 0 ||
+                  (page['items'] as List).isEmpty)) {
+            throw const FormatException('整季劇目分頁無效');
+          }
+          cursor = next;
+          if (cursor.isNotEmpty) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+        } while (expected == null && cursor.isNotEmpty);
+      }
       if (expected == null) return [];
       cursor = '';
       do {
         check();
-        final page = await readIndexedDownloads(
-          requestGroup: requestGroup,
-          snapshot: snapshot,
-          after: cursor,
-          dramaId: drama.id,
-        );
+        final page =
+            initialPage ??
+            await readIndexedDownloads(
+              requestGroup: requestGroup,
+              snapshot: snapshot,
+              after: cursor,
+              dramaId: drama.id,
+              direct: direct,
+            );
+        initialPage = null;
         check();
         if (page['snapshot'] != snapshot) {
           throw const FormatException('整季清單快照已變更');
+        }
+        if (direct && page['total'] != expected) {
+          throw const FormatException('整季集數與清單不符');
         }
         final before = jobs.length;
         for (final row in page['items'] as List) {
@@ -93,7 +118,9 @@ extension LanSeasonCatalog on LanController {
         }
         final next = lanText(page['next'], 512, empty: true);
         if (next.isNotEmpty &&
-            (next.compareTo(cursor) <= 0 || before == jobs.length)) {
+            (next.compareTo(cursor) <= 0 ||
+                before == jobs.length ||
+                jobs.length >= expected)) {
           throw const FormatException('整季分集分頁無效');
         }
         cursor = next;

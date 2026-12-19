@@ -113,7 +113,7 @@ extension LanDownloads on LanController {
     if (!store.canDownload || !repository.supportsDownloads) {
       return {'items': [], 'next': ''};
     }
-    if (body['catalogVersion'] == 2) {
+    if (body['catalogVersion'] == 2 || body['catalogVersion'] == 3) {
       return _indexedDownloadCatalog(body, remote);
     }
     final after = lanText(body['after'] ?? '', 512, empty: true);
