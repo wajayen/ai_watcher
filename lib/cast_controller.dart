@@ -27,7 +27,7 @@ enum CastPhase {
 }
 
 class CastController extends ChangeNotifier {
-  CastController._() {
+  CastController._() : _connectOverride = null {
     CastLogger.setCallback((level, message) {
       final update = CastReceiverDiagnostics.parse(level, message);
       if (update == null) return;
@@ -42,6 +42,10 @@ class CastController extends ChangeNotifier {
     });
   }
 
+  @visibleForTesting
+  CastController.withConnector(this._connectOverride);
+
+  final Future<CastSession> Function(CastDevice)? _connectOverride;
   static final CastController current = CastController._();
   final StreamController<void> _mediaCompleted =
       StreamController<void>.broadcast();
@@ -68,6 +72,8 @@ class CastController extends ChangeNotifier {
   bool _orphanedPlayback = false;
   bool _scanning = false;
   bool _connecting = false;
+  int _castGeneration = 0;
+  Future<void>? _stopping;
   CastPhase _phase = CastPhase.idle;
   Object? _discoveryError;
   Object? _playbackError;
@@ -293,7 +299,15 @@ class CastController extends ChangeNotifier {
     required Duration duration,
     CastTrackSelection tracks = const CastTrackSelection(),
   }) async {
-    if (_connecting) throw StateError('投放連線正在進行');
+    if (_disposed || _connecting || _stopping != null) {
+      throw StateError('投放連線或收尾正在進行');
+    }
+    final generation = ++_castGeneration;
+    bool current() => !_disposed && generation == _castGeneration;
+    void checkCurrent() {
+      if (!current()) throw StateError('投放已停止');
+    }
+
     _connecting = true;
     _phase = CastPhase.connecting;
     _playbackError = null;
@@ -317,11 +331,15 @@ class CastController extends ChangeNotifier {
     CastSession? connectingSession;
     try {
       await BackgroundDownloads.setCastActive(true);
+      checkCurrent();
       await _setCpuLock(true);
+      checkCurrent();
       final session = continuingSession
           ? existingSession
-          : await _castService.connect(device);
+          : await (_connectOverride?.call(device) ??
+                _castService.connect(device));
       connectingSession = session;
+      checkCurrent();
       _session = session;
       _device = device;
       _phase = CastPhase.loading;
@@ -329,11 +347,13 @@ class CastController extends ChangeNotifier {
       session.updateDuration(Duration.zero);
       _startPositionTicker(session);
       await _setWifiLock(true);
+      checkCurrent();
       await _sessionUpdates?.cancel();
+      checkCurrent();
       var playbackConfirmed = false;
       var notificationHiddenForReconnect = false;
       _sessionUpdates = session.stateStream.listen((state) {
-        if (!identical(_session, session)) return;
+        if (!current() || !identical(_session, session)) return;
         switch (state) {
           case SessionState.connecting:
           case SessionState.connected:
@@ -428,9 +448,11 @@ class CastController extends ChangeNotifier {
         notifyListeners();
       });
       await _positionUpdates?.cancel();
+      checkCurrent();
       await _durationUpdates?.cancel();
+      checkCurrent();
       _positionUpdates = session.positionStream.listen((_) {
-        if (identical(_session, session)) {
+        if (current() && identical(_session, session)) {
           _rememberMediaProgress(
             session,
             playing: session.state == SessionState.playing,
@@ -439,7 +461,7 @@ class CastController extends ChangeNotifier {
         }
       });
       _durationUpdates = session.durationStream.listen((_) {
-        if (identical(_session, session)) {
+        if (current() && identical(_session, session)) {
           _rememberMediaProgress(
             session,
             playing: session.state == SessionState.playing,
@@ -457,11 +479,15 @@ class CastController extends ChangeNotifier {
           : duration;
       var knownDuration = mediaDuration > Duration.zero ? mediaDuration : null;
       if (plan.decryptionKey.isNotEmpty || tracks.requiresPreparation) {
-        if (tracks.requiresPreparation) await _discardNextTransmuxer();
+        if (tracks.requiresPreparation) {
+          await _discardNextTransmuxer();
+          checkCurrent();
+        }
         if (!tracks.requiresPreparation &&
             _nextTransmuxSession == plan.session) {
           final pending = _nextTransmuxReady;
           prepared = pending == null ? _nextTransmuxer : await pending;
+          checkCurrent();
           _nextTransmuxer = null;
           _nextTransmuxSession = null;
           _nextTransmuxReady = null;
@@ -471,6 +497,7 @@ class CastController extends ChangeNotifier {
           position: position,
           tracks: tracks,
         );
+        checkCurrent();
         mediaUrl = prepared.playlistUrl;
         mediaType = CastMediaType.hls;
         mediaHeaders = const {};
@@ -509,12 +536,14 @@ class CastController extends ChangeNotifier {
             );
       try {
         await session.loadMedia(media);
+        checkCurrent();
         if (!identical(_session, session) ||
             session.state == SessionState.disconnected) {
           throw StateError('投放裝置未建立有效的播放工作階段');
         }
         await _waitForPlayableState(session);
       } catch (initialError) {
+        checkCurrent();
         if (!CastPlaybackFormat.shouldRetryWithH264(
           protocol: device.protocol,
           mediaType: mediaType,
@@ -523,12 +552,15 @@ class CastController extends ChangeNotifier {
           rethrow;
         }
         await prepared?.dispose();
+        prepared = null;
+        checkCurrent();
         prepared = await CastMediaPreparer.start(
           plan: plan,
           position: position,
           forceCompatibleCodecs: true,
           tracks: tracks,
         );
+        checkCurrent();
         _timeline.beginMedia(
           position: position,
           duration: mediaDuration,
@@ -549,6 +581,7 @@ class CastController extends ChangeNotifier {
         );
         try {
           await session.loadMedia(compatibleMedia);
+          checkCurrent();
           await _waitForPlayableState(session);
         } catch (fallbackError) {
           throw StateError(
@@ -556,24 +589,39 @@ class CastController extends ChangeNotifier {
           );
         }
       }
+      checkCurrent();
       if (!identical(_session, session) ||
           session.state == SessionState.disconnected ||
           session.state == SessionState.idle) {
         throw StateError('投放裝置已結束目前影片');
       }
       await BackgroundDownloads.setCastActive(true, deviceName: device.name);
+      checkCurrent();
       playbackConfirmed = true;
       _orphanedPlaybackCleanup?.cancel();
       _orphanedPlaybackCleanup = null;
       _orphanedPlayback = false;
       await _transmuxer?.dispose();
+      checkCurrent();
       _transmuxer = prepared;
       _activeTransmuxSession = prepared == null ? null : plan.session;
       prepared = null;
     } catch (error) {
+      if (!current()) {
+        final lateSession = connectingSession;
+        if (lateSession != null) {
+          await releaseExternalResource('斷開過期投放連線', lateSession.disconnect);
+        }
+        final lateMedia = prepared;
+        if (lateMedia != null) {
+          await releaseExternalResource('回收過期投放串流', lateMedia.dispose);
+        }
+        await releaseExternalResource('回收投放資源', () => stop(closing: true));
+        throw StateError('投放已停止');
+      }
       _playbackError = error;
       _phase = CastPhase.failed;
-      final active = _castService.activeSession;
+      final active = connectingSession ?? _service?.activeSession;
       if (active != null) {
         try {
           await active.disconnect();
@@ -600,7 +648,7 @@ class CastController extends ChangeNotifier {
       rethrow;
     } finally {
       _connecting = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -829,14 +877,19 @@ class CastController extends ChangeNotifier {
     await active.setVolume(volume.clamp(0.0, 1.0).toDouble());
   }
 
-  Future<void> stop({bool closing = false}) async {
+  Future<void> stop({bool closing = false}) => _stopping ??= _stop(
+    closing: closing,
+  ).whenComplete(() => _stopping = null);
+
+  Future<void> _stop({required bool closing}) async {
+    _castGeneration++;
     _positionTicker?.cancel();
     _positionTicker = null;
     _orphanedPlaybackCleanup?.cancel();
     _orphanedPlaybackCleanup = null;
     _orphanedPlayback = false;
     _timeline.clearPendingSeek();
-    final active = _session ?? _castService.activeSession;
+    final active = _session ?? _service?.activeSession;
     await _sessionUpdates?.cancel();
     _sessionUpdates = null;
     await _positionUpdates?.cancel();
@@ -876,13 +929,13 @@ class CastController extends ChangeNotifier {
   }
 
   Future<void> reset() async {
+    _castGeneration++;
     _scanning = false;
-    _connecting = false;
     _discoveryError = null;
     _playbackError = null;
     _disconnectDetail = null;
     _mediaEndDetail = null;
-    _castService.stopDiscovery();
+    _service?.stopDiscovery();
     await _discovery?.cancel();
     _discovery = null;
     await _releaseMulticastLock();
@@ -896,12 +949,13 @@ class CastController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _castGeneration++;
     _positionTicker?.cancel();
     _positionTicker = null;
     _orphanedPlaybackCleanup?.cancel();
     _orphanedPlaybackCleanup = null;
     _orphanedPlayback = false;
-    _castService.stopDiscovery();
+    _service?.stopDiscovery();
     unawaited(_discovery?.cancel());
     unawaited(_sessionUpdates?.cancel());
     unawaited(_positionUpdates?.cancel());
