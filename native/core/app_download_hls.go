@@ -23,6 +23,36 @@ func nativeHLSAttributes(line string) map[string]string {
 	return result
 }
 
+func nativeHLSRewriteURI(line string, rewrite func(string) (string, error)) (string, error) {
+	separator := strings.IndexByte(line, ':')
+	if separator < 0 || !strings.HasPrefix(strings.TrimSpace(line), "#EXT-X-") {
+		return line, nil
+	}
+	attributes := line[separator+1:]
+	var match []int
+	for _, candidate := range nativeDownloadAttributes.FindAllStringSubmatchIndex(attributes, -1) {
+		if !strings.EqualFold(attributes[candidate[2]:candidate[3]], "URI") {
+			continue
+		}
+		if match != nil {
+			return "", errors.New("播放列表含重複 URI 屬性")
+		}
+		match = candidate
+	}
+	if match == nil {
+		return line, nil
+	}
+	value := attributes[match[4]:match[5]]
+	if len(value) < 3 || value[0] != '"' || value[len(value)-1] != '"' {
+		return "", errors.New("播放列表 URI 必須為非空引號字串")
+	}
+	local, err := rewrite(value[1 : len(value)-1])
+	if err != nil {
+		return "", err
+	}
+	return line[:separator+1] + attributes[:match[0]] + `URI="` + local + `"` + attributes[match[1]:], nil
+}
+
 func nativeHLSHasEndList(lines []string) bool {
 	for _, line := range lines {
 		if strings.TrimSpace(line) == "#EXT-X-ENDLIST" {
@@ -247,14 +277,12 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 				if err != nil {
 					return "", err
 				}
-			} else if strings.Contains(text, "URI=") {
-				for _, match := range nativePlaylistURI.FindAllStringSubmatch(line, -1) {
-					playlist := strings.HasPrefix(text, "#EXT-X-MEDIA:")
-					local, err := rewrite(match[1], playlist, key)
-					if err != nil {
-						return "", err
-					}
-					line = strings.ReplaceAll(line, match[0], "URI=\""+local+"\"")
+			} else {
+				line, err = nativeHLSRewriteURI(line, func(reference string) (string, error) {
+					return rewrite(reference, strings.HasPrefix(text, "#EXT-X-MEDIA:"), key)
+				})
+				if err != nil {
+					return "", err
 				}
 			}
 			if strings.HasPrefix(text, "#EXT-X-STREAM-INF:") {
