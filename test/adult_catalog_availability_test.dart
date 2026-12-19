@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:watcher/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:watcher/app_build.dart';
 import 'package:watcher/local_store.dart';
 import 'package:watcher/models.dart';
 import 'package:watcher/library_updater.dart';
+import 'package:watcher/sources_screen.dart';
 import '../test/sources_test.dart' show SourceFixtureRepository;
 
 void main() {
@@ -64,5 +66,34 @@ void main() {
         store.dispose();
       }
     },
+  );
+  testWidgets(
+    'paused-only selection explains why browsing is unavailable and opens management',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final store = LocalStore.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      addTearDown(store.dispose);
+      for (final source in store.sources.where(
+        (source) => source.catalogEnabled,
+      )) {
+        await store.setSourceVisible(source.id, false);
+      }
+      final repository = SourceFixtureRepository();
+      await tester.pumpWidget(DuanjuApp(repository: repository, store: store));
+      await tester.pumpAndSettle();
+      expect(find.text('已勾選的站源暫停瀏覽'), findsOneWidget);
+      expect(find.textContaining('HTTP 403'), findsOneWidget);
+      expect(repository.requests, isEmpty);
+      await tester.tap(find.text('站源管理'));
+      await tester.pumpAndSettle();
+      final management = tester.widget<SourcesScreen>(
+        find.byType(SourcesScreen),
+      );
+      expect(management.initialSource, '18jav');
+      expect(store.visibleSourceIDs, {'18jav', 'avjoy'});
+    },
+    skip: !allSourcesEnabled,
   );
 }

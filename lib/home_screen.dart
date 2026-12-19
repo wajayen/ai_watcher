@@ -91,7 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
           .where((group) => group.id == (_allSources ? 'all' : _source.groupId))
           .firstOrNull ??
       _sourceGroups.where((group) => group.id != 'all').firstOrNull ??
-      const SourceGroup('empty', '沒有已勾選的站源', []);
+      const SourceGroup('empty', '沒有可瀏覽的站源', []);
   bool get _onlineSearch => _group.sources.any(
     (source) => widget.repository.sourceSearch(source.id).online,
   );
@@ -315,7 +315,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _manageSources() async {
+  Future<void> _manageSources({String? initialSource}) async {
     _pauseCatalog();
     await Navigator.push<void>(
       context,
@@ -323,12 +323,36 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => SourcesScreen(
           repository: widget.repository,
           store: widget.store,
-          initialSource: _source.id,
+          initialSource: initialSource ?? _source.id,
         ),
       ),
     );
     if (!mounted) return;
     await _refreshVisibleSources();
+  }
+
+  Widget _emptySourcesPanel() {
+    final sources = widget.store.sources;
+    if (sources.isEmpty) {
+      return const StatusPanel(title: '目前沒有可用站源', message: '請聯絡管理員為目前使用者開放站源。');
+    }
+    final selected = widget.store.visibleSourceIDs;
+    final paused = sources
+        .where(
+          (source) => selected.contains(source.id) && !source.catalogEnabled,
+        )
+        .toList();
+    return StatusPanel(
+      title: paused.isEmpty ? '沒有已勾選的站源' : '已勾選的站源暫停瀏覽',
+      message: paused.isEmpty
+          ? '請在站源管理勾選要瀏覽的站源。'
+          : paused
+                .map((source) => '${source.name}　${source.catalogPausedReason}')
+                .join('\n'),
+      action: '站源管理',
+      onRetry: () =>
+          unawaited(_manageSources(initialSource: paused.firstOrNull?.id)),
+    );
   }
 
   Future<void> _refreshVisibleSources() async {
@@ -1000,14 +1024,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: _tab == 0
                       ? widget.store.visibleSources.isEmpty
-                            ? StatusPanel(
-                                title: widget.store.sources.isEmpty
-                                    ? '目前沒有可用站源'
-                                    : '沒有已勾選的站源',
-                                message: widget.store.sources.isEmpty
-                                    ? '請聯絡管理員為目前使用者開放站源。'
-                                    : '請前往設定中的「站源管理」，勾選要顯示的站源。',
-                              )
+                            ? _emptySourcesPanel()
                             : _catalog(selectionInBody: desktop || television)
                       : _tab == 3
                       ? DownloadsScreen(
