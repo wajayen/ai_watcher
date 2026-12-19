@@ -196,14 +196,17 @@ func (downloader *Downloader) hongguoSDKDetail(ctx context.Context, seriesID str
 	if err != nil {
 		return hongguoDetailEntry{}, err
 	}
-	details, err := client.GetSeriesBatch(ctx, []string{seriesID})
+	series, err := client.GetSeries(ctx, seriesID)
 	if err != nil {
 		return hongguoDetailEntry{}, err
 	}
-	if len(details) == 0 || details[0].Series == nil {
-		return hongguoDetailEntry{}, errors.New("红果 SDK 未返回剧集详情")
+	if series == nil || series.ID != seriesID {
+		return hongguoDetailEntry{}, errors.New("红果 SDK 未返回所请求的剧集")
 	}
-	series := details[0].Series
+	page, err := client.ListEpisodes(ctx, seriesID, sdk.EpisodeOptions{})
+	if err != nil {
+		return hongguoDetailEntry{}, err
+	}
 	detail := map[string]any{
 		"series_id":          series.ID,
 		"series_title":       series.Title,
@@ -225,9 +228,9 @@ func (downloader *Downloader) hongguoSDKDetail(ctx context.Context, seriesID str
 		detail["heat"] = strconv.FormatInt(series.Heat, 10)
 	}
 	entry := hongguoDetailEntry{Drama: hongguoDramaFromAny(detail, "短剧")}
-	seen := make(map[string]bool, len(details[0].Episodes))
-	numbers := make(map[int]bool, len(details[0].Episodes))
-	for _, ep := range details[0].Episodes {
+	seen := make(map[string]bool, len(page.Items))
+	numbers := make(map[int]bool, len(page.Items))
+	for _, ep := range page.Items {
 		if ep.Number < 1 || !hongguoNumericID.MatchString(ep.ID) {
 			return entry, errors.New("红果 SDK 分集编号或视频 ID 无效")
 		}
@@ -251,5 +254,8 @@ func (downloader *Downloader) hongguoSDKDetail(ctx context.Context, seriesID str
 		rightIndex, _ := strconv.Atoi(entry.Chapters[right].EpisodeString(right + 1))
 		return leftIndex < rightIndex
 	})
+	if err := validateHongguoEpisodeList(entry.Chapters, series.EpisodeCount); err != nil {
+		return entry, err
+	}
 	return entry, nil
 }

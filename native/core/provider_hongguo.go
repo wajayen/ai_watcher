@@ -152,6 +152,10 @@ func (d *Downloader) fetchHongguoWebChapters(ctx context.Context, sourceID strin
 	if err != nil {
 		return "", nil, err
 	}
+	return parseHongguoWebChapters(body, sourceID)
+}
+
+func parseHongguoWebChapters(body, sourceID string) (string, []Chapter, error) {
 	data := parseRouterData(body)
 	page := routerLoaderMap(data, "detail_page", "detail_")
 	detail, _ := page["seriesDetail"].(map[string]any)
@@ -161,16 +165,22 @@ func (d *Downloader) fetchHongguoWebChapters(ctx context.Context, sourceID strin
 	title := firstNonEmpty(mapString(detail, "series_name", "series_title", "name"), sourceID)
 	vids := anyList(detail["vid_list"])
 	chapters := make([]Chapter, 0, len(vids))
+	seen := map[string]bool{}
 	for i, v := range vids {
 		vid := strings.TrimSpace(fmt.Sprint(v))
-		if vid == "" || vid == "<nil>" {
-			continue
+		if !hongguoNumericID.MatchString(vid) || seen[vid] {
+			return title, nil, errors.New("红果网页分集 ID 无效或重复")
 		}
+		seen[vid] = true
 		idx := i + 1
 		chapters = append(chapters, Chapter{ID: providerChapterID(sourceHongguo, sourceID, vid), Source: sourceHongguo, Title: fmt.Sprintf("第%d集", idx), VideoURL: "hongguo-cenc://" + vid, CurrentEpisode: rawEpisode(idx)})
 	}
-	if len(chapters) == 0 {
-		return title, nil, errors.New("红果详情没有返回剧集 ID")
+	total, _ := strconv.Atoi(mapString(detail, "episode_cnt", "total_episode", "episode_count"))
+	if total <= 0 {
+		return title, nil, errors.New("红果网页未提供可核对的总集数")
+	}
+	if err := validateHongguoEpisodeList(chapters, total); err != nil {
+		return title, nil, err
 	}
 	return title, chapters, nil
 }

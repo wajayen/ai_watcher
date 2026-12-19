@@ -107,15 +107,19 @@ func parseHongguoAppDetail(result map[string]any, seriesID string) (hongguoDetai
 		return leftIndex < rightIndex
 	})
 	total, _ := strconv.Atoi(mapString(detail, "episode_cnt"))
-	if len(entry.Chapters) == 0 || total > len(entry.Chapters) {
-		return entry, errors.New("红果 App 未返回完整分集，已尝试其他详情入口")
+	return entry, validateHongguoEpisodeList(entry.Chapters, total)
+}
+
+func validateHongguoEpisodeList(chapters []Chapter, total int) error {
+	if len(chapters) == 0 || total > len(chapters) {
+		return fmt.Errorf("红果未返回完整分集（已取得 %d 集，标示 %d 集）", len(chapters), total)
 	}
-	for index, chapter := range entry.Chapters {
+	for index, chapter := range chapters {
 		if chapter.EpisodeString(index+1) != strconv.Itoa(index+1) {
-			return entry, errors.New("红果 App 分集列表不连续")
+			return errors.New("红果分集列表不连续")
 		}
 	}
-	return entry, nil
+	return nil
 }
 
 func (downloader *Downloader) hongguoCachedDrama(drama Drama) Drama {
