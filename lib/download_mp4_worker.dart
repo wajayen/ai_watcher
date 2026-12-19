@@ -14,13 +14,18 @@ class DownloadMP4Worker {
   final AppRepository repository;
   final MediaExecutor executor;
   final Duration pollInterval;
-  Future<void>? _running;
+  Future<void>? _running, _cancelling;
   bool _closed = false, _cancelled = false, _committing = false;
   String? _session, _jobID;
   double _progress = 0;
   String _phase = '封裝';
   bool get busy => _running != null;
-  Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
+  Future<void> run() => _running ??= _run().whenComplete(() async {
+    final cancellation = _cancelling;
+    if (cancellation != null) await cancellation;
+    _cancelling = null;
+    _running = null;
+  });
   void _check() {
     if (_closed || _cancelled) throw AppFailure('下載後製已停止', code: 'cancelled');
   }
@@ -40,12 +45,12 @@ class DownloadMP4Worker {
     _progress = 0;
     _phase = '封裝';
     String failureMessage = '後製未完成，原始下載已保留';
-    var checking = false, failed = false, uncertain = false;
+    Future<void>? polling;
+    var failed = false, uncertain = false;
     var statusFailures = 0;
     const maxStatusFailures = 3;
-    final timer = Timer.periodic(pollInterval, (_) async {
-      if (checking || _committing || _session != session) return;
-      checking = true;
+    bool canPoll() => !_cancelled && !_committing && _session == session;
+    Future<void> poll() async {
       try {
         try {
           await repository.reportDownloadMP4Progress(
@@ -57,13 +62,14 @@ class DownloadMP4Worker {
         } catch (error) {
           AppDiagnostics.record('download_mp4_progress_failed', message: error);
         }
+        if (!canPoll()) return;
         final status = await repository.downloadMP4(
           'status',
           id: id,
           session: session,
         );
         statusFailures = 0;
-        if (_session == session &&
+        if (canPoll() &&
             status['active'] != true &&
             status['completed'] != true) {
           await cancel();
@@ -75,12 +81,15 @@ class DownloadMP4Worker {
           message: error,
           metrics: {'failures': statusFailures},
         );
-        if (statusFailures >= maxStatusFailures && _session == session) {
+        if (statusFailures >= maxStatusFailures && canPoll()) {
           await cancel();
         }
-      } finally {
-        checking = false;
       }
+    }
+
+    final timer = Timer.periodic(pollInterval, (_) {
+      if (polling != null || !canPoll()) return;
+      polling = poll().whenComplete(() => polling = null);
     });
     try {
       _check();
@@ -175,6 +184,10 @@ class DownloadMP4Worker {
       }
       AppDiagnostics.record('download_mp4_failed', message: error);
     } finally {
+      timer.cancel();
+      _committing = true;
+      await polling;
+      await _cancelling;
       if (executor is FFmpegExecutor &&
           (executor as FFmpegExecutor).pendingExecution) {
         _phase = '等待原生工作停止';
@@ -188,7 +201,6 @@ class DownloadMP4Worker {
         } catch (_) {}
       }
       await waitForMediaTasks(executor);
-      timer.cancel();
       _session = null;
       _jobID = null;
       _committing = false;
@@ -208,8 +220,13 @@ class DownloadMP4Worker {
     }
   }
 
-  Future<void> cancel() async {
+  Future<void> cancel() {
+    if (_running == null) return Future<void>.value();
     _cancelled = true;
+    return _cancelling ??= _cancelCurrent();
+  }
+
+  Future<void> _cancelCurrent() async {
     final id = _jobID, session = _session;
     if (id != null && session != null) {
       try {
