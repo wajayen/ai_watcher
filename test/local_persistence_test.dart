@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:watcher/local_database.dart';
+import 'package:watcher/background_downloads.dart';
 import 'package:watcher/local_profiles.dart';
 import 'package:watcher/local_store.dart';
 import 'package:watcher/models.dart';
@@ -432,6 +433,70 @@ void main() {
       },
     );
   }
+
+  test(
+    'recovery verifies the password before stopping work and restarts on write failure',
+    () async {
+      final (original, _) = await create();
+      await original.saveProfile(
+        id: 'default',
+        name: 'Synthetic administrator',
+        sources: [],
+        download: true,
+        pin: 'fixture-pin',
+      );
+      final backup = await original.exportBackup();
+      final (damaged, platform) = await create({'profiles': 'damaged'});
+      final lifecycle = <String>[];
+      var running = true;
+      Future<void> withPause(Future<void> Function() install) =>
+          BackgroundDownloads.withRecoveryPause(
+            install,
+            pauseService: () async {
+              lifecycle.add('stop');
+              running = false;
+              return true;
+            },
+            restartService: () async {
+              lifecycle.add('restart');
+              running = true;
+            },
+          );
+
+      await expectLater(
+        damaged.recoverBackup(
+          backup,
+          pin: 'wrong-pin',
+          withRecoveryPause: withPause,
+        ),
+        throwsStateError,
+      );
+      expect(lifecycle, isEmpty);
+      expect(running, isTrue);
+      platform.failure = 'throw';
+      await expectLater(
+        damaged.recoverBackup(
+          backup,
+          pin: 'fixture-pin',
+          withRecoveryPause: withPause,
+        ),
+        throwsStateError,
+      );
+      expect(lifecycle, ['stop', 'restart']);
+      expect(running, isTrue);
+      expect(damaged.configurationError, isNotNull);
+      expect(damaged.preferences.getString('profiles'), 'damaged');
+      platform.failure = '';
+      lifecycle.clear();
+      await damaged.recoverBackup(
+        backup,
+        pin: 'fixture-pin',
+        withRecoveryPause: withPause,
+      );
+      expect(lifecycle, ['stop']);
+      expect(damaged.configurationError, isNull);
+    },
+  );
 
   testWidgets(
     'damaged profile screen offers recovery without an unlocked administrator',

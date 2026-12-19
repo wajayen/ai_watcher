@@ -1029,39 +1029,48 @@ class LocalStore extends ChangeNotifier {
     await _installBackup(validateBackup(content));
   });
 
-  Future<void> recoverBackup(String content, {required String pin}) =>
-      _queue(() async {
-        if (_configurationError == null) throw StateError('請從設定中還原備份');
-        final data = validateBackup(content);
-        LocalProfile? originalAdmin;
-        try {
-          final values = _snapshot?.values;
-          final records =
-              jsonDecode(
-                    (values?['profiles'] as String?) ??
-                        preferences.getString('profiles') ??
-                        '[]',
-                  )
-                  as List;
-          for (final row in records) {
-            if (row is Map && row['admin'] == true) {
-              originalAdmin = LocalProfile.fromJson(
-                Map<String, dynamic>.from(row),
-              );
-            }
-          }
-        } catch (_) {}
-        final backupAdmin = LocalBackupCodec.readProfiles(
-          data['profiles'],
-        ).firstWhere((profile) => profile.admin);
-        final verifier = originalAdmin?.protected == true
-            ? originalAdmin!
-            : backupAdmin;
-        if (!verifier.protected) throw StateError('無法驗證管理員身分，請使用包含管理員密碼的備份還原');
-        await _checkPin(verifier, pin);
-        _snapshot ??= LocalSnapshot.empty(preferences, _database);
-        await _installBackup(data, recovering: true);
-      });
+  Future<void> recoverBackup(
+    String content, {
+    required String pin,
+    Future<void> Function(Future<void> Function())? withRecoveryPause,
+  }) => _queue(() async {
+    if (_configurationError == null) throw StateError('請從設定中還原備份');
+    final data = validateBackup(content);
+    LocalProfile? originalAdmin;
+    try {
+      final values = _snapshot?.values;
+      final records =
+          jsonDecode(
+                (values?['profiles'] as String?) ??
+                    preferences.getString('profiles') ??
+                    '[]',
+              )
+              as List;
+      for (final row in records) {
+        if (row is Map && row['admin'] == true) {
+          originalAdmin = LocalProfile.fromJson(Map<String, dynamic>.from(row));
+        }
+      }
+    } catch (_) {}
+    final backupAdmin = LocalBackupCodec.readProfiles(
+      data['profiles'],
+    ).firstWhere((profile) => profile.admin);
+    final verifier = originalAdmin?.protected == true
+        ? originalAdmin!
+        : backupAdmin;
+    if (!verifier.protected) throw StateError('無法驗證管理員身分，請使用包含管理員密碼的備份還原');
+    await _checkPin(verifier, pin);
+    Future<void> install() async {
+      _snapshot ??= LocalSnapshot.empty(preferences, _database);
+      await _installBackup(data, recovering: true);
+    }
+
+    if (withRecoveryPause == null) {
+      await install();
+    } else {
+      await withRecoveryPause(install);
+    }
+  });
 
   String exportRecoveryData() {
     if (_configurationError == null) throw StateError('請從設定中匯出備份');

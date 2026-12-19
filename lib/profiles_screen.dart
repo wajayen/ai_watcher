@@ -83,8 +83,11 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
           builder: (_) => const _PasswordDialog(name: '管理員（原設定或備份中的密碼）'),
         );
         if (pin == null || !isCurrent()) return;
-        await BackgroundDownloads.stopForRecovery();
-        await widget.store.recoverBackup(content, pin: pin);
+        await widget.store.recoverBackup(
+          content,
+          pin: pin,
+          withRecoveryPause: BackgroundDownloads.withRecoveryPause,
+        );
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());

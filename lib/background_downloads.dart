@@ -40,17 +40,44 @@ class BackgroundDownloads {
     }
   }
 
-  static Future<void> stopForRecovery() async {
+  static Future<void> withRecoveryPause(
+    Future<void> Function() install, {
+    Future<bool> Function()? pauseService,
+    Future<void> Function()? restartService,
+  }) async {
+    final paused = await (pauseService ?? _stopForRecovery)();
+    try {
+      await install();
+    } catch (error, stack) {
+      if (paused) {
+        try {
+          await (restartService ?? ensureStarted)();
+        } catch (restartError) {
+          AppDiagnostics.record(
+            'recovery_background_restart_failed',
+            message: restartError,
+          );
+          throw AppFailure('設定還原失敗，背景下載服務也無法重新啟動：$error', cause: error);
+        }
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
+  }
+
+  static Future<bool> _stopForRecovery() async {
     if (!Platform.isAndroid || !await FlutterForegroundTask.isRunningService) {
-      return;
+      return false;
     }
     final result = await FlutterForegroundTask.stopService();
     if (result is ServiceRequestFailure) throw AppFailure('請先停止背景工作再還原資料');
-    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    final timer = Stopwatch()..start();
     while (await FlutterForegroundTask.isRunningService) {
-      if (DateTime.now().isAfter(deadline)) throw AppFailure('背景工作尚未停止，請稍後再還原');
+      if (timer.elapsed >= const Duration(seconds: 10)) {
+        throw AppFailure('背景工作尚未停止，請稍後再還原');
+      }
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
+    return true;
   }
 
   static const _castDeliveryKey = 'watcher.cast.delivery';
