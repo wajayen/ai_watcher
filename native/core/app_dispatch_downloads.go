@@ -19,6 +19,9 @@ func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nati
 		}
 		return value, true, err
 	case "downloadDirectory":
+		if input.Command == "repairIndex" {
+			return true, true, engine.downloads.repairDownloadIndex()
+		}
 		if input.Command == "retryAccess" {
 			if err := engine.downloads.retryStorageAccess(); err != nil {
 				return nil, true, err
@@ -41,8 +44,8 @@ func (engine *nativeEngine) nativeDownloadAction(ctx context.Context, input nati
 		return map[string]int{"count": count}, true, err
 	case "downloads":
 		jobs, err := engine.downloads.snapshot()
-		pending, warning := engine.downloads.downloadSaveStatus()
-		return map[string]any{"jobs": jobs, "saving": pending, "warning": warning}, true, err
+		pending, warning, rescue := engine.downloads.downloadSaveStatus()
+		return map[string]any{"jobs": jobs, "saving": pending, "warning": warning, "indexRescue": rescue}, true, err
 	case "enqueueDownloads":
 		added, err := engine.downloads.enqueueContext(ctx, input)
 		if err == nil {

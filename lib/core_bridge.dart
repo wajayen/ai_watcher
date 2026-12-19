@@ -852,6 +852,23 @@ class NativeRepository extends AppRepository {
 
   String _downloadSaveWarning = '';
   bool _downloadSavePending = false;
+  bool _downloadIndexRescue = false;
+
+  @override
+  bool get canRepairDownloadIndex =>
+      _downloadIndexRescue &&
+      (access == null || !access!.locked && access!.profile.admin);
+
+  @override
+  Future<void> repairDownloadIndex() async {
+    if (!canRepairDownloadIndex) throw AppFailure('僅管理員可保存下載救援索引');
+    await _call({
+      'action': NativeAction.downloadDirectory,
+      'command': 'repairIndex',
+    });
+    _downloadIndexRescue = false;
+  }
+
   @override
   String get downloadSaveWarning => _downloadSaveWarning;
   @override
@@ -889,6 +906,7 @@ class NativeRepository extends AppRepository {
     final result = await _call({'action': NativeAction.downloads});
     _downloadSaveWarning = result['warning'] as String? ?? '';
     _downloadSavePending = result['saving'] == true;
+    _downloadIndexRescue = result['indexRescue'] == true;
     return (result['jobs'] as List? ?? [])
         .whereType<Map>()
         .map((value) => DownloadJob.fromJson(Map<String, dynamic>.from(value)))

@@ -175,6 +175,38 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     }
   }
 
+  Future<void> _repairDownloadIndex() async {
+    if (_busy || !_allowed || !widget.repository.canRepairDownloadIndex) return;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('保存下載救援索引？'),
+        content: const Text('將可讀取的下載記錄保存為目前索引。原始索引會另存，下載影片會保留。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('保存救援索引'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !_allowed || _busy || accepted != true) return;
+    setState(() => _busy = true);
+    try {
+      await widget.repository.repairDownloadIndex();
+      await _refresh();
+      _message('下載救援索引已保存');
+    } catch (error) {
+      _message(error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _batch(String command, Iterable<DownloadJob> source) async {
     if (_busy || !_allowed) return;
     final jobs = source
@@ -896,6 +928,11 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                 const Padding(
                   padding: EdgeInsets.all(12),
                   child: Text('下載索引正在保存'),
+                ),
+              if (widget.repository.canRepairDownloadIndex)
+                TextButton(
+                  onPressed: _busy ? null : _repairDownloadIndex,
+                  child: const Text('保存下載救援索引'),
                 ),
               if (_error != null && _jobs.isNotEmpty)
                 Padding(

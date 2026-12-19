@@ -359,7 +359,7 @@ func (manager *nativeDownloads) migrateDownloadNames() error {
 	if err != nil {
 		return err
 	}
-	if err = nativeDownloadWrite(filepath.Join(manager.root, "index.json"), data); err != nil {
+	if err = saveNativeDownloadIndex(filepath.Join(manager.root, "index.json"), data); err != nil {
 		return err
 	}
 	return os.Remove(journal)

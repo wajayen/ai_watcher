@@ -4,14 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 )
@@ -101,6 +99,7 @@ type nativeDownloads struct {
 	moving          bool
 	mediaBusy       bool
 	loadErr         error
+	indexRescue     *nativeDownloadIndexRescue
 	workers         sync.WaitGroup
 	lastSaved       time.Time
 	concurrency     int
@@ -163,12 +162,12 @@ func (manager *nativeDownloads) retryStorageAccess() error {
 	if manager.closed || manager.moving || len(manager.active) > 0 || manager.persistence != nil {
 		return manager.loadErr
 	}
-	previous := manager.jobs
+	previous, previousRescue := manager.jobs, manager.indexRescue
 	manager.jobs = map[string]*nativeDownloadRecord{}
 	manager.loadErr = nil
 	if err := manager.load(); err != nil {
 		manager.loadErr = err
-		manager.jobs = previous
+		manager.jobs, manager.indexRescue = previous, previousRescue
 		return err
 	}
 	go manager.watchDownloadPolicy()
@@ -179,47 +178,10 @@ func (manager *nativeDownloads) load() error {
 	if err := os.MkdirAll(manager.root, 0700); err != nil {
 		return errors.New("无法创建下载目录，请检查存储空间和权限")
 	}
-	path := filepath.Join(manager.root, "index.json")
-	info, err := os.Stat(path)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 32<<20 {
-		return errors.New("无法读取下载记录，原文件已保留")
-	}
-	data, err := os.ReadFile(path)
-	var records []*nativeDownloadRecord
-	if err != nil || json.Unmarshal(data, &records) != nil || records == nil {
-		return errors.New("下载记录无法解析，原文件已保留")
-	}
-	seen := map[string]bool{}
-	namingFolders := map[string]bool{}
-	for _, record := range records {
-		if record == nil || record.Index < 1 || (record.ID != nativeDownloadID(record.Drama.ID, record.Index) && record.ID != nativeDownloadID(record.Drama.ID, record.Index, record.Chapter.ID)) || seen[record.ID] {
-			return errors.New("下载记录条目无效，原索引和文件已保留")
-		}
-		if record.RetryCount < 0 || record.RetryCount > 3 || record.RetryAt < 0 {
-			return errors.New("下载重试记录无效，原索引和文件已保留")
-		}
-		seen[record.ID] = true
-		if record.Layout != 0 && record.Layout != 1 || record.Layout == 1 && !nativeDownloadNamedFolder(record.nativeDownloadJob) || record.Layout == 0 && record.Folder != "" && record.Folder != record.Drama.Source+"/"+record.ID {
-			return errors.New("下载目录记录无效，原文件已保留")
-		}
-		if record.Layout == 1 {
-			key := strings.ToLower(record.Folder)
-			if namingFolders[key] {
-				return errors.New("下載目錄重複，已保留原索引與檔案")
-			}
-			namingFolders[key] = true
-		}
-		if record.File != "" && record.File != nativeDownloadEntry(record.nativeDownloadJob, "media.mp4") && record.File != nativeDownloadEntry(record.nativeDownloadJob, "index.m3u8") {
-			return errors.New("下载记录文件信息无效，原索引和文件已保留")
-		}
-		switch record.State {
-		case "removing", "downloading", "queued", "waiting", "paused", "failed", "completed", "processing":
-		default:
-			return errors.New("下载记录状态无效，原索引和文件已保留")
-		}
+	manager.indexRescue = nil
+	records, err := manager.readDownloadIndex()
+	if err != nil {
+		return err
 	}
 	for _, record := range records {
 		record.Drama = migrateNativeDrama(record.Drama)
@@ -275,7 +237,7 @@ func nativeDownloadWrite(path string, data []byte) error {
 func (manager *nativeDownloads) snapshot() ([]nativeDownloadJob, error) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	if manager.loadErr != nil {
+	if manager.loadErr != nil && manager.indexRescue == nil {
 		return nil, manager.loadErr
 	}
 	jobs := make([]nativeDownloadJob, 0, len(manager.jobs))
@@ -523,7 +485,7 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 }
 
 func (manager *nativeDownloads) scheduleLocked() {
-	if manager.closed || manager.moving || manager.quiescing {
+	if manager.loadErr != nil || manager.closed || manager.moving || manager.quiescing {
 		return
 	}
 	manager.applyDownloadPolicyLocked()

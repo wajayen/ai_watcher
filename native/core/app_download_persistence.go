@@ -94,7 +94,7 @@ func (manager *nativeDownloads) writeDownloadSnapshots(state *nativeDownloadPers
 				err = errors.New("下載記錄超過保存上限")
 			}
 			if err == nil {
-				err = nativeDownloadWrite(filepath.Join(snapshot.root, "index.json"), data)
+				err = saveNativeDownloadIndex(filepath.Join(snapshot.root, "index.json"), data)
 			}
 			manager.mu.Lock()
 			state.attempted, state.err = snapshot.version, err
@@ -114,6 +114,9 @@ func (manager *nativeDownloads) flushDownloads(ctx context.Context) error {
 	state := manager.persistence
 	if state == nil {
 		err := manager.loadErr
+		if manager.indexRescue != nil {
+			err = nil
+		}
 		manager.mu.Unlock()
 		return err
 	}
@@ -138,15 +141,18 @@ func (manager *nativeDownloads) flushDownloads(ctx context.Context) error {
 	}
 }
 
-func (manager *nativeDownloads) downloadSaveStatus() (bool, string) {
+func (manager *nativeDownloads) downloadSaveStatus() (bool, string, bool) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
+	if manager.indexRescue != nil {
+		return false, manager.loadErr.Error(), true
+	}
 	state := manager.persistence
 	if state == nil {
-		return false, ""
+		return false, "", false
 	}
 	if state.err != nil {
-		return state.saved < state.version, "下載索引保存失敗，變更暫存於記憶體；請檢查空間及權限，應用將自動重試。"
+		return state.saved < state.version, "下載索引保存失敗，變更暫存於記憶體；請檢查空間及權限，應用將自動重試。", false
 	}
-	return state.saved < state.version, ""
+	return state.saved < state.version, "", false
 }

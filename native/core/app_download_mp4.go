@@ -613,7 +613,7 @@ func (manager *nativeDownloads) recoverDownloadMP4() error {
 		if err != nil {
 			return err
 		}
-		if err := nativeDownloadWrite(filepath.Join(manager.root, "index.json"), data); err != nil {
+		if err := saveNativeDownloadIndex(filepath.Join(manager.root, "index.json"), data); err != nil {
 			return err
 		}
 		for _, commit := range cleanup {

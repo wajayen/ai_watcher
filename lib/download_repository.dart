@@ -11,6 +11,8 @@ mixin DownloadRepository {
   }) async => throw AppFailure('請更新兩端應用後再傳輸');
   Future<void> prepareExit() async {}
   String get downloadSaveWarning => '';
+  bool get canRepairDownloadIndex => false;
+  Future<void> repairDownloadIndex() async => throw AppFailure('沒有可保存的救援索引');
   bool get downloadSavePending => false;
   Future<Map<String, dynamic>> storage() async => {};
   Future<String> downloadDirectory() async =>
