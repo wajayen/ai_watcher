@@ -53,9 +53,11 @@ extension MediaHealth on MediaLibrary {
   }) => _task('檢查本機媒體', (_) async {
     final visible = items;
     if (visible.length > 10000) throw AppFailure('一次最多檢查一萬筆媒體');
-    final owners = <String, int>{};
+    final owners = <String, int>{}, keys = <String, String>{};
     for (final item in _items) {
-      owners.update(path.normalize(item.file), (n) => n + 1, ifAbsent: () => 1);
+      _check();
+      final key = keys[item.id] = await _mediaPathKey(root!, item.file);
+      owners.update(key, (n) => n + 1, ifAbsent: () => 1);
     }
     final result = <MediaHealthEntry>[];
     for (final item in visible) {
@@ -70,7 +72,7 @@ extension MediaHealth on MediaLibrary {
           final file = File(fileFor(item));
           if (!await file.exists()) {
             state = MediaHealthState.missing;
-          } else if (owners[path.normalize(item.file)]! > 1) {
+          } else if (owners[keys[item.id]]! > 1) {
             state = MediaHealthState.duplicate;
           } else if (await file.length() != item.bytes) {
             state = MediaHealthState.changed;

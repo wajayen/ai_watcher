@@ -29,12 +29,12 @@ extension MediaExportOperations on MediaLibrary {
     final previous = _items.where((item) => item.id == id).firstOrNull;
     if (previous != null &&
         exportEpisodeNumber(previous.file) != null &&
-        !_items.any(
-          (item) => item.id != id && path.equals(item.file, previous.file),
-        )) {
+        !await _hasOtherMediaOwner(previous)) {
       return previous.file;
     }
-    final used = _items.map((item) => path.normalize(item.file)).toSet();
+    final used = <String>{
+      for (final item in _items) await _mediaPathKey(root!, item.file),
+    };
     var number = job.episode.number;
     for (var attempt = 0; attempt < 100000; attempt++, number++) {
       final relative = path.join(
@@ -42,7 +42,7 @@ extension MediaExportOperations on MediaLibrary {
         'Season 01',
         'S01E${number.toString().padLeft(3, '0')}.mkv',
       );
-      if (used.contains(path.normalize(relative))) continue;
+      if (used.contains(await _mediaPathKey(root!, relative))) continue;
       final file = File(path.join(root!, relative));
       if (await FileSystemEntity.type(file.path, followLinks: false) !=
               FileSystemEntityType.notFound ||

@@ -94,6 +94,21 @@ class LocalMediaItem {
   }
 }
 
+Future<String?> _resolvedWindowsMediaPath(String directory, String file) async {
+  try {
+    return await File(path.join(directory, file)).resolveSymbolicLinks();
+  } on FileSystemException {
+    return null;
+  }
+}
+
+Future<String> _mediaPathKey(String directory, String file) async {
+  final normalized = path.normalize(file);
+  if (!Platform.isWindows) return normalized;
+  return await _resolvedWindowsMediaPath(directory, normalized) ??
+      normalized.toLowerCase();
+}
+
 String xmlText(String value) => value
     .replaceAll(RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F]'), '')
     .replaceAll('&', '&amp;')
@@ -267,6 +282,20 @@ class MediaLibrary extends ChangeNotifier {
     return file;
   }
 
+  Future<bool> _hasOtherMediaOwner(LocalMediaItem item) async {
+    for (final entry in _items) {
+      if (entry.id == item.id || !path.equals(entry.file, item.file)) continue;
+      if (!Platform.isWindows ||
+          path.normalize(entry.file) == path.normalize(item.file)) {
+        return true;
+      }
+      final left = await _resolvedWindowsMediaPath(root!, item.file);
+      final right = await _resolvedWindowsMediaPath(root!, entry.file);
+      if (left == null || right == null || left == right) return true;
+    }
+    return false;
+  }
+
   Future<void> reload({bool duringTask = false}) async {
     if (busy && !duringTask) return;
     if (!duringTask) await repository.workLease('media', 'start');
@@ -309,17 +338,14 @@ class MediaLibrary extends ChangeNotifier {
       if (items.map((item) => item.id).toSet().length != items.length) {
         throw AppFailure('本機媒體記錄重複，原始檔案已保留');
       }
-      final counts = <String, int>{};
+      final counts = <String, int>{}, keys = <String, String>{};
       for (final item in items) {
-        counts.update(
-          path.normalize(item.file),
-          (n) => n + 1,
-          ifAbsent: () => 1,
-        );
+        final key = keys[item.id] = await _mediaPathKey(directory, item.file);
+        counts.update(key, (count) => count + 1, ifAbsent: () => 1);
       }
       items = [
         for (final item in items)
-          if (!item.merged && counts[path.normalize(item.file)]! > 1)
+          if (!item.merged && counts[keys[item.id]]! > 1)
             LocalMediaItem.fromJson({...item.toJson(), 'sourceVersion': ''})
           else
             item,
@@ -600,11 +626,7 @@ class MediaLibrary extends ChangeNotifier {
         final job = jobs[i], id = 'export-${jobs[i].id}';
         if (automatic && _skipped.contains(job.id)) continue;
         final existing = _items.where((item) => item.id == id).firstOrNull;
-        final shared =
-            existing != null &&
-            _items.any(
-              (item) => item.id != id && path.equals(item.file, existing.file),
-            );
+        final shared = existing != null && await _hasOtherMediaOwner(existing);
         if (!force &&
             !shared &&
             existing?.sourceVersion == _sourceVersion(job) &&
@@ -734,9 +756,7 @@ class MediaLibrary extends ChangeNotifier {
       if (!item.merged && item.jobId.isNotEmpty) _skipped.add(item.jobId);
       _items.removeWhere((entry) => entry.id == item.id);
       try {
-        final shared = _items.any(
-          (entry) => path.equals(entry.file, item.file),
-        );
+        final shared = await _hasOtherMediaOwner(item);
         await _commitMediaFiles(
           files: shared
               ? const {}
