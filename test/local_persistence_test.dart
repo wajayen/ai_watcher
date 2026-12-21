@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:watcher/local_database.dart';
+import 'package:watcher/local_snapshot.dart';
 import 'package:watcher/background_downloads.dart';
 import 'package:watcher/local_profiles.dart';
 import 'package:watcher/local_store.dart';
@@ -37,6 +38,31 @@ class FailingPreferences extends InMemorySharedPreferencesStore {
 }
 
 void main() {
+  test('snapshot generations advance even after a clock rollback', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const manifest = 'localSnapshot.manifest.v2';
+    const prefix = 'localSnapshot.data.v2.';
+    final stamp = DateTime.utc(2100).microsecondsSinceEpoch;
+    final old = stamp.toRadixString(36);
+    await prefs.setString(
+      manifest,
+      jsonEncode({'version': 2, 'generation': old, 'chunks': 1}),
+    );
+    await prefs.setString(
+      '$prefix$old.0',
+      jsonEncode({
+        'version': 1,
+        'values': {'profiles': '[]'},
+      }),
+    );
+    final snapshot = LocalSnapshot(prefs);
+    await snapshot.commit({...snapshot.values, 'themeMode': 'dark'});
+    final next = jsonDecode(prefs.getString(manifest)!)['generation'] as String;
+    expect(int.parse(next, radix: 36), greaterThan(stamp));
+    expect(prefs.getString('$prefix$old.0'), isNull);
+    expect(LocalSnapshot(prefs).values['themeMode'], 'dark');
+  });
   test(
     'two background connections merge different watched films in one profile',
     () async {

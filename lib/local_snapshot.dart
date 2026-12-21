@@ -141,7 +141,11 @@ class LocalSnapshot {
     final previousManifest = preferences.getString(_manifestKey);
     final previousGeneration = _generationFrom(previousManifest);
     final previousChunks = _chunkCountFrom(previousManifest);
-    final generation = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final previousStamp =
+        int.tryParse(previousGeneration ?? '', radix: 36) ?? 0;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final generation = (now > previousStamp ? now : previousStamp + 1)
+        .toRadixString(36);
     final chunks = _split(content);
     try {
       for (var index = 0; index < chunks.length; index++) {
