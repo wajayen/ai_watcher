@@ -218,6 +218,9 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 	var chapter Chapter
 	if !run("分集目录", func() (string, error) {
 		_, id, _ := splitProviderDramaID(drama.ID)
+		if source == sourceHuangguoAI {
+			ctx = context.WithValue(ctx, aiExpectedCount{}, drama.Episodes)
+		}
 		_, chapters, err := engine.downloader.GetHuangguoChapters(ctx, source, id)
 		if err != nil {
 			return "", err

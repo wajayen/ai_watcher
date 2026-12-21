@@ -680,6 +680,18 @@ func (engine *nativeEngine) nativeDetail(ctx context.Context, drama nativeDrama)
 	if !ok {
 		return nil, errors.New("请选择有效站源")
 	}
+	if source == sourceHuangguoAI {
+		expected := drama.Episodes
+		engine.mu.Lock()
+		for _, cached := range engine.catalogs[source] {
+			if cached.ID == drama.ID {
+				expected = max(expected, cached.Episodes)
+				break
+			}
+		}
+		engine.mu.Unlock()
+		ctx = context.WithValue(ctx, aiExpectedCount{}, expected)
+	}
 	title, raw, chapters, err := adapter.detailDrama(ctx, engine.downloader, sourceID)
 	if err != nil {
 		return nil, err

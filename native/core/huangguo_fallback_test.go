@@ -53,3 +53,22 @@ func TestHuangguoFallbackList(t *testing.T) {
 		t.Fatal(page, err)
 	}
 }
+
+func TestAIPartialHTML(t *testing.T) {
+	for _, links := range []string{`<a href="/video/123/1/">第1集</a>`, `<a href="/video/123/2/">第2集</a>`, `<a href="/video/123/1/">第1集</a><a href="/video/123/2/">第1集</a>`} {
+		d := sourceFixtureDownloader(t, func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path == "/detail/123/" {
+				return sourceFixtureResponse(r, 200, `<div class="hg-web-detail__meta">共2集</div>`+links), nil
+			}
+			return sourceFixtureResponse(r, 200, `{"status":1,"data":{"id":123,"title":"合成測試","episode_count":2,"episodes":[{"ep_num":2,"status":1},{"ep_num":1,"status":1}]}}`), nil
+		})
+		_, ch, err := d.fetchHuangguoAIDetail(context.Background(), "123")
+		if err != nil || len(ch) != 2 {
+			t.Fatal(err, ch)
+		}
+		_, ch, err = d.fetchHuangguoAIDetail(context.WithValue(context.Background(), aiExpectedCount{}, 3), "123")
+		if err == nil || len(ch) > 0 {
+			t.Fatal("short fallback accepted")
+		}
+	}
+}

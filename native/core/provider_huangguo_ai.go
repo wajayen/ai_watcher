@@ -79,6 +79,10 @@ func (d *Downloader) fetchHuangguoAIChapters(ctx context.Context, sourceID strin
 	return drama.DisplayTitle(), chapters, err
 }
 
+type aiExpectedCount struct{}
+
+var aiDeclaredCount = regexp.MustCompile(`(?:共|全|更新至)\s*([0-9]+)\s*集`)
+
 func (d *Downloader) fetchHuangguoAIDetail(ctx context.Context, sourceID string) (Drama, []Chapter, error) {
 	sourceID = strings.Trim(strings.TrimSpace(sourceID), "/")
 	sourceID = strings.TrimPrefix(sourceID, "detail/")
@@ -86,7 +90,15 @@ func (d *Downloader) fetchHuangguoAIDetail(ctx context.Context, sourceID string)
 		return Drama{}, nil, fmt.Errorf("empty huangguoai sourceID")
 	}
 	drama, chapters, err := d.huangguoHTMLDetail(ctx, sourceID)
-	if len(chapters) > 0 || !allowAIFallback(ctx, err) {
+	expected, _ := ctx.Value(aiExpectedCount{}).(int)
+	expected = max(expected, nativeNormalize(drama).Episodes)
+	if err == nil && len(chapters) > 0 && len(chapters) >= expected {
+		return drama, chapters, nil
+	}
+	if err == nil {
+		err = fmt.Errorf("黃果 AI 網頁分集不完整，取得 %d 集，預期至少 %d 集", len(chapters), max(1, expected))
+	}
+	if !allowAIFallback(ctx, err) {
 		return drama, chapters, err
 	}
 	if _, parseErr := strconv.ParseUint(sourceID, 10, 64); parseErr != nil {
@@ -95,6 +107,9 @@ func (d *Downloader) fetchHuangguoAIDetail(ctx context.Context, sourceID string)
 	backup, episodes, apiErr := d.huangguoJSONDetail(ctx, sourceID)
 	if apiErr != nil {
 		return drama, nil, errors.Join(err, apiErr)
+	}
+	if len(episodes) < expected {
+		return drama, nil, fmt.Errorf("黃果 AI 備援僅取得 %d 集，預期至少 %d 集，已保留原有資料", len(episodes), expected)
 	}
 	return backup, episodes, nil
 }
@@ -145,7 +160,18 @@ func (d *Downloader) huangguoHTMLDetail(ctx context.Context, sourceID string) (D
 	}
 	drama := huangguoDetailMetadata(body, detailURL, sourceHuangguoAI, sourceID)
 	title := drama.DisplayTitle()
-	episodes := parseHuangguoAIEpisodes(body, detailURL, sourceID)
+	if m := aiDeclaredCount.FindStringSubmatch(cleanText(huangguoClassBlock(body, "hg-web-detail__meta"))); len(m) > 1 {
+		drama.TotalEpisode = m[1]
+	}
+	episodes, parseErr := parseHuangguoAIEpisodes(body, detailURL, sourceID)
+	if parseErr != nil {
+		return drama, nil, parseErr
+	}
+	for i, ep := range episodes {
+		if ep.Index != i+1 {
+			return drama, nil, errors.New("黃果 AI 網頁分集缺號或重複")
+		}
+	}
 	if len(episodes) == 0 {
 		if media := parseAIVideoURL(body, detailURL); media != "" {
 			episodes = []providerEpisode{{Key: "1", Title: title, URL: detailURL, Index: 1, HLS: media}}
@@ -309,11 +335,11 @@ func parseHuangguoAIDramaCards(rawHTML, pageURL, category string) []Drama {
 	return out
 }
 
-func parseHuangguoAIEpisodes(rawHTML, pageURL, sourceID string) []providerEpisode {
+func parseHuangguoAIEpisodes(rawHTML, pageURL, sourceID string) ([]providerEpisode, error) {
 	matches := reAIEpisodeLink.FindAllStringSubmatchIndex(rawHTML, -1)
 	seen := map[string]bool{}
 	var episodes []providerEpisode
-	usedIndex := map[int]bool{}
+
 	for _, m := range matches {
 		if len(m) < 4 || m[2] < 0 || m[3] < 0 {
 			continue
@@ -322,25 +348,31 @@ func parseHuangguoAIEpisodes(rawHTML, pageURL, sourceID string) []providerEpisod
 		fullURL := resolveProviderURL(pageURL, href)
 		linkHTML := rawHTML[m[0]:m[1]]
 		title := firstNonEmpty(extractAttr(linkHTML, "title", "aria-label"), cleanText(linkHTML))
+		u, parseErr := url.Parse(fullURL)
+		if parseErr != nil || !strings.HasPrefix(u.Path, "/video/"+sourceID+"/") && strings.TrimSuffix(u.Path, "/") != "/video/"+sourceID {
+			continue
+		}
 		key := aiEpisodeKey(href, sourceID)
 		if key == "" {
 			key = fmt.Sprintf("auto-%d", len(episodes)+1)
 		}
 		if seen[key] || seen[fullURL] {
-			continue
+			return nil, errors.New("黃果 AI 分集連結重複")
 		}
 		seen[key] = true
 		seen[fullURL] = true
-		idx := episodeIndex(title, 0)
+		number, _ := strconv.Atoi(key)
+		idx := episodeIndex(title, number)
+		if number > 0 && idx != number {
+			return nil, errors.New("黃果 AI 分集連結與集號不符")
+		}
 		if idx <= 0 {
 			idx = len(episodes) + 1
 		}
-		idx = nextUnusedEpisodeIndex(idx, usedIndex)
-		usedIndex[idx] = true
 		episodes = append(episodes, providerEpisode{Key: key, Title: title, URL: fullURL, Index: idx})
 	}
 	sortProviderEpisodes(episodes)
-	return episodes
+	return episodes, nil
 }
 
 func parseHuangguoAIJSONCards(raw []byte, pageURL, category string) []Drama {
