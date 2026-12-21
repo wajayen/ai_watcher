@@ -83,6 +83,8 @@ class CatalogBrowser {
   final _sessions = <String, _CatalogSession>{};
   String? _activeKey;
   bool _closed = false;
+  final _reader = Object();
+  (String, String, String, bool, bool, bool, bool, bool)? _lastLoad;
   int _generation = 0;
   int _categoryGeneration = 0;
 
@@ -92,11 +94,13 @@ class CatalogBrowser {
       session.generation++;
     }
     _prune();
-    return repository.cancelCatalog();
+    _lastLoad = null;
+    return repository.cancelCatalogFor(_reader);
   }
 
   void dispose() {
     _closed = true;
+    unawaited(repository.cancelCatalogFor(_reader));
     _generation++;
     _categoryGeneration++;
     for (final session in _sessions.values) {
@@ -279,7 +283,19 @@ class CatalogBrowser {
     for (final session in _sessions.values) {
       session.generation++;
     }
-    await repository.cancelCatalog();
+    final loadKey = (
+      group.sources.map((site) => site.id).join(','),
+      category,
+      query,
+      more,
+      force,
+      useCache,
+      cacheOnly,
+      retryFailed,
+    );
+    final changed = _lastLoad != loadKey;
+    _lastLoad = loadKey;
+    if (changed) await repository.cancelCatalogFor(_reader);
     if (request != _generation) throw AppFailure('已取消載入');
     final choice = query.isEmpty ? _choice(group, category) : null;
     final requests = choice != null && !choice.category.local
@@ -430,7 +446,8 @@ class CatalogBrowser {
                 }
                 polling = true;
                 try {
-                  final preview = await repository.catalogPreview(
+                  final preview = await repository.previewFor(
+                    _reader,
                     source,
                     category: requests[source]!,
                   );
@@ -447,7 +464,8 @@ class CatalogBrowser {
               })
             : null;
         try {
-          final result = await repository.catalog(
+          final result = await repository.catalogFor(
+            _reader,
             source,
             category: requests[source]!,
             query: query,

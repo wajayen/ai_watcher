@@ -21,6 +21,7 @@ class NativeCoreTransport {
 
   static const _cancellableActions = {
     'catalog',
+    'detail',
     'categories',
     'suggestions',
     'recommendations',

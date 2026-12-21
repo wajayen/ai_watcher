@@ -21,6 +21,28 @@ mixin CatalogRepository {
   };
 
   Future<void> cancelCatalog() async {}
+  Future<void> cancelCatalogFor(Object owner) => cancelCatalog();
+  Future<void> cancelDetailFor(Object owner) async {}
+  Future<DramaDetail> detailFor(Object owner, Drama drama) => detail(drama);
+  Future<CatalogPage> catalogFor(
+    Object owner,
+    String source, {
+    required int page,
+    required String query,
+    required String category,
+    required bool force,
+  }) => catalog(
+    source,
+    page: page,
+    query: query,
+    category: category,
+    force: force,
+  );
+  Future<List<Drama>> previewFor(
+    Object owner,
+    String source, {
+    required String category,
+  }) => catalogPreview(source, category: category);
   Future<void> cancelSuggestions() async {}
   Future<void> cancelRecommendations() async {}
   Future<Drama?> supplementMetadata(Drama drama) async => null;

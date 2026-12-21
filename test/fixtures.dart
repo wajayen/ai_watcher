@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:watcher/core_bridge.dart';
 import 'package:watcher/models.dart';
 
@@ -27,9 +31,20 @@ class FixtureRepository extends AppRepository {
   @override
   Future<CatalogPage> cached(String source, {String category = ''}) async =>
       cachedPages[source] ?? CatalogPage([]);
+  static final Future<String> _posterPath = () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'watcher_fixture_cover_',
+    );
+    final file = File('\/poster.png');
+    await file.writeAsBytes(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      ),
+    );
+    return file.path;
+  }();
   @override
-  Future<String> cover(Drama drama, {bool force = false}) async =>
-      throw AppFailure('合成劇集沒有遠端海報');
+  Future<String> cover(Drama drama, {bool force = false}) => _posterPath;
   @override
   Future<CatalogPage> catalog(
     String source, {

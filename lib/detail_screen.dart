@@ -41,6 +41,7 @@ class _DetailScreenState extends State<DetailScreen> {
   String? _error;
   bool _loading = true;
   int _generation = 0;
+  final _reader = Object();
   int _episodePage = 0;
   int? _locatedNumber;
   bool _expandedDescription = false;
@@ -67,6 +68,10 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void didUpdateWidget(covariant DetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.repository, widget.repository)) {
+      unawaited(oldWidget.repository.cancelDetailFor(_reader));
+      unawaited(_load());
+    }
     if (oldWidget.store != widget.store) {
       oldWidget.store.removeListener(_onStoreChanged);
       widget.store.addListener(_onStoreChanged);
@@ -75,6 +80,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   @override
   void dispose() {
+    unawaited(widget.repository.cancelDetailFor(_reader));
     _detailScroll.dispose();
     widget.store.removeListener(_onStoreChanged);
     _generation++;
@@ -94,7 +100,7 @@ class _DetailScreenState extends State<DetailScreen> {
       _error = null;
     });
     try {
-      final detail = await widget.repository.detail(widget.drama);
+      final detail = await widget.repository.detailFor(_reader, widget.drama);
       if (!mounted ||
           generation != _generation ||
           _profileEpoch != widget.store.profileEpoch) {

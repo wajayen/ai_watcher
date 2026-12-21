@@ -14,6 +14,7 @@ import 'app_build.dart';
 import 'app_layout.dart' show appVersion;
 import 'core_build_contract.dart';
 import 'source_status.dart';
+import 'shared_source_reads.dart';
 import 'ranking_models.dart';
 import 'cover_decoder.dart';
 import 'download_collections.dart';
@@ -25,16 +26,22 @@ import 'app_diagnostics.dart';
 
 class NativeRepository extends AppRepository {
   static final _coverDecoder = CoverDecoder();
-  NativeRepository({this.background = false});
+  NativeRepository({this.background = false, NativeCoreTransport? transport})
+    : _transport = transport ?? NativeCoreTransport();
   final bool background;
-  final _transport = NativeCoreTransport();
+  final NativeCoreTransport _transport;
+  final _catalogOwner = Object();
+  final _detailOwner = Object();
+  late final _shared = SharedSourceReads(_readOwner, _transport.request);
   @override
   Future<void> prepareExit() async {
     await _call({'action': NativeAction.prepareExit});
   }
 
   LocalStore? access;
-  final _readOwner = DateTime.now().microsecondsSinceEpoch.toString();
+  static int _ownerSerial = 0;
+  final _readOwner =
+      "${DateTime.now().microsecondsSinceEpoch}-${_ownerSerial++}";
   int _readSequence = 0;
   final _activeReads = <String, int>{};
   Map<String, SourceSearch>? _sourceSearch;
@@ -298,7 +305,11 @@ class NativeRepository extends AppRepository {
   }
 
   @override
-  Future<void> cancelCatalog() => _cancelReads('catalog-');
+  Future<void> cancelCatalog() => cancelCatalogFor(_catalogOwner);
+  @override
+  Future<void> cancelCatalogFor(Object owner) => _shared.cancel(owner);
+  @override
+  Future<void> cancelDetailFor(Object owner) => _shared.cancel(owner);
   @override
   Future<void> cancelSuggestions() => _cancelReads('suggestions');
   @override
@@ -540,7 +551,10 @@ class NativeRepository extends AppRepository {
   );
   int _playbackSequence = DateTime.now().microsecondsSinceEpoch;
 
-  Future<Map<String, dynamic>> _call(Map<String, dynamic> input) async {
+  Future<Map<String, dynamic>> _call(
+    Map<String, dynamic> input, {
+    Object? reader,
+  }) async {
     try {
       final action = input['action'] as String;
       final unrestricted =
@@ -573,7 +587,14 @@ class NativeRepository extends AppRepository {
           !access!.canDownload) {
         input['force'] = true;
       }
-      final data = await _transport.request(input);
+      final profile = access;
+      final data = reader == null
+          ? await _transport.request(input)
+          : await _shared.request(input, reader, profile, epoch);
+      if (reader != null &&
+          (!identical(profile, access) || access?.locked == true)) {
+        throw AppFailure('使用者已切換，請重新操作');
+      }
       if (!unrestricted && epoch != access?.profileEpoch) {
         if (data['session'] is String) {
           await release(data['session'] as String);
@@ -693,15 +714,31 @@ class NativeRepository extends AppRepository {
     String query = '',
     String category = '',
     bool force = false,
+  }) => catalogFor(
+    _catalogOwner,
+    source,
+    page: page,
+    query: query,
+    category: category,
+    force: force,
+  );
+  @override
+  Future<CatalogPage> catalogFor(
+    Object owner,
+    String source, {
+    required int page,
+    required String query,
+    required String category,
+    required bool force,
   }) async => CatalogPage.fromJson(
-    await _read('catalog-$source', {
+    await _call({
       'action': NativeAction.catalog,
       'source': source,
       'page': page,
       'query': query,
       'category': category,
       'force': force,
-    }),
+    }, reader: owner),
   );
   @override
   Future<CatalogPage> cached(String source, {String category = ''}) async =>
@@ -716,21 +753,28 @@ class NativeRepository extends AppRepository {
   Future<List<Drama>> catalogPreview(
     String source, {
     required String category,
+  }) => previewFor(_catalogOwner, source, category: category);
+  @override
+  Future<List<Drama>> previewFor(
+    Object owner,
+    String source, {
+    required String category,
   }) async {
-    final scope = 'catalog-$source';
-    final sequence = _activeReads[scope];
-    if (sequence == null) return const [];
+    final ticket = _shared.preview(owner, source, category);
+    if (ticket == null) return const [];
     final page = CatalogPage.fromJson(
       await _call({
         'action': NativeAction.cached,
         'command': 'movieProgress',
         'source': source,
         'category': category,
-        'session': '$_readOwner:$scope',
-        'sequence': sequence,
+        'session': ticket.session,
+        'sequence': ticket.sequence,
       }),
     );
-    return _activeReads[scope] == sequence ? page.items : const [];
+    return _shared.preview(owner, source, category) == ticket
+        ? page.items
+        : const [];
   }
 
   @override
@@ -756,9 +800,15 @@ class NativeRepository extends AppRepository {
   }
 
   @override
-  Future<DramaDetail> detail(Drama drama) async => DramaDetail.fromJson(
-    await _call({'action': NativeAction.detail, 'drama': drama.toJson()}),
-  );
+  Future<DramaDetail> detail(Drama drama) => detailFor(_detailOwner, drama);
+  @override
+  Future<DramaDetail> detailFor(Object owner, Drama drama) async =>
+      DramaDetail.fromJson(
+        await _call({
+          'action': NativeAction.detail,
+          'drama': drama.toJson(),
+        }, reader: owner),
+      );
   @override
   bool get canUseDownloadedPlayback => access?.canDownload ?? true;
 
