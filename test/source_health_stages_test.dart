@@ -2,6 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:watcher/source_status.dart';
 
 void main() {
+  test('video cooldown permits one foreground retry', () {
+    bool ready(int offset, String operation) => SourceStatus.fromJson({
+      'source': 'huangguo-video',
+      'retryAt': DateTime.now()
+          .add(Duration(seconds: offset))
+          .toIso8601String(),
+      'operation': operation,
+    }).needsVideoRetry;
+    expect(ready(60, 'check'), isFalse);
+    expect(ready(-2, 'detail'), isTrue);
+    expect(ready(-2, 'recheck'), isFalse);
+    expect(ready(-600, 'check'), isFalse);
+  });
   test('health reports distinguish skipped playback and incomplete probes', () {
     String summary(Map<String, String> values) => SourceHealth.fromJson({
       'steps': [

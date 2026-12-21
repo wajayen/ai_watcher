@@ -317,10 +317,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _manageSources({String? initialSource}) async {
     _pauseCatalog();
-    await Navigator.push<void>(
+    final selected = await Navigator.push<SourceSite>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<SourceSite>(
         builder: (_) => SourcesScreen(
+          allowSwitch: true,
           repository: widget.repository,
           store: widget.store,
           initialSource: initialSource ?? _source.id,
@@ -328,6 +329,12 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (!mounted) return;
+    if (selected != null &&
+        widget.store.visibleSources.any((s) => s.id == selected.id) &&
+        (selected.id != _source.id || _allSources)) {
+      _changeSource(selected);
+      return;
+    }
     await _refreshVisibleSources();
   }
 

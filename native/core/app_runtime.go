@@ -706,6 +706,17 @@ func (engine *nativeEngine) nativeDetail(ctx context.Context, drama nativeDrama)
 	}
 	title, raw, chapters, err := adapter.detailDrama(ctx, engine.downloader, sourceID)
 	if err != nil {
+		var block *requestBackoff
+		if source == sourceHuangguoVideo && errors.As(err, &block) {
+			engine.changeSourceRecord(source, func(r *nativeSourceRecord) {
+				if !r.Running && block.until.After(r.RetryAt) {
+					r.Operation = "detail"
+					r.Stage = "詳情暫時受限"
+					r.RetryAt = block.until
+					r.Error = publicError(err).Error()
+				}
+			})
+		}
 		return nil, err
 	}
 	if len(chapters) == 0 {

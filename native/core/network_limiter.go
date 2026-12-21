@@ -25,6 +25,11 @@ type requestBackoff struct {
 
 func (backoff *requestBackoff) Error() string {
 	reason := ""
+	if backoff.status == 429 {
+		reason = "：站方限制請求頻率"
+	} else if backoff.status == 403 {
+		reason = "：站方拒絕請求"
+	}
 	if backoff.reason != "" {
 		reason = "：" + backoff.reason
 	}

@@ -92,6 +92,13 @@ class SourceStatus {
   final DateTime? updatedAt, startedAt, finishedAt, retryAt;
   final SourceHealth? health;
 
+  bool get needsVideoRetry =>
+      source == 'huangguo-video' &&
+      !running &&
+      operation != 'recheck' &&
+      retryAt != null &&
+      retrySeconds == 0 &&
+      DateTime.now().difference(retryAt!) < const Duration(minutes: 5);
   int get retrySeconds {
     if (retryAt == null) return 0;
     return ((retryAt!.difference(DateTime.now()).inMilliseconds / 1000).ceil())

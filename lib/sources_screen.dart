@@ -22,12 +22,14 @@ class SourcesScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.store,
+    this.allowSwitch = false,
     this.initialSource,
     this.drama,
   });
 
   final AppRepository repository;
   final LocalStore store;
+  final bool allowSwitch;
   final String? initialSource;
   final Drama? drama;
 
@@ -46,10 +48,37 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
   Timer? _timer;
   bool _polling = false;
   int _ticks = 0;
+  DateTime? _retriedAt;
+  late final int _profileEpoch;
+  void _retryVideo() {
+    if (!mounted ||
+        !_visible ||
+        widget.store.locked ||
+        _profileEpoch != widget.store.profileEpoch ||
+        !widget.repository.supportsSourceManagement ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    const id = 'huangguo-video';
+    final status = _statuses[id];
+    if (status == null ||
+        !status.needsVideoRetry ||
+        status.retryAt == _retriedAt ||
+        _pending.contains(id)) {
+      return;
+    }
+    final site = widget.store.visibleSources
+        .where((s) => s.id == id)
+        .firstOrNull;
+    if (site == null) return;
+    _retriedAt = status.retryAt;
+    unawaited(_run(site, 'recheck'));
+  }
 
   @override
   void initState() {
     super.initState();
+    _profileEpoch = widget.store.profileEpoch;
     unawaited(_refresh());
     _startPolling();
   }
@@ -59,6 +88,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_visible) return;
       _ticks++;
+      _retryVideo();
       if (_statuses.values.any((status) => status.retryAt != null)) {
         setState(() {});
       }
@@ -396,6 +426,23 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
                   style: TextStyle(color: colors.error),
                 ),
               ),
+            if (source.id == 'huangguo-video' && status?.retryAt != null) ...[
+              if (seconds > 0 &&
+                  status!.operation != 'recheck' &&
+                  widget.store.isSourceVisible(source.id))
+                const Text('保持此頁開啟，倒數結束後將自動重測一次。'),
+              if (widget.allowSwitch)
+                Wrap(
+                  children: [
+                    for (final alternative in widget.store.visibleSources)
+                      if ({'huangguoai', 'cloudfront'}.contains(alternative.id))
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, alternative),
+                          child: Text('切換至${alternative.name}'),
+                        ),
+                  ],
+                ),
+            ],
             if (error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

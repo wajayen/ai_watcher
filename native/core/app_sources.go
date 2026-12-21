@@ -170,7 +170,7 @@ func (engine *nativeEngine) startSourceTask(source, operation string, drama nati
 		return nativeSourceStatus{}, errNativeBuildSource
 	}
 	switch operation {
-	case "update", "more", "metadata", "vipMetadata", "check", "checkCatalog", "retrySave":
+	case "recheck", "update", "more", "metadata", "vipMetadata", "check", "checkCatalog", "retrySave":
 	default:
 		return nativeSourceStatus{}, errors.New("无效的站源操作")
 	}
@@ -196,6 +196,10 @@ func (engine *nativeEngine) startSourceTask(source, operation string, drama nati
 		engine.sourceRecords = map[string]nativeSourceRecord{}
 	}
 	previous := engine.sourceRecords[source]
+	if operation == "recheck" && (source != sourceHuangguoVideo || previous.RetryAt.IsZero() || previous.Operation == "recheck") {
+		engine.mu.Unlock()
+		return nativeSourceStatus{}, errors.New("無待重測項目")
+	}
 	if time.Now().Before(previous.RetryAt) {
 		engine.mu.Unlock()
 		return nativeSourceStatus{}, fmt.Errorf("站源暂时暂停请求，请在 %d 秒后重试", max(1, int(time.Until(previous.RetryAt).Seconds()+.999)))
@@ -265,8 +269,8 @@ func (engine *nativeEngine) runSourceTask(ctx context.Context, source, operation
 		engine.sourceRecords[source] = record
 		engine.saveSourceRecordsLocked()
 	}()
-	if operation == "check" || operation == "checkCatalog" {
-		err = engine.checkSource(ctx, source, drama, operation == "check")
+	if operation == "check" || operation == "checkCatalog" || operation == "recheck" {
+		err = engine.checkSource(ctx, source, drama, operation != "checkCatalog")
 	} else {
 		ctx = context.WithValue(ctx, backgroundCatalogKey{}, true)
 		err = engine.updateSource(ctx, source, operation)
