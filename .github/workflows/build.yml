@@ -35,12 +35,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/generate_native_protocol.py --check
       - run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - uses: actions/setup-go@v5
         with:
           go-version-file: native/go.mod
           cache-dependency-path: native/go.sum
+      - run: python3 scripts/generate_native_protocol.py --check
       - run: python3 scripts/generate_source_registry.py --check
       - uses: subosito/flutter-action@v2
         with:

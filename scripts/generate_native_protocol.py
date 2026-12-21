@@ -1,5 +1,6 @@
 import argparse
 import json
+import subprocess
 from pathlib import Path
 
 
@@ -72,11 +73,13 @@ parser.add_argument('--check', action='store_true')
 options = parser.parse_args()
 outputs = {
     ROOT / 'lib' / 'native_actions.g.dart': '\n'.join(dart),
-    ROOT / 'native' / 'core' / 'native_protocol_actions_generated.go': '\n'.join(go),
+    ROOT / 'native' / 'core' / 'native_protocol_actions_generated.go': subprocess.run(
+        ['gofmt'], input='\n'.join(go), text=True, encoding='utf-8', capture_output=True, check=True,
+    ).stdout,
 }
 for target, expected in outputs.items():
     if options.check:
         if not target.is_file() or target.read_text(encoding='utf-8') != expected:
             raise SystemExit(f'生成檔與規格不一致：{target.relative_to(ROOT)}')
     else:
-        target.write_text(expected, encoding='utf-8')
+        target.write_text(expected, encoding='utf-8', newline='\n')
