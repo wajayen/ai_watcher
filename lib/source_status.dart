@@ -7,7 +7,20 @@ DateTime? sourceTime(Object? value) {
 
 class SourceHealthStep {
   SourceHealthStep.fromJson(Map<String, dynamic> json)
-    : name = json['name'] as String? ?? '',
+    : id = (json['id'] as String?)?.isNotEmpty == true
+          ? json['id'] as String
+          : const {
+                  '入口与目录': 'catalog',
+                  '分类': 'categories',
+                  '在线搜索': 'search',
+                  '搜索分页': 'searchPage',
+                  '分集目录': 'detail',
+                  '播放地址与播放列表': 'playlist',
+                  '播放密钥': 'key',
+                  '媒体连接': 'media',
+                }[json['name']] ??
+                '',
+      name = json['name'] as String? ?? '',
       state = json['state'] as String? ?? '',
       message = json['message'] as String? ?? '',
       host = json['host'] as String? ?? '',
@@ -15,7 +28,7 @@ class SourceHealthStep {
       elapsedMs = intValue(json['elapsedMs']),
       cfRay = json['cfRay'] as String? ?? '';
 
-  final String name, state, message, host, cfRay;
+  final String id, name, state, message, host, cfRay;
   final int httpStatus, elapsedMs;
 }
 
@@ -34,20 +47,20 @@ class SourceHealth {
   final List<SourceHealthStep> steps;
   String get stageSummary {
     String result(List<String> names) {
-      final matches = steps.where((step) => names.contains(step.name));
+      final matches = steps.where((step) => names.contains(step.id));
       if (matches.any((s) => s.state == 'failed')) return '失敗';
       if (matches.any((s) => s.state == 'warning')) return '需確認';
       if (names.every(
-        (name) => matches.any((s) => s.name == name && s.state == 'ok'),
+        (name) => matches.any((s) => s.id == name && s.state == 'ok'),
       )) {
         return '通過';
       }
       return matches.isEmpty ? '未檢測' : '未完成';
     }
 
-    final catalog = result(['入口与目录']);
-    final detail = result(['分集目录']);
-    final playback = result(['播放地址与播放列表', '播放密钥', '媒体连接']);
+    final catalog = result(['catalog']);
+    final detail = result(['detail']);
+    final playback = result(['playlist', 'key', 'media']);
     return '目錄 $catalog · 詳情 $detail · 播放 $playback';
   }
 

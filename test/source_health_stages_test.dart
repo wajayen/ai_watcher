@@ -2,6 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:watcher/source_status.dart';
 
 void main() {
+  test('stable step ids take precedence over translated names', () {
+    final report = SourceHealth.fromJson({
+      'steps': [
+        {'id': 'catalog', 'name': '入口', 'state': 'ok'},
+        {'id': 'detail', 'name': '入口与目录', 'state': 'failed'},
+      ],
+    });
+    expect(report.stageSummary, '目錄 通過 · 詳情 失敗 · 播放 未檢測');
+  });
   test('video cooldown permits one foreground retry', () {
     bool ready(int offset, String operation) => SourceStatus.fromJson({
       'source': 'huangguo-video',

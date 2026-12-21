@@ -514,7 +514,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
                                     if (source.id == 'huangguo-video' &&
                                         health.steps.any(
                                           (step) =>
-                                              step.name == '分集目录' &&
+                                              step.id == 'detail' &&
                                               step.httpStatus == 403,
                                         ))
                                       Text(

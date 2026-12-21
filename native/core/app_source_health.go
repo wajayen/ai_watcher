@@ -14,6 +14,7 @@ import (
 )
 
 type nativeHealthStep struct {
+	ID         string `json:"id,omitempty"`
 	Name       string `json:"name"`
 	State      string `json:"state"`
 	Message    string `json:"message"`
@@ -76,7 +77,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		publish()
 		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Completed = len(report.Steps) })
 	}()
-	run := func(name string, action func() (string, error)) bool {
+	run := func(id, name string, action func() (string, error)) bool {
 		engine.changeSourceRecord(source, func(record *nativeSourceRecord) {
 			record.Stage, record.Completed = name, len(report.Steps)
 			record.Total = 4
@@ -92,6 +93,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		trace.mu.Lock()
 		step := trace.last
 		trace.mu.Unlock()
+		step.ID = id
 		step.Name, step.State, step.Message, step.ElapsedMS = name, "ok", message, time.Since(start).Milliseconds()
 		if err != nil {
 			failure = err
@@ -106,7 +108,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		return err == nil
 	}
 	var page nativeCatalogResult
-	if !run("入口与目录", func() (string, error) {
+	if !run("catalog", "入口与目录", func() (string, error) {
 		var err error
 		page, err = engine.nativeCatalog(ctx, nativeInput{Source: source, Page: 1, Force: true})
 		if err == nil && page.Warning != "" {
@@ -130,16 +132,16 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		}
 	}
 	report.Sample = drama.Title
-	neutral := func(name, state, message string) {
-		report.Steps = append(report.Steps, nativeHealthStep{Name: name, State: state, Message: message})
+	neutral := func(id, name, state, message string) {
+		report.Steps = append(report.Steps, nativeHealthStep{ID: id, Name: name, State: state, Message: message})
 		warning = warning || state == "warning"
 		publish()
 	}
 	adapter, _ := nativeProviderForSource(source)
 	if adapter.categories == nil {
-		neutral("分类", "unsupported", "此站源未声明分类功能")
+		neutral("categories", "分类", "unsupported", "此站源未声明分类功能")
 	} else {
-		run("分类", func() (string, error) {
+		run("categories", "分类", func() (string, error) {
 			categories, err := engine.nativeCategories(ctx, source, true)
 			if err == nil && len(categories) == 0 {
 				err = errors.New("分类接口没有返回分类")
@@ -148,8 +150,8 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		})
 	}
 	if adapter.search == nil {
-		neutral("在线搜索", "unsupported", "此站源仅支持本地目录筛选")
-		neutral("搜索分页", "unsupported", "此站源未声明在线搜索")
+		neutral("search", "在线搜索", "unsupported", "此站源仅支持本地目录筛选")
+		neutral("searchPage", "搜索分页", "unsupported", "此站源未声明在线搜索")
 	} else {
 		query := []rune(strings.TrimSpace(drama.Title))
 		if len(query) > 32 {
@@ -158,9 +160,9 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		var results nativeProviderSearchPage
 		searchOK := false
 		if len(query) == 0 {
-			neutral("在线搜索", "warning", "没有可用的样本标题")
+			neutral("search", "在线搜索", "warning", "没有可用的样本标题")
 		} else {
-			searchOK = run("在线搜索", func() (string, error) {
+			searchOK = run("search", "在线搜索", func() (string, error) {
 				var err error
 				results, err = adapter.search(ctx, engine, string(query), 1)
 				return fmt.Sprintf("关键词 %s，返回 %d 部剧", string(query), len(results.Items)), err
@@ -176,11 +178,11 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 			}
 		}
 		if !adapter.pagedSearch {
-			neutral("搜索分页", "unsupported", "此站源未声明搜索分页")
+			neutral("searchPage", "搜索分页", "unsupported", "此站源未声明搜索分页")
 		} else if !searchOK || !results.HasMore {
-			neutral("搜索分页", "skipped", "当前搜索没有可检测的下一页")
+			neutral("searchPage", "搜索分页", "skipped", "当前搜索没有可检测的下一页")
 		} else {
-			run("搜索分页", func() (string, error) {
+			run("searchPage", "搜索分页", func() (string, error) {
 				next := results.Page + 1
 				if next < 2 {
 					next = 2
@@ -216,7 +218,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		return failure
 	}
 	var chapter Chapter
-	if !run("分集目录", func() (string, error) {
+	if !run("detail", "分集目录", func() (string, error) {
 		_, id, _ := splitProviderDramaID(drama.ID)
 		if source == sourceHuangguoAI {
 			ctx = context.WithValue(ctx, aiExpectedCount{}, drama.Episodes)
@@ -237,7 +239,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 	}
 	var media providerMedia
 	var keyURL, segmentURL string
-	if !run("播放地址与播放列表", func() (string, error) {
+	if !run("playlist", "播放地址与播放列表", func() (string, error) {
 		var err error
 		media, err = engine.downloader.resolveProviderMedia(ctx, Task{DramaID: drama.ID, Chapter: chapter, Index: 1})
 		if err != nil {
@@ -249,7 +251,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 	}) {
 		return failure
 	}
-	if !run("播放密钥", func() (string, error) {
+	if !run("key", "播放密钥", func() (string, error) {
 		if len(media.CENCKey) == 16 || len(media.HLSKey) == 16 {
 			return "密钥长度有效", nil
 		}
@@ -272,7 +274,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 	}) {
 		return failure
 	}
-	run("媒体连接", func() (string, error) {
+	run("media", "媒体连接", func() (string, error) {
 		body, err := engine.downloader.sourceProbeBytes(ctx, segmentURL, media.Referer, false)
 		if err == nil && len(body) == 0 {
 			err = errors.New("媒体服务器返回空内容")

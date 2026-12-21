@@ -168,6 +168,10 @@ func TestSourceHealthRejectsHTML200AndPreservesFailureStage(t *testing.T) {
 	if status.Health.Steps[len(status.Health.Steps)-1].HTTPStatus != 200 || !strings.Contains(status.Health.Steps[len(status.Health.Steps)-1].Message, "浏览器验证") {
 		t.Fatal("missing CF failure detail", status.Health.Steps)
 	}
+	steps := status.Health.Steps
+	if steps[0].ID != "catalog" || steps[len(steps)-2].ID != "detail" || steps[len(steps)-1].ID != "playlist" {
+		t.Fatal(steps)
+	}
 }
 
 func TestSourceHealthChecksHLSKeyAndBoundedMedia(t *testing.T) {
