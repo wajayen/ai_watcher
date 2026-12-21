@@ -190,12 +190,25 @@ func (engine *nativeEngine) saveCatalogCache(source string, result *nativeCatalo
 	state := engine.catalogStates[source]
 	if result.aiPageMode != "" {
 		if result.Page == 1 {
-			state.Page = 1
-			state.AISeen = nil
+			previousMode := state.AIPageMode
+			if previousMode == "" {
+				previousMode = "categories"
+			}
+			if previousMode != result.aiPageMode {
+				state.Page = 1
+				state.AISeen = nil
+			}
 		}
 		state.AIPageMode = result.aiPageMode
+		seen := make(map[string]bool, len(state.AISeen))
+		for _, id := range state.AISeen {
+			seen[id] = true
+		}
 		for _, it := range result.Items {
-			state.AISeen = append(state.AISeen, it.ID)
+			if !seen[it.ID] {
+				state.AISeen = append(state.AISeen, it.ID)
+				seen[it.ID] = true
+			}
 		}
 	}
 	var items []nativeDrama

@@ -62,3 +62,40 @@ class PlaybackHealth {
     return now.difference(_lastProgress!) >= stallTimeout;
   }
 }
+
+class PlaybackResumeGuard {
+  Duration? _target;
+  Duration? _correctedAt;
+  Duration? get target => _target;
+  void begin(Duration position) {
+    _target = position > Duration.zero ? position : null;
+    _correctedAt = null;
+  }
+
+  Duration? observe(Duration position, Duration duration) {
+    final expected = _target;
+    if (expected == null) return null;
+    if (position >= expected - const Duration(milliseconds: 500) &&
+        position > Duration.zero) {
+      _target = null;
+      return null;
+    }
+    if (_correctedAt != null) {
+      if ((position - _correctedAt!).abs() > const Duration(seconds: 4)) {
+        _target = null;
+      }
+      return null;
+    }
+    if (position <= Duration.zero) return null;
+    if (duration <= Duration.zero) {
+      if (position > const Duration(seconds: 4)) _target = null;
+      return null;
+    }
+    _correctedAt = position;
+    if (expected >= duration) {
+      _target = null;
+      return null;
+    }
+    return expected;
+  }
+}

@@ -3,6 +3,30 @@ import 'package:watcher/playback_recovery.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'resume ignores startup zero and corrects once without carrying over to next episode',
+    () {
+      final guard = PlaybackResumeGuard();
+      const expected = Duration(seconds: 30), length = Duration(seconds: 60);
+      guard.begin(expected);
+      expect(guard.observe(Duration.zero, length), isNull);
+      expect(guard.observe(const Duration(seconds: 1), Duration.zero), isNull);
+      expect(guard.observe(const Duration(seconds: 1), length), expected);
+      expect(guard.observe(const Duration(seconds: 2), length), isNull);
+      expect(guard.target, expected);
+      expect(guard.observe(expected, length), isNull);
+      expect(guard.target, isNull);
+      guard.begin(expected);
+      guard.begin(Duration.zero);
+      expect(guard.observe(const Duration(seconds: 1), length), isNull);
+      guard.begin(expected);
+      expect(
+        guard.observe(const Duration(seconds: 1), const Duration(seconds: 10)),
+        isNull,
+      );
+      expect(guard.target, isNull);
+    },
+  );
   PlaybackPlan route(int index, {int count = 3}) => PlaybackPlan(
     url: 'https://media.test/$index.mp4',
     session: 'session-$index',

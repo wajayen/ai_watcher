@@ -143,6 +143,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   double _speed = 1;
   double _aspectRatio = 9 / 16;
   double _resumePosition = 0;
+  final _resumeGuard = PlaybackResumeGuard();
   bool _rotating = false;
   bool _television = false;
   bool get _mobile =>
@@ -168,6 +169,11 @@ class _PlayerScreenState extends State<PlayerScreen>
       : '${_requestedQuality}P';
   double get _currentPosition => CastController.current.isCasting
       ? CastController.current.position.inMilliseconds / 1000
+      : _resumeGuard.target != null ||
+            _loading ||
+            _pendingError ||
+            _error != null
+      ? _resumePosition
       : _openedIndex == _index && _player.state.position.inMilliseconds > 0
       ? _player.state.position.inMilliseconds / 1000
       : _resumePosition;
@@ -388,9 +394,37 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
+  Future<void> _correctResume(Duration target) async {
+    final ticket = _playback.generation;
+    final seek = ++_seekSequence;
+    try {
+      await _player.seek(target);
+    } catch (_) {
+      if (!_closed &&
+          _playback.isCurrent(ticket) &&
+          seek == _seekSequence &&
+          _resumeGuard.target != null) {
+        _resumeGuard.begin(Duration.zero);
+        _notice('無法回到原播放位置，請手動跳轉。');
+      }
+    }
+  }
+
   void _onPlayerPosition(Duration position) {
-    if (!_closed && _openedIndex == _index && position > Duration.zero) {
-      _resumePosition = position.inMilliseconds / 1000;
+    if (!_closed &&
+        !_loading &&
+        _error == null &&
+        _openedIndex == _index &&
+        position > Duration.zero &&
+        !CastController.current.isCasting) {
+      final correction = _resumeGuard.observe(position, _player.state.duration);
+      if (correction != null) {
+        unawaited(_correctResume(correction));
+      } else if (_resumeGuard.target == null &&
+          (!_pendingError ||
+              position.inMilliseconds / 1000 >= _resumePosition)) {
+        _resumePosition = position.inMilliseconds / 1000;
+      }
     }
     _syncDanmaku();
     _syncPreload();
@@ -743,12 +777,13 @@ class _PlayerScreenState extends State<PlayerScreen>
           !_acceptErrors) {
         return;
       }
-      _pendingError = false;
       final state = _player.state;
       if (state.playing &&
           !state.buffering &&
           (state.width ?? 0) > 0 &&
-          state.position > position + const Duration(milliseconds: 300)) {
+          state.position > position + const Duration(milliseconds: 300) &&
+          state.position.inMilliseconds / 1000 >= _resumePosition) {
+        _pendingError = false;
         return;
       }
       unawaited(_recover());
@@ -767,8 +802,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     _acceptErrors = false;
     _danmaku.setPlan(null);
     _errorTimer?.cancel();
-    _pendingError = false;
     final position = _currentPosition;
+    _pendingError = false;
     final action = _playback.recoveryAction();
     if (action == PlaybackRecoveryAction.stop) {
       _resumePosition = position;
@@ -829,6 +864,11 @@ class _PlayerScreenState extends State<PlayerScreen>
         (strict ? _shutdownProgress?.position : null) ??
         (CastController.current.isCasting
             ? CastController.current.position.inMilliseconds / 1000
+            : openedIndex == _index &&
+                  (_resumeGuard.target != null ||
+                      _pendingError ||
+                      _error != null)
+            ? _resumePosition
             : _player.state.position.inMilliseconds / 1000);
     final duration =
         (strict ? _shutdownProgress?.duration : null) ??
@@ -933,6 +973,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _health.reset();
     if (recoveryAction == null) _playIntent = playWhenReady;
     _resumePosition = position;
+    _resumeGuard.begin(Duration(milliseconds: (position * 1000).round()));
     final request = _playback.open(
       index,
       quality: _requestedQuality,
@@ -975,6 +1016,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       final result = await request;
       if (result == null || !_playback.isCurrent(result.generation)) return;
       if (result.casting) {
+        _resumeGuard.begin(Duration.zero);
         _playIntent = false;
         _danmaku.setPlan(null);
       } else {
@@ -1225,6 +1267,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       }
       return;
     }
+    _resumeGuard.begin(Duration.zero);
     final ticket = ++_seekSequence;
     final generation = _playback.generation;
     _danmaku.beginSeek();
@@ -1238,6 +1281,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (!_closed &&
           ticket == _seekSequence &&
           _playback.isCurrent(generation)) {
+        if (succeeded) _resumePosition = target.inMilliseconds / 1000;
         _danmaku.endSeek(succeeded ? target : _player.state.position);
       }
     }
