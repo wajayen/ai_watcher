@@ -72,3 +72,32 @@ func TestAIPartialHTML(t *testing.T) {
 		}
 	}
 }
+
+func TestAIPagingPinnedAndRepeated(t *testing.T) {
+	e := sourceFixtureEngine(t, func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/api/videos" {
+			return sourceFixtureResponse(r, 200, "{}"), nil
+		}
+		id := "123"
+		if r.URL.Query().Get("page") != "1" {
+			id = "124"
+		}
+		return sourceFixtureResponse(r, 200, `{"status":1,"data":{"items":[{"id":`+id+`,"title":"合成劇集"}]}}`), nil
+	})
+	for i := 1; i <= 3; i++ {
+		result, err := e.nativeCatalog(context.Background(), nativeInput{Source: sourceHuangguoAI, Page: i, Force: true})
+		if (err != nil) != (i == 3) {
+			t.Fatal(i, result, err)
+		}
+		if i == 1 {
+			e.mu.Lock()
+			if e.catalogStates[sourceHuangguoAI].AIPageMode != "json" {
+				t.Error("route missing")
+			}
+			e.mu.Unlock()
+		}
+	}
+	if page := e.nativeCached(sourceHuangguoAI); page.Page != 2 || len(page.Items) != 2 {
+		t.Fatal(page)
+	}
+}

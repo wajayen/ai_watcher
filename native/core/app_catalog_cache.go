@@ -12,6 +12,8 @@ import (
 const nativeCatalogTTL = 15 * time.Minute
 
 type nativeCatalogState struct {
+	AIPageMode         string    `json:"aiPageMode,omitempty"`
+	AISeen             []string  `json:"aiSeen,omitempty"`
 	UpdatedAt          time.Time `json:"updatedAt"`
 	Page               int       `json:"page"`
 	HasMore            bool      `json:"hasMore"`
@@ -186,6 +188,16 @@ func (engine *nativeEngine) saveCatalogCache(source string, result *nativeCatalo
 	defer engine.mu.Unlock()
 	previous := engine.catalogs[source]
 	state := engine.catalogStates[source]
+	if result.aiPageMode != "" {
+		if result.Page == 1 {
+			state.Page = 1
+			state.AISeen = nil
+		}
+		state.AIPageMode = result.aiPageMode
+		for _, it := range result.Items {
+			state.AISeen = append(state.AISeen, it.ID)
+		}
+	}
 	var items []nativeDrama
 	if result.replaceCache {
 		items = append([]nativeDrama{}, result.Items...)

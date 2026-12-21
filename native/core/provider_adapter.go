@@ -7,9 +7,10 @@ import (
 )
 
 type nativeProviderCatalogPage struct {
-	Items   []Drama
-	HasMore bool
-	Hongguo *hongguoCatalogState
+	AIPageMode string
+	Items      []Drama
+	HasMore    bool
+	Hongguo    *hongguoCatalogState
 }
 
 type nativeProviderSearchPage struct {

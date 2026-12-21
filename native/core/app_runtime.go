@@ -169,6 +169,7 @@ type nativeInput struct {
 const nativeProtocolVersion = 1
 
 type nativeCatalogResult struct {
+	aiPageMode         string
 	Items              []nativeDrama `json:"items"`
 	HasMore            bool          `json:"hasMore"`
 	Page               int           `json:"page"`
@@ -623,6 +624,7 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 	items := pageResult.Items
 	result.HasMore = pageResult.HasMore
 	result.hongguo = pageResult.Hongguo
+	result.aiPageMode = pageResult.AIPageMode
 	if err != nil && len(items) == 0 {
 		return result, err
 	}
@@ -660,12 +662,22 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 		return result, errors.New("站源暂未返回剧集，请稍后刷新")
 	}
 	seen := map[string]bool{}
+	if result.aiPageMode != "" && page > 1 {
+		engine.mu.Lock()
+		for _, id := range engine.catalogStates[cacheKey].AISeen {
+			seen[id] = true
+		}
+		engine.mu.Unlock()
+	}
 	for _, drama := range nativeItems {
 		if drama.ID == "" || seen[drama.ID] {
 			continue
 		}
 		seen[drama.ID] = true
 		result.Items = append(result.Items, drama)
+	}
+	if result.aiPageMode != "" && page > 1 && len(nativeItems) > 0 && len(result.Items) == 0 {
+		return result, errors.New("黃果 AI 分頁內容重複，已停止載入，請重新整理")
 	}
 	engine.saveCatalogCache(cacheKey, &result)
 	return result, nil
