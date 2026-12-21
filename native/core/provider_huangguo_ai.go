@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"net/url"
@@ -84,6 +85,59 @@ func (d *Downloader) fetchHuangguoAIDetail(ctx context.Context, sourceID string)
 	if sourceID == "" {
 		return Drama{}, nil, fmt.Errorf("empty huangguoai sourceID")
 	}
+	drama, chapters, err := d.huangguoHTMLDetail(ctx, sourceID)
+	if len(chapters) > 0 || !allowAIFallback(ctx, err) {
+		return drama, chapters, err
+	}
+	if _, parseErr := strconv.ParseUint(sourceID, 10, 64); parseErr != nil {
+		return drama, chapters, err
+	}
+	backup, episodes, apiErr := d.huangguoJSONDetail(ctx, sourceID)
+	if apiErr != nil {
+		return drama, nil, errors.Join(err, apiErr)
+	}
+	return backup, episodes, nil
+}
+
+func allowAIFallback(ctx context.Context, err error) bool {
+	var block *requestBackoff
+	return ctx.Err() == nil && !errors.As(err, &block) && !errors.Is(err, context.Canceled)
+}
+
+func (d *Downloader) huangguoJSONDetail(ctx context.Context, id string) (Drama, []Chapter, error) {
+	base := d.providerBaseURL(sourceHuangguoAI)
+	body, err := d.fetchProviderText(ctx, base+"/api/videos/"+url.PathEscape(id), base+"/")
+	if err != nil {
+		return Drama{}, nil, err
+	}
+	var envelope struct {
+		Status int
+		Data   map[string]any
+	}
+	invalid := errors.New("黃果 AI 備援詳情與劇集或分集數不符")
+	if json.Unmarshal([]byte(body), &envelope) != nil || envelope.Status != 1 || mapString(envelope.Data, "id") != id {
+		return Drama{}, nil, invalid
+	}
+	drama, ok := dramaFromAIMap(envelope.Data, base, "")
+	rows, _ := envelope.Data["episodes"].([]any)
+	total, _ := strconv.Atoi(mapString(envelope.Data, "episode_count"))
+	if !ok || drama.SourceID != id || total < 1 || total != len(rows) {
+		return Drama{}, nil, invalid
+	}
+	chapters := make([]Chapter, total)
+	for _, raw := range rows {
+		row, _ := raw.(map[string]any)
+		n, _ := strconv.Atoi(mapString(row, "ep_num"))
+		if n < 1 || n > total || chapters[n-1].ID != "" || mapString(row, "status") != "1" {
+			return Drama{}, nil, invalid
+		}
+		key := strconv.Itoa(n)
+		chapters[n-1] = Chapter{ID: providerChapterID(sourceHuangguoAI, id, key), Source: sourceHuangguoAI, Title: firstNonEmpty(mapString(row, "title"), "第"+key+"集"), CurrentEpisode: rawEpisode(n), PageURL: base + "/video/" + id + "/" + key + "/"}
+	}
+	return drama, chapters, nil
+}
+
+func (d *Downloader) huangguoHTMLDetail(ctx context.Context, sourceID string) (Drama, []Chapter, error) {
 	detailURL := strings.TrimRight(huangguoAIBaseURL, "/") + "/detail/" + url.PathEscape(sourceID) + "/"
 	body, err := d.fetchProviderText(ctx, detailURL, huangguoAIBaseURL+"/")
 	if err != nil {

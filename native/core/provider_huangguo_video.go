@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"net/url"
@@ -26,6 +27,10 @@ func (d *Downloader) fetchHuangguoVideoDetail(ctx context.Context, sourceID stri
 	detailURL := strings.TrimRight(huangguoVideoBaseURL, "/") + "/" + detailPath
 	body, err := d.fetchProviderText(ctx, detailURL, huangguoVideoBaseURL+"/")
 	if err != nil {
+		var block *requestBackoff
+		if errors.As(err, &block) && (block.status == 403 || block.reason != "") {
+			return Drama{}, nil, fmt.Errorf("黃果影片詳情暫時受限，尚未取得分集。可先切換至黃果 AI 或黃果舊版，稍後再試。%w", err)
+		}
 		return Drama{}, nil, err
 	}
 	drama := huangguoDetailMetadata(body, detailURL, sourceHuangguoVideo, sourceID)

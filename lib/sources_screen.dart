@@ -184,6 +184,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
     if (health != null) {
       text.writeln('${health.label} · ${sourceTimestamp(health.checkedAt)}');
       if (health.sample.isNotEmpty) text.writeln('檢測劇集：${health.sample}');
+      text.writeln(health.stageSummary);
       for (final step in health.steps) {
         text.writeln('${step.name}：${step.message}');
         text.writeln(
@@ -457,6 +458,22 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(health.label),
+                                    Text(
+                                      health.stageSummary,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                    if (source.id == 'huangguo-video' &&
+                                        health.steps.any(
+                                          (step) =>
+                                              step.name == '分集目录' &&
+                                              step.httpStatus == 403,
+                                        ))
+                                      Text(
+                                        '站方拒絕詳情請求，請稍後重試或切換到黃果 AI、黃果舊版。',
+                                        style: TextStyle(color: colors.error),
+                                      ),
                                     Text(
                                       sourceTimestamp(health.checkedAt),
                                       style: Theme.of(

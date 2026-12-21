@@ -32,6 +32,25 @@ class SourceHealth {
   final DateTime? checkedAt;
   final String state, sample;
   final List<SourceHealthStep> steps;
+  String get stageSummary {
+    String result(List<String> names) {
+      final matches = steps.where((step) => names.contains(step.name));
+      if (matches.any((s) => s.state == 'failed')) return '失敗';
+      if (matches.any((s) => s.state == 'warning')) return '需確認';
+      if (names.every(
+        (name) => matches.any((s) => s.name == name && s.state == 'ok'),
+      )) {
+        return '通過';
+      }
+      return matches.isEmpty ? '未檢測' : '未完成';
+    }
+
+    final catalog = result(['入口与目录']);
+    final detail = result(['分集目录']);
+    final playback = result(['播放地址与播放列表', '播放密钥', '媒体连接']);
+    return '目錄 $catalog · 詳情 $detail · 播放 $playback';
+  }
+
   String get label => switch (state) {
     'ok' => '連線檢測通過',
     'catalogOnly' => '目錄與搜尋檢測完成 · 播放未檢測',
