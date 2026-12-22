@@ -569,8 +569,10 @@ func (u *edgeUnlocker) killStaleBrowserProcesses() error {
 	// Chrome delegates to an already-running instance when another process
 	// shares the profile directory, so stale browsers holding our dir must
 	// die before a fresh launch can claim the debug port.
-	out, err := exec.Command("powershell", "-NoProfile", "-Command",
-		"Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" | Where-Object { $_.CommandLine -match '"+filepath.Base(u.dir)+"' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }").Output()
+	cmd := exec.Command("powershell", "-NoProfile", "-Command",
+		"Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" | Where-Object { $_.CommandLine -match '"+filepath.Base(u.dir)+"' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
+	hideConsoleWindow(cmd)
+	out, err := cmd.Output()
 	_ = out
 	return err
 }
