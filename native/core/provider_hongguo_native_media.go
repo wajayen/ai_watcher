@@ -1,11 +1,17 @@
 package core
 
 import (
+	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/sha512"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,22 +29,26 @@ func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoI
 	modelPayload := hongguoAppModelPayload(videoID, "1004")
 	preloadPayload := hongguoAppPreloadPayload(videoID)
 	routes := []hongguoAppRoute{
-		{base: hongguoAppBaseURL, path: "/novel/player/video_model/v1/", versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
-		{base: hongguoAppBaseURL, path: "/novel/player/multi_video_model/player/v1", versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
-		{base: hongguoAppFallbackBaseURL, path: "/novel/player/multi_video_model/player/v1", versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
-		{base: hongguoAppBaseURL, path: "/reading/bookapi/video_tab/multi_video_model/v1/", versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
-		{base: "https://api5-normal-sinfonlinec.fqnovel.com", path: "/novel/player/video_model/v1/", versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
-		{base: "https://reading.snssdk.com", path: "/novel/player/multi_video_model/preload/v1", versionCode: "74532", versionName: "7.4.5.32", payload: preloadPayload},
-		{base: hongguoAppBaseURL, path: "/novel/player/multi_video_model/v1/", versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
+		{base: hongguoAppBaseURL, path: "/novel/player/video_model/v1/", method: http.MethodPost, versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
+		{base: hongguoAppBaseURL, path: "/novel/player/multi_video_model/player/v1", method: http.MethodPost, versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
+		{base: hongguoAppFallbackBaseURL, path: "/novel/player/multi_video_model/player/v1", method: http.MethodPost, versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
+		{base: hongguoAppBaseURL, path: "/reading/bookapi/video_tab/multi_video_model/v1/", method: http.MethodGet, versionCode: "74532", versionName: "7.4.5.32", query: hongguoVideoTabQuery(videoID)},
+		{base: "https://api5-normal-sinfonlinec.fqnovel.com", path: "/novel/player/video_model/v1/", method: http.MethodPost, versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
+		{base: "https://reading.snssdk.com", path: "/novel/player/multi_video_model/preload/v1", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: preloadPayload},
+		{base: hongguoAppBaseURL, path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
 	}
 	var lastErr error
 	for _, route := range routes {
-		result, err := downloader.hongguoAppRequest(ctx, http.MethodPost, route.path, nil, route.payload, hongguoAppRouteOverride{base: route.base, versionCode: route.versionCode, versionName: route.versionName})
+		method := route.method
+		if method == "" {
+			method = http.MethodPost
+		}
+		result, err := downloader.hongguoAppRequest(ctx, method, route.path, route.query, route.payload, hongguoAppRouteOverride{base: route.base, versionCode: route.versionCode, versionName: route.versionName})
 		if err != nil {
 			lastErr = err
 			continue
 		}
-		model, ok := findHongguoVideoModel(result)
+		model, ok := findHongguoVideoModel(result, videoID)
 		if !ok {
 			lastErr = errors.New("红果 App 接口未返回播放信息")
 			continue
@@ -48,6 +58,9 @@ func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoI
 			return media, nil
 		}
 		lastErr = err
+		if fallbackMedia, fallbackErr := downloader.resolveHongguoFallbackMedia(ctx, model); fallbackErr == nil {
+			return fallbackMedia, nil
+		}
 	}
 	return providerMedia{}, lastErr
 }
@@ -55,9 +68,11 @@ func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoI
 type hongguoAppRoute struct {
 	base        string
 	path        string
+	method      string
 	versionCode string
 	versionName string
 	payload     map[string]any
+	query       url.Values
 }
 
 func hongguoAppModelPayload(videoID, contentType string) map[string]any {
@@ -83,7 +98,7 @@ func hongguoAppPreloadPayload(videoID string) map[string]any {
 	}
 }
 
-func findHongguoVideoModel(result map[string]any) (map[string]any, bool) {
+func findHongguoVideoModel(result map[string]any, videoID string) (map[string]any, bool) {
 	var found map[string]any
 	var walk func(value any, depth int) bool
 	walk = func(value any, depth int) bool {
@@ -101,6 +116,27 @@ func findHongguoVideoModel(result map[string]any) (map[string]any, bool) {
 				decoder.UseNumber()
 				if err := decoder.Decode(&found); err == nil && found != nil {
 					return true
+				}
+				if decoded, decodeErr := decodeHongguoBase64(strings.TrimSpace(encoded)); decodeErr == nil {
+					decoder := json.NewDecoder(bytes.NewReader(decoded))
+					decoder.UseNumber()
+					if err := decoder.Decode(&found); err == nil && found != nil {
+						return true
+					}
+				}
+			}
+			if data, ok := current["data"].(map[string]any); ok {
+				if modelData, ok := data["video_model_data"].(map[string]any); ok && len(modelData) > 0 {
+					if entry, ok := modelData[videoID].(map[string]any); ok && len(entry) > 0 {
+						found = entry
+						return true
+					}
+					for _, child := range modelData {
+						if entry, ok := child.(map[string]any); ok && len(entry) > 0 {
+							found = entry
+							return true
+						}
+					}
 				}
 			}
 			for _, child := range current {
@@ -135,8 +171,11 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 	duration, _ := strconv.ParseFloat(mapString(model, "video_duration", "duration"), 64)
 	var keyErr error
 	type scoredMedia struct {
-		media providerMedia
-		score int
+		media       providerMedia
+		qualityType int
+		span        int
+		bitrate     int
+		h264        bool
 	}
 	var choices []scoredMedia
 	for _, row := range variants {
@@ -168,17 +207,38 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 			height = width
 		}
 		media.Quality = height
-		quality := height * 10
-		if codec == "h264" || codec == "avc1" {
-			quality++
+		qualityType, _ := strconv.Atoi(mapString(meta, "quality_type"))
+		span := 0
+		if vwidth, err := strconv.Atoi(mapString(meta, "vwidth")); err == nil && vwidth > span {
+			span = vwidth
 		}
+		if vheight, err := strconv.Atoi(mapString(meta, "vheight")); err == nil && vheight > span {
+			span = vheight
+		}
+		if span == 0 {
+			span = height
+		}
+		bitrate, _ := strconv.Atoi(mapString(meta, "bitrate"))
+		isH264 := codec == "h264" || codec == "avc1"
 		for _, address := range addresses {
 			media.URL = address
-			choices = append(choices, scoredMedia{media: media, score: quality})
+			choices = append(choices, scoredMedia{media: media, qualityType: qualityType, span: span, bitrate: bitrate, h264: isH264})
 		}
 	}
 	if len(choices) > 0 {
-		sort.SliceStable(choices, func(i, j int) bool { return choices[i].score > choices[j].score })
+		sort.SliceStable(choices, func(i, j int) bool {
+			a, b := choices[i], choices[j]
+			if a.qualityType != b.qualityType {
+				return a.qualityType < b.qualityType
+			}
+			if a.span != b.span {
+				return a.span > b.span
+			}
+			if a.bitrate != b.bitrate {
+				return a.bitrate > b.bitrate
+			}
+			return a.h264 && !b.h264
+		})
 		selected := choices[0].media
 		for _, choice := range choices {
 			selected.Variants = append(selected.Variants, choice.media)
@@ -223,4 +283,125 @@ func hongguoMediaAddresses(info map[string]any) []string {
 		add(info[key])
 	}
 	return addresses
+}
+
+const hongguoFallbackPlaySalt = "4dd4c2e6b83162090e52b3c7a6733ba41cb2462b829ab58a196b39db57177524f49baf7f08e8d68d26a72e37c1a95a2f1f05a51892aef2949732b62a38aadd58"
+
+func hongguoVideoTabQuery(videoID string) url.Values {
+	return url.Values{
+		"video_id":                  {videoID},
+		"video_id_type":             {"0"},
+		"device_level":              {"3"},
+		"need_all_video_definition": {"1"},
+		"need_mp4_align":            {"0"},
+		"use_os_player":             {"0"},
+		"video_platform":            {"1024"},
+		"source":                    {"0"},
+		"from_video_id":             {""},
+		"channel":                   {"update_64"},
+		"device_type":               {"25053RT47C"},
+		"os_version":                {"16"},
+	}
+}
+
+func (downloader *Downloader) resolveHongguoFallbackMedia(ctx context.Context, model map[string]any) (providerMedia, error) {
+	fallback := nestedMap(model, "fallback_api")
+	endpoint := strings.TrimSpace(mapString(fallback, "fallback_api"))
+	if endpoint == "" || !isProviderHTTPMediaURL(endpoint) {
+		return providerMedia{}, errors.New("红果 fallback_api 端點無效")
+	}
+	var lastErr error
+	for _, codec := range []string{"1", "3"} {
+		target := endpoint
+		if strings.Contains(target, "?") {
+			target += "&codec_type=" + codec
+		} else {
+			target += "?codec_type=" + codec
+		}
+		result, err := downloader.hongguoAppRequest(ctx, http.MethodGet, target, nil, nil)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		info := nestedMap(result, "video_info")
+		data := nestedMap(info, "data")
+		if len(data) == 0 {
+			lastErr = errors.New("红果 fallback_api 無 video_info.data")
+			continue
+		}
+		decryptHongguoFallbackVariants(data)
+		if media, selectErr := selectHongguoAppMedia(data); selectErr == nil {
+			return media, nil
+		} else {
+			lastErr = selectErr
+		}
+	}
+	return providerMedia{}, lastErr
+}
+
+func decryptHongguoFallbackVariants(data map[string]any) {
+	decrypt := func(row map[string]any) {
+		keySeed := strings.TrimSpace(mapString(row, "key_seed"))
+		if keySeed == "" {
+			return
+		}
+		for _, key := range []string{"main_url", "backup_url_2"} {
+			encoded := strings.TrimSpace(mapString(row, key))
+			if encoded == "" || isProviderHTTPMediaURL(encoded) {
+				continue
+			}
+			if plain, err := decryptHongguoFallbackURL(encoded, keySeed); err == nil {
+				row[key] = plain
+			}
+		}
+	}
+	if list, ok := data["video_list"].([]any); ok {
+		for _, item := range list {
+			if row, ok := item.(map[string]any); ok {
+				decrypt(row)
+			}
+		}
+		return
+	}
+	if rows, ok := data["video_list"].(map[string]any); ok {
+		for _, item := range rows {
+			if row, ok := item.(map[string]any); ok {
+				decrypt(row)
+			}
+		}
+	}
+}
+
+func decryptHongguoFallbackURL(encoded, keySeed string) (string, error) {
+	key, err := base64.StdEncoding.DecodeString(keySeed)
+	if err != nil {
+		return "", err
+	}
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return "", err
+	}
+	if len(raw) <= 4 || raw[0] != 0xa8 || raw[1] != 0x00 || (len(raw)-4)%16 != 0 {
+		return "", errors.New("红果 fallback URL 標頭異常")
+	}
+	sum := sha512.Sum512(key)
+	salt, err := hexDecode(hongguoFallbackPlaySalt)
+	if err != nil {
+		return "", err
+	}
+	digest := sha512.Sum512(append(sum[:], salt...))
+	block, err := aes.NewCipher(digest[:16])
+	if err != nil {
+		return "", err
+	}
+	cipher.NewCBCDecrypter(block, digest[16:32]).CryptBlocks(raw[4:], raw[4:])
+	plain := raw[4:]
+	if pad := int(plain[len(plain)-1]); pad > 0 && pad <= 16 && pad <= len(plain) {
+		plain = plain[:len(plain)-pad]
+	}
+	address := strings.TrimSpace(string(plain))
+	if !isProviderHTTPMediaURL(address) {
+		return "", errors.New("红果 fallback URL 解密結果非 HTTP 地址")
+	}
+	return address, nil
 }

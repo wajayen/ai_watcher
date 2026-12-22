@@ -2,17 +2,19 @@ package core
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/md5"
 	"crypto/rand"
 	"encoding/base64"
-	"compress/gzip"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/bits"
+	mathrand "math/rand"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -21,19 +23,21 @@ import (
 )
 
 const (
-	hongguoV5MagicHex       = "2d4b4fca49750d433fb5ae2c226dcc56"
-	hongguoV5SignKeyHex     = "b23c2a470a20d105dc3f8c4438f8272ed46d6c89ffdcdedd5108698d26e9489d"
-	hongguoV5SBoxHex        = "53290fe9e51f316f90f74a7e034d367784ab49237cd0135cdc632c322fd3be0e2624a417ecd9151a7ff64f60730a87f9445ec6ada2f865d22b696c4188f24c0df37b75510b939f6bc2fe6883e68bc8c722181ba0bdb08c9871b50c9a16b46eea8eed20ba4b8a14e0fcf1468dbbef05a93e5a9d7dcf06898635c1fd99f5de287a80c594daaab19b6279fbd75070cb52eb2555c456e39e7839853874e2f0013ac0b64742d8ca10e4b79c955de8b843ce4ed464a6a72ed508091c92e7b3eedd1e1dd12afac321618fa3d65f9167c982f43d66a53c6a1997585b346dbf9672ff37cdbc073b2dae11453304df00815476b2a13fccdb30b957a8acafe127400248591238922563e36406d37a24100b7902a028044e218453c2a399199c9d13dc40c55ba67e502273850ebdc1a2e2188b8f2d9e3cb909b8c46a2a9f4a6dd93007eafa65b7b3a881aa908cc74f0ad76bbbb58617c37012ca05a469fd44e62eecf1e4272ce860c0ae5eadf99b20d8f0234174006f3f110d7657d01645d4eff8f71471cbfe1cb2f52648727bf3c9de55153e031b4d61757db63dbf7782eeafe9018a8891362fb14759ac32bab03b349aeb5a377c5156be4c8dfbe13a684bda39cf836697c894545fe0f2491acea9fc6252f4ff1e0fe72bd2df6e67a7f635e5bcc6d1a5dd951d89960887a18eb40c785cdb1f80ed42299333ab98cdd67f316cd54346585dccd759fb722789b08807cc0fda293f7e5e1819bb0353517020b31d3d00374952bea2c421e862040a9ec892a05b266b7a0d0cc316f483b81af39715657ffe32ad8de0c13077646035236ee5363e5f900e9a7cf850a81cd9960b6df73317226f99eaa6fff15cec34acb98246639b918ab2851466a7cdfc4ad1b52c2ae95a58d3734e47ddd5b7560193f644ef9c408b7dee39b4d6aabf4de761e3252d4c7ba3843187745d55e6a5db05d42b45caed43c0c5d0b64bfa9d94a4a9d8f2f0e1a108dcfd288fd2bc1fc7bd675412138169cb09249875ba3b68cfb11180afae104fc9789571c6dfce02413886796ae21e3c488cc21b9f423a066c2eabf98e2fdeeb5776e4f5d09a515ba58cbbab3e37b09fd4f6d9244df80512e84cd7956be301cf64f1429d58577cc241f3a2c655144f81aaf95a4e108da894b38970561ae9002619fbbac91fa922ed202bfc62cb08e0de2a7f3631435f8b47c8a3c563b4db4071ce74c46da6fa696a9e282d1e825d663b93bfd56c48dce1884bb10fccea063929f746443fd830a4232e53da21a1f2d1bdfebc3a02c10a1b8ad31d04fd616590d272ac737e98eb33af60528716bee78ec0ee8699031177277d9cff32542c67caf5f44591681335ae0e178f3409a7803db83892dde5b9b7f0c750e24aef077badd678a09b850b84ec1597e4963cb5e675df1c0d6fb618496ecd76c35c798325590c2fb27a5e"
-	hongguoV5EnvVersion     = "v04.10.03.04-bugfix"
-	hongguoV5MlVersion      = "v04.10.03-ml-android"
-	hongguoV5Aid             = "53290fe9e51f316f90f74a7e034d367784ab49237cd0135cdc632c322fd3be0e2624a417ecd9151a7ff64f60730a87f9445ec6ada2f865d22b696c4188f24c0df37b75510b939f6bc2fe6883e68bc8c722181ba0bdb08c9871b50c9a16b46eea8eed20ba4b8a14e0fcf1468dbbef05a93e5a9d7dcf06898635c1fd99f5de287a80c594daaab19b6279fbd75070cb52eb2555c456e39e7839853874e2f0013ac0b64742d8ca10e4b79c955de8b843ce4ed464a6a72ed508091c92e7b3eedd1e1dd12afac321618fa3d65f9167c982f43d66a53c6a1997585b346dbf9672ff37cdbc073b2dae11453304df00815476b2a13fccdb30b957a8acafe127400248591238922563e36406d37a24100b7902a028044e218453c2a399199c9d13dc40c55ba67e502273850ebdc1a2e2188b8f2d9e3cb909b8c46a2a9f4a6dd93007eafa65b7b3a881aa908cc74f0ad76bbbb58617c37012ca05a469fd44e62eecf1e4272ce860c0ae5eadf99b20d8f0234174006f3f110d7657d01645d4eff8f71471cbfe1cb2f52648727bf3c9de55153e031b4d61757db63dbf7782eeafe9018a8891362fb14759ac32bab03b349aeb5a377c5156be4c8dfbe13a684bda39cf836697c894545fe0f2491acea9fc6252f4ff1e0fe72bd2df6e67a7f635e5bcc6d1a5dd951d89960887a18eb40c785cdb1f80ed42299333ab98cdd67f316cd54346585dccd759fb722789b08807cc0fda293f7e5e1819bb0353517020b31d3d00374952bea2c421e862040a9ec892a05b266b7a0d0cc316f483b81af39715657ffe32ad8de0c13077646035236ee5363e5f900e9a7cf850a81cd9960b6df73317226f99eaa6fff15cec34acb98246639b918ab2851466a7cdfc4ad1b52c2ae95a58d3734e47ddd5b7560193f644ef9c408b7dee39b4d6aabf4de761e3252d4c7ba3843187745d55e6a5db05d42b45caed43c0c5d0b64bfa9d94a4a9d8f2f0e1a108dcfd288fd2bc1fc7bd675412138169cb09249875ba3b68cfb11180afae104fc9789571c6dfce02413886796ae21e3c488cc21b9f423a066c2eabf98e2fdeeb5776e4f5d09a515ba58cbbab3e37b09fd4f6d9244df80512e84cd7956be301cf64f1429d58577cc241f3a2c655144f81aaf95a4e108da894b38970561ae9002619fbbac91fa922ed202bfc62cb08e0de2a7f3631435f8b47c8a3c563b4db4071ce74c46da6fa696a9e282d1e825d663b93bfd56c48dce1884bb10fccea063929f746443fd830a4232e53da21a1f2d1bdfebc3a02c10a1b8ad31d04fd616590d272ac737e98eb33af60528716bee78ec0ee8699031177277d9cff32542c67caf5f44591681335ae0e178f3409a7803db83892dde5b9b7f0c750e24aef077badd678a09b850b84ec1597e4963cb5e675df1c0d6fb618496ecd76c35c798325590c2fb27a5e"
-	hongguoV5Channel         = "update_64"
-	hongguoV5OsVersion       = "16"
-	hongguoV5DeviceType      = "25053RT47C"
-	hongguoV5Field21         = 312
-	hongguoV5Brand           = "HONOR"
-	hongguoV5NoPerm          = "!noperm!"
-	hongguoV5JsonExtra       = `{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}`
+	hongguoV5MagicHex   = "2d4b4fca49750d433fb5ae2c226dcc56"
+	hongguoV5SignKeyHex = "b23c2a470a20d105dc3f8c4438f8272ed46d6c89ffdcdedd5108698d26e9489d"
+	hongguoV5SBoxHex    = "53290fe9e51f316f90f74a7e034d367784ab49237cd0135cdc632c322fd3be0e2624a417ecd9151a7ff64f60730a87f9445ec6ada2f865d22b696c4188f24c0df37b75510b939f6bc2fe6883e68bc8c722181ba0bdb08c9871b50c9a16b46eea8eed20ba4b8a14e0fcf1468dbbef05a93e5a9d7dcf06898635c1fd99f5de287a80c594daaab19b6279fbd75070cb52eb2555c456e39e7839853874e2f0013ac0b64742d8ca10e4b79c955de8b843ce4ed464a6a72ed508091c92e7b3eedd1e1dd12afac321618fa3d65f9167c982f43d66a53c6a1997585b346dbf9672ff37cdbc073b2dae11453304df00815476b2a13fccdb30b957a8acafe127400248591238922563e36406d37a24100b7902a028044e218453c2a399199c9d13dc40c55ba67e502273850ebdc1a2e2188b8f2d9e3cb909b8c46a2a9f4a6dd93007eafa65b7b3a881aa908cc74f0ad76bbbb58617c37012ca05a469fd44e62eecf1e4272ce860c0ae5eadf99b20d8f0234174006f3f110d7657d01645d4eff8f71471cbfe1cb2f52648727bf3c9de55153e031b4d61757db63dbf7782eeafe9018a8891362fb14759ac32bab03b349aeb5a377c5156be4c8dfbe13a684bda39cf836697c894545fe0f2491acea9fc6252f4ff1e0fe72bd2df6e67a7f635e5bcc6d1a5dd951d89960887a18eb40c785cdb1f80ed42299333ab98cdd67f316cd54346585dccd759fb722789b08807cc0fda293f7e5e1819bb0353517020b31d3d00374952bea2c421e862040a9ec892a05b266b7a0d0cc316f483b81af39715657ffe32ad8de0c13077646035236ee5363e5f900e9a7cf850a81cd9960b6df73317226f99eaa6fff15cec34acb98246639b918ab2851466a7cdfc4ad1b52c2ae95a58d3734e47ddd5b7560193f644ef9c408b7dee39b4d6aabf4de761e3252d4c7ba3843187745d55e6a5db05d42b45caed43c0c5d0b64bfa9d94a4a9d8f2f0e1a108dcfd288fd2bc1fc7bd675412138169cb09249875ba3b68cfb11180afae104fc9789571c6dfce02413886796ae21e3c488cc21b9f423a066c2eabf98e2fdeeb5776e4f5d09a515ba58cbbab3e37b09fd4f6d9244df80512e84cd7956be301cf64f1429d58577cc241f3a2c655144f81aaf95a4e108da894b38970561ae9002619fbbac91fa922ed202bfc62cb08e0de2a7f3631435f8b47c8a3c563b4db4071ce74c46da6fa696a9e282d1e825d663b93bfd56c48dce1884bb10fccea063929f746443fd830a4232e53da21a1f2d1bdfebc3a02c10a1b8ad31d04fd616590d272ac737e98eb33af60528716bee78ec0ee8699031177277d9cff32542c67caf5f44591681335ae0e178f3409a7803db83892dde5b9b7f0c750e24aef077badd678a09b850b84ec1597e4963cb5e675df1c0d6fb618496ecd76c35c798325590c2fb27a5e"
+	hongguoV5EnvVersion = "v04.10.03.04-bugfix"
+	hongguoV5MlVersion  = "v04.10.03-ml-android"
+	hongguoV5Aid        = "53290fe9e51f316f90f74a7e034d367784ab49237cd0135cdc632c322fd3be0e2624a417ecd9151a7ff64f60730a87f9445ec6ada2f865d22b696c4188f24c0df37b75510b939f6bc2fe6883e68bc8c722181ba0bdb08c9871b50c9a16b46eea8eed20ba4b8a14e0fcf1468dbbef05a93e5a9d7dcf06898635c1fd99f5de287a80c594daaab19b6279fbd75070cb52eb2555c456e39e7839853874e2f0013ac0b64742d8ca10e4b79c955de8b843ce4ed464a6a72ed508091c92e7b3eedd1e1dd12afac321618fa3d65f9167c982f43d66a53c6a1997585b346dbf9672ff37cdbc073b2dae11453304df00815476b2a13fccdb30b957a8acafe127400248591238922563e36406d37a24100b7902a028044e218453c2a399199c9d13dc40c55ba67e502273850ebdc1a2e2188b8f2d9e3cb909b8c46a2a9f4a6dd93007eafa65b7b3a881aa908cc74f0ad76bbbb58617c37012ca05a469fd44e62eecf1e4272ce860c0ae5eadf99b20d8f0234174006f3f110d7657d01645d4eff8f71471cbfe1cb2f52648727bf3c9de55153e031b4d61757db63dbf7782eeafe9018a8891362fb14759ac32bab03b349aeb5a377c5156be4c8dfbe13a684bda39cf836697c894545fe0f2491acea9fc6252f4ff1e0fe72bd2df6e67a7f635e5bcc6d1a5dd951d89960887a18eb40c785cdb1f80ed42299333ab98cdd67f316cd54346585dccd759fb722789b08807cc0fda293f7e5e1819bb0353517020b31d3d00374952bea2c421e862040a9ec892a05b266b7a0d0cc316f483b81af39715657ffe32ad8de0c13077646035236ee5363e5f900e9a7cf850a81cd9960b6df73317226f99eaa6fff15cec34acb98246639b918ab2851466a7cdfc4ad1b52c2ae95a58d3734e47ddd5b7560193f644ef9c408b7dee39b4d6aabf4de761e3252d4c7ba3843187745d55e6a5db05d42b45caed43c0c5d0b64bfa9d94a4a9d8f2f0e1a108dcfd288fd2bc1fc7bd675412138169cb09249875ba3b68cfb11180afae104fc9789571c6dfce02413886796ae21e3c488cc21b9f423a066c2eabf98e2fdeeb5776e4f5d09a515ba58cbbab3e37b09fd4f6d9244df80512e84cd7956be301cf64f1429d58577cc241f3a2c655144f81aaf95a4e108da894b38970561ae9002619fbbac91fa922ed202bfc62cb08e0de2a7f3631435f8b47c8a3c563b4db4071ce74c46da6fa696a9e282d1e825d663b93bfd56c48dce1884bb10fccea063929f746443fd830a4232e53da21a1f2d1bdfebc3a02c10a1b8ad31d04fd616590d272ac737e98eb33af60528716bee78ec0ee8699031177277d9cff32542c67caf5f44591681335ae0e178f3409a7803db83892dde5b9b7f0c750e24aef077badd678a09b850b84ec1597e4963cb5e675df1c0d6fb618496ecd76c35c798325590c2fb27a5e"
+	hongguoV5Channel    = "update_64"
+	hongguoV5OsVersion  = "16"
+	hongguoV5DeviceType = "25053RT47C"
+	hongguoV5Field21    = 312
+	hongguoV5AppName    = "novelread"
+	hongguoV5PlayerUA   = "com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)"
+	hongguoV5Brand      = "HONOR"
+	hongguoV5NoPerm     = "!noperm!"
+	hongguoV5JsonExtra  = `{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}`
 )
 
 var hongguoV5HashTableHex = [64]string{
@@ -154,6 +158,13 @@ func (p *hongguoV5Proto) nested(tag int, inner []byte) {
 	p.buf = append(p.buf, inner...)
 }
 
+func (p *hongguoV5Proto) floatField(tag int, value float32) {
+	p.buf = binary.AppendUvarint(p.buf, uint64(tag*8+5))
+	var tmp [4]byte
+	binary.LittleEndian.PutUint32(tmp[:], math.Float32bits(value))
+	p.buf = append(p.buf, tmp[:]...)
+}
+
 func hongguoV5GetIv(initial uint32, data []byte) uint32 {
 	value := initial
 	for i := range data {
@@ -239,10 +250,10 @@ func hongguoV5HashF13(query, body []byte, ts uint32) ([]byte, error) {
 }
 
 type hongguoV5Carrier struct {
-	box    [256]byte
-	con    [4]int
-	order  [16]int
-	keys   [12][4]byte
+	box   [256]byte
+	con   [4]int
+	order [16]int
+	keys  [12][4]byte
 }
 
 func newHongguoV5Carrier(key []byte, ts uint32) hongguoV5Carrier {
@@ -317,10 +328,10 @@ func (c hongguoV5Carrier) block(value []byte) []byte {
 			for i := 0; i < 4; i++ {
 				t := mixed[0][i] ^ mixed[1][i] ^ mixed[2][i] ^ mixed[3][i]
 				u := mixed[0][i]
-				mixed[0][i] ^= t ^ hongguoV5Xt(mixed[0][i] ^ mixed[1][i])
-				mixed[1][i] ^= t ^ hongguoV5Xt(mixed[1][i] ^ mixed[2][i])
-				mixed[2][i] ^= t ^ hongguoV5Xt(mixed[2][i] ^ mixed[3][i])
-				mixed[3][i] ^= t ^ hongguoV5Xt(mixed[3][i] ^ u)
+				mixed[0][i] ^= t ^ hongguoV5Xt(mixed[0][i]^mixed[1][i])
+				mixed[1][i] ^= t ^ hongguoV5Xt(mixed[1][i]^mixed[2][i])
+				mixed[2][i] ^= t ^ hongguoV5Xt(mixed[2][i]^mixed[3][i])
+				mixed[3][i] ^= t ^ hongguoV5Xt(mixed[3][i]^u)
 			}
 			rows = mixed
 		}
@@ -354,7 +365,7 @@ func (c hongguoV5Carrier) encrypt(source, iv []byte) ([]byte, error) {
 	var plaintext [32]byte
 	for i := 0; i < 31; i++ {
 		for j := 0; j < 8; j++ {
-			plaintext[i] |= byte((uint32(source[i*8+j])>>wire[j])&1 << compact[j])
+			plaintext[i] |= byte((uint32(source[i*8+j]) >> wire[j]) & 1 << compact[j])
 		}
 	}
 	plaintext[31] = 1
@@ -375,8 +386,8 @@ func (c hongguoV5Carrier) encrypt(source, iv []byte) ([]byte, error) {
 
 func hongguoV5XmXor(data, key []byte) []byte {
 	encoded := make([]byte, len(data))
-	rotate4 := func(v byte) byte { return (v<<4)|(v>>4) }
-	rotate3 := func(v byte) byte { return (v<<3)|(v>>5) }
+	rotate4 := func(v byte) byte { return (v << 4) | (v >> 4) }
+	rotate3 := func(v byte) byte { return (v << 3) | (v >> 5) }
 	for i := 0; i < len(data); i++ {
 		at := (i * 4) & 28
 		d0, d1 := key[at], key[at+1]
@@ -410,27 +421,69 @@ func hongguoV5Medusa(query, f13 []byte, ts uint32, who hongguoV5Identity, field2
 	var started [4]byte
 	binary.LittleEndian.PutUint32(started[:], uint32(time.Now().UnixMilli()))
 	var device hongguoV5Proto
+	deviceToken := base64.RawURLEncoding.EncodeToString(processNonce[:])
+	if len(deviceToken) != 25 || deviceToken[0] != 'A' {
+		deviceToken = "A" + (deviceToken + strings.Repeat("A", 24))[:24]
+	}
+	startedMs := time.Now().UnixMilli()
 	device.sint(1, 1)
 	device.sint(2, 2)
 	device.bytesField(3, []byte(hongguoV5Aid))
 	device.bytesField(4, []byte(who.DeviceID))
-	device.bytesField(5, []byte(base64.RawURLEncoding.EncodeToString(processNonce[:])))
+	device.bytesField(5, []byte(deviceToken))
 	device.bytesField(6, []byte(hongguoV5NoPerm))
+	device.sint(7, -888888)
+	device.sint(8, -888888)
+	device.sint(9, 3)
+	device.sint(10, -888888)
+	device.bytesField(11, []byte("!notset!"))
 	device.bytesField(12, []byte("Asia/Shanghai,8"))
 	device.bytesField(13, []byte("zh_CN"))
+	device.sint(14, 4)
+	device.floatField(16, 0)
+	device.floatField(17, 0)
+	device.floatField(18, 0)
+	device.floatField(19, 0)
+	device.floatField(20, 0)
+	device.floatField(21, 0)
 	device.bytesField(22, []byte(hongguoV5OsVersion))
-	device.sint(25, time.Now().UnixMilli())
+	device.sint(23, 41)
+	device.sint(24, 36)
+	device.sint(25, startedMs)
+	device.sint(26, startedMs)
+	device.sint(27, startedMs)
+	device.sint(28, startedMs)
+	device.sint(29, -1)
 	device.bytesField(30, []byte(hongguoV5DeviceType))
 	device.bytesField(31, []byte(hongguoV5Brand))
 	device.bytesField(32, []byte(hongguoV5DeviceType))
+	device.bytesField(33, []byte(hongguoV5DeviceType))
 	device.bytesField(34, []byte(hongguoV5Brand))
+	device.bytesField(35, []byte(hongguoV5Brand))
+	device.bytesField(36, []byte(hongguoV5Brand))
+	device.sint(38, 31)
 	deviceBytes := device.buf
 	var env hongguoV5Proto
+	env.sint(1, int64(100+mathrand.Intn(21)))
+	env.sint(2, 247235599)
+	env.sint(3, 247235596)
+	env.sint(5, 7)
 	env.bytesField(6, []byte(hongguoV5EnvVersion))
+	env.sint(7, int64(10001+mathrand.Intn(2000)))
 	env.bytesField(8, []byte(hongguoV5Channel))
+	var proto13 hongguoV5Proto
+	proto13.sint(1, int64(ts))
+	proto13.sint(2, -2)
+	proto13.sint(4, 200)
+	env.nested(13, proto13.buf)
 	env.nested(12, deviceBytes)
 	env.bytesField(14, []byte(who.VersionName))
+	flagsRaw, err := hexDecode("4480000000000000")
+	if err != nil {
+		return "", err
+	}
 	var flags [8]byte
+	copy(flags[:], flagsRaw)
 	var nonceBuf [4]byte
 	binary.LittleEndian.PutUint32(nonceBuf[:], hongguoV5Random32())
 	nonce := binary.LittleEndian.Uint32(nonceBuf[:])
@@ -458,11 +511,12 @@ func hongguoV5Medusa(query, f13 []byte, ts uint32, who hongguoV5Identity, field2
 	message.bytesField(13, f13)
 	message.bytesField(14, query[:6])
 	var nested hongguoV5Proto
-	nested.sint(1, 1)
-	nested.sint(2, 1)
-	nested.sint(3, 1)
-	nested.sint(5, 1)
+	nested.sint(1, 305)
+	nested.sint(2, 4)
+	nested.sint(3, 694367)
+	nested.sint(5, 1621072674)
 	message.nested(15, nested.buf)
+	message.bytesField(16, []byte(deviceToken))
 	message.sint(17, int64(ts))
 	message.bytesField(20, []byte("none"))
 	message.sint(21, int64(field21))
@@ -489,7 +543,7 @@ func hongguoV5Medusa(query, f13 []byte, ts uint32, who hongguoV5Identity, field2
 	if err != nil {
 		return "", err
 	}
-	prefix := append([]byte(nil), magic...)
+	prefix := append(hongguoV5Le32(5), magic...)
 	timeWords := hongguoV5Le32(ts)
 	for i := range prefix {
 		prefix[i] ^= timeWords[i&3]
@@ -522,7 +576,7 @@ func hongguoV5Helios(ts uint32) (string, error) {
 		queue = queue[1:]
 		queue = append(queue, value)
 	}
-	text := []byte(fmt.Sprintf("%d-646637794-53290fe9e51f316f90f74a7e034d367784ab49237cd0135cdc632c322fd3be0e2624a417ecd9151a7ff64f60730a87f9445ec6ada2f865d22b696c4188f24c0df37b75510b939f6bc2fe6883e68bc8c722181ba0bdb08c9871b50c9a16b46eea8eed20ba4b8a14e0fcf1468dbbef05a93e5a9d7dcf06898635c1fd99f5de287a80c594daaab19b6279fbd75070cb52eb2555c456e39e7839853874e2f0013ac0b64742d8ca10e4b79c955de8b843ce4ed464a6a72ed508091c92e7b3eedd1e1dd12afac321618fa3d65f9167c982f43d66a53c6a1997585b346dbf9672ff37cdbc073b2dae11453304df00815476b2a13fccdb30b957a8acafe127400248591238922563e36406d37a24100b7902a028044e218453c2a399199c9d13dc40c55ba67e502273850ebdc1a2e2188b8f2d9e3cb909b8c46a2a9f4a6dd93007eafa65b7b3a881aa908cc74f0ad76bbbb58617c37012ca05a469fd44e62eecf1e4272ce860c0ae5eadf99b20d8f0234174006f3f110d7657d01645d4eff8f71471cbfe1cb2f52648727bf3c9de55153e031b4d61757db63dbf7782eeafe9018a8891362fb14759ac32bab03b349aeb5a377c5156be4c8dfbe13a684bda39cf836697c894545fe0f2491acea9fc6252f4ff1e0fe72bd2df6e67a7f635e5bcc6d1a5dd951d89960887a18eb40c785cdb1f80ed42299333ab98cdd67f316cd54346585dccd759fb722789b08807cc0fda293f7e5e1819bb0353517020b31d3d00374952bea2c421e862040a9ec892a05b266b7a0d0cc316f483b81af39715657ffe32ad8de0c13077646035236ee5363e5f900e9a7cf850a81cd9960b6df73317226f99eaa6fff15cec34acb98246639b918ab2851466a7cdfc4ad1b52c2ae95a58d3734e47ddd5b7560193f644ef9c408b7dee39b4d6aabf4de761e3252d4c7ba3843187745d55e6a5db05d42b45caed43c0c5d0b64bfa9d94a4a9d8f2f0e1a108dcfd288fd2bc1fc7bd675412138169cb09249875ba3b68cfb11180afae104fc9789571c6dfce02413886796ae21e3c488cc21b9f423a066c2eabf98e2fdeeb5776e4f5d09a515ba58cbbab3e37b09fd4f6d9244df80512e84cd7956be301cf64f1429d58577cc241f3a2c655144f81aaf95a4e108da894b38970561ae9002619fbbac91fa922ed202bfc62cb08e0de2a7f3631435f8b47c8a3c563b4db4071ce74c46da6fa696a9e282d1e825d663b93bfd56c48dce1884bb10fccea063929f746443fd830a4232e53da21a1f2d1bdfebc3a02c10a1b8ad31d04fd616590d272ac737e98eb33af60528716bee78ec0ee8699031177277d9cff32542c67caf5f44591681335ae0e178f3409a7803db83892dde5b9b7f0c750e24aef077badd678a09b850b84ec1597e4963cb5e675df1c0d6fb618496ecd76c35c798325590c2fb27a5e", ts))
+	text := []byte(fmt.Sprintf("%d-646637794-8662", ts))
 	padding := 16 - len(text)%16
 	data := append(append([]byte(nil), text...), bytes.Repeat([]byte{byte(padding)}, padding)...)
 	out := make([]byte, len(data))
@@ -582,26 +636,34 @@ func signHongguoPlaybackV5(base string, values url.Values, body []byte, now time
 			query[key] = []string{list[0]}
 		}
 	}
-	query["_rticket"] = []string{strconv.FormatInt(now.UnixMilli(), 10)}
-	ordered := make([]string, 0, len(query))
-	for _, key := range []string{"device_id", "iid", "cdid", "version_name", "channel", "os_version", "device_type", "version_code", "update_version_code", "manifest_version_code"} {
+	ordered := make([]string, 0, len(query)+1)
+	for _, key := range []string{"aid", "app_name", "version_code", "version_name", "update_version_code", "manifest_version_code", "os", "ssmix", "channel", "device_platform", "device_type", "device_brand", "os_version", "os_api", "ac", "language", "host_abi", "iid", "cdid", "device_id"} {
 		if list := query[key]; len(list) > 0 {
 			ordered = append(ordered, hongguoV5Encode(key)+"="+hongguoV5Encode(list[0]))
 		}
 	}
-	ordered = append(ordered, "_rticket="+hongguoV5Encode(query.Get("_rticket")))
-	queryString := strings.Join(ordered, "&")
-	queryHash := hongguoSM3([]byte(queryString))
-	queryHashBytes := queryHash[:]
-	if hongguoV5Branch(queryHashBytes, bodyHash[:], ts) != 12 {
-		return hongguoV5Request{}, errors.New("红果 V5 分支選擇失敗")
+	var branch uint32 = 0xFF
+	var queryString string
+	var queryHashBytes [32]byte
+	for offset := 0; offset <= 1023; offset++ {
+		ticket := strconv.FormatInt(now.UnixMilli()+int64(offset), 10)
+		queryString = strings.Join(append(ordered, "_rticket="+hongguoV5Encode(ticket)), "&")
+		queryHash := hongguoSM3([]byte(queryString))
+		queryHashBytes = queryHash
+		branch = hongguoV5Branch(queryHashBytes[:], bodyHash[:], ts)
+		if branch == 12 {
+			break
+		}
 	}
-	f13, err := hongguoV5HashF13(queryHashBytes, bodyHash[:], ts)
+	if branch != 12 {
+		return hongguoV5Request{}, fmt.Errorf("红果 V5 分支選擇失敗 branch=%d ts=%d qs=%s", branch, ts, queryString)
+	}
+	f13, err := hongguoV5HashF13(queryHashBytes[:], bodyHash[:], ts)
 	if err != nil {
 		return hongguoV5Request{}, err
 	}
 	who := hongguoV5Identity{DeviceID: query.Get("device_id"), InstallID: query.Get("iid"), VersionName: query.Get("version_name"), VersionCode: query.Get("version_code")}
-	medusaHeader, err := hongguoV5Medusa(queryHashBytes, f13, ts, who, field21)
+	medusaHeader, err := hongguoV5Medusa(queryHashBytes[:], f13, ts, who, field21)
 	if err != nil {
 		return hongguoV5Request{}, err
 	}
@@ -627,6 +689,7 @@ type hongguoV5Route struct {
 	versionCode string
 	versionName string
 	payload     map[string]any
+	query       url.Values
 }
 
 func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, videoID string) (providerMedia, error) {
@@ -650,101 +713,140 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 			}
 		}
 	}
+	client.mu.Lock()
+	inCooldown := time.Now().Before(client.state.V5CooldownUntil)
+	client.mu.Unlock()
+	if inCooldown {
+		return providerMedia{}, errors.New("红果 V5 冷卻中，改走備援取流")
+	}
 	cdid := newHongguoDeviceID()
 	modelPayload := hongguoAppModelPayload(videoID, "1004")
 	preloadPayload := hongguoAppPreloadPayload(videoID)
 	legacyPayload := map[string]any{"video_id": videoID, "content_type": 1004, "biz_param": map[string]any{"device_level": 3, "video_platform": 3}}
 	routes := []hongguoV5Route{
+		{base: "https://api5-normal-sinfonlinea.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
+		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
+		{base: "https://api5-normal-sinfonlinec.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
+		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/reading/bookapi/video_tab/multi_video_model/v1/", method: http.MethodGet, versionCode: "74532", versionName: "7.4.5.32", query: hongguoVideoTabQuery(videoID)},
 		{base: "https://reading.snssdk.com", path: "/novel/player/video_model/v1/", method: http.MethodPost, versionCode: "74732", versionName: "7.4.7.32", payload: legacyPayload},
-		{base: "https://api5-normal-sinfonlinea.fqnovel.com", path: "/novel/player/multi_video_model/player/v1", method: http.MethodPost, versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
-		{base: "https://api5-normal-sinfonlinec.fqnovel.com", path: "/novel/player/multi_video_model/player/v1", method: http.MethodPost, versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
 		{base: "https://reading.snssdk.com", path: "/novel/player/multi_video_model/preload/v1", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: preloadPayload},
-		{base: "https://api5-normal-sinfonlinea.fqnovel.com", path: "/reading/bookapi/video_tab/multi_video_model/v1/", method: http.MethodGet, versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
 	}
 	var lastErr error
-	for _, route := range routes {
-		values := url.Values{
-			"device_id": {deviceID}, "iid": {installID}, "cdid": {cdid},
-			"version_name": {route.versionName}, "channel": {hongguoV5Channel},
-			"os_version": {hongguoV5OsVersion}, "device_type": {hongguoV5DeviceType},
-		}
-		if route.versionCode != "" {
-			values.Set("version_code", route.versionCode)
-			values.Set("update_version_code", route.versionCode)
-			values.Set("manifest_version_code", route.versionCode)
-		}
-		var body []byte
-		if route.payload != nil && route.method == http.MethodPost {
-			var marshalErr error
-			if body, marshalErr = json.Marshal(route.payload); marshalErr != nil {
-				lastErr = marshalErr
-				continue
+	emptyStreak := 0
+	emptyHits := 0
+	for attempt := 0; attempt < 3; attempt++ {
+		for _, route := range routes {
+			values := url.Values{
+				"aid": {"8662"}, "app_name": {hongguoV5AppName},
+				"os": {"android"}, "ssmix": {"a"}, "channel": {hongguoV5Channel},
+				"device_platform": {"android"}, "device_type": {hongguoV5DeviceType},
+				"device_brand": {"Redmi"}, "os_version": {hongguoV5OsVersion},
+				"os_api": {"36"}, "ac": {"wifi"}, "language": {"zh"},
+				"host_abi": {"arm64-v8a"}, "device_id": {deviceID}, "iid": {installID}, "cdid": {cdid},
 			}
-			body = hongguoV5Gzip(body)
-		}
-		var signed hongguoV5Request
-		var lastSignErr error
-		for attempt := 0; attempt < 24; attempt++ {
-			stamp := time.Now().Add(time.Duration(attempt) * time.Second).Add(time.Duration(attempt*137) * time.Millisecond)
-			signed, lastSignErr = signHongguoPlaybackV5(route.base+route.path, values, body, stamp, hongguoV5Field21)
-			if lastSignErr == nil {
-				break
+			if route.versionCode != "" {
+				values.Set("version_code", route.versionCode)
+				values.Set("update_version_code", route.versionCode)
+				values.Set("manifest_version_code", route.versionCode)
 			}
-			lastErr = lastSignErr
-		}
-		if lastSignErr != nil {
-			continue
-		}
-		request, err := http.NewRequestWithContext(ctx, route.method, signed.URL, bytes.NewReader(body))
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		request.Header.Set("User-Agent", hongguoAppUserAgent)
-		for key, value := range signed.Headers {
-			request.Header.Set(key, value)
-		}
-		response, err := d.doPreparedCatalogRequest(request, 20*time.Second, func(*http.Request) {})
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		content, readErr := io.ReadAll(io.LimitReader(response.Body, providerMaxBodyBytes+1))
-		response.Body.Close()
-		if readErr != nil {
-			lastErr = readErr
-			continue
-		}
-		if response.StatusCode != http.StatusOK {
-			lastErr = fmt.Errorf("红果 V5 接口 HTTP %d", response.StatusCode)
-			if route.method == http.MethodPost {
-				if fallbackMedia, fallbackErr := d.retryHongguoV5RouteAsGet(ctx, signed); fallbackErr == nil {
-					return fallbackMedia, nil
+			var body []byte
+			if route.payload != nil && route.method == http.MethodPost {
+				var marshalErr error
+				if body, marshalErr = json.Marshal(route.payload); marshalErr != nil {
+					lastErr = marshalErr
+					continue
 				}
 			}
-			continue
+			var signed hongguoV5Request
+			var lastSignErr error
+			for attempt := 0; attempt < 24; attempt++ {
+				stamp := time.Now().Add(time.Duration(attempt) * time.Second).Add(time.Duration(attempt*137) * time.Millisecond)
+				signed, lastSignErr = signHongguoPlaybackV5(route.base+route.path, values, body, stamp, hongguoV5Field21)
+				if lastSignErr == nil {
+					break
+				}
+				lastErr = lastSignErr
+			}
+			if lastSignErr != nil {
+				continue
+			}
+			if route.query != nil {
+				signed.URL = signed.URL + "&" + route.query.Encode()
+			}
+			request, err := http.NewRequestWithContext(ctx, route.method, signed.URL, bytes.NewReader(body))
+			if err != nil {
+				lastErr = err
+				continue
+			}
+			if route.method == http.MethodPost {
+				request.Header.Set("Content-Type", "application/json; charset=utf-8")
+			}
+			request.Header.Set("User-Agent", hongguoV5PlayerUA)
+			for key, value := range signed.Headers {
+				request.Header.Set(key, value)
+			}
+			response, err := d.doPreparedCatalogRequest(request, 20*time.Second, func(*http.Request) {})
+			if err != nil {
+				lastErr = err
+				continue
+			}
+			content, readErr := io.ReadAll(io.LimitReader(response.Body, providerMaxBodyBytes+1))
+			response.Body.Close()
+			if readErr != nil {
+				lastErr = readErr
+				continue
+			}
+			if response.StatusCode != http.StatusOK {
+				lastErr = fmt.Errorf("红果 V5 接口 HTTP %d", response.StatusCode)
+				if route.method == http.MethodPost {
+					if fallbackMedia, fallbackErr := d.retryHongguoV5RouteAsGet(ctx, signed, videoID); fallbackErr == nil {
+						return fallbackMedia, nil
+					}
+				}
+				continue
+			}
+			if len(content) == 0 {
+				lastErr = errors.New("红果 V5 接口未返回有效資料")
+				emptyStreak++
+				emptyHits++
+				if emptyStreak >= 3 {
+					cdid = newHongguoDeviceID()
+					if reg, regErr := d.registerHongguoDevice(ctx); regErr == nil && reg != nil && reg.DeviceID != "" {
+						deviceID, installID = reg.DeviceID, reg.InstallID
+						client.mu.Lock()
+						client.state.DeviceID = reg.DeviceID
+						client.state.InstallID = reg.InstallID
+						client.mu.Unlock()
+					}
+					emptyStreak = 0
+					break
+				}
+				continue
+			}
+			emptyStreak = 0
+			var result map[string]any
+			decoder := json.NewDecoder(bytes.NewReader(content))
+			decoder.UseNumber()
+			if err := decoder.Decode(&result); err != nil || result == nil {
+				lastErr = errors.New("红果 V5 接口返回格式異常")
+				continue
+			}
+			model, ok := findHongguoVideoModel(result, videoID)
+			if !ok {
+				lastErr = errors.New("红果 V5 接口未返回播放資訊")
+				continue
+			}
+			media, err := selectHongguoAppMedia(model)
+			if err == nil {
+				return media, nil
+			}
+			lastErr = err
 		}
-		if len(content) == 0 {
-			lastErr = errors.New("红果 V5 接口未返回有效資料")
-			continue
-		}
-		var result map[string]any
-		decoder := json.NewDecoder(bytes.NewReader(content))
-		decoder.UseNumber()
-		if err := decoder.Decode(&result); err != nil || result == nil {
-			lastErr = errors.New("红果 V5 接口返回格式異常")
-			continue
-		}
-		model, ok := findHongguoVideoModel(result)
-		if !ok {
-			lastErr = errors.New("红果 V5 接口未返回播放資訊")
-			continue
-		}
-		media, err := selectHongguoAppMedia(model)
-		if err == nil {
-			return media, nil
-		}
-		lastErr = err
+	}
+	if emptyHits >= 3 {
+		client.mu.Lock()
+		client.state.V5CooldownUntil = time.Now().Add(60 * time.Second)
+		client.mu.Unlock()
 	}
 	return providerMedia{}, lastErr
 }
@@ -823,12 +925,12 @@ func hongguoV5Gzip(raw []byte) []byte {
 	return out.Bytes()
 }
 
-func (d *Downloader) retryHongguoV5RouteAsGet(ctx context.Context, signed hongguoV5Request) (providerMedia, error) {
+func (d *Downloader) retryHongguoV5RouteAsGet(ctx context.Context, signed hongguoV5Request, videoID string) (providerMedia, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, signed.URL, nil)
 	if err != nil {
 		return providerMedia{}, err
 	}
-	request.Header.Set("User-Agent", hongguoAppUserAgent)
+	request.Header.Set("User-Agent", hongguoV5PlayerUA)
 	for key, value := range signed.Headers {
 		if key == "x-ss-stub" {
 			continue
@@ -854,7 +956,7 @@ func (d *Downloader) retryHongguoV5RouteAsGet(ctx context.Context, signed honggu
 	if err := decoder.Decode(&result); err != nil || result == nil {
 		return providerMedia{}, errors.New("红果 V5 GET 備援返回格式異常")
 	}
-	model, ok := findHongguoVideoModel(result)
+	model, ok := findHongguoVideoModel(result, videoID)
 	if !ok {
 		return providerMedia{}, errors.New("红果 V5 GET 備援未返回播放資訊")
 	}

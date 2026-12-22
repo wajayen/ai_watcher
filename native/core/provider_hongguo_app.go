@@ -27,7 +27,7 @@ const hongguoAppBaseURL = "https://api5-normal-sinfonlineb.fqnovel.com"
 
 const hongguoAppFallbackBaseURL = "https://api5-normal-sinfonlinea.fqnovel.com"
 
-const hongguoAppUserAgent = "com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
+const hongguoAppUserAgent = "com.phoenix.read/74532 (Linux; U; Android 16; zh_TW; 25053RT47C; Build/BP2A.250605.031.A3)"
 
 type hongguoCatalogCursor struct {
 	Offset        int       `json:"offset"`
@@ -41,10 +41,11 @@ type hongguoCatalogCursor struct {
 }
 
 type hongguoCatalogState struct {
-	Version   int                             `json:"version"`
-	DeviceID  string                          `json:"deviceId"`
-	InstallID string                          `json:"installId"`
-	Feeds     map[string]hongguoCatalogCursor `json:"feeds"`
+	Version         int                             `json:"version"`
+	DeviceID        string                          `json:"deviceId"`
+	InstallID       string                          `json:"installId"`
+	Feeds           map[string]hongguoCatalogCursor `json:"feeds"`
+	V5CooldownUntil time.Time                       `json:"v5CooldownUntil,omitempty"`
 }
 
 type hongguoAppClient struct {
@@ -265,7 +266,6 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 	}
 	return nil, lastErr
 }
-
 
 func hongguoGuestCookie(deviceID, installID string) string {
 	buf := make([]byte, 16)

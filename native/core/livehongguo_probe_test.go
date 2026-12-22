@@ -84,7 +84,7 @@ func (tr *hongguoTraceTransport) RoundTrip(req *http.Request) (*http.Response, e
 		status = resp.Status
 	}
 	tr.t.Logf("roundtrip %s %s elapsed=%s status=%s err=%v", req.Method, req.URL.String(), time.Since(start), status, err)
-	if resp != nil && strings.Contains(req.URL.Host, "fqnovel") && req.Method == http.MethodPost {
+	if resp != nil && strings.Contains(req.URL.Host, "fqnovel") || strings.Contains(req.URL.Host, "snssdk") {
 		buf := &bytes.Buffer{}
 		tee := io.TeeReader(resp.Body, buf)
 		resp.Body = io.NopCloser(tee)
