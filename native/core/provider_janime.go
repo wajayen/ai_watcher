@@ -166,7 +166,14 @@ func (d *Downloader) janimeIndex(ctx context.Context) ([]janimeIndexEntry, error
 	janimeIndexMu.Unlock()
 
 	base := d.providerBaseURL(sourceJanime)
-	body, err := d.fetchProviderText(ctx, base+"/search-index.zh-tw.min.json", base+"/zh-tw/")
+	var body string
+	var err error
+	for _, index := range []string{"/search-index.zh-tw.min.json", "/search-index.min.json"} {
+		body, err = d.fetchProviderText(ctx, base+index, base+"/zh-tw/")
+		if err == nil {
+			break
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +534,7 @@ func extractJanimeOGDesc(body string) string {
 
 func (d *Downloader) resolveJanimePlayback(ctx context.Context, task Task) (providerMedia, error) {
 	_, id, _ := splitProviderDramaID(task.DramaID)
-	props, _, _, err := d.janimePlayerData(ctx, id)
+	props, _, detailURL, err := d.janimePlayerData(ctx, id)
 	if err != nil {
 		return providerMedia{}, err
 	}
@@ -539,8 +546,8 @@ func (d *Downloader) resolveJanimePlayback(ctx context.Context, task Task) (prov
 		return providerMedia{}, errors.New("簡愛動漫找不到對應分集")
 	}
 	base := d.providerBaseURL(sourceJanime)
-	referer := base + "/"
-	candidates := janimeStreamCandidates(*selected, referer)
+	referer := firstNonEmpty(detailURL, base+"/")
+	candidates := janimeStreamCandidates(*selected, base, referer)
 	if len(candidates) == 0 {
 		return providerMedia{}, errors.New("簡愛動漫此分集暫無可用播放地址")
 	}
@@ -580,7 +587,7 @@ func splitJanimeSourceID(dramaID string) string {
 	return id
 }
 
-func janimeStreamCandidates(ep janimeEpisode, referer string) []providerMedia {
+func janimeStreamCandidates(ep janimeEpisode, base, referer string) []providerMedia {
 	var candidates []providerMedia
 	seen := map[string]bool{}
 	add := func(rawURL string) {
@@ -589,7 +596,19 @@ func janimeStreamCandidates(ep janimeEpisode, referer string) []providerMedia {
 			return
 		}
 		seen[rawURL] = true
-		candidates = append(candidates, providerMedia{URL: rawURL, Referer: referer})
+		candidates = append(candidates, providerMedia{URL: rawURL, Referer: referer, credentials: &providerMediaCredentials{
+			origin:    base,
+			referer:   referer,
+			userAgent: janimeBrowserUA,
+		}})
+		if mirrorURL := mirrorJanimeStreamHost(rawURL); mirrorURL != "" && !seen[mirrorURL] {
+			seen[mirrorURL] = true
+			candidates = append(candidates, providerMedia{URL: mirrorURL, Referer: referer, credentials: &providerMediaCredentials{
+				origin:    base,
+				referer:   referer,
+				userAgent: janimeBrowserUA,
+			}})
+		}
 	}
 	for _, s := range ep.Sources.Overseas {
 		if len(s.Parts) <= 1 && strings.EqualFold(strings.TrimSpace(s.Lang), "cht") {
@@ -610,3 +629,14 @@ func janimeStreamCandidates(ep janimeEpisode, referer string) []providerMedia {
 	}
 	return candidates
 }
+
+func mirrorJanimeStreamHost(rawURL string) string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || !strings.EqualFold(parsed.Hostname(), "stream.janime.cc") {
+		return ""
+	}
+	parsed.Host = "janime.cc"
+	return parsed.String()
+}
+
+const janimeBrowserUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func (d *Downloader) fetchHuangguoVideoChapters(ctx context.Context, sourceID string) (string, []Chapter, error) {
@@ -29,9 +30,29 @@ func (d *Downloader) fetchHuangguoVideoDetail(ctx context.Context, sourceID stri
 	if err != nil {
 		var block *requestBackoff
 		if errors.As(err, &block) && (block.status == 403 || block.reason != "") {
-			return Drama{}, nil, fmt.Errorf("黃果影片詳情暫時受限，尚未取得分集。可先切換至黃果 AI 或黃果舊版，稍後再試。%w", err)
+			delay := time.Until(block.until)
+			if delay < 5*time.Second {
+				delay = 5 * time.Second
+			}
+			if delay > 65*time.Second {
+				delay = 65 * time.Second
+			}
+			select {
+			case <-ctx.Done():
+				return Drama{}, nil, ctx.Err()
+			case <-time.After(delay):
+			}
+			if retryBody, retryErr := d.fetchProviderText(ctx, detailURL, huangguoVideoBaseURL+"/"); retryErr == nil {
+				body, err = retryBody, nil
+			}
 		}
-		return Drama{}, nil, err
+		if err != nil {
+			var backoff *requestBackoff
+			if errors.As(err, &backoff) && (backoff.status == 403 || backoff.reason != "") {
+				return Drama{}, nil, fmt.Errorf("黃果影片詳情暫時受限，尚未取得分集。可先切換至黃果 AI 或黃果舊版，稍後再試。%w", err)
+			}
+			return Drama{}, nil, err
+		}
 	}
 	drama := huangguoDetailMetadata(body, detailURL, sourceHuangguoVideo, sourceID)
 	title := drama.DisplayTitle()

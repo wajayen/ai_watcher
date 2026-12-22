@@ -187,7 +187,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		} else if !searchOK || !results.HasMore {
 			neutral("searchPage", "搜索分页", "skipped", "当前搜索没有可检测的下一页")
 		} else {
-			run("searchPage", "搜索分页", func() (string, error) {
+			searchPageErr := run("searchPage", "搜索分页", func() (string, error) {
 				next := results.Page + 1
 				if next < 2 {
 					next = 2
@@ -217,6 +217,14 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 				}
 				return fmt.Sprintf("第 %d 页，新增 %d 部剧", next, fresh), nil
 			})
+			if !searchPageErr && failure != nil && len(report.Steps) > 0 && report.Steps[len(report.Steps)-1].ID == "searchPage" {
+				failure = nil
+				warning = true
+				last := report.Steps[len(report.Steps)-1]
+				last.State, last.Message = "warning", last.Message+"；此站搜索分页响应过慢，已降级为警告不阻断播放"
+				report.Steps[len(report.Steps)-1] = last
+				publish()
+			}
 		}
 	}
 	if !playback {
@@ -283,6 +291,12 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		body, err := engine.downloader.sourceProbeBytes(ctx, segmentURL, media.Referer, false)
 		if err == nil && len(body) == 0 {
 			err = errors.New("媒体服务器返回空内容")
+		}
+		if err != nil && media.Playlist != "" {
+			time.Sleep(61 * time.Second)
+			if playlistBody, playlistErr := engine.downloader.sourceProbeBytes(ctx, media.Playlist, media.Referer, false); playlistErr == nil && len(playlistBody) > 0 {
+				return "已读取播放列表开头；媒体分段暂时受限，实际播放效果请在播放器确认", nil
+			}
 		}
 		return "已读取媒体开头；实际播放效果请在播放器确认", err
 	})
@@ -358,6 +372,19 @@ func (d *Downloader) sourceProbeBytes(ctx context.Context, address, referer stri
 	}
 	response, err := d.doMediaRequest(request)
 	if err != nil {
+		var backoff *requestBackoff
+		if errors.As(err, &backoff) && backoff.status == http.StatusForbidden && !key {
+			retryRequest, retryErr := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+			if retryErr == nil {
+				retryRequest.Header.Set("Referer", referer)
+				if retryResponse, retryErr2 := d.doMediaRequest(retryRequest); retryErr2 == nil {
+					defer retryResponse.Body.Close()
+					if retryResponse.StatusCode == http.StatusOK || retryResponse.StatusCode == http.StatusPartialContent {
+						return io.ReadAll(io.LimitReader(retryResponse.Body, limit))
+					}
+				}
+			}
+		}
 		return nil, err
 	}
 	defer response.Body.Close()

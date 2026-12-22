@@ -16,14 +16,15 @@ import (
 const gimyaiBaseURL = "https://gimyai.tw"
 
 var (
-	reGimyaiCard       = regexp.MustCompile(`(?is)<a\b[^>]*class=["'][^"']*\bposter\b[^"']*["'][^>]*href=["']([^"']*/detail/(\d+)\.html[^"']*)["'][^>]*>(.*?)</a>`)
+	reGimyaiCard       = regexp.MustCompile(`(?is)<(?:article|a)\b[^>]*class=["'][^"']*\bposter\b[^"']*["'][^>]*>(.*?)</(?:article|a)>`)
+	reGimyaiDetailLink = regexp.MustCompile(`(?is)<a\b[^>]*href=["'][^"']*/detail/(\d+)\.html[^"']*["']`)
 	reGimyaiTitle      = regexp.MustCompile(`(?is)<h3\b[^>]*class=["'][^"']*\bposter__title\b[^"']*["'][^>]*>(.*?)</h3>`)
 	reGimyaiMeta       = regexp.MustCompile(`(?is)<p\b[^>]*class=["'][^"']*\bposter__meta\b[^"']*["'][^>]*>(.*?)</p>`)
 	reGimyaiStatus     = regexp.MustCompile(`(?is)<span\b[^>]*class=["'][^"']*\bposter__status\b[^"']*["'][^>]*>(.*?)</span>`)
 	reGimyaiGenreLink  = regexp.MustCompile(`(?is)<a\b[^>]*href=["']/genre/(\d+)\.html["'][^>]*>(.*?)</a>`)
-	reGimyaiRouteBlock = regexp.MustCompile(`(?is)<div\b[^>]*class=["'][^"']*\broute-title\b[^"']*["'][^>]*>(.*?)</div>\s*<div\b[^>]*class=["'][^"']*\beps\b[^"']*["'][^>]*>(.*?)</div>`)
+	reGimyaiRouteBlock = regexp.MustCompile(`(?is)<(?:div|h3)\b[^>]*class=["'][^"']*\broute-title\b[^"']*["'][^>]*>(.*?)</(?:div|h3)>\s*<div\b[^>]*class=["'][^"']*\beps\b[^"']*["'][^>]*>(.*?)</div>`)
 	reGimyaiEpLink     = regexp.MustCompile(`(?is)<a\b[^>]*href=["'](/play/([^"'/?#]+)\.html)["'][^>]*>(.*?)</a>`)
-	reGimyaiPlayerData = regexp.MustCompile(`(?is)var\s+player_aaaa\s*=\s*(\{.*?\})\s*;?\s*</script>`)
+	reGimyaiPlayerData = regexp.MustCompile(`(?is)var\s+player_aaaa\s*=\s*(\{.*?\})\s*;?\s*(?:var\s+player_data\s*=|</script>)`)
 	reGimyaiCrumbGenre = regexp.MustCompile(`(?is)<nav\b[^>]*class=["'][^"']*\bcrumb\b[^"']*["'][^>]*>(.*?)</nav>`)
 )
 
@@ -98,12 +99,16 @@ func parseGimyaiCards(rawHTML, pageURL string) []Drama {
 	seen := map[string]bool{}
 	var out []Drama
 	for _, match := range reGimyaiCard.FindAllStringSubmatch(rawHTML, -1) {
-		sourceID := strings.TrimSpace(match[2])
+		block := match[1]
+		detail := reGimyaiDetailLink.FindStringSubmatch(match[0])
+		sourceID := ""
+		if len(detail) > 1 {
+			sourceID = strings.TrimSpace(detail[1])
+		}
 		if sourceID == "" || seen[sourceID] {
 			continue
 		}
 		seen[sourceID] = true
-		block := match[3]
 		title := ""
 		if t := reGimyaiTitle.FindStringSubmatch(block); len(t) > 1 {
 			title = cleanText(t[1])

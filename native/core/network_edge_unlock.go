@@ -324,22 +324,22 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 }
 
 func edgePageAccepted(targetURL, href, html string) bool {
-	targetPath := strings.TrimSuffix(targetURL, "/")
-	hrefPath := strings.TrimSuffix(strings.SplitN(href, "?", 2)[0], "/")
-	if !strings.HasSuffix(hrefPath, strings.TrimPrefix(targetPath, "https://18jav.tv")) {
-		return false
-	}
 	if strings.Contains(html, "Just a moment") || strings.Contains(html, "cf-mitigated") ||
 		strings.Contains(html, "chl_page") || strings.Contains(html, "正在執行安全驗證") {
 		return false
 	}
-	if strings.TrimPrefix(targetPath, "https://18jav.tv") == "" {
+	targetPath := strings.TrimSuffix(targetURL, "/")
+	hrefPath := strings.TrimSuffix(strings.SplitN(href, "?", 2)[0], "/")
+	suffix := strings.TrimPrefix(targetPath, "https://18jav.tv")
+	if suffix == "" {
 		return strings.Contains(html, "/videos/")
+	}
+	if strings.HasSuffix(strings.ToLower(hrefPath), strings.ToLower(suffix)) {
+		return true
 	}
 	return strings.Contains(html, ".m3u8") || strings.Contains(html, "hlsUrl") ||
 		strings.Contains(html, "videos_list_search_result")
 }
-
 func hasCFClearance(cookies []string) bool {
 	for _, name := range cookies {
 		if name == "cf_clearance" {

@@ -192,6 +192,24 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		}
 		return nil, publicError(err)
 	}
+	if response.StatusCode == http.StatusForbidden || strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") {
+		if transport.edge != nil && isHuangguoVideoHost(request.URL.Hostname()) {
+			edgeHTML, edgeErr := transport.edge.fetchPage(request.Context(), request.URL.String())
+			response.Body.Close()
+			if edgeErr == nil {
+				if transport.record != nil {
+					transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: sourceHuangguoVideo,
+						Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
+						ResponseType: "text/html", Message: "黃果影片 Edge browser unlock page fetched"})
+				}
+				return &http.Response{
+					Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
+					Header: http.Header{"Content-Type": {"text/html; charset=UTF-8"}},
+					Body:   io.NopCloser(strings.NewReader(edgeHTML)), Request: request,
+				}, nil
+			}
+		}
+	}
 	result := &http.Response{
 		Status: response.Status, StatusCode: response.StatusCode,
 		Proto: response.Proto, ProtoMajor: response.ProtoMajor, ProtoMinor: response.ProtoMinor,
@@ -228,4 +246,9 @@ func (transport *huangguoBrowserTransport) CloseIdleConnections() {
 	if closer, ok := transport.base.(interface{ CloseIdleConnections() }); ok {
 		closer.CloseIdleConnections()
 	}
+}
+
+func isHuangguoVideoHost(hostname string) bool {
+	lower := strings.ToLower(strings.TrimSpace(hostname))
+	return lower == "huangguo.video" || strings.HasSuffix(lower, ".huangguo.video")
 }

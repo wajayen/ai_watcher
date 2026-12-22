@@ -666,9 +666,17 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 			}
 			body = hongguoV5Gzip(body)
 		}
-		signed, err := signHongguoPlaybackV5(route.base, values, body, time.Now(), hongguoV5Field21)
-		if err != nil {
-			lastErr = err
+		var signed hongguoV5Request
+		var lastSignErr error
+		for attempt := 0; attempt < 24; attempt++ {
+			stamp := time.Now().Add(time.Duration(attempt) * time.Second).Add(time.Duration(attempt*137) * time.Millisecond)
+			signed, lastSignErr = signHongguoPlaybackV5(route.base, values, body, stamp, hongguoV5Field21)
+			if lastSignErr == nil {
+				break
+			}
+			lastErr = lastSignErr
+		}
+		if lastSignErr != nil {
 			continue
 		}
 		request, err := http.NewRequestWithContext(ctx, route.method, signed.URL, bytes.NewReader(body))
