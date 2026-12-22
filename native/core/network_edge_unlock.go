@@ -37,6 +37,7 @@ type edgeUnlocker struct {
 	wsHost  string
 	wsPath  string
 	lastUse time.Time
+	accept  func(targetURL, href, html string) bool
 }
 
 func newEdgeUnlocker(directory string) *edgeUnlocker {
@@ -233,7 +234,11 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 				continue
 			}
 			last = page.HTML
-			if edgePageAccepted(targetURL, page.Href, page.HTML) {
+			accept := u.accept
+		if accept == nil {
+			accept = edgePageAccepted
+		}
+		if accept(targetURL, page.Href, page.HTML) {
 				return page.HTML, nil
 			}
 		}

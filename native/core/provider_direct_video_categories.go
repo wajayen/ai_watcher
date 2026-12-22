@@ -24,6 +24,11 @@ var directVideoCategories = map[string][]directVideoCategory{
 		{"taiwan", "台灣", "/categories/taiwan-av"},
 		{"chinese-subtitle", "中文字幕", "/categories/chinese-subtitle"},
 		{"uncensored", "無碼", "/categories/uncensored"},
+		{"uniform", "Uniform", "/categories/uniform"},
+		{"roleplay", "Roleplay", "/categories/roleplay"},
+		{"pantyhose", "Pantyhose", "/categories/pantyhose"},
+		{"lesbian", "GL Yuri", "/categories/lesbian"},
+		{"bdsm", "SM", "/categories/bdsm"},
 	},
 	sourceTinyAVideo: {
 		{"japanese", "日本", "/japanese/new"},
