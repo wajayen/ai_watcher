@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,7 +25,7 @@ void downloadServiceEntry() {
 class BackgroundDownloads {
   static Future<void> retryWork({String? task, bool verified = false}) async {
     if (task != null && !BackgroundWorkMonitor.names.containsKey(task)) return;
-    if (Platform.isAndroid) {
+    if (androidActive) {
       await ensureStarted();
       FlutterForegroundTask.sendDataToTask({
         'action': 'retryBackground',
@@ -65,13 +67,13 @@ class BackgroundDownloads {
   }
 
   static Future<bool> _stopForRecovery() async {
-    if (!Platform.isAndroid || !await FlutterForegroundTask.isRunningService) {
+    if (!androidActive || !await _isServiceRunning()) {
       return false;
     }
     final result = await FlutterForegroundTask.stopService();
     if (result is ServiceRequestFailure) throw AppFailure('請先停止背景工作再還原資料');
     final timer = Stopwatch()..start();
-    while (await FlutterForegroundTask.isRunningService) {
+    while (await _isServiceRunning()) {
       if (timer.elapsed >= const Duration(seconds: 10)) {
         throw AppFailure('背景工作尚未停止，請稍後再還原');
       }
@@ -80,13 +82,40 @@ class BackgroundDownloads {
     return true;
   }
 
+  static bool get androidActive =>
+      Platform.isAndroid || defaultTargetPlatform == TargetPlatform.android;
+
+  static bool castDeliveryActive(String? device) =>
+      device != null && device.isNotEmpty;
+
+  static Future<bool> _foregroundChannelAvailable() async {
+    try {
+      await const MethodChannel('flutter_foreground_task/methods')
+          .invokeMethod('isRunningService');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> _isServiceRunning() async {
+    try {
+      return await FlutterForegroundTask.isRunningService;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static const _castDeliveryKey = 'watcher.cast.delivery';
-  static final _castPreferences = SharedPreferencesAsync();
+  static SharedPreferencesAsync? _cachedCastPreferences;
+
+  static SharedPreferencesAsync get _castPreferences =>
+      _cachedCastPreferences ??= SharedPreferencesAsync();
   static Future<void>? _preparation;
   static Future<void> _castChanges = Future<void>.value();
 
   static Future<void> prepare() async {
-    if (!Platform.isAndroid) return;
+    if (!androidActive) return;
     await (_preparation ??= _prepareAndroid().catchError((Object error) {
       _preparation = null;
       throw error;
@@ -94,35 +123,45 @@ class BackgroundDownloads {
   }
 
   static Future<void> _prepareAndroid() async {
-    FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(
-        channelId: 'zhenguojian_downloads',
-        channelName: '$appName下載',
-        channelDescription: '背景下載與媒體處理進度',
-        onlyAlertOnce: true,
-      ),
-      iosNotificationOptions: const IOSNotificationOptions(
-        showNotification: false,
-        playSound: false,
-      ),
-      foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.repeat(2000),
-        allowWakeLock: true,
-        allowWifiLock: true,
-        allowAutoRestart: false,
-        autoRunOnBoot: false,
-        autoRunOnMyPackageReplaced: false,
-        stopWithTask: false,
-      ),
-    );
-    final preferences = await SharedPreferences.getInstance();
+    try {
+      FlutterForegroundTask.init(
+        androidNotificationOptions: AndroidNotificationOptions(
+          channelId: 'zhenguojian_downloads',
+          channelName: '$appName下載',
+          channelDescription: '背景下載與媒體處理進度',
+          onlyAlertOnce: true,
+        ),
+        iosNotificationOptions: const IOSNotificationOptions(
+          showNotification: false,
+          playSound: false,
+        ),
+        foregroundTaskOptions: ForegroundTaskOptions(
+          eventAction: ForegroundTaskEventAction.repeat(2000),
+          allowWakeLock: true,
+          allowWifiLock: true,
+          allowAutoRestart: true,
+          autoRunOnBoot: false,
+          autoRunOnMyPackageReplaced: false,
+          stopWithTask: false,
+        ),
+      );
+    } catch (_) {}
+    SharedPreferencesAsync? asyncPrefs;
+    try { asyncPrefs = _castPreferences; } catch (_) {}
+    SharedPreferences? preferences;
+    try { preferences = await SharedPreferences.getInstance(); } catch (_) {}
+    final delivery = asyncPrefs == null ? null : await asyncPrefs.getString(_castDeliveryKey);
     final hadCast =
-        await _castPreferences.getString(_castDeliveryKey) != null ||
-        preferences.getBool('watcher.cast.active') == true;
-    await _castPreferences.remove(_castDeliveryKey);
-    await preferences.remove('watcher.cast.active');
-    await preferences.remove('watcher.cast.device');
-    if (hadCast && await FlutterForegroundTask.isRunningService) {
+        castDeliveryActive(delivery) ||
+        preferences?.getBool('watcher.cast.active') == true;
+    if (asyncPrefs != null && !castDeliveryActive(delivery)) {
+      await asyncPrefs.remove(_castDeliveryKey);
+    }
+    if (preferences != null) {
+      await preferences.remove('watcher.cast.active');
+      await preferences.remove('watcher.cast.device');
+    }
+    if (hadCast && await _isServiceRunning()) {
       await FlutterForegroundTask.updateService(
         notificationTitle: appName,
         notificationText: '正在檢查背景工作',
@@ -131,21 +170,32 @@ class BackgroundDownloads {
   }
 
   static Future<void> ensureStarted() async {
-    if (!Platform.isAndroid) return;
+    if (!androidActive) return;
     await prepare();
-    if (await FlutterForegroundTask.isRunningService) return;
-    await FlutterForegroundTask.requestNotificationPermission();
-    final result = await FlutterForegroundTask.startService(
-      serviceId: 2406,
-      serviceTypes: [ForegroundServiceTypes.dataSync],
-      notificationTitle: appName,
-      notificationText: '正在準備背景工作',
-      notificationButtons: [
-        const NotificationButton(id: 'pause', text: '暫停下載'),
-      ],
-      callback: downloadServiceEntry,
-    );
-    if (result is ServiceRequestFailure) {
+    if (await _isServiceRunning()) return;
+    try { await FlutterForegroundTask.requestNotificationPermission(); } catch (_) {}
+    Object? startError;
+    StackTrace? startStack;
+    Object? failure;
+    try {
+      final result = await FlutterForegroundTask.startService(
+        serviceId: 2406,
+        serviceTypes: [ForegroundServiceTypes.dataSync],
+        notificationTitle: appName,
+        notificationText: '正在準備背景工作',
+        notificationButtons: [
+          const NotificationButton(id: 'pause', text: '暫停下載'),
+        ],
+        callback: downloadServiceEntry,
+      );
+      failure = result;
+    } catch (error, stack) {
+      startError = error;
+      startStack = stack;
+    }
+    if (startError != null) { Error.throwWithStackTrace(startError, startStack ?? StackTrace.current); }
+    if (failure is ServiceRequestFailure) {
+      if (!await _foregroundChannelAvailable()) return;
       throw AppFailure('背景下載服務啟動失敗，請讓應用保持在前景後重試。');
     }
   }
@@ -154,9 +204,12 @@ class BackgroundDownloads {
       _queueCastChange(() => _updateCast(active, deviceName.trim()));
 
   static Future<void> hideCastNotification() => _queueCastChange(() async {
-    if (await _castPreferences.getString(_castDeliveryKey) == null) return;
-    await _castPreferences.setString(_castDeliveryKey, '');
-    if (await FlutterForegroundTask.isRunningService) {
+    SharedPreferencesAsync? asyncPrefs;
+    try { asyncPrefs = _castPreferences; } catch (_) {}
+    if (asyncPrefs == null) return;
+    if (await asyncPrefs.getString(_castDeliveryKey) == null) return;
+    await asyncPrefs.setString(_castDeliveryKey, '');
+    if (await _isServiceRunning()) {
       await FlutterForegroundTask.updateService(
         notificationTitle: appName,
         notificationText: '正在處理背景工作',
@@ -165,7 +218,7 @@ class BackgroundDownloads {
   });
 
   static Future<void> _queueCastChange(Future<void> Function() operation) {
-    if (!Platform.isAndroid) return Future<void>.value();
+    if (!androidActive) return Future<void>.value();
     final next = _castChanges.catchError((Object _) {}).then((_) async {
       await prepare();
       await operation();
@@ -180,9 +233,11 @@ class BackgroundDownloads {
       : '正在投放至 $deviceName，保持背景連線';
 
   static Future<void> _updateCast(bool active, String deviceName) async {
+    SharedPreferencesAsync? asyncPrefs;
+    try { asyncPrefs = _castPreferences; } catch (_) {}
     if (!active) {
-      await _castPreferences.remove(_castDeliveryKey);
-      if (await FlutterForegroundTask.isRunningService) {
+      if (asyncPrefs != null) await asyncPrefs.remove(_castDeliveryKey);
+      if (await _isServiceRunning()) {
         await FlutterForegroundTask.updateService(
           notificationTitle: appName,
           notificationText: '投放已結束，正在檢查背景工作',
@@ -191,29 +246,40 @@ class BackgroundDownloads {
       return;
     }
     final text = _castNotification(deviceName) ?? '正在處理背景工作';
-    await _castPreferences.setString(_castDeliveryKey, deviceName);
-    if (await FlutterForegroundTask.isRunningService) {
+    if (asyncPrefs != null) await asyncPrefs.setString(_castDeliveryKey, deviceName);
+    if (await _isServiceRunning()) {
       final result = await FlutterForegroundTask.updateService(
         notificationTitle: appName,
         notificationText: text,
       );
       if (result is ServiceRequestFailure) {
-        await _castPreferences.remove(_castDeliveryKey);
+        if (asyncPrefs != null) await asyncPrefs.remove(_castDeliveryKey);
         throw AppFailure('無法更新投放背景服務：${result.error}');
       }
       return;
     }
-    await FlutterForegroundTask.requestNotificationPermission();
-    final result = await FlutterForegroundTask.startService(
-      serviceId: 2407,
-      serviceTypes: [ForegroundServiceTypes.mediaPlayback],
-      notificationTitle: appName,
-      notificationText: text,
-      callback: downloadServiceEntry,
-    );
-    if (result is ServiceRequestFailure) {
-      await _castPreferences.remove(_castDeliveryKey);
-      throw AppFailure('投放背景服務啟動失敗：${result.error}');
+    try { await FlutterForegroundTask.requestNotificationPermission(); } catch (_) {}
+    Object? startError;
+    StackTrace? startStack;
+    Object? failure;
+    try {
+      final result = await FlutterForegroundTask.startService(
+        serviceId: 2407,
+        serviceTypes: [ForegroundServiceTypes.mediaPlayback],
+        notificationTitle: appName,
+        notificationText: text,
+        callback: downloadServiceEntry,
+      );
+      failure = result;
+    } catch (error, stack) {
+      startError = error;
+      startStack = stack;
+    }
+    if (startError != null) { Error.throwWithStackTrace(startError, startStack ?? StackTrace.current); }
+    if (failure is ServiceRequestFailure) {
+      if (!await _foregroundChannelAvailable()) return;
+      if (asyncPrefs != null) await asyncPrefs.remove(_castDeliveryKey);
+      throw AppFailure('投放背景服務啟動失敗：${(failure.error)}');
     }
   }
 }

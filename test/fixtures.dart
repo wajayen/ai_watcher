@@ -35,7 +35,7 @@ class FixtureRepository extends AppRepository {
     final directory = await Directory.systemTemp.createTemp(
       'watcher_fixture_cover_',
     );
-    final file = File('\/poster.png');
+    final file = File('${directory.path}/poster.png');
     await file.writeAsBytes(
       base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
