@@ -196,6 +196,7 @@ class PlaybackController extends ChangeNotifier {
     required bool online,
     required Future<void> Function() saveProgress,
     required Future<void> Function() applySpeed,
+    required Future<void> Function(PlaybackPlan) applyTracks,
     required bool Function() shouldPlay,
     required bool Function() casting,
     required Future<PlaybackPlan> Function(PlaybackPlan) openCast,
@@ -210,6 +211,7 @@ class PlaybackController extends ChangeNotifier {
       online: online,
       saveProgress: saveProgress,
       applySpeed: applySpeed,
+      applyTracks: applyTracks,
       shouldPlay: shouldPlay,
       casting: casting,
       openCast: openCast,
@@ -233,6 +235,7 @@ class PlaybackController extends ChangeNotifier {
     required bool online,
     required Future<void> Function() saveProgress,
     required Future<void> Function() applySpeed,
+    required Future<void> Function(PlaybackPlan) applyTracks,
     required bool Function() shouldPlay,
     required bool Function() casting,
     required Future<PlaybackPlan> Function(PlaybackPlan) openCast,
@@ -352,6 +355,11 @@ class PlaybackController extends ChangeNotifier {
           );
           if (!isCurrent(ticket)) return;
           await applySpeed();
+          try {
+            await applyTracks(ready);
+          } catch (error) {
+            AppDiagnostics.record('track_restore_failed', message: error);
+          }
         }
         if (isCurrent(ticket)) {
           _publish(

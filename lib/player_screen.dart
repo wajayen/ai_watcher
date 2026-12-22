@@ -1005,6 +1005,12 @@ class _PlayerScreenState extends State<PlayerScreen>
       warmed: warmed,
       saveProgress: () => _saveProgress(flush: true),
       applySpeed: _interactions.applySpeed,
+      applyTracks: (plan) => _trackPreferences.apply(
+        _player,
+        plan,
+        widget.detail.drama,
+        widget.detail.episodes[index],
+      ),
       shouldPlay: () => _foreground && _playIntent,
       casting: () =>
           CastController.current.isCasting &&

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures.dart';
 import 'player_fixtures.dart';
+import 'player_tracks_test.dart' show TrackPlayer;
 
 void main() {
   Future<void> settleOperations(WidgetTester tester) async {
@@ -96,11 +97,28 @@ void main() {
     'duplicate errors switch once while keeping progress, rate and pause state',
     (tester) async {
       final repository = RouteRepository();
-      final player = ScriptedPlayer();
+      final player = TrackPlayer();
+      player.state = player.state.copyWith(
+        tracks: const Tracks(
+          audio: [
+            AudioTrack('1', '中文音軌', 'zh'),
+            AudioTrack('2', 'English', 'en'),
+          ],
+          subtitle: [SubtitleTrack('1', '繁體中文', 'zh')],
+        ),
+      );
       await mount(tester, repository, player);
       await tester.tap(find.byKey(const ValueKey('player-settings')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('1.5x').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('音軌與字幕'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('audio-0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('subtitle-0')));
+      await tester.pump();
+      await tester.tap(find.text('返回播放設定'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('關閉選單'));
       await tester.pumpAndSettle();
@@ -117,6 +135,8 @@ void main() {
       expect(player.opened.last.start, const Duration(seconds: 28));
       expect(player.state.rate, 1.5);
       expect(player.played.last, isFalse);
+      expect(player.selectedAudio.last.id, '1');
+      expect(player.selectedSubtitles.last.id, '1');
       expect(repository.active.length, 1);
       expect(find.text('暫時無法播放'), findsNothing);
       await unmount(tester, player);
