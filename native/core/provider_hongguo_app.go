@@ -17,6 +17,8 @@ import (
 
 const hongguoAppBaseURL = "https://api5-normal-sinfonlineb.fqnovel.com"
 
+const hongguoAppFallbackBaseURL = "https://api5-normal-sinfonlinea.fqnovel.com"
+
 const hongguoAppUserAgent = "com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
 
 type hongguoCatalogCursor struct {
@@ -220,7 +222,14 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 			continue
 		}
 		if len(content) == 0 || len(content) > providerMaxBodyBytes {
-			return nil, errors.New("红果 App 接口未返回有效数据")
+			lastErr = errors.New("红果 App 接口未返回有效数据")
+			if attempt < attempts-1 {
+				if attempt == 0 {
+					base = hongguoAppFallbackBaseURL
+				}
+				continue
+			}
+			return nil, lastErr
 		}
 		var result map[string]any
 		decoder := json.NewDecoder(bytes.NewReader(content))

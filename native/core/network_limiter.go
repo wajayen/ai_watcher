@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
@@ -256,6 +257,13 @@ func (d *Downloader) doPreparedCatalogRequest(request *http.Request, timeout tim
 		prepare(request)
 	}
 	response, err := d.client.Do(request)
+	if err != nil && isAlpnProtocolError(err) {
+		if fallback := d.alpnFallbackClient(timeout); fallback != nil {
+			if retryResponse, retryErr := fallback.Do(request); retryErr == nil {
+				response, err = retryResponse, nil
+			}
+		}
+	}
 	if err != nil {
 		cancel()
 		release()
@@ -265,4 +273,34 @@ func (d *Downloader) doPreparedCatalogRequest(request *http.Request, timeout tim
 	observeSourceResponse(request.Context(), response)
 	response.Body = &limitedResponseBody{ReadCloser: response.Body, release: func() { cancel(); release() }}
 	return response, nil
+}
+
+// isAlpnProtocolError  identifiable TLS alert where the server refuses HTTP/2 negotiation.
+func isAlpnProtocolError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "no application protocol")
+}
+
+// alpnFallbackClient builds a one-shot client pinning HTTP/1.1, retrying a request
+// that failed with a TLS protocol alert. Returns nil when the main client is absent.
+func (d *Downloader) alpnFallbackClient(timeout time.Duration) *http.Client {
+	if d.client == nil {
+		return nil
+	}
+	transport := &http.Transport{}
+	if base, ok := d.client.Transport.(*http.Transport); ok {
+		transport = base.Clone()
+	}
+	config := &tls.Config{MinVersion: tls.VersionTLS12}
+	if transport.TLSClientConfig != nil {
+		config = transport.TLSClientConfig.Clone()
+	}
+	config.NextProtos = []string{"http/1.1"}
+	transport.TLSClientConfig = config
+	client := &http.Client{Transport: transport, CheckRedirect: d.client.CheckRedirect}
+	if timeout > 0 {
+		client.Timeout = timeout
+	} else if d.client.Timeout > 0 {
+		client.Timeout = d.client.Timeout
+	}
+	return client
 }

@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/beilunyang/openhongguo/sdk"
 )
 
 const hongguoBaseURL = "https://hongguoduanju.com"
@@ -228,6 +230,9 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 	}
 	if err := ctx.Err(); err != nil {
 		return providerMedia{}, err
+	}
+	if errors.Is(openHGErr, sdk.ErrAnonymousLimited) {
+		openHGErr = fmt.Errorf("%w (anonymous device may be rate-limited)", openHGErr)
 	}
 	if d.allowHongguoFallback != nil && !d.allowHongguoFallback.Load() {
 		return providerMedia{}, fmt.Errorf(
