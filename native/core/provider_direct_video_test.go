@@ -22,7 +22,7 @@ func TestDirectVideoCategoryUsesSourceRouteAndPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer engine.downloads.close()
-	for _, source := range []string{sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy} {
+	for _, source := range []string{sourceAVBebe, source18JAV, sourceTinyAVideo} {
 		categories, err := engine.nativeCategories(context.Background(), source, false)
 		if err != nil || len(categories) < 3 {
 			t.Fatalf("%s must expose its categories through the native entry point: %v, %v", source, categories, err)
@@ -121,8 +121,6 @@ func TestDirectVideoPlaybackPipeline(t *testing.T) {
 	}{
 		{"hls", sourceAVBebe, avbebeBaseURL + "/", avbebeBaseURL + "/archives/123/",
 			"https://52cute.com/broken.m3u8", "https://52cute.com/start.m3u8"},
-		{"mp4", sourceAVJoy, avJoyBaseURL + "/", avJoyBaseURL + "/video/123/sample/",
-			"https://media-cdn3.avjoy.me/broken.mp4", "https://media-cdn3.avjoy.me/fixture.mp4"},
 	} {
 		t.Run(stream.kind, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

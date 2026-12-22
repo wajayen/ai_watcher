@@ -3,6 +3,7 @@ package core
 import (
 	"crypto/tls"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -30,6 +31,7 @@ type huangguoBrowserTransport struct {
 	mu        sync.Mutex
 	clients   map[string]browserHTTPClient
 	newClient func(string) (browserHTTPClient, error)
+	edge      *edgeUnlocker
 }
 
 func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader) *huangguoBrowserTransport {
@@ -40,13 +42,19 @@ func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader)
 		clients: make(map[string]browserHTTPClient),
 	}
 	transport.newClient = transport.createClient
+	transport.edge = newEdgeUnlocker(downloader.cfg.dataDir)
 	return transport
 }
 
 func (transport *huangguoBrowserTransport) matches(request *http.Request) bool {
-	return (request.Method == http.MethodGet || request.Method == http.MethodHead) &&
-		(request.URL.Scheme == "http" || request.URL.Scheme == "https") &&
-		(strings.EqualFold(request.URL.Host, transport.host) || strings.EqualFold(request.URL.Hostname(), "huangguo.video"))
+	if !(request.Method == http.MethodGet || request.Method == http.MethodHead) ||
+		(request.URL.Scheme != "http" && request.URL.Scheme != "https") {
+		return false
+	}
+	if strings.EqualFold(request.URL.Host, transport.host) || strings.EqualFold(request.URL.Hostname(), "huangguo.video") {
+		return true
+	}
+	return is18JavHost(request.URL.Hostname())
 }
 
 func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHTTPClient, error) {
@@ -148,6 +156,22 @@ func standardBrowserHeaders(headers fhttp.Header) http.Header {
 func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	if !transport.matches(request) {
 		return transport.base.RoundTrip(request)
+	}
+	if is18JavHost(request.URL.Hostname()) && transport.edge != nil {
+		html, err := transport.edge.fetchPage(request.Context(), request.URL.String())
+		if err != nil {
+			return nil, publicError(err)
+		}
+		if transport.record != nil {
+			transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: source18JAV,
+				Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
+				ResponseType: "text/html", Message: "18JAV Edge browser unlock page fetched"})
+		}
+		return &http.Response{
+			Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
+			Header: http.Header{"Content-Type": {"text/html; charset=UTF-8"}},
+			Body: io.NopCloser(strings.NewReader(html)), Request: request,
+		}, nil
 	}
 	client, err := transport.client(request)
 	if err != nil {

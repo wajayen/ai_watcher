@@ -15,9 +15,8 @@ const sourceRegistryKnown = <SourceSite>[
   SourceSite("gimy-anime", "Gimy 動漫", "港台 · 日韓 · 大陸 · 歐美 · 海外動漫"),
   SourceSite("janime", "簡愛動漫", "新番 · 連載 · 劇場版 · OVA"),
   SourceSite("avbebe", "AVBebe", "成人影片"),
-  SourceSite("18jav", "18JAV", "成人影片"),
+  SourceSite("18jav", "18JAV", "adult video · Edge browser unlock"),
   SourceSite("tinyavideo", "TinyAVideo", "成人影片"),
-  SourceSite("avjoy", "AVJoy", "成人影片"),
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
 ];
 const sourceRegistryActive = <SourceSite>[
@@ -35,12 +34,11 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("gimy-anime", "Gimy 動漫", "港台 · 日韓 · 大陸 · 歐美 · 海外動漫"),
   SourceSite("janime", "簡愛動漫", "新番 · 連載 · 劇場版 · OVA"),
   SourceSite("avbebe", "AVBebe", "成人影片"),
-  SourceSite("18jav", "18JAV", "成人影片"),
+  SourceSite("18jav", "18JAV", "adult video · Edge browser unlock"),
   SourceSite("tinyavideo", "TinyAVideo", "成人影片"),
-  SourceSite("avjoy", "AVJoy", "成人影片"),
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
 ];
-const sourceRegistryFingerprint = "1b2f1aebd681d1221e9e7afaafb2c3469b0f588003e5cbf36646f9adaebb1833";
+const sourceRegistryFingerprint = "2826f56d3ea32be07604171b566a8fc9e905dd4cdc515243cb7ba5a54e9857af";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",
@@ -102,14 +100,12 @@ const sourceRegistryStatus = <String, String>{
   "avbebe": "active",
   "18jav": "active",
   "tinyavideo": "active",
-  "avjoy": "active",
+  "avjoy": "retired",
   "xiaoyakankan": "active",
   "missav": "retired",
   "agedm": "retired",
 };
 const sourceRegistryCatalogPausedReasons = <String, String>{
-  "18jav": "來源要求瀏覽器驗證（HTTP 403），暫停自動瀏覽；既有下載與觀看記錄保留。",
-  "avjoy": "來源目前無法連線，暫停自動瀏覽；既有下載與觀看記錄保留。",
 };
 const sourceRegistryGroupNames = <String, String>{
   "huangguo": "黃果",
@@ -118,5 +114,5 @@ const sourceRegistryGroupNames = <String, String>{
   "anime": "動漫",
   "adult": "成人",
 };
-const sourceRegistryRetired = <String>{"missav", "agedm"};
+const sourceRegistryRetired = <String>{"avjoy", "missav", "agedm"};
 const sourceRegistryOrder = <String>["movie", "series", "anime", "adult"];

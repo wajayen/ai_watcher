@@ -192,7 +192,7 @@
     {
       "id": "18jav",
       "name": "18JAV",
-      "description": "成人影片",
+      "description": "adult video · Edge browser unlock",
       "group": "adult",
       "entryName": "18JAV",
       "status": "active",
@@ -200,8 +200,7 @@
         "18jav",
         "18jav.tv",
         "www.18jav.tv"
-      ],
-      "catalogPausedReason": "來源要求瀏覽器驗證（HTTP 403），暫停自動瀏覽；既有下載與觀看記錄保留。"
+      ]
     },
     {
       "id": "tinyavideo",
@@ -222,13 +221,12 @@
       "description": "成人影片",
       "group": "adult",
       "entryName": "AVJoy",
-      "status": "active",
+      "status": "retired",
       "aliases": [
         "avjoy",
         "avjoy.me",
         "www.avjoy.me"
-      ],
-      "catalogPausedReason": "來源目前無法連線，暫停自動瀏覽；既有下載與觀看記錄保留。"
+      ]
     },
     {
       "id": "xiaoyakankan",
