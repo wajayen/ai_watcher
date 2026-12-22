@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHongguoBackupAddressesAndCodecAlternatives(t *testing.T) {
@@ -26,7 +27,7 @@ func TestHongguoBackupAddressesAndCodecAlternatives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	choices := nativePlaybackChoices(media, 0)
+	choices := nativePlaybackChoices(media, 0, nil)
 	var addresses []string
 	for _, option := range choices.media {
 		addresses = append(addresses, option.URL)
@@ -38,14 +39,61 @@ func TestHongguoBackupAddressesAndCodecAlternatives(t *testing.T) {
 	if !reflect.DeepEqual(addresses, want) || !reflect.DeepEqual(choices.qualities, []int{1080, 720}) {
 		t.Fatalf("wrong fallback order: %+v; qualities=%v", addresses, choices.qualities)
 	}
-	if selected := nativePlaybackChoices(media, 1080); len(selected.media) != len(want) || selected.media[0].Quality != 1080 || selected.media[4].Quality != 720 {
+	if selected := nativePlaybackChoices(media, 1080, nil); len(selected.media) != len(want) || selected.media[0].Quality != 1080 || selected.media[4].Quality != 720 {
 		t.Fatal("manual quality must prioritize itself and keep other qualities as fallback")
 	}
-	if selected := nativePlaybackChoices(media, 720); len(selected.media) != len(want) || selected.media[0].Quality != 720 || selected.media[1].Quality != 1080 {
+	if selected := nativePlaybackChoices(media, 720, nil); len(selected.media) != len(want) || selected.media[0].Quality != 720 || selected.media[1].Quality != 1080 {
 		t.Fatal("manual 720p selection changed")
 	}
-	if selected := nativePlaybackChoices(media, 2160); len(selected.media) != len(want) {
+	if selected := nativePlaybackChoices(media, 2160, nil); len(selected.media) != len(want) {
 		t.Fatal("an unavailable quality should use the episode's available routes")
+	}
+}
+
+func TestNativePlaybackChoicesRecentTelemetryOrdersQualityTiers(t *testing.T) {
+	media := providerMedia{URL: "https://a.test/main.mp4", Quality: 1080}
+	media.Variants = []providerMedia{
+		{URL: "https://a.test/failing.mp4", Quality: 1080},
+		{URL: "https://b.test/reliable.mp4", Quality: 720},
+	}
+	windows := map[string]nativeRouteWindow{
+		"1080": {Samples: []nativeRouteSample{
+			{OK: true, MS: 1500, At: time.Now()},
+			{OK: false, MS: 900, At: time.Now()},
+			{OK: false, MS: 700, At: time.Now()},
+		}},
+		"720": {Samples: []nativeRouteSample{
+			{OK: true, MS: 500, At: time.Now()},
+			{OK: true, MS: 600, At: time.Now()},
+			{OK: true, MS: 700, At: time.Now()},
+		}},
+	}
+	choices := nativePlaybackChoices(media, 0, windows)
+	if choices.media[0].URL != "https://b.test/reliable.mp4" {
+		t.Fatalf("recent telemetry should lift the reliable tier: %+v", choices.media)
+	}
+	if choices.media[1].URL != "https://a.test/main.mp4" || choices.media[2].URL != "https://a.test/failing.mp4" {
+		t.Fatalf("same tier keeps provider order: %+v", choices.media)
+	}
+	if chosen := nativePlaybackChoices(media, 1080, windows); chosen.media[0].URL != "https://a.test/main.mp4" {
+		t.Fatal("manual quality must override telemetry ordering")
+	}
+	if blank := nativePlaybackChoices(media, 0, nil); blank.media[0].URL != "https://a.test/main.mp4" {
+		t.Fatal("missing telemetry keeps the default quality order")
+	}
+}
+
+func TestNativeRouteWindowKeepsRecentSamples(t *testing.T) {
+	var window nativeRouteWindow
+	for i := 0; i < 12; i++ {
+		window.observe(i%2 == 0, int64(100+i))
+	}
+	telemetry := window.telemetry()
+	if len(window.Samples) != nativeRouteWindowLimit || telemetry.Samples != nativeRouteWindowLimit {
+		t.Fatalf("window should keep the latest %d samples: %+v", nativeRouteWindowLimit, window.Samples)
+	}
+	if telemetry.Successes != 5 {
+		t.Fatalf("wrong success count: %+v", telemetry)
 	}
 }
 
@@ -57,7 +105,7 @@ func TestNativePlaybackFallbackPreservesKeysAndReleasesOnlyOldSession(t *testing
 	first := providerMedia{URL: "https://first.test/video.mp4", Referer: "https://first.test/", CENCKey: []byte("0123456789abcdef"), Quality: 1080}
 	second := providerMedia{URL: "https://second.test/video.mp4", Referer: "https://second.test/watch", CENCKey: []byte("fedcba9876543210"), Quality: 1080}
 	first.Variants = []providerMedia{first, first, second}
-	plan, err := engine.nativeOpenPlayback(context.Background(), nativePlaybackChoices(first, 0))
+	plan, err := engine.nativeOpenPlayback(context.Background(), nativePlaybackChoices(first, 0, nil))
 	if err != nil || plan.RouteCount != 2 || plan.Session == "" {
 		t.Fatalf("initial playback: %+v, %v", plan, err)
 	}
@@ -88,7 +136,7 @@ func TestNativePlaybackHLSAlternativesAreLazyAndIsolated(t *testing.T) {
 	}
 	media := providerMedia{URL: "https://first.test/index.m3u8", Playlist: "#EXTM3U\n#EXT-X-ENDLIST\n", Quality: 1080}
 	media.Variants = []providerMedia{{URL: "https://backup.test/index.m3u8", Playlist: "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-ENDLIST\n", Quality: 720}}
-	plan, err := engine.nativeOpenPlayback(context.Background(), nativePlaybackChoices(media, 0))
+	plan, err := engine.nativeOpenPlayback(context.Background(), nativePlaybackChoices(media, 0, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +171,7 @@ func TestNativePlaybackHLSAlternativesAreLazyAndIsolated(t *testing.T) {
 
 func TestNativePlaybackCancellationAndCacheBound(t *testing.T) {
 	engine := &nativeEngine{}
-	choice := nativePlaybackChoices(providerMedia{URL: "https://example.test/video.mp4"}, 0)
+	choice := nativePlaybackChoices(providerMedia{URL: "https://example.test/video.mp4"}, 0, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := engine.nativeOpenPlayback(ctx, choice); !errors.Is(err, context.Canceled) || len(engine.playbacks) != 0 {

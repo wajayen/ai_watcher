@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -16,42 +17,46 @@ type nativeSourceTask struct {
 }
 
 type nativeSourceRecord struct {
-	Operation       string               `json:"operation"`
-	Running         bool                 `json:"running"`
-	Stage           string               `json:"stage"`
-	Completed       int                  `json:"completed"`
-	Total           int                  `json:"total"`
-	Added           int                  `json:"added"`
-	Error           string               `json:"error,omitempty"`
-	NeedsSave       bool                 `json:"needsSave,omitempty"`
-	StartedAt       time.Time            `json:"startedAt"`
-	FinishedAt      time.Time            `json:"finishedAt"`
-	RetryAt         time.Time            `json:"retryAt"`
-	Health          *nativeSourceHealth  `json:"health,omitempty"`
-	MetadataChecked map[string]time.Time `json:"metadataChecked,omitempty"`
-	MetadataRetryAt map[string]time.Time `json:"metadataRetryAt,omitempty"`
-	MetadataCursor  string               `json:"metadataCursor,omitempty"`
+	Operation       string                       `json:"operation"`
+	Running         bool                         `json:"running"`
+	Stage           string                       `json:"stage"`
+	Completed       int                          `json:"completed"`
+	Total           int                          `json:"total"`
+	Added           int                          `json:"added"`
+	Error           string                       `json:"error,omitempty"`
+	NeedsSave       bool                         `json:"needsSave,omitempty"`
+	StartedAt       time.Time                    `json:"startedAt"`
+	FinishedAt      time.Time                    `json:"finishedAt"`
+	RetryAt         time.Time                    `json:"retryAt"`
+	Health          *nativeSourceHealth          `json:"health,omitempty"`
+	MetadataChecked map[string]time.Time         `json:"metadataChecked,omitempty"`
+	MetadataRetryAt map[string]time.Time         `json:"metadataRetryAt,omitempty"`
+	MetadataCursor  string                       `json:"metadataCursor,omitempty"`
+	Routes          map[string]nativeRouteWindow `json:"routes,omitempty"`
 }
 
 type nativeSourceStatus struct {
-	UnknownVIP   int                 `json:"unknownVip"`
-	Source       string              `json:"source"`
-	Count        int                 `json:"count"`
-	Page         int                 `json:"page"`
-	HasMore      bool                `json:"hasMore"`
-	UpdatedAt    time.Time           `json:"updatedAt"`
-	Operation    string              `json:"operation"`
-	Running      bool                `json:"running"`
-	Stage        string              `json:"stage"`
-	Completed    int                 `json:"completed"`
-	Total        int                 `json:"total"`
-	Added        int                 `json:"added"`
-	Error        string              `json:"error,omitempty"`
-	StorageError string              `json:"storageError,omitempty"`
-	StartedAt    time.Time           `json:"startedAt"`
-	FinishedAt   time.Time           `json:"finishedAt"`
-	RetryAt      time.Time           `json:"retryAt"`
-	Health       *nativeSourceHealth `json:"health,omitempty"`
+	UnknownVIP       int                 `json:"unknownVip"`
+	Source           string              `json:"source"`
+	Count            int                 `json:"count"`
+	Page             int                 `json:"page"`
+	HasMore          bool                `json:"hasMore"`
+	UpdatedAt        time.Time           `json:"updatedAt"`
+	Operation        string              `json:"operation"`
+	Running          bool                `json:"running"`
+	Stage            string              `json:"stage"`
+	Completed        int                 `json:"completed"`
+	Total            int                 `json:"total"`
+	Added            int                 `json:"added"`
+	Error            string              `json:"error,omitempty"`
+	StorageError     string              `json:"storageError,omitempty"`
+	StartedAt        time.Time           `json:"startedAt"`
+	FinishedAt       time.Time           `json:"finishedAt"`
+	RetryAt          time.Time           `json:"retryAt"`
+	Health           *nativeSourceHealth `json:"health,omitempty"`
+	RouteSamples     int                 `json:"routeSamples"`
+	RouteSuccessRate float64             `json:"routeSuccessRate"`
+	RouteLatencyMS   int64               `json:"routeLatencyMs"`
 }
 
 func (engine *nativeEngine) lockSourceCatalog(ctx context.Context, source string) (func(), error) {
@@ -145,11 +150,28 @@ func (engine *nativeEngine) sourceStatusLocked(source string) nativeSourceStatus
 	if warning != "" && !record.Running && stage == "已完成" {
 		stage = "等待保存"
 	}
+	routeSamples, routeSuccesses := 0, 0
+	var routeLatency int64
+	for _, window := range record.Routes {
+		telemetry := window.telemetry()
+		routeSamples += telemetry.Samples
+		routeSuccesses += telemetry.Successes
+		routeLatency += telemetry.LatencyMS * int64(telemetry.Samples)
+	}
+	routeSuccessRate := 0.0
+	if routeSamples > 0 {
+		routeSuccessRate = float64(routeSuccesses) / float64(routeSamples)
+	}
+	routeLatencyMS := int64(0)
+	if routeSamples > 0 {
+		routeLatencyMS = routeLatency / int64(routeSamples)
+	}
 	return nativeSourceStatus{Source: source, Count: len(engine.catalogs[source]), UnknownVIP: unknownVIP, Page: max(1, state.Page), HasMore: !found || state.HasMore,
 		UpdatedAt: state.UpdatedAt, Operation: record.Operation, Running: record.Running, Stage: stage,
 		Completed: record.Completed, Total: record.Total, Added: record.Added, Error: record.Error,
 		StorageError: warning,
-		StartedAt:    record.StartedAt, FinishedAt: record.FinishedAt, RetryAt: record.RetryAt, Health: record.Health}
+		StartedAt:    record.StartedAt, FinishedAt: record.FinishedAt, RetryAt: record.RetryAt, Health: record.Health,
+		RouteSamples: routeSamples, RouteSuccessRate: routeSuccessRate, RouteLatencyMS: routeLatencyMS}
 }
 
 func (engine *nativeEngine) changeSourceRecord(source string, change func(*nativeSourceRecord)) {
@@ -162,6 +184,34 @@ func (engine *nativeEngine) changeSourceRecord(source string, change func(*nativ
 	change(&record)
 	engine.sourceRecords[source] = record
 	engine.saveSourceRecordsLocked()
+}
+
+func (engine *nativeEngine) observeNativeRoute(source string, ok bool, milliseconds int64, quality int) {
+	if source == "" {
+		return
+	}
+	key := "all"
+	if ok && quality > 0 {
+		key = strconv.Itoa(quality)
+	}
+	engine.changeSourceRecord(source, func(record *nativeSourceRecord) {
+		if record.Routes == nil {
+			record.Routes = map[string]nativeRouteWindow{}
+		}
+		window := record.Routes[key]
+		window.observe(ok, milliseconds)
+		record.Routes[key] = window
+	})
+}
+
+func (engine *nativeEngine) nativeRouteWindows(dramaID string) map[string]nativeRouteWindow {
+	source := canonicalProviderSource(sourceFromDramaID(dramaID))
+	if source == "" {
+		return nil
+	}
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	return engine.sourceRecords[source].Routes
 }
 
 func (engine *nativeEngine) startSourceTask(source, operation string, drama nativeDrama) (nativeSourceStatus, error) {

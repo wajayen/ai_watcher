@@ -6,11 +6,64 @@ import (
 	"encoding/hex"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
 
 var errPlaybackCredentialsExpired = errors.New("播放凭证已过期，请重新解析播放")
+
+const nativeRouteWindowLimit = 10
+
+type nativeRouteSample struct {
+	OK bool      `json:"ok"`
+	MS int64     `json:"ms"`
+	At time.Time `json:"at"`
+}
+
+type nativeRouteWindow struct {
+	Samples []nativeRouteSample `json:"samples"`
+}
+
+func (window *nativeRouteWindow) observe(ok bool, milliseconds int64) {
+	window.Samples = append(window.Samples, nativeRouteSample{OK: ok, MS: milliseconds, At: time.Now()})
+	if len(window.Samples) > nativeRouteWindowLimit {
+		window.Samples = window.Samples[len(window.Samples)-nativeRouteWindowLimit:]
+	}
+}
+
+type nativeRouteTelemetry struct {
+	Samples   int
+	Successes int
+	LatencyMS int64
+}
+
+func (window nativeRouteWindow) telemetry() nativeRouteTelemetry {
+	if len(window.Samples) == 0 {
+		return nativeRouteTelemetry{}
+	}
+	successes := 0
+	var latency int64
+	for _, sample := range window.Samples {
+		if sample.OK {
+			successes++
+		}
+		latency += sample.MS
+	}
+	return nativeRouteTelemetry{Samples: len(window.Samples), Successes: successes, LatencyMS: latency / int64(len(window.Samples))}
+}
+
+func nativeRouteBetter(a, b nativeRouteTelemetry) bool {
+	if a.Samples == 0 || b.Samples == 0 {
+		return false
+	}
+	rateA := float64(a.Successes) / float64(a.Samples)
+	rateB := float64(b.Successes) / float64(b.Samples)
+	if rateA != rateB {
+		return rateA > rateB
+	}
+	return a.LatencyMS < b.LatencyMS
+}
 
 type nativePlaybackChoice struct {
 	danmakuSeries string
@@ -22,7 +75,7 @@ type nativePlaybackChoice struct {
 	created       time.Time
 }
 
-func nativePlaybackChoices(media providerMedia, quality int) nativePlaybackChoice {
+func nativePlaybackChoices(media providerMedia, quality int, windows map[string]nativeRouteWindow) nativePlaybackChoice {
 	choice := nativePlaybackChoice{qualities: []int{}}
 	seen := map[string]bool{}
 	qualities := map[int]bool{}
@@ -41,9 +94,48 @@ func nativePlaybackChoices(media providerMedia, quality int) nativePlaybackChoic
 			qualities[option.Quality] = true
 		}
 	}
-	sort.SliceStable(choice.media, func(i, j int) bool {
-		return nativeQualityPreferred(choice.media[i].Quality, choice.media[j].Quality, quality)
-	})
+	scores := map[int]nativeRouteTelemetry{}
+	for key, window := range windows {
+		if qualityValue, err := strconv.Atoi(key); err == nil && qualityValue > 0 {
+			scores[qualityValue] = window.telemetry()
+		}
+	}
+	byQuality := map[int][]int{}
+	for index, option := range choice.media {
+		byQuality[option.Quality] = append(byQuality[option.Quality], index)
+	}
+	var tiers []int
+	for qualityValue := range byQuality {
+		tiers = append(tiers, qualityValue)
+	}
+	if quality > 0 {
+		sort.Slice(tiers, func(i, j int) bool {
+			return nativeQualityPreferred(tiers[i], tiers[j], quality)
+		})
+	} else {
+		var telemetryTiers, plainTiers []int
+		for _, qualityValue := range tiers {
+			if scores[qualityValue].Samples > 0 {
+				telemetryTiers = append(telemetryTiers, qualityValue)
+			} else {
+				plainTiers = append(plainTiers, qualityValue)
+			}
+		}
+		sort.Slice(telemetryTiers, func(i, j int) bool {
+			return nativeRouteBetter(scores[telemetryTiers[i]], scores[telemetryTiers[j]])
+		})
+		sort.Slice(plainTiers, func(i, j int) bool {
+			return nativeQualityPreferred(plainTiers[i], plainTiers[j], 0)
+		})
+		tiers = append(telemetryTiers, plainTiers...)
+	}
+	ordered := make([]providerMedia, 0, len(choice.media))
+	for _, qualityValue := range tiers {
+		for _, index := range byQuality[qualityValue] {
+			ordered = append(ordered, choice.media[index])
+		}
+	}
+	choice.media = ordered
 	for value := range qualities {
 		choice.qualities = append(choice.qualities, value)
 	}

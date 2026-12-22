@@ -93,6 +93,11 @@ class SourceStatus {
       startedAt = sourceTime(json['startedAt']),
       finishedAt = sourceTime(json['finishedAt']),
       retryAt = sourceTime(json['retryAt']),
+      routeSamples = intValue(json['routeSamples']),
+      routeSuccessRate = json['routeSuccessRate'] is num
+          ? (json['routeSuccessRate'] as num).toDouble() * 100
+          : 0.0,
+      routeLatencyMs = intValue(json['routeLatencyMs']),
       health = json['health'] is Map
           ? SourceHealth.fromJson(
               Map<String, dynamic>.from(json['health'] as Map),
@@ -104,6 +109,13 @@ class SourceStatus {
   final bool hasMore, running;
   final DateTime? updatedAt, startedAt, finishedAt, retryAt;
   final SourceHealth? health;
+  final int routeSamples, routeLatencyMs;
+  final double routeSuccessRate;
+
+  String get routeSummary {
+    if (routeSamples <= 0) return '';
+    return '近期解析成功率 ${routeSuccessRate.toStringAsFixed(0)}% · 平均延遲 $routeLatencyMs 毫秒（最近 $routeSamples 次）';
+  }
 
   bool get needsVideoRetry =>
       source == 'huangguo-video' &&

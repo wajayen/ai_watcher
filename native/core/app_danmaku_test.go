@@ -199,7 +199,7 @@ func TestNativeDanmakuUsesPlaybackIdentityAcrossRoutes(t *testing.T) {
 			danmakuTestRow(danmakuTestVideo, "first", "合成弹幕", 0))), nil
 	})
 	media := providerMedia{URL: "https://media.example.test/first.mp4", Variants: []providerMedia{{URL: "https://media.example.test/second.mp4"}}}
-	choice := nativePlaybackChoices(media, 0)
+	choice := nativePlaybackChoices(media, 0, nil)
 	task := Task{DramaID: "hongguo:" + danmakuTestSeries,
 		Chapter: Chapter{Source: sourceHongguo, VideoURL: "hongguo-cenc://" + danmakuTestVideo}}
 	var valid bool
@@ -238,7 +238,7 @@ func TestNativeDanmakuUsesPlaybackIdentityAcrossRoutes(t *testing.T) {
 			t.Fatal("invalid time accepted")
 		}
 	}
-	unsupported, err := engine.nativeOpenPlayback(context.Background(), nativePlaybackChoices(media, 0))
+	unsupported, err := engine.nativeOpenPlayback(context.Background(), nativePlaybackChoices(media, 0, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestNativeDanmakuCancellationDoesNotCancelPlayback(t *testing.T) {
 		<-request.Context().Done()
 		return nil, request.Context().Err()
 	})
-	choice := nativePlaybackChoices(providerMedia{URL: "https://media.example.test/synthetic.mp4"}, 0)
+	choice := nativePlaybackChoices(providerMedia{URL: "https://media.example.test/synthetic.mp4"}, 0, nil)
 	choice.danmakuSeries, choice.danmakuVideo = danmakuTestSeries, danmakuTestVideo
 	plan, err := engine.nativeOpenPlayback(context.Background(), choice)
 	if err != nil {

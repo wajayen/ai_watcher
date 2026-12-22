@@ -223,6 +223,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
         if (step.cfRay.isNotEmpty) text.writeln('CF Ray: ${step.cfRay}');
       }
     }
+    if (status.routeSummary.isNotEmpty) text.writeln(status.routeSummary);
     if (status.error.isNotEmpty) text.writeln(status.error);
     if (status.storageError.isNotEmpty) text.writeln(status.storageError);
     await Clipboard.setData(ClipboardData(text: text.toString()));
@@ -511,6 +512,14 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
                                         context,
                                       ).textTheme.bodySmall,
                                     ),
+                                    if (status?.routeSummary.isNotEmpty ??
+                                        false)
+                                      Text(
+                                        status!.routeSummary,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
                                     if (source.id == 'huangguo-video' &&
                                         health.steps.any(
                                           (step) =>

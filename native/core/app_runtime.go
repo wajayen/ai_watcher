@@ -764,11 +764,16 @@ func (engine *nativeEngine) nativeResolve(ctx context.Context, input nativeInput
 		}
 	}
 	task := Task{DramaID: input.Drama.ID, DramaTitle: input.Drama.Title, Chapter: input.Chapter, Index: input.Index}
+	resolveStarted := time.Now()
 	media, err := engine.downloader.resolveProviderMedia(ctx, task)
+	resolveElapsed := time.Since(resolveStarted).Milliseconds()
+	routeSource := canonicalProviderSource(sourceFromDramaID(task.DramaID))
 	if err != nil {
+		engine.observeNativeRoute(routeSource, false, resolveElapsed, 0)
 		return nativePlan{}, err
 	}
-	choice := nativePlaybackChoices(media, input.Quality)
+	choice := nativePlaybackChoices(media, input.Quality, engine.nativeRouteWindows(task.DramaID))
+	engine.observeNativeRoute(routeSource, true, resolveElapsed, choice.media[choice.index].Quality)
 	if series, video, valid := hongguoPlaybackIDs(task); valid {
 		choice.danmakuSeries, choice.danmakuVideo = series, video
 	}

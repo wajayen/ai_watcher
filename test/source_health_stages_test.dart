@@ -41,4 +41,13 @@ void main() {
     steps['媒体连接'] = 'ok';
     expect(summary(steps), '目錄 通過 · 詳情 通過 · 播放 通過');
   });
+  test('route telemetry summary shows success rate and latency', () {
+    final withTelemetry = SourceStatus.fromJson({
+      'routeSamples': 8,
+      'routeSuccessRate': 0.75,
+      'routeLatencyMs': 640,
+    });
+    expect(withTelemetry.routeSummary, '近期解析成功率 75% · 平均延遲 640 毫秒（最近 8 次）');
+    expect(SourceStatus.fromJson({}).routeSummary, isEmpty);
+  });
 }
