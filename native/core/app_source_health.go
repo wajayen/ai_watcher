@@ -89,7 +89,12 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		trace.last = nativeHealthStep{}
 		trace.mu.Unlock()
 		start := time.Now()
+		parent := ctx
+		stepCtx, cancelStep := context.WithTimeout(ctx, 90*time.Second)
+		ctx = stepCtx
 		message, err := action()
+		cancelStep()
+		ctx = parent
 		trace.mu.Lock()
 		step := trace.last
 		trace.mu.Unlock()
@@ -218,11 +223,11 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		return failure
 	}
 	var chapter Chapter
+	if source == sourceHuangguoAI {
+		ctx = context.WithValue(ctx, aiExpectedCount{}, drama.Episodes)
+	}
 	if !run("detail", "分集目录", func() (string, error) {
 		_, id, _ := splitProviderDramaID(drama.ID)
-		if source == sourceHuangguoAI {
-			ctx = context.WithValue(ctx, aiExpectedCount{}, drama.Episodes)
-		}
 		_, chapters, err := engine.downloader.GetHuangguoChapters(ctx, source, id)
 		if err != nil {
 			return "", err

@@ -22,9 +22,9 @@ import (
 
 const (
 	edgeUnlockPollInterval = 4 * time.Second
-	edgeUnlockMaxWait      = 150 * time.Second
+	edgeUnlockMaxWait      = 45 * time.Second
 	edgePagePollInterval   = 3 * time.Second
-	edgePageMaxWait        = 100 * time.Second
+	edgePageMaxWait        = 30 * time.Second
 	edgeBrowserIdleLimit   = 10 * time.Minute
 )
 

@@ -39,3 +39,7 @@
 不要查看、下载、分析或处理站源图片。页面可正常显示海报地址；开发验证使用合成数据或拦截图片请求。用户直接提供的界面截图可以查看。
 
 遵守先实现后集中验证的节奏；未经用户明确要求，不启动子 AGENT。
+
+## 建置順序
+
+每個功能版本依序完成 Android APK（armeabi-v7a 與 arm64-v8a）與 Windows x64 EXE/ZIP 建置，兩個平台的產物都要存在於 dist 目錄後才算版本完成。Android 工具鏈使用本機 C:\Android（SDK、NDK 28.2.13676358、JDK 17），不要使用 build_apk.bat 內過時的 D:\dev 與 D:\Android 路徑。
