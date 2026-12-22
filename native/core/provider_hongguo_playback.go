@@ -50,7 +50,14 @@ func (d *Downloader) resolveHongguoPlaybackAPI(ctx context.Context, seriesID, vi
 		return providerMedia{}, err
 	}
 	query := url.Values{"id": {base64.StdEncoding.EncodeToString(reference)}}
-	body, err := d.fetchProviderText(ctx, hongguoPlaybackAPI+"?"+query.Encode(), hongguoBaseURL+"/")
+	endpoint := hongguoPlaybackAPI + "?" + query.Encode()
+	body, err := d.fetchProviderText(ctx, endpoint, hongguoBaseURL+"/")
+	if err != nil && isTLSProtocolFailure(err) {
+		plainEndpoint := strings.Replace(hongguoPlaybackAPI, "https://", "http://", 1) + "?" + query.Encode()
+		if fallbackBody, fallbackErr := d.fetchProviderText(ctx, plainEndpoint, hongguoBaseURL+"/"); fallbackErr == nil {
+			body, err = fallbackBody, nil
+		}
+	}
 	if err != nil {
 		return providerMedia{}, err
 	}

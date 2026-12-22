@@ -404,6 +404,7 @@ class DuanjuApp extends StatelessWidget {
   );
 
   Widget _application() => MaterialApp(
+    scrollBehavior: const _NoOverscrollScrollBehavior(),
     navigatorKey: navigatorKey,
     navigatorObservers: [appRouteObserver],
     title: appName,
@@ -516,4 +517,15 @@ class DuanjuApp extends StatelessWidget {
             ),
           ),
   );
+}
+
+class _NoOverscrollScrollBehavior extends ScrollBehavior {
+  const _NoOverscrollScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
 }

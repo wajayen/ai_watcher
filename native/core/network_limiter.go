@@ -289,6 +289,13 @@ func isAlpnProtocolError(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "no application protocol")
 }
 
+// isTLSProtocolFailure identifies TLS handshake failures that the ALPN
+// fallback cannot recover, so callers can retry the same request over plain
+// HTTP when the endpoint also serves it.
+func isTLSProtocolFailure(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "tls:")
+}
+
 // unwrapHTTPTransport reaches the stdlib transport buried inside the browser and
 // CDN wrappers so the HTTP/1.1 fallback keeps their TLS and DNS configuration.
 func unwrapHTTPTransport(rt http.RoundTripper) *http.Transport {

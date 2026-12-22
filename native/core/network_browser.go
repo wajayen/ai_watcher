@@ -170,7 +170,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		return &http.Response{
 			Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
 			Header: http.Header{"Content-Type": {"text/html; charset=UTF-8"}},
-			Body: io.NopCloser(strings.NewReader(html)), Request: request,
+			Body:   io.NopCloser(strings.NewReader(html)), Request: request,
 		}, nil
 	}
 	client, err := transport.client(request)

@@ -303,8 +303,10 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
     final pending = _pending.contains(source.id);
     final busy = pending || status?.running == true;
     final seconds = status?.retrySeconds ?? 0;
-    final enabled =
+    final actionsEnabled =
         !busy && seconds == 0 && widget.repository.supportsSourceManagement;
+    final menuEnabled =
+        seconds == 0 && widget.repository.supportsSourceManagement;
     final error = _errors[source.id] ?? status?.error ?? '';
     final health = status?.health;
     final healthExpanded = _expandedHealth.contains(source.id);
@@ -365,13 +367,17 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
               children: [
                 FilledButton.icon(
                   key: ValueKey('update-${source.id}'),
-                  onPressed: enabled ? () => _run(source, 'update') : null,
+                  onPressed: actionsEnabled
+                      ? () => _run(source, 'update')
+                      : null,
                   icon: const Icon(Icons.sync_rounded),
                   label: const Text('更新'),
                 ),
                 OutlinedButton.icon(
                   key: ValueKey('check-${source.id}'),
-                  onPressed: enabled ? () => _run(source, 'check') : null,
+                  onPressed: actionsEnabled
+                      ? () => _run(source, 'check')
+                      : null,
                   icon: const Icon(Icons.network_check),
                   label: const Text('檢測目錄、搜尋與播放'),
                 ),
@@ -382,7 +388,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
                   ),
                 PopupMenuButton<String>(
                   tooltip: '${source.name}更多操作',
-                  enabled: enabled,
+                  enabled: menuEnabled,
                   onSelected: (operation) => _run(source, operation),
                   itemBuilder: (_) => [
                     PopupMenuItem(
