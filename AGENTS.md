@@ -43,3 +43,7 @@
 ## 建置順序
 
 每個功能版本依序完成 Android APK（armeabi-v7a 與 arm64-v8a）與 Windows x64 EXE/ZIP 建置，兩個平台的產物都要存在於 dist 目錄後才算版本完成。Android 工具鏈使用本機 C:\Android（SDK、NDK 28.2.13676358、JDK 17），不要使用 build_apk.bat 內過時的 D:\dev 與 D:\Android 路徑。
+
+## 語言
+
+與使用者對話一律使用繁體中文，不要任意切換其他語言。
