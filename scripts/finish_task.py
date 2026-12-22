@@ -1,5 +1,6 @@
 import argparse
 import datetime
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -19,7 +20,8 @@ class TaskSnapshot:
 
 def git(repository, *arguments, allowed=(0,)):
     result = subprocess.run(['git', '-C', str(repository), *arguments],
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8',
+                            env=dict(os.environ))
     if result.returncode not in allowed:
         raise ValueError(result.stderr.strip() or result.stdout.strip() or 'Git 操作失败')
     return result

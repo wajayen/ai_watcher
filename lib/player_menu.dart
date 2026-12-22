@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import 'models.dart';
 import 'episode_browser.dart';
 import 'playback_preferences.dart';
+import 'skip_preferences.dart';
 
-enum PlayerMenuSection { episodes, speed, quality, settings }
+enum PlayerMenuSection { episodes, speed, quality, settings, skip }
 
 class PlayerMenu extends StatefulWidget {
   const PlayerMenu({
@@ -26,6 +27,12 @@ class PlayerMenu extends StatefulWidget {
     this.showDanmaku = false,
     this.danmakuStatus = '',
     this.onRetryDanmaku,
+    this.skipPlan = const EpisodeSkipPlan(),
+    this.currentPosition = 0,
+    this.durationSeconds = 0,
+    this.onSkipMark,
+    this.onSkipAuto,
+    this.onSkipClear,
     this.preloadStatus = '',
     this.onTracks,
   });
@@ -42,6 +49,12 @@ class PlayerMenu extends StatefulWidget {
   final bool showDanmaku;
   final String danmakuStatus;
   final VoidCallback? onRetryDanmaku;
+  final EpisodeSkipPlan skipPlan;
+  final double currentPosition;
+  final double durationSeconds;
+  final ValueChanged<SkipTarget>? onSkipMark;
+  final ValueChanged<bool>? onSkipAuto;
+  final Future<void> Function()? onSkipClear;
   final String preloadStatus;
   final VoidCallback? onTracks;
   final ValueChanged<int> onEpisode;
@@ -53,6 +66,11 @@ class PlayerMenu extends StatefulWidget {
 }
 
 class _PlayerMenuState extends State<PlayerMenu> {
+  static String _formatTime(double seconds) {
+    final total = seconds.round();
+    return '${(total ~/ 60).toString().padLeft(2, '0')}:${(total % 60).toString().padLeft(2, '0')}';
+  }
+
   bool _busy = false;
   String? _error;
 
@@ -80,6 +98,7 @@ class _PlayerMenuState extends State<PlayerMenu> {
       PlayerMenuSection.speed => '播放倍速',
       PlayerMenuSection.quality => '清晰度',
       PlayerMenuSection.settings => '播放設定',
+      PlayerMenuSection.skip => '跳過片頭片尾',
     };
     return Dialog(
       key: const ValueKey('player-menu'),
@@ -238,6 +257,55 @@ class _PlayerMenuState extends State<PlayerMenu> {
               label: const Text('重試彈幕'),
             ),
           const SizedBox(height: 8),
+        ],
+        if (widget.section == PlayerMenuSection.skip) ...[
+          SwitchListTile.adaptive(
+            key: const ValueKey('player-skip-auto'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Auto skip intro and outro'),
+            subtitle: const Text(
+              'When playback enters a marked interval, jump directly to the end point.',
+            ),
+            value: widget.skipPlan.auto,
+            onChanged: _busy ? null : widget.onSkipAuto,
+          ),
+          const SizedBox(height: 12),
+          const Text('Mark at current position'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final target in SkipTarget.values)
+                OutlinedButton(
+                  key: ValueKey('menu-skip-${target.name}'),
+                  onPressed: _busy || widget.durationSeconds <= 0
+                      ? null
+                      : () => _run(() async => widget.onSkipMark!(target)),
+                  child: Text(switch (target) {
+                    SkipTarget.introStart => 'Intro start',
+                    SkipTarget.introEnd => 'Intro end',
+                    SkipTarget.outroStart => 'Outro start',
+                    SkipTarget.outroEnd => 'Outro end',
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            widget.skipPlan.hasIntro || widget.skipPlan.hasOutro
+                ? 'Intro ${_formatTime(widget.skipPlan.introStart ?? 0)}–${_formatTime(widget.skipPlan.introEnd ?? 0)} · Outro ${_formatTime(widget.skipPlan.outroStart ?? 0)}–${_formatTime(widget.skipPlan.outroEnd ?? 0)}'
+                : 'No marks yet. Play to the intro or outro, then mark the start and end points.',
+            style: const TextStyle(fontSize: 13, color: Colors.white70),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('menu-skip-clear'),
+            onPressed: _busy ? null : () => _run(widget.onSkipClear!),
+            icon: const Icon(Icons.delete_outline_rounded),
+            label: const Text('Clear all skip marks'),
+          ),
+          const SizedBox(height: 20),
         ],
         if (all) ...[
           if (widget.onTracks != null)

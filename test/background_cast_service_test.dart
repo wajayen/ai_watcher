@@ -23,19 +23,19 @@ void main() {
     SharedPreferencesAsyncPlatform.instance = asyncStore;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(methods, (call) async {
-      calls.add(call);
-      switch (call.method) {
-        case 'isRunningService':
-          return serviceRunning;
-        case 'requestNotificationPermission':
-          return 0;
-        case 'startService':
-          serviceRunning = true;
-          return null;
-        default:
-          return null;
-      }
-    });
+          calls.add(call);
+          switch (call.method) {
+            case 'isRunningService':
+              return serviceRunning;
+            case 'requestNotificationPermission':
+              return 0;
+            case 'startService':
+              serviceRunning = true;
+              return null;
+            default:
+              return null;
+          }
+        });
   });
 
   test('empty cast receipt counts as inactive for idle reclaim', () {
@@ -49,28 +49,50 @@ void main() {
     final start = calls.where((call) => call.method == 'startService').toList();
     expect(start, hasLength(1));
     final options = start.single.arguments as Map<Object?, Object?>;
-    expect(options['serviceTypes'], [ForegroundServiceTypes.mediaPlayback.rawValue]);
+    expect(options['serviceTypes'], [
+      ForegroundServiceTypes.mediaPlayback.rawValue,
+    ]);
     expect(options['notificationContentText'], contains('Living Room TV'));
-    expect(await SharedPreferencesAsync().getString('watcher.cast.delivery'), 'Living Room TV');
+    expect(
+      await SharedPreferencesAsync().getString('watcher.cast.delivery'),
+      'Living Room TV',
+    );
   });
 
-  test('hiding cast receipt clears delivery and refreshes notification', () async {
-    await SharedPreferencesAsync().setString('watcher.cast.delivery', 'Living Room TV');
-    serviceRunning = true;
-    await BackgroundDownloads.hideCastNotification();
-    expect(await SharedPreferencesAsync().getString('watcher.cast.delivery'), '');
-    final updates = calls.where((call) => call.method == 'updateService').toList();
-    expect(updates, isNotEmpty);
-    final options = updates.last.arguments as Map<Object?, Object?>;
-    expect(options['notificationContentText'], '正在處理背景工作');
-  });
+  test(
+    'hiding cast receipt clears delivery and refreshes notification',
+    () async {
+      await SharedPreferencesAsync().setString(
+        'watcher.cast.delivery',
+        'Living Room TV',
+      );
+      serviceRunning = true;
+      await BackgroundDownloads.hideCastNotification();
+      expect(
+        await SharedPreferencesAsync().getString('watcher.cast.delivery'),
+        '',
+      );
+      final updates = calls
+          .where((call) => call.method == 'updateService')
+          .toList();
+      expect(updates, isNotEmpty);
+      final options = updates.last.arguments as Map<Object?, Object?>;
+      expect(options['notificationContentText'], '正在處理背景工作');
+    },
+  );
 
   test('concurrent cast changes run in queue order', () async {
     final activate = BackgroundDownloads.setCastActive(true, deviceName: 'TV');
     final hide = BackgroundDownloads.hideCastNotification();
     await Future.wait([activate, hide]);
     final order = calls.map((call) => call.method).toList();
-    expect(order.indexOf('startService'), lessThan(order.indexOf('updateService')));
-    expect(await SharedPreferencesAsync().getString('watcher.cast.delivery'), '');
+    expect(
+      order.indexOf('startService'),
+      lessThan(order.indexOf('updateService')),
+    );
+    expect(
+      await SharedPreferencesAsync().getString('watcher.cast.delivery'),
+      '',
+    );
   });
 }

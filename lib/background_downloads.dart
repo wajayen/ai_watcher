@@ -90,8 +90,9 @@ class BackgroundDownloads {
 
   static Future<bool> _foregroundChannelAvailable() async {
     try {
-      await const MethodChannel('flutter_foreground_task/methods')
-          .invokeMethod('isRunningService');
+      await const MethodChannel(
+        'flutter_foreground_task/methods',
+      ).invokeMethod('isRunningService');
       return true;
     } catch (_) {
       return false;
@@ -147,10 +148,16 @@ class BackgroundDownloads {
       );
     } catch (_) {}
     SharedPreferencesAsync? asyncPrefs;
-    try { asyncPrefs = _castPreferences; } catch (_) {}
+    try {
+      asyncPrefs = _castPreferences;
+    } catch (_) {}
     SharedPreferences? preferences;
-    try { preferences = await SharedPreferences.getInstance(); } catch (_) {}
-    final delivery = asyncPrefs == null ? null : await asyncPrefs.getString(_castDeliveryKey);
+    try {
+      preferences = await SharedPreferences.getInstance();
+    } catch (_) {}
+    final delivery = asyncPrefs == null
+        ? null
+        : await asyncPrefs.getString(_castDeliveryKey);
     final hadCast =
         castDeliveryActive(delivery) ||
         preferences?.getBool('watcher.cast.active') == true;
@@ -173,7 +180,9 @@ class BackgroundDownloads {
     if (!androidActive) return;
     await prepare();
     if (await _isServiceRunning()) return;
-    try { await FlutterForegroundTask.requestNotificationPermission(); } catch (_) {}
+    try {
+      await FlutterForegroundTask.requestNotificationPermission();
+    } catch (_) {}
     Object? startError;
     StackTrace? startStack;
     Object? failure;
@@ -193,7 +202,9 @@ class BackgroundDownloads {
       startError = error;
       startStack = stack;
     }
-    if (startError != null) { Error.throwWithStackTrace(startError, startStack ?? StackTrace.current); }
+    if (startError != null) {
+      Error.throwWithStackTrace(startError, startStack ?? StackTrace.current);
+    }
     if (failure is ServiceRequestFailure) {
       if (!await _foregroundChannelAvailable()) return;
       throw AppFailure('背景下載服務啟動失敗，請讓應用保持在前景後重試。');
@@ -205,7 +216,9 @@ class BackgroundDownloads {
 
   static Future<void> hideCastNotification() => _queueCastChange(() async {
     SharedPreferencesAsync? asyncPrefs;
-    try { asyncPrefs = _castPreferences; } catch (_) {}
+    try {
+      asyncPrefs = _castPreferences;
+    } catch (_) {}
     if (asyncPrefs == null) return;
     if (await asyncPrefs.getString(_castDeliveryKey) == null) return;
     await asyncPrefs.setString(_castDeliveryKey, '');
@@ -234,7 +247,9 @@ class BackgroundDownloads {
 
   static Future<void> _updateCast(bool active, String deviceName) async {
     SharedPreferencesAsync? asyncPrefs;
-    try { asyncPrefs = _castPreferences; } catch (_) {}
+    try {
+      asyncPrefs = _castPreferences;
+    } catch (_) {}
     if (!active) {
       if (asyncPrefs != null) await asyncPrefs.remove(_castDeliveryKey);
       if (await _isServiceRunning()) {
@@ -246,7 +261,8 @@ class BackgroundDownloads {
       return;
     }
     final text = _castNotification(deviceName) ?? '正在處理背景工作';
-    if (asyncPrefs != null) await asyncPrefs.setString(_castDeliveryKey, deviceName);
+    if (asyncPrefs != null)
+      await asyncPrefs.setString(_castDeliveryKey, deviceName);
     if (await _isServiceRunning()) {
       final result = await FlutterForegroundTask.updateService(
         notificationTitle: appName,
@@ -258,7 +274,9 @@ class BackgroundDownloads {
       }
       return;
     }
-    try { await FlutterForegroundTask.requestNotificationPermission(); } catch (_) {}
+    try {
+      await FlutterForegroundTask.requestNotificationPermission();
+    } catch (_) {}
     Object? startError;
     StackTrace? startStack;
     Object? failure;
@@ -275,7 +293,9 @@ class BackgroundDownloads {
       startError = error;
       startStack = stack;
     }
-    if (startError != null) { Error.throwWithStackTrace(startError, startStack ?? StackTrace.current); }
+    if (startError != null) {
+      Error.throwWithStackTrace(startError, startStack ?? StackTrace.current);
+    }
     if (failure is ServiceRequestFailure) {
       if (!await _foregroundChannelAvailable()) return;
       if (asyncPrefs != null) await asyncPrefs.remove(_castDeliveryKey);

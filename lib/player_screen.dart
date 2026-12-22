@@ -26,6 +26,7 @@ import 'playback_preloader.dart';
 import 'playback_recovery.dart';
 import 'playback_event_coordinator.dart';
 import 'playback_preferences.dart';
+import 'skip_preferences.dart';
 import 'player_controls.dart';
 import 'player_interactions.dart';
 import 'player_menu.dart';
@@ -143,6 +144,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   double _speed = 1;
   double _aspectRatio = 9 / 16;
   double _resumePosition = 0;
+  EpisodeSkipPlan? _skipPlan;
   final _resumeGuard = PlaybackResumeGuard();
   bool _rotating = false;
   bool _television = false;
@@ -189,6 +191,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
     WidgetsBinding.instance.addObserver(this);
     _profileEpoch = widget.handoff?.profileEpoch ?? widget.store.profileEpoch;
+    DramaSkipStore.load(widget.detail.drama.id).then((plan) {
+      if (mounted && !_closed) setState(() => _skipPlan = plan);
+    });
     final preferences = widget.store.playbackPreferences;
     _speed = preferences.speed;
     _requestedQuality = preferences.quality;
@@ -429,6 +434,21 @@ class _PlayerScreenState extends State<PlayerScreen>
     _syncDanmaku();
     _syncPreload();
     _acknowledgeHandoff();
+    _applySkip(position);
+  }
+
+  void _applySkip(Duration position) {
+    if (_closed || _loading || _error != null || _openedIndex != _index) return;
+    if (CastController.current.isCasting || _skipPlan == null) return;
+    final duration = _player.state.duration.inMilliseconds;
+    if (duration <= 0) return;
+    final decision = decideSkip(
+      _skipPlan!,
+      position.inMilliseconds / 1000,
+      duration / 1000,
+    );
+    if (decision != null)
+      unawaited(_seekTo(Duration(seconds: decision.targetSeconds.round())));
   }
 
   void _onPlayerStateChanged() {
@@ -1205,6 +1225,33 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
+  Future<void> _markSkip(SkipTarget target) async {
+    final base = _skipPlan ?? const EpisodeSkipPlan();
+    final position = _currentPosition;
+    final next = switch (target) {
+      SkipTarget.introStart => base.copyWith(introStart: position),
+      SkipTarget.introEnd => base.copyWith(introEnd: position),
+      SkipTarget.outroStart => base.copyWith(outroStart: position),
+      SkipTarget.outroEnd => base.copyWith(outroEnd: position),
+    };
+    await DramaSkipStore.save(widget.detail.drama.id, next);
+    if (mounted && !_closed) setState(() => _skipPlan = next);
+    _menuRevision.value++;
+  }
+
+  Future<void> _setSkipAuto(bool value) async {
+    final next = (_skipPlan ?? const EpisodeSkipPlan()).copyWith(auto: value);
+    await DramaSkipStore.save(widget.detail.drama.id, next);
+    if (mounted && !_closed) setState(() => _skipPlan = next);
+    _menuRevision.value++;
+  }
+
+  Future<void> _clearSkip() async {
+    await DramaSkipStore.clear(widget.detail.drama.id);
+    if (mounted && !_closed) setState(() => _skipPlan = null);
+    _menuRevision.value++;
+  }
+
   Future<void> _openPanel(PlayerMenuSection section) async {
     if (_panelOpen || _closed) return;
     _interactions.cancel();
@@ -1237,6 +1284,12 @@ class _PlayerScreenState extends State<PlayerScreen>
               showDanmaku: widget.detail.drama.source == 'hongguo',
               danmakuStatus: _danmaku.status,
               onRetryDanmaku: _danmaku.canRetry ? _danmaku.retry : null,
+              skipPlan: _skipPlan ?? const EpisodeSkipPlan(),
+              currentPosition: _currentPosition,
+              durationSeconds: (_player.state.duration.inMilliseconds) / 1000,
+              onSkipMark: _markSkip,
+              onSkipAuto: _setSkipAuto,
+              onSkipClear: _clearSkip,
               preloadStatus: _preloader.status,
               onFavorite: () =>
                   widget.store.toggleFavorite(widget.detail.drama),
@@ -1691,6 +1744,12 @@ class _PlayerScreenState extends State<PlayerScreen>
               key: const ValueKey('player-lan-push'),
               onPressed: _loading || _error != null ? null : _pushToDevice,
             ),
+          IconButton(
+            key: const ValueKey('player-skip-settings'),
+            tooltip: 'Skip intro and outro · per drama',
+            onPressed: () => _openPanel(PlayerMenuSection.skip),
+            icon: const Icon(Icons.fast_forward_rounded),
+          ),
           IconButton(
             key: const ValueKey('player-danmaku-settings'),
             tooltip: '播放設定 · 畫質、倍速與彈幕',
