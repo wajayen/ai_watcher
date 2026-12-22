@@ -29,15 +29,15 @@ const (
 )
 
 type edgeUnlocker struct {
-	mu      sync.Mutex
-	dir     string
+	mu       sync.Mutex
+	dir      string
 	edgePath string
-	cmd     *exec.Cmd
-	port    int
-	wsHost  string
-	wsPath  string
-	lastUse time.Time
-	accept  func(targetURL, href, html string) bool
+	cmd      *exec.Cmd
+	port     int
+	wsHost   string
+	wsPath   string
+	lastUse  time.Time
+	accept   func(targetURL, href, html string) bool
 }
 
 func newEdgeUnlocker(directory string) *edgeUnlocker {
@@ -56,6 +56,8 @@ func (u *edgeUnlocker) locateEdge() error {
 		return nil
 	}
 	candidates := []string{
+		`C:\ai\sdk\chrome-for-testing\chrome-win64\chrome.exe`,
+		`C:\Program Files\Google\Chrome\Application\chrome.exe`,
 		`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`,
 		`C:\Program Files\Microsoft\Edge\Application\msedge.exe`,
 	}
@@ -87,16 +89,19 @@ func (u *edgeUnlocker) ensureBrowser(ctx context.Context) error {
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
+	if err := u.killStaleBrowserProcesses(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(u.dir, 0700); err != nil {
 		return err
 	}
 	cmd := exec.Command(u.edgePath,
 		fmt.Sprintf("--remote-debugging-port=%d", port),
+		"--remote-allow-origins=*",
 		"--user-data-dir="+u.dir,
 		"--window-position=-32000,-32000",
 		"--window-size=1280,860",
 		"--no-first-run",
-		"--disable-background-timer-throttling",
 		"about:blank")
 	cmd.Stdout = nil
 	cmd.Stderr = nil
@@ -106,6 +111,65 @@ func (u *edgeUnlocker) ensureBrowser(ctx context.Context) error {
 	u.cmd = cmd
 	u.port = port
 	deadline := time.Now().Add(30 * time.Second)
+	var lastErr error
+	for attempt := 0; attempt < 2 && lastErr == nil; attempt++ {
+		if attempt > 0 {
+			u.shutdown()
+			_ = os.RemoveAll(u.dir)
+		}
+		lastErr = u.launchAndDiscover(ctx, deadline, attempt > 0)
+		if lastErr != nil && attempt == 0 {
+			// Full flags intermittently drop the debug port; retry minimal.
+			u.shutdown()
+			_ = os.RemoveAll(u.dir)
+			if err := os.MkdirAll(u.dir, 0700); err != nil {
+				return err
+			}
+			cmd := exec.Command(u.edgePath,
+				fmt.Sprintf("--remote-debugging-port=%d", u.port),
+				"--remote-allow-origins=*",
+				"--user-data-dir="+u.dir,
+				"--no-first-run",
+				"about:blank")
+			cmd.Stdout = nil
+			cmd.Stderr = nil
+			if err := cmd.Start(); err != nil {
+				return err
+			}
+			u.cmd = cmd
+			lastErr = u.launchAndDiscover(ctx, time.Now().Add(30*time.Second), false)
+		}
+	}
+	if lastErr != nil {
+		return lastErr
+	}
+	return nil
+}
+
+func (u *edgeUnlocker) launchAndDiscover(ctx context.Context, deadline time.Time, restart bool) error {
+	if restart {
+		if err := u.killStaleBrowserProcesses(); err != nil {
+			return err
+		}
+		if err := os.MkdirAll(u.dir, 0700); err != nil {
+			return err
+		}
+		cmd := exec.Command(u.edgePath,
+			fmt.Sprintf("--remote-debugging-port=%d", u.port),
+			"--remote-allow-origins=*",
+			"--user-data-dir="+u.dir,
+			"--window-position=-32000,-32000",
+			"--window-size=1280,860",
+			"--no-first-run",
+			"--disable-background-timer-throttling",
+			"about:blank")
+		cmd.Stdout = nil
+		cmd.Stderr = nil
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		u.cmd = cmd
+	}
 	for time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
@@ -189,9 +253,10 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 	if err := conn.call(ctx, "Network.enable", nil); err != nil {
 		return "", err
 	}
-	cookies, cookieErr := conn.cookies(ctx, "https://18jav.tv/")
+	origin := deriveOrigin(targetURL)
+	cookies, cookieErr := conn.cookies(ctx, origin)
 	if cookieErr == nil && !hasCFClearance(cookies) {
-		if err := conn.call(ctx, "Page.navigate", map[string]any{"url": "https://18jav.tv/"}); err != nil {
+		if err := conn.call(ctx, "Page.navigate", map[string]any{"url": origin}); err != nil {
 			return "", err
 		}
 		deadline := time.Now().Add(edgeUnlockMaxWait)
@@ -202,7 +267,7 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 			default:
 			}
 			time.Sleep(edgeUnlockPollInterval)
-			cookies, cookieErr = conn.cookies(ctx, "https://18jav.tv/")
+			cookies, cookieErr = conn.cookies(ctx, origin)
 			if cookieErr == nil && hasCFClearance(cookies) {
 				break
 			}
@@ -235,15 +300,15 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 			}
 			last = page.HTML
 			accept := u.accept
-		if accept == nil {
-			accept = edgePageAccepted
-		}
-		if accept(targetURL, page.Href, page.HTML) {
+			if accept == nil {
+				accept = edgePageAccepted
+			}
+			if accept(targetURL, page.Href, page.HTML) {
 				return page.HTML, nil
 			}
 		}
-		if attempt < 2 && strings.Contains(last, "正在執行安全驗證") {
-			if err := conn.call(ctx, "Page.navigate", map[string]any{"url": "https://18jav.tv/"}); err != nil {
+		if attempt < 2 && (strings.Contains(last, "正在執行安全驗證") || strings.Contains(last, "Just a moment")) {
+			if err := conn.call(ctx, "Page.navigate", map[string]any{"url": origin}); err != nil {
 				return "", err
 			}
 			time.Sleep(8 * time.Second)
@@ -267,6 +332,9 @@ func edgePageAccepted(targetURL, href, html string) bool {
 	if strings.Contains(html, "Just a moment") || strings.Contains(html, "cf-mitigated") ||
 		strings.Contains(html, "chl_page") || strings.Contains(html, "正在執行安全驗證") {
 		return false
+	}
+	if strings.TrimPrefix(targetPath, "https://18jav.tv") == "" {
+		return strings.Contains(html, "/videos/")
 	}
 	return strings.Contains(html, ".m3u8") || strings.Contains(html, "hlsUrl") ||
 		strings.Contains(html, "videos_list_search_result")
@@ -495,4 +563,22 @@ func (c *cdpConn) cookies(ctx context.Context, target string) ([]string, error) 
 		}
 	}
 	return names, nil
+}
+
+func (u *edgeUnlocker) killStaleBrowserProcesses() error {
+	// Chrome delegates to an already-running instance when another process
+	// shares the profile directory, so stale browsers holding our dir must
+	// die before a fresh launch can claim the debug port.
+	out, err := exec.Command("powershell", "-NoProfile", "-Command",
+		"Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" | Where-Object { $_.CommandLine -match '"+filepath.Base(u.dir)+"' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }").Output()
+	_ = out
+	return err
+}
+
+func deriveOrigin(targetURL string) string {
+	parsed, err := url.Parse(targetURL)
+	if err != nil || parsed.Host == "" {
+		return "https://18jav.tv/"
+	}
+	return parsed.Scheme + "://" + parsed.Host + "/"
 }

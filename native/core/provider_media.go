@@ -104,6 +104,8 @@ func providerSourceForURL(raw string) string {
 		return sourceJanime
 	case host == "tw.xiaoyakankan.com" || host == "xiaoyakankan.com":
 		return sourceXiaoyakankan
+	case is18JavHost(host):
+		return source18JAV
 	case host == "chinaq.fun":
 		return sourceChinaQ
 	default:
