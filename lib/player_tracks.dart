@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'remote_widgets.dart';
+import 'subtitle_appearance.dart';
 import 'subtitle_import.dart';
 
 class PlayerTracksDialog extends StatefulWidget {
@@ -19,6 +20,8 @@ class PlayerTracksDialog extends StatefulWidget {
     this.subtitleOffsetSeconds = 0,
     this.onTimingShift,
     this.onTimingReset,
+    this.appearance,
+    this.onAppearanceChanged,
   });
   final Player player;
   final bool Function() isCurrent;
@@ -29,6 +32,8 @@ class PlayerTracksDialog extends StatefulWidget {
   final double subtitleOffsetSeconds;
   final void Function(double delta)? onTimingShift;
   final VoidCallback? onTimingReset;
+  final SubtitleAppearance? appearance;
+  final VoidCallback? onAppearanceChanged;
 
   @override
   State<PlayerTracksDialog> createState() => _PlayerTracksDialogState();
@@ -268,6 +273,10 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                   Expanded(child: _timingButton('timing-reset', '校時重設', null)),
                 ],
               ),
+              const SizedBox(height: 12),
+              const Text('字幕外觀'),
+              if (widget.appearance != null)
+                ..._appearanceControls(widget.appearance!),
             ],
           ),
         ),
@@ -279,5 +288,102 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
         ),
       ],
     );
+  }
+
+  List<Widget> _appearanceControls(SubtitleAppearance appearance) {
+    final enabled =
+        !_busy && widget.isCurrent() && widget.onAppearanceChanged != null;
+    void update(void Function() apply) {
+      apply();
+      widget.onAppearanceChanged!();
+      setState(() {});
+    }
+
+    Widget slider(
+      String key,
+      String label,
+      double value,
+      double min,
+      double max,
+      double step,
+      void Function(double) onChange,
+    ) {
+      return Column(
+        key: ValueKey(key),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$label ${value.toStringAsFixed(2)}'),
+          Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: ((max - min) / step).round(),
+            onChanged: enabled ? onChange : null,
+          ),
+        ],
+      );
+    }
+
+    return [
+      slider(
+        'appearance-scale',
+        '字體大小',
+        appearance.scale,
+        SubtitleAppearance.minScale,
+        SubtitleAppearance.maxScale,
+        0.05,
+        (value) => update(() => appearance.scale = value),
+      ),
+      slider(
+        'appearance-outline',
+        '描邊粗細',
+        appearance.outline,
+        SubtitleAppearance.minOutline,
+        SubtitleAppearance.maxOutline,
+        0.25,
+        (value) => update(() => appearance.outline = value),
+      ),
+      slider(
+        'appearance-background',
+        '底色濃度',
+        appearance.backgroundAlpha.toDouble(),
+        SubtitleAppearance.minBackgroundAlpha.toDouble(),
+        SubtitleAppearance.maxBackgroundAlpha.toDouble(),
+        1,
+        (value) => update(() => appearance.backgroundAlpha = value.round()),
+      ),
+      slider(
+        'appearance-position',
+        '垂直位置',
+        appearance.position.toDouble(),
+        SubtitleAppearance.minPosition.toDouble(),
+        SubtitleAppearance.maxPosition.toDouble(),
+        1,
+        (value) => update(() => appearance.position = value.round()),
+      ),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final color in SubtitleAppearance.presetColors)
+            KeyedSubtree(
+              key: ValueKey(
+                'appearance-color-0x${color.toRadixString(16).toUpperCase()}',
+              ),
+              child: TextButton(
+                onPressed: enabled
+                    ? () => update(() => appearance.color = color)
+                    : null,
+                style: TextButton.styleFrom(
+                  backgroundColor: Color(color),
+                  foregroundColor: color == 0xFF000000
+                      ? Colors.white
+                      : Colors.black,
+                ),
+                child: Text(color == appearance.color ? '使用中' : '切換'),
+              ),
+            ),
+        ],
+      ),
+    ];
   }
 }

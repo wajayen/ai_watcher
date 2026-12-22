@@ -450,3 +450,23 @@ Windows `0.5.72` 執行紀錄確認 18JAV 目錄回傳瀏覽器驗證 HTTP 403�
 | 52 | 空間管理 | 分列快取、下載、暫存及合併檔占用量。 |
 
 參考 [Kazumi](https://github.com/Predidit/Kazumi)、[KazumiRules](https://github.com/Predidit/KazumiRules)、[PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)、[Jellyfin Android TV](https://github.com/jellyfin/jellyfin-androidtv)、[HGhub Plugins](https://github.com/CoderL98/hghub-plugins)、[ShortDrama](https://github.com/maiizii/shortdrama) 與 [AIIvideo](https://github.com/zhaoruizhe81/AIIvideo)。
+## GitHub 同類專案建議清單（基準 0.5.97）
+
+2026-12-22 重新比對 NipaPlay-Reload、BiliSail、MisaTV、SyncWe、simple_live_N 與 PiliBabel，只列上面 1–52 項沒有涵蓋的方向。編號自 53 起，沿用每項單獨編譯與提交的節奏。
+
+| 編號 | 項目 | 改善方向 |
+| --- | --- | --- |
+| 53 | 彈彈PLAY 彈幕比對 | 依劇名與集數比對彈彈PLAY 來源，失敗時退回站源彈幕並提示差異。 |
+| 54 | 追番時間表 | 依週幾與時區列出正在追蹤劇目的下一集時間，過期自動標記。 |
+| 55 | 雲端觀看歷史同步 | 經 WebDAV 同步收藏、進度與設定，跨裝置以本機時區換算。 |
+| 56 | 追幀加速 | 串流落後超過閾值時小幅提高倍速追回到即時，恢復後還原設定倍速。 |
+| 57 | 桌面懸停預覽 | Windows 與 macOS 滑鼠停在卡片上延遲顯示縮圖預覽，不佔用播放資源。 |
+| 58 | 多視窗並行播放 | Windows 允許獨立視窗播放同時繼續瀏覽目錄，視窗間共用偏好設定。 |
+| 59 | 連播順序與隨機 | 連播可選順序、倒序與隨機，隨機模式排除已看集數。 |
+| 60 | 站源登入帳號 | 綁定站源帳號以取得需登入的畫質，登入失效時退回匿名解析。 |
+| 61 | 離線字幕與彈幕 | 下載時一併保存字幕與彈幕，離線播放沿用同一份資料。 |
+| 62 | 界面多語言 | 介面與站源欄位可切簡體、繁體與英文，缺失字串回退英文。 |
+| 63 | 自訂播放快捷鍵 | Windows 與 macOS 可重映快捷鍵，衝突時提示既有綁定。 |
+| 64 | 音視頻分軌另存 | 下載成品可選 MP4 封裝、MKV 封裝或音視頻分軌保存。 |
+| 65 | 同步觀看房間 | 區網房間內對齊播放位置與暫停，並共用聊天欄。 |
+

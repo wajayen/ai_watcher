@@ -33,6 +33,7 @@ import 'player_menu.dart';
 import 'player_tracks.dart';
 import 'player_lifecycle.dart';
 import 'playback_track_preferences.dart';
+import 'subtitle_appearance.dart';
 import 'subtitle_timing.dart';
 import 'player_video_viewport.dart';
 import 'television_controls.dart';
@@ -978,6 +979,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _forceOnline = false;
       _subtitleTiming.reset();
       _subtitleOffset.value = 0;
+      _subtitleAppearance.reset();
     }
     final warmed =
         handoffPlan ??
@@ -1210,6 +1212,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   final _trackPreferences = PlaybackTrackPreferences();
   final _subtitleTiming = SubtitleTiming();
   final _subtitleOffset = ValueNotifier<double>(0);
+  final _subtitleAppearance = SubtitleAppearance();
 
   Future<void> _openTracks() async {
     if (_closed || _plan == null || CastController.current.isCasting) {
@@ -1225,6 +1228,9 @@ class _PlayerScreenState extends State<PlayerScreen>
           subtitleOffsetSeconds: offset,
           onTimingShift: (delta) => _shiftSubtitle(delta),
           onTimingReset: () => _resetSubtitleTiming(),
+          appearance: _subtitleAppearance,
+          onAppearanceChanged: () async =>
+              await _subtitleAppearance.apply(_player),
           player: _player,
           television: _television,
           importBudget: _trackPreferences.importBudget,

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:watcher/player_tracks.dart';
 import 'package:watcher/subtitle_import.dart';
+import 'package:watcher/subtitle_appearance.dart';
 import 'package:watcher/subtitle_timing.dart';
 
 import 'player_fixtures.dart';
@@ -180,6 +181,63 @@ void main() {
       },
     );
   }
+  testWidgets('subtitle appearance sliders and color presets report changes', (
+    tester,
+  ) async {
+    final platform = TrackPlayer();
+    platform.state = platform.state.copyWith(
+      tracks: const Tracks(subtitle: [SubtitleTrack('1', 'Subtitle', 'zh')]),
+    );
+    final appearance = SubtitleAppearance();
+    var changed = 0;
+    var current = true;
+    Future<void> pump() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerTracksDialog(
+            player: Player(platformPlayer: platform),
+            isCurrent: () => current,
+            importBudget: SubtitleImportBudget(),
+            subtitleOffsetSeconds: 0,
+            appearance: appearance,
+            onAppearanceChanged: () => changed++,
+          ),
+        ),
+      );
+    }
+
+    await pump();
+    final texts = find
+        .byType(Text)
+        .evaluate()
+        .map((e) => (e.widget as Text).data ?? '')
+        .toList();
+    expect(texts, contains('字幕外觀'));
+    expect(texts.any((s) => s.startsWith('字體大小 ')), isTrue);
+    final scaleSlider = find.descendant(
+      of: find.byKey(const ValueKey('appearance-scale')),
+      matching: find.byType(Slider),
+    );
+    await tester.ensureVisible(scaleSlider);
+    await tester.drag(scaleSlider, const Offset(-160, 0));
+    await tester.pump();
+    expect(appearance.scale, isNot(SubtitleAppearance.minScale));
+    final preset = find.byKey(const ValueKey('appearance-color-0xFFFFF2C4'));
+    await tester.ensureVisible(preset);
+    await tester.tap(preset);
+    await tester.pump();
+    expect(appearance.color, 0xFFFFF2C4);
+    expect(changed, greaterThanOrEqualTo(2));
+
+    current = false;
+    await pump();
+    final before = changed;
+    await tester.drag(scaleSlider, const Offset(160, 0));
+    await tester.pump();
+    expect(changed, before);
+    await platform.dispose();
+  });
+
   testWidgets('television opens with an actionable keyboard focus', (
     tester,
   ) async {

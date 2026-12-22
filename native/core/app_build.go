@@ -2,7 +2,7 @@ package core
 
 import "errors"
 
-var buildAllSources = "false"
+var buildAllSources = "true"
 var buildVersion = "development"
 var buildIdentity = ""
 

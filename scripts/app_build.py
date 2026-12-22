@@ -25,7 +25,7 @@ def project_version(root=None):
 
 @dataclass(frozen=True)
 class BuildVariant:
-    all_sources: bool = False
+    all_sources: bool = True
     pinned_version: tuple | None = None
     build_identity: str = ''
 
