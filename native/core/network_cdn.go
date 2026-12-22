@@ -162,7 +162,7 @@ func (transport *cdnTransport) tlsProxyDialer(host string) func(context.Context,
 			config = transport.base.TLSClientConfig.Clone()
 		}
 		config.ServerName = host
-		config.NextProtos = []string{"http/1.1"}
+		config.NextProtos = []string{"h2", "http/1.1"}
 		secured := tls.Client(connection, config)
 		if transport.base.TLSHandshakeTimeout > 0 {
 			var cancel context.CancelFunc

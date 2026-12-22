@@ -246,47 +246,50 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
         });
       return Scaffold(
         appBar: AppBar(title: const Text('站源管理')),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 16),
-                    child: Text('勾選要顯示在瀏覽介面的站源。各站源也可分別更新與檢測；離開此頁後更新工作仍會繼續。'),
-                  ),
-                  if (sources.isEmpty)
+        body: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
                     const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text('目前使用者沒有可用站源'),
+                      padding: EdgeInsets.only(bottom: 16),
+                      child: Text('勾選要顯示在瀏覽介面的站源。各站源也可分別更新與檢測；離開此頁後更新工作仍會繼續。'),
                     ),
-                  for (final group in SourceGroup.fromSources(sources))
-                    if (group.sources.length > 1)
-                      Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: ExpansionTile(
-                          key: PageStorageKey('source-group-${group.id}'),
-                          initiallyExpanded: group.sources.any(
-                            (source) => source.id == widget.initialSource,
+                    if (sources.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('目前使用者沒有可用站源'),
+                      ),
+                    for (final group in SourceGroup.fromSources(sources))
+                      if (group.sources.length > 1)
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ExpansionTile(
+                            key: PageStorageKey('source-group-${group.id}'),
+                            initiallyExpanded: group.sources.any(
+                              (source) => source.id == widget.initialSource,
+                            ),
+                            leading: const Icon(Icons.hub_outlined),
+                            title: Text(group.name),
+                            subtitle: Text(
+                              '${group.sources.length} 個入口 · ${group.sources.fold<int>(0, (count, source) => count + (_statuses[source.id]?.count ?? 0))} 部',
+                            ),
+                            childrenPadding: const EdgeInsets.all(8),
+                            children: [
+                              for (final source in group.sources)
+                                _sourceCard(source),
+                            ],
                           ),
-                          leading: const Icon(Icons.hub_outlined),
-                          title: Text(group.name),
-                          subtitle: Text(
-                            '${group.sources.length} 個入口 · ${group.sources.fold<int>(0, (count, source) => count + (_statuses[source.id]?.count ?? 0))} 部',
-                          ),
-                          childrenPadding: const EdgeInsets.all(8),
-                          children: [
-                            for (final source in group.sources)
-                              _sourceCard(source),
-                          ],
-                        ),
-                      )
-                    else
-                      for (final source in group.sources) _sourceCard(source),
-                ],
+                        )
+                      else
+                        for (final source in group.sources) _sourceCard(source),
+                  ],
+                ),
               ),
             ),
           ),

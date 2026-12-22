@@ -5,10 +5,12 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -58,6 +60,58 @@ func TestDoPreparedCatalogRequestRetriesAfterAlpnAlert(t *testing.T) {
 	if !transport.failed {
 		t.Fatal("transport did not return the TLS protocol alert")
 	}
+}
+
+func TestDoPreparedCatalogRequestRetriesWithH2AfterHttp11Alert(t *testing.T) {
+	var dialCalls int32
+	var handlerCalls int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&handlerCalls, 1)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer server.Close()
+	server.TLS.NextProtos = []string{"h2"}
+	defaultDialer := &net.Dialer{Timeout: 10 * time.Second}
+	base := server.Client().Transport.(*http.Transport).Clone()
+	base.TLSClientConfig.InsecureSkipVerify = true
+	base.ForceAttemptHTTP2 = true
+	base.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if atomic.AddInt32(&dialCalls, 1) <= 2 {
+			return nil, errors.New("remote error: tls: no application protocol")
+		}
+		return defaultDialer.DialContext(ctx, network, address)
+	}
+	d := &Downloader{
+		client:  &http.Client{Transport: base, Timeout: 30 * time.Second},
+		limiter: newRequestLimiter(3, 250*time.Millisecond),
+	}
+	req, err := http.NewRequest(http.MethodGet, server.URL+"/api/hongguo/play", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := d.doPreparedCatalogRequest(req, 0, nil)
+	if err != nil {
+		t.Fatalf("h2 fallback retry failed: %v", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected status %d", response.StatusCode)
+	}
+	if got := atomic.LoadInt32(&handlerCalls); got != 1 {
+		t.Fatalf("expected a single successful handler call, got %d", got)
+	}
+	if got := atomic.LoadInt32(&dialCalls); got != 3 {
+		t.Fatalf("expected http/1.1 then h2 fallback attempts, got %d dial attempts", got)
+	}
+}
+
+type fnTransport struct {
+	fn func(req *http.Request) (*http.Response, error)
+}
+
+func (t *fnTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return t.fn(req)
 }
 
 type emptyBodyTransport struct {

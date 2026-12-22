@@ -91,7 +91,7 @@ class AppBuildTests(unittest.TestCase):
             for enabled in [False, True]:
                 with self.subTest(target=target, all_sources=enabled):
                     script = root / f'build_{target}.py'
-                    arguments = [str(script)] + (['--all-sources'] if enabled else [])
+                    arguments = [str(script)] + (['--all-sources'] if enabled else ['--no-all-sources'])
                     with mock.patch.object(sys, 'argv', arguments), \
                             mock.patch.dict(os.environ, {'PATH': '/tools'}, clear=True), \
                             mock.patch('platform.system', return_value='Windows'), \

@@ -16,24 +16,108 @@ func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoI
 	if !hongguoNumericID.MatchString(videoID) {
 		return providerMedia{}, errors.New("红果视频 ID 无效")
 	}
-	payload := map[string]any{
+	legacyPayload := map[string]any{
 		"video_id": videoID, "content_type": 1,
 		"biz_param": map[string]any{"need_all_video_definition": true, "video_platform": 3},
 	}
-	result, err := downloader.hongguoAppRequest(ctx, http.MethodPost, "/novel/player/video_model/v1/", nil, payload)
-	if err != nil {
-		return providerMedia{}, err
+	modelPayload := hongguoAppModelPayload(videoID, "1004")
+	preloadPayload := hongguoAppPreloadPayload(videoID)
+	routes := []hongguoAppRoute{
+		{base: hongguoAppBaseURL, path: "/novel/player/video_model/v1/", versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
+		{base: hongguoAppBaseURL, path: "/novel/player/multi_video_model/player/v1", versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
+		{base: hongguoAppFallbackBaseURL, path: "/novel/player/multi_video_model/player/v1", versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
+		{base: hongguoAppBaseURL, path: "/reading/bookapi/video_tab/multi_video_model/v1/", versionCode: "74332", versionName: "7.4.3.32", payload: modelPayload},
+		{base: "https://api5-normal-sinfonlinec.fqnovel.com", path: "/novel/player/video_model/v1/", versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
+		{base: "https://reading.snssdk.com", path: "/novel/player/multi_video_model/preload/v1", versionCode: "74532", versionName: "7.4.5.32", payload: preloadPayload},
+		{base: hongguoAppBaseURL, path: "/novel/player/multi_video_model/v1/", versionCode: "73532", versionName: "7.3.5.32", payload: legacyPayload},
 	}
-	data := nestedMap(result, "data")
-	model, _ := data["video_model"].(map[string]any)
-	if encoded, ok := data["video_model"].(string); ok {
-		decoder := json.NewDecoder(strings.NewReader(encoded))
-		decoder.UseNumber()
-		if err := decoder.Decode(&model); err != nil {
-			return providerMedia{}, errors.New("红果 App 播放信息格式异常")
+	var lastErr error
+	for _, route := range routes {
+		result, err := downloader.hongguoAppRequest(ctx, http.MethodPost, route.path, nil, route.payload, hongguoAppRouteOverride{base: route.base, versionCode: route.versionCode, versionName: route.versionName})
+		if err != nil {
+			lastErr = err
+			continue
 		}
+		model, ok := findHongguoVideoModel(result)
+		if !ok {
+			lastErr = errors.New("红果 App 接口未返回播放信息")
+			continue
+		}
+		media, err := selectHongguoAppMedia(model)
+		if err == nil {
+			return media, nil
+		}
+		lastErr = err
 	}
-	return selectHongguoAppMedia(model)
+	return providerMedia{}, lastErr
+}
+
+type hongguoAppRoute struct {
+	base        string
+	path        string
+	versionCode string
+	versionName string
+	payload     map[string]any
+}
+
+func hongguoAppModelPayload(videoID, contentType string) map[string]any {
+	return map[string]any{
+		"video_id": videoID, "content_type": contentType,
+		"biz_param": map[string]any{
+			"detail_page_version": 0, "device_level": 3, "disable_digg_stat": false,
+			"need_all_video_definition": true, "need_mp4_align": false,
+			"use_os_player": false, "use_server_dns": false, "video_platform": 1024,
+		},
+	}
+}
+
+func hongguoAppPreloadPayload(videoID string) map[string]any {
+	return map[string]any{
+		"biz_param": map[string]any{
+			"detail_page_version": 0, "device_level": 2, "disable_digg_stat": false,
+			"need_all_video_definition": true, "need_mp4_align": false,
+			"use_os_player": false, "use_server_dns": false, "video_platform": 1024,
+		},
+		"dr_scene":           "preload",
+		"mixed_video_id_map": map[string]any{"1004": []string{videoID}},
+	}
+}
+
+func findHongguoVideoModel(result map[string]any) (map[string]any, bool) {
+	var found map[string]any
+	var walk func(value any, depth int) bool
+	walk = func(value any, depth int) bool {
+		if depth > 6 || found != nil {
+			return false
+		}
+		switch current := value.(type) {
+		case map[string]any:
+			if nested, ok := current["video_model"].(map[string]any); ok && len(nested) > 0 {
+				found = nested
+				return true
+			}
+			if encoded, ok := current["video_model"].(string); ok && strings.TrimSpace(encoded) != "" {
+				decoder := json.NewDecoder(strings.NewReader(encoded))
+				decoder.UseNumber()
+				if err := decoder.Decode(&found); err == nil && found != nil {
+					return true
+				}
+			}
+			for _, child := range current {
+				if walk(child, depth+1) {
+					return true
+				}
+			}
+		case []any:
+			for _, child := range current {
+				if walk(child, depth+1) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return found, walk(result, 0)
 }
 
 func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {

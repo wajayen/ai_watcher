@@ -15,6 +15,12 @@ import (
 	"time"
 )
 
+type hongguoAppRouteOverride struct {
+	base        string
+	versionCode string
+	versionName string
+}
+
 const hongguoAppBaseURL = "https://api5-normal-sinfonlineb.fqnovel.com"
 
 const hongguoAppFallbackBaseURL = "https://api5-normal-sinfonlinea.fqnovel.com"
@@ -128,14 +134,26 @@ func hongguoCatalogHasMore(state *hongguoCatalogState) bool {
 	return false
 }
 
-func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, path string, extra url.Values, payload any) (map[string]any, error) {
+func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, path string, extra url.Values, payload any, overrides ...hongguoAppRouteOverride) (map[string]any, error) {
 	client := downloader.hongguoClient()
 	client.mu.Lock()
 	base, deviceID, installID := client.baseURL, client.state.DeviceID, client.state.InstallID
 	client.mu.Unlock()
+	versionCode, versionName := "73532", "7.3.5.32"
+	for _, override := range overrides {
+		if trimmed := strings.TrimSpace(override.base); trimmed != "" {
+			base = trimmed
+		}
+		if code := strings.TrimSpace(override.versionCode); code != "" {
+			versionCode = code
+		}
+		if name := strings.TrimSpace(override.versionName); name != "" {
+			versionName = name
+		}
+	}
 	query := url.Values{
-		"aid": {"8662"}, "app_name": {"novelread"}, "version_code": {"73532"}, "version_name": {"7.3.5.32"},
-		"manifest_version_code": {"73532"}, "update_version_code": {"73532"}, "channel": {"update_64"},
+		"aid": {"8662"}, "app_name": {"novelread"}, "version_code": {versionCode}, "version_name": {versionName},
+		"manifest_version_code": {versionCode}, "update_version_code": {versionCode}, "channel": {"update_64"},
 		"device_platform": {"android"}, "os": {"android"}, "ssmix": {"a"}, "device_type": {"25053RT47C"},
 		"device_brand": {"Redmi"}, "language": {"zh"}, "os_api": {"36"}, "os_version": {"16"},
 		"resolution": {"1280*2772"}, "dpi": {"520"}, "ac": {"wifi"}, "device_id": {deviceID}, "iid": {installID},

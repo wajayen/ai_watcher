@@ -261,9 +261,15 @@ func (d *Downloader) doPreparedCatalogRequest(request *http.Request, timeout tim
 	}
 	response, err := d.client.Do(request)
 	if err != nil && isAlpnProtocolError(err) {
-		if fallback := d.alpnFallbackClient(timeout); fallback != nil {
+		if fallback := d.alpnFallbackClient(timeout, "http/1.1"); fallback != nil {
 			if retryResponse, retryErr := fallback.Do(request); retryErr == nil {
 				response, err = retryResponse, nil
+			} else if isAlpnProtocolError(retryErr) {
+				if h2Fallback := d.alpnFallbackClient(timeout, "h2"); h2Fallback != nil {
+					if h2Response, h2Err := h2Fallback.Do(request); h2Err == nil {
+						response, err = h2Response, nil
+					}
+				}
 			}
 		}
 	}
@@ -297,9 +303,10 @@ func unwrapHTTPTransport(rt http.RoundTripper) *http.Transport {
 	return nil
 }
 
-// alpnFallbackClient builds a one-shot client pinning HTTP/1.1, retrying a request
-// that failed with a TLS protocol alert. Returns nil when the main client is absent.
-func (d *Downloader) alpnFallbackClient(timeout time.Duration) *http.Client {
+// alpnFallbackClient builds a one-shot client pinned to the given ALPN protocol,
+// retrying a request that failed with a TLS protocol alert. Returns nil when the
+// main client is absent.
+func (d *Downloader) alpnFallbackClient(timeout time.Duration, protocols ...string) *http.Client {
 	if d.client == nil {
 		return nil
 	}
@@ -311,7 +318,10 @@ func (d *Downloader) alpnFallbackClient(timeout time.Duration) *http.Client {
 	if transport.TLSClientConfig != nil {
 		config = transport.TLSClientConfig.Clone()
 	}
-	config.NextProtos = []string{"http/1.1"}
+	config.NextProtos = protocols
+	if len(config.NextProtos) == 0 {
+		config.NextProtos = []string{"http/1.1"}
+	}
 	transport.TLSClientConfig = config
 	client := &http.Client{Transport: transport, CheckRedirect: d.client.CheckRedirect}
 	if timeout > 0 {
