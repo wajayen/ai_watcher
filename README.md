@@ -1,6 +1,6 @@
 # 觀影者
 
-目前功能版本 `0.6.17`。提供站源瀏覽、搜尋、分集播放、下載及 MP4 後製；支援自訂下載目錄、區網下載影片優先播放與投影、單集及整季複製搬移。區網傳輸核對來源及成品，支援中斷續傳；整季恢復清單以 SQLite 逐筆交易保存並隔離損毀資料。Emby 匯出使用獨立穩定位置，投影可沿用選取音軌與文字字幕；同集重試保留外掛字幕，切集不沿用上一集字幕。Windows 桌面端視窗純失焦不中斷播放，MP4 摘要採唯讀驗證避免共用鎖衝突。下載索引提供唯讀救援，備份還原使用有界串流，損毀設定救援先驗證管理員密碼再暫停背景工作。
+目前功能版本 `0.6.18`。提供站源瀏覽、搜尋、分集播放、下載及 MP4 後製；支援自訂下載目錄、區網下載影片優先播放與投影、單集及整季複製搬移。區網傳輸核對來源及成品，支援中斷續傳；整季恢復清單以 SQLite 逐筆交易保存並隔離損毀資料。Emby 匯出使用獨立穩定位置，投影可沿用選取音軌與文字字幕；同集重試保留外掛字幕，切集不沿用上一集字幕。Windows 桌面端視窗純失焦不中斷播放，MP4 摘要採唯讀驗證避免共用鎖衝突。下載索引提供唯讀救援，備份還原使用有界串流，損毀設定救援先驗證管理員密碼再暫停背景工作。
 
 Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版提供 EXE 及完整 ZIP。實機播放、區網及投影的驗證狀態見平台表，合成測試不代表全部設備均已驗證。
 
@@ -19,6 +19,8 @@ Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版�
 觀影者是以 Flutter、Dart 與 Go 建置的多平台短劇、電影、劇集與動漫瀏覽播放應用。站源請求、播放解析、下載、媒體處理及本機媒體管理由應用程式執行；播放來源可用性依各站源當下提供的服務而定。
 
 ## 本輪修正
+- `0.6.18` 紅果取流修正：裝置註冊改用 wayhomeGG recipe（log5-applog-lf.fqnovel.com）取得真實 device_id；新增 skydeadpeng 精確路由 api5-normal-sinfonlinea.fqnovel.com/novel/player/multi_video_model/player/v1（versionCode 74332、channel vivo_8662_64、device_type PGT-AN10、device_level=1 享 bytevc1 可播檔）；djapi 備缴 TLS 失敗改明文降級；簽章查詢恢復 N3 fixture 中 20 錨順序修復 TestSignHongguoPlaybackV5MatchesN3Fixture；webModelPayload device_level 4→1、source 4→0。live 全鏈探測取得 hongguoduanju.com/video/public/{vid}/360p.mp4（HTTP 206）；安利接口對匿名裝置仍回空 body，網頁僅 360p 可用，1080p 暫不可得。紅果快取 188 部與 17 個啟用站源未刪溛。
+
 - `0.6.17` 紅果高畫質取流修正：對齊 N3urda hongguo-mobile-v5 JS 簽名（SM3 canonical 由 10 鍵改完整 20 鍵順序＋`_rticket`），並依 `signPlayback` 以 `_rticket` 0～1023 offset 逐組計算分支、只取 branch=12 的組合送出，解決舊固定時間戳簽章導致 branch≠12 全部回空 body；補 `math/rand` 來源、修復 V5 重試迴圈語法缺 `}`；V5 三主機輪詢與 `videoTab` `device_level=3`、畫質四級排序（1080p→720p→540p→360p）、UA 74532 zh_TW；分支失敗保留 `branch`/`ts`/`qs` 除錯欄位。live 全鏈探測取得 `hongguoduanju.com/video/public/{vid}/360p.mp4`（HTTP 200 與 206 均通過）。紅果快取 188 部與 17 個啟用站源未刪減。
 
 - `0.6.16` 紅果播放全路由失敗修正：V5 簽名 URL 僅用 base 丟失路徑致全部路由 HTTP 404，改用完整 `base+path` 簽名（live 探測確認不再 404）；OpenHG 匿名回應為空時重註冊裝置重試；紅果 App 請求補訪客 Cookie 與 X-TT-Trace-Host 標頭；網頁播放器頁 router 資料無播放地址時改解析頁內 JSON-LD 公開 contentUrl（`/video/public/{vid}/360p.mp4` 可直接下載），live 全鏈探測轉綠（一纸休书后第 1 集取流成功）。紅果站源目錄維持 187 部、站源清單 17 個啟用站源未刪減。

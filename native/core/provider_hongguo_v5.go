@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/md5"
 	"crypto/rand"
+	"crypto/sha512"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -683,13 +687,16 @@ func signHongguoPlaybackV5(base string, values url.Values, body []byte, now time
 }
 
 type hongguoV5Route struct {
-	base        string
-	path        string
-	method      string
-	versionCode string
-	versionName string
-	payload     map[string]any
-	query       url.Values
+	base           string
+	path           string
+	method         string
+	versionCode    string
+	versionName    string
+	payload        map[string]any
+	query          url.Values
+	gzipBody       bool
+	userAgent      string
+	queryOverrides map[string]string
 }
 
 func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, videoID string) (providerMedia, error) {
@@ -723,12 +730,22 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 	modelPayload := hongguoAppModelPayload(videoID, "1004")
 	preloadPayload := hongguoAppPreloadPayload(videoID)
 	legacyPayload := map[string]any{"video_id": videoID, "content_type": 1004, "biz_param": map[string]any{"device_level": 3, "video_platform": 3}}
+	webModelPayload := map[string]any{
+		"video_id": videoID, "video_id_type": 0, "device_level": 1,
+		"need_all_video_definition": true, "need_mp4_align": false,
+		"use_os_player": false, "video_platform": 1024, "source": 0, "from_video_id": "",
+	}
 	routes := []hongguoV5Route{
+		// skydeadpeng/hongguo-android-cast 實測配方：/novel/player/multi_video_model/player/v1
+		// 三標頭 V5 簽章 + gzip 正文 + device_level=1（談成 bytevc1 可播檔），
+		// level 3/4 只回 bytevc2-only 模型，所有消費者會排除。
+		{base: "https://api5-normal-sinfonlinea.fqnovel.com", path: "/novel/player/multi_video_model/player/v1", method: http.MethodPost, versionCode: "74332", versionName: "7.4.3.32", payload: hongguoPlayerV1Payload(videoID), gzipBody: true, userAgent: "com.phoenix.read/73932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)", queryOverrides: map[string]string{"app_name": "novelread", "channel": "vivo_8662_64", "device_type": "PGT-AN10", "os_version": "12"}},
+		{base: "https://reading.snssdk.com", path: "/novel/player/video_model/v1/", method: http.MethodPost, versionCode: "74732", versionName: "7.4.7.32", payload: webModelPayload, gzipBody: true, userAgent: "okhttp/4.12.0"},
 		{base: "https://api5-normal-sinfonlinea.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
 		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
 		{base: "https://api5-normal-sinfonlinec.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
 		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/reading/bookapi/video_tab/multi_video_model/v1/", method: http.MethodGet, versionCode: "74532", versionName: "7.4.5.32", query: hongguoVideoTabQuery(videoID)},
-		{base: "https://reading.snssdk.com", path: "/novel/player/video_model/v1/", method: http.MethodPost, versionCode: "74732", versionName: "7.4.7.32", payload: legacyPayload},
+		{base: "https://reading.snssdk.com", path: "/novel/player/video_model/v1/", method: http.MethodPost, versionCode: "74732", versionName: "7.4.7.32", payload: legacyPayload, gzipBody: true, userAgent: "okhttp/4.12.0"},
 		{base: "https://reading.snssdk.com", path: "/novel/player/multi_video_model/preload/v1", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: preloadPayload},
 	}
 	var lastErr error
@@ -749,12 +766,34 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 				values.Set("update_version_code", route.versionCode)
 				values.Set("manifest_version_code", route.versionCode)
 			}
+			for key, value := range route.queryOverrides {
+				values.Set(key, value)
+			}
 			var body []byte
 			if route.payload != nil && route.method == http.MethodPost {
-				var marshalErr error
-				if body, marshalErr = json.Marshal(route.payload); marshalErr != nil {
+				rawJSON, marshalErr := json.Marshal(route.payload)
+				if marshalErr != nil {
 					lastErr = marshalErr
 					continue
+				}
+				if route.gzipBody {
+					var gz bytes.Buffer
+					gzw, gzErr := gzip.NewWriterLevel(&gz, gzip.BestCompression)
+					if gzErr != nil {
+						lastErr = gzErr
+						continue
+					}
+					if _, gzErr = gzw.Write(rawJSON); gzErr != nil {
+						lastErr = gzErr
+						continue
+					}
+					if gzErr = gzw.Close(); gzErr != nil {
+						lastErr = gzErr
+						continue
+					}
+					body = gz.Bytes()
+				} else {
+					body = rawJSON
 				}
 			}
 			var signed hongguoV5Request
@@ -780,8 +819,16 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 			}
 			if route.method == http.MethodPost {
 				request.Header.Set("Content-Type", "application/json; charset=utf-8")
+				request.Header.Set("Accept", "application/json")
+				if route.gzipBody {
+					request.Header.Set("Content-Encoding", "gzip")
+				}
 			}
-			request.Header.Set("User-Agent", hongguoV5PlayerUA)
+			if route.userAgent != "" {
+				request.Header.Set("User-Agent", route.userAgent)
+			} else {
+				request.Header.Set("User-Agent", hongguoV5PlayerUA)
+			}
 			for key, value := range signed.Headers {
 				request.Header.Set(key, value)
 			}
@@ -856,36 +903,143 @@ type hongguoDeviceReg struct {
 	InstallID string
 }
 
+var hongguoRegisterKdfSaltHex = "4dd4c2e6b83162090e52b3c7a6733ba41cb2462b829ab58a196b39db57177524f49baf7f08e8d68d26a72e37c1a95a2f1f05a51892aef2949732b62a38aadd58"
+
+// hongguoTTEncrypt 對齊 wayhomeGG/hongguo-downloader：MAGIC(6B) + 隨機32B +
+// AES-128-CBC(key/iv 來自 SHA512(SHA512(rnd)+KDF_SALT)) 加密 SHA512(data)+data。
+func hongguoTTEncrypt(data []byte) ([]byte, error) {
+	salt, err := hex.DecodeString(hongguoRegisterKdfSaltHex)
+	if err != nil {
+		return nil, err
+	}
+	rnd := make([]byte, 32)
+	if _, err := rand.Read(rnd); err != nil {
+		return nil, err
+	}
+	inner := sha512.Sum512(rnd)
+	derived := sha512.Sum512(append(inner[:], salt...))
+	dataDigest := sha512.Sum512(data)
+	plain := append(dataDigest[:], data...)
+	pad := 16 - len(plain)%16
+	plain = append(plain, bytes.Repeat([]byte{byte(pad)}, pad)...)
+	block, err := aes.NewCipher(derived[:16])
+	if err != nil {
+		return nil, err
+	}
+	ciphertext := make([]byte, len(plain))
+	cipher.NewCBCEncrypter(block, derived[16:32]).CryptBlocks(ciphertext, plain)
+	magic, err := hex.DecodeString("746305100000")
+	if err != nil {
+		return nil, err
+	}
+	return append(append(magic, rnd...), ciphertext...), nil
+}
+
+func hongguoRandomHex(n int) string {
+	buf := make([]byte, n)
+	if _, err := rand.Read(buf); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(buf)
+}
+
+// registerHongguoDevice 對齊 wayhomeGG/hongguo-downloader（2026-12-21 修復版）：
+// log5-applog-lf.fqnovel.com 加密註冊接口會回傳真實 device_id / install_id，
+// 舊 log.snssdk.com 明文註冊固定回 0 導致播放模型空回應。
 func (d *Downloader) registerHongguoDevice(ctx context.Context) (*hongguoDeviceReg, error) {
-	body := map[string]any{
-		"magic_tag": "ss_app_log",
-		"header": map[string]any{
-			"aid":          8662,
-			"package":      "com.phoenix.read",
-			"device_model": "25053RT47C",
-			"device_brand": "Redmi",
-			"cpu_abi":      "arm64-v8a",
-			"os":           "Android",
-			"os_version":   "16",
-			"os_api":       36,
-			"channel":      "update_64",
-			"resolution":   "1220*2772",
-			"carrier":      "ChinaMobile",
+	cdid := newHongguoDeviceID()
+	nowMS := time.Now().UnixMilli()
+	header := map[string]any{
+		"display_name":          "红果免费短剧",
+		"update_version_code":   73932,
+		"manifest_version_code": 73932,
+		"app_version_minor":     "7.3.9.32",
+		"aid":                   8662,
+		"channel":               "update_64",
+		"package":               "com.phoenix.read",
+		"app_version":           "7.3.9.32",
+		"version_code":          73932,
+		"sdk_version":           "3.7.0-rc.34-fanqie-xiaoshuo",
+		"sdk_target_version":    29,
+		"git_hash":              "3a88f4e",
+		"os":                    "Android",
+		"os_version":            "16",
+		"os_api":                36,
+		"device_model":          hongguoV5DeviceType,
+		"device_brand":          "Redmi",
+		"cpu_abi":               "arm64-v8a",
+		"release_build":         "b5e187f",
+		"density_dpi":           520,
+		"display_density":       "mdpi",
+		"resolution":            "1280x2772",
+		"language":              "zh",
+		"timezone":              8,
+		"access":                "wifi",
+		"not_request_sender":    0,
+		"carrier":               "CHINA MOBILE",
+		"mcc_mnc":               "46000",
+		"rom":                   "eng.root.20231116.160340",
+		"rom_version":           "W528JS release-keys",
+		"cdid":                  cdid,
+		"sig_hash":              "56a962410c494bbaf0b58dba20cae56f",
+		"openudid":              hongguoRandomHex(8),
+		"clientudid":            newHongguoDeviceID(),
+		"ipv6_list":             []string{},
+		"region":                "CN",
+		"tz_name":               "Asia/Shanghai",
+		"tz_offset":             28800,
+		"sim_region":            "cn",
+		"sim_serial_number":     []string{},
+		"oaid_may_support":      false,
+		"req_id":                newHongguoDeviceID(),
+		"device_platform":       "android",
+		"custom": map[string]any{
+			"account_region_src": "fallback", "account_region": "cn",
+			"host_bit": 64, "dragon_device_type": "phone",
 		},
-		"_gen_time": time.Now().UnixMilli(),
+		"pre_installed_channel":  "",
+		"apk_first_install_time": nowMS,
+		"is_system_app":          0,
+		"sdk_flavor":             "china",
+		"guest_mode":             0,
 	}
-	raw, err := json.Marshal(body)
+	raw, err := json.Marshal(map[string]any{"magic_tag": "ss_app_log", "header": header, "_gen_time": nowMS})
 	if err != nil {
 		return nil, err
 	}
-	ts := strconv.FormatInt(time.Now().UnixNano(), 10)
-	u := "https://log.snssdk.com/service/2/device_register/?req_id=" + ts + "&_rticket=" + ts
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(raw))
+	var gz bytes.Buffer
+	gzw, err := gzip.NewWriterLevel(&gz, gzip.BestCompression)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	req.Header.Set("User-Agent", "com.phoenix.read")
+	if _, err := gzw.Write(raw); err != nil {
+		return nil, err
+	}
+	if err := gzw.Close(); err != nil {
+		return nil, err
+	}
+	encrypted, err := hongguoTTEncrypt(gz.Bytes())
+	if err != nil {
+		return nil, err
+	}
+	ts := strconv.FormatInt(nowMS, 10)
+	u := "https://log5-applog-lf.fqnovel.com/service/2/device_register/?tt_data=a&cronet_version=8d40f833_2026-03-03&ttnet_version=4.2.243.31-douyin&use_store_region_cookie=1&req_id=" + ts
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(encrypted))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/octet-stream;tt-data=a")
+	req.Header.Set("User-Agent", hongguoV5PlayerUA)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("log-encode-type", "gzip")
+	req.Header.Set("x-ss-dp", "8662")
+	req.Header.Set("x-ss-req-ticket", ts)
+	req.Header.Set("x-vc-bdturing-sdk-version", "4.0.3.cn")
+	req.Header.Set("lc", "101")
+	req.Header.Set("sdk-version", "2")
+	req.Header.Set("passport-sdk-version", "5051452")
+	req.Header.Set("x-neptune", "-8|50:51:59:30:40:47:49:39")
+	req.Header.Set("x-ss-stub", strings.ToUpper(fmt.Sprintf("%x", md5.Sum(encrypted))))
 	cli := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{ForceAttemptHTTP2: false}}
 	defer cli.CloseIdleConnections()
 	resp, err := cli.Do(req)
@@ -901,13 +1055,42 @@ func (d *Downloader) registerHongguoDevice(ctx context.Context) (*hongguoDeviceR
 		return nil, err
 	}
 	var parsed struct {
-		DeviceIDStr  string `json:"device_id_str"`
-		InstallIDStr string `json:"install_id_str"`
+		DeviceIDStr  json.RawMessage `json:"device_id_str"`
+		DeviceID     json.RawMessage `json:"device_id"`
+		InstallIDStr json.RawMessage `json:"install_id_str"`
+		InstallID    json.RawMessage `json:"install_id"`
 	}
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return nil, err
 	}
-	return &hongguoDeviceReg{DeviceID: firstNonEmptyString(parsed.DeviceIDStr), InstallID: firstNonEmptyString(parsed.InstallIDStr)}, nil
+	deviceID := hongguoPickNumericID(parsed.DeviceIDStr, parsed.DeviceID)
+	installID := hongguoPickNumericID(parsed.InstallIDStr, parsed.InstallID)
+	if deviceID == "" || installID == "" {
+		return nil, fmt.Errorf("红果设备注册未返回有效 device_id/install_id")
+	}
+	return &hongguoDeviceReg{DeviceID: deviceID, InstallID: installID}, nil
+}
+
+// hongguoPickNumericID 對齊 wayhomeGG pickNumericId：接受正整數字串或 JSON 數字，0 與空值視為無效。
+func hongguoPickNumericID(preferred, fallback json.RawMessage) string {
+	for _, raw := range []json.RawMessage{preferred, fallback} {
+		trimmed := strings.TrimSpace(string(raw))
+		if trimmed == "" || trimmed == "null" {
+			continue
+		}
+		var number json.Number
+		if err := json.Unmarshal(raw, &number); err == nil {
+			if value := number.String(); value != "0" {
+				return value
+			}
+			continue
+		}
+		var text string
+		if err := json.Unmarshal(raw, &text); err == nil && hongguoNumericID.MatchString(text) && text != "0" {
+			return text
+		}
+	}
+	return ""
 }
 
 func firstNonEmptyString(v string) string {
@@ -915,6 +1098,19 @@ func firstNonEmptyString(v string) string {
 		return ""
 	}
 	return v
+}
+
+func hongguoPlayerV1Payload(videoID string) map[string]any {
+	return map[string]any{
+		"biz_param": map[string]any{
+			"detail_page_version": 0, "device_level": 1, "disable_digg_stat": false,
+			"disable_video_relate_book": false, "need_all_video_definition": true,
+			"need_mp4_align": false, "use_os_player": false, "use_server_dns": false,
+			"video_platform": 1024,
+		},
+		"mixed_video_id_map": map[string]any{"1004": []string{videoID}},
+		"dr_scene":           "player",
+	}
 }
 
 func hongguoV5Gzip(raw []byte) []byte {

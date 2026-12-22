@@ -79,10 +79,13 @@ func hongguoAppModelPayload(videoID, contentType string) map[string]any {
 	return map[string]any{
 		"video_id": videoID, "content_type": contentType,
 		"biz_param": map[string]any{
-			"detail_page_version": 0, "device_level": 3, "disable_digg_stat": false,
-			"need_all_video_definition": true, "need_mp4_align": false,
-			"use_os_player": false, "use_server_dns": false, "video_platform": 1024,
+			"detail_page_version": 0, "device_level": 1, "disable_digg_stat": false,
+			"disable_video_relate_book": false, "need_all_video_definition": true,
+			"need_mp4_align": false, "use_os_player": false, "use_server_dns": false,
+			"video_platform": 1024,
 		},
+		"mixed_video_id_map": map[string]any{"1004": []string{videoID}},
+		"dr_scene":           "player",
 	}
 }
 
@@ -291,7 +294,7 @@ func hongguoVideoTabQuery(videoID string) url.Values {
 	return url.Values{
 		"video_id":                  {videoID},
 		"video_id_type":             {"0"},
-		"device_level":              {"3"},
+		"device_level":              {"1"},
 		"need_all_video_definition": {"1"},
 		"need_mp4_align":            {"0"},
 		"use_os_player":             {"0"},
