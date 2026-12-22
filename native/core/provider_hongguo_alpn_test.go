@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net/http"
@@ -90,5 +91,17 @@ func TestHongguoAppRequestRetriesEmptyBodyOnFallbackHost(t *testing.T) {
 	wantSecond := strings.TrimPrefix(hongguoAppFallbackBaseURL, "https://")
 	if len(transport.hosts) != 2 || transport.hosts[0] != wantFirst || transport.hosts[1] != wantSecond {
 		t.Fatalf("expected fallback host switch, got %v", transport.hosts)
+	}
+}
+
+func TestUnwrapHTTPTransportThroughWrappers(t *testing.T) {
+	base := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13}}
+	wrapped := &huangguoBrowserTransport{base: &cdnTransport{base: base}}
+	got := unwrapHTTPTransport(wrapped)
+	if got != base {
+		t.Fatalf("unwrap returned %v, want base transport", got)
+	}
+	if unwrapHTTPTransport(&http.Transport{}) == nil {
+		t.Fatal("unwrap should return plain transports directly")
 	}
 }

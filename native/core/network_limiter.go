@@ -280,6 +280,20 @@ func isAlpnProtocolError(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "no application protocol")
 }
 
+// unwrapHTTPTransport reaches the stdlib transport buried inside the browser and
+// CDN wrappers so the HTTP/1.1 fallback keeps their TLS and DNS configuration.
+func unwrapHTTPTransport(rt http.RoundTripper) *http.Transport {
+	switch current := rt.(type) {
+	case *http.Transport:
+		return current
+	case *huangguoBrowserTransport:
+		return unwrapHTTPTransport(current.base)
+	case *cdnTransport:
+		return unwrapHTTPTransport(current.base)
+	}
+	return nil
+}
+
 // alpnFallbackClient builds a one-shot client pinning HTTP/1.1, retrying a request
 // that failed with a TLS protocol alert. Returns nil when the main client is absent.
 func (d *Downloader) alpnFallbackClient(timeout time.Duration) *http.Client {
@@ -287,7 +301,7 @@ func (d *Downloader) alpnFallbackClient(timeout time.Duration) *http.Client {
 		return nil
 	}
 	transport := &http.Transport{}
-	if base, ok := d.client.Transport.(*http.Transport); ok {
+	if base := unwrapHTTPTransport(d.client.Transport); base != nil {
 		transport = base.Clone()
 	}
 	config := &tls.Config{MinVersion: tls.VersionTLS12}
