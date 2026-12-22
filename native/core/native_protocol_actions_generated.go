@@ -52,7 +52,6 @@ var nativeProtocolSourceScope = map[string]string{
 	"catalog":               "source",
 	"categories":            "source",
 	"cover":                 "drama",
-	"danmaku":               "hongguo",
 	"detail":                "drama",
 	"enqueueDownloads":      "drama",
 	"localPlayback":         "drama",

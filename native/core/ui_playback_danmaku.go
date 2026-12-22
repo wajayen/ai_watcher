@@ -28,6 +28,7 @@ type hongguoDanmakuPage struct {
 	StartMS   int64                `json:"startMs"`
 	NextMS    int64                `json:"nextMs"`
 	Total     int64                `json:"total"`
+	Source    string               `json:"source,omitempty"`
 }
 
 type hongguoDanmakuCacheEntry struct {

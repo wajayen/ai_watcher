@@ -68,6 +68,8 @@ func nativeRouteBetter(a, b nativeRouteTelemetry) bool {
 type nativePlaybackChoice struct {
 	danmakuSeries string
 	danmakuVideo  string
+	danmakuTitle   string
+	danmakuEpisode string
 	media         []providerMedia
 	index         int
 	qualities     []int

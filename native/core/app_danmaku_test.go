@@ -290,3 +290,58 @@ func TestNativeDanmakuCancellationDoesNotCancelPlayback(t *testing.T) {
 		t.Fatal("danmaku cancellation changed playback")
 	}
 }
+
+func TestNativeDanmakuDanDanPlayFallback(t *testing.T) {
+	var calls atomic.Int32
+	engine := sourceFixtureEngine(t, func(request *http.Request) (*http.Response, error) {
+		switch request.URL.Path {
+		case "/api/v2/search/anime":
+			if request.URL.Query().Get("keyword") != "Test" {
+				t.Error("wrong search keyword")
+			}
+			if request.Header.Get("X-AppId") == "" || request.Header.Get("X-Signature") == "" {
+				t.Error("missing danmaku signature headers")
+			}
+			calls.Add(1)
+			return rankingHTTPResponse(request, 200, `{"animes":[{"animeTitle":"Test","bangumiId":"33333"}]}`), nil
+		case "/api/v2/bangumi/33333":
+			calls.Add(1)
+			return rankingHTTPResponse(request, 200, `{"bangumi":{"episodes":[{"episodeId":444,"episodeNumber":"7"}]}}`), nil
+		case "/api/v2/comment/444":
+			calls.Add(1)
+			return rankingHTTPResponse(request, 200, `{"comments":[{"p":"5.5,0,FFFFFF,1","m":"Danmaku","cid":777},{"p":"65,0,FFFFFF,2","m":"Late","cid":778},{"p":"100,0,FFFFFF,3","m":"Out","cid":779}],"count":3}`), nil
+		case "/novel/commentapi/comment/list/"+danmakuTestVideo+"/v1/":
+			return rankingHTTPResponse(request, 200, `{"code":1}`), nil
+		}
+		t.Error("unexpected danmaku request: " + request.URL.Path)
+		return rankingHTTPResponse(request, 200, `{}`), nil
+	})
+	choice := nativePlaybackChoices(providerMedia{URL: "https://media.example.test/first.mp4"}, 0, nil)
+	choice.danmakuTitle, choice.danmakuEpisode = "Test", "7"
+	plan, err := engine.nativeOpenPlayback(context.Background(), choice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := nativeInput{PlaybackSession: plan.Session, StartMS: 0, DurationMS: 160000}
+	page, err := engine.nativeDanmaku(context.Background(), input)
+	if err != nil || page.Source != "dandanplay" || page.EpisodeID != "dandanplay:444" || len(page.Items) != 3 || page.Items[1].TimeMS != 65000 || page.Items[2].TimeMS != 100000 || page.NextMS != 160000 || page.Total != 3 {
+		t.Fatalf("danmaku fallback produced wrong page: %+v (%v)", page, err)
+	}
+	if _, err := engine.nativeDanmaku(context.Background(), input); err != nil || calls.Load() != 3 {
+		t.Fatalf("fallback cache did not reuse the page: %v", err)
+	}
+
+	fallbackChoice := nativePlaybackChoices(providerMedia{URL: "https://media.example.test/second.mp4"}, 0, nil)
+	fallbackChoice.danmakuSeries, fallbackChoice.danmakuVideo = danmakuTestSeries, danmakuTestVideo
+	fallbackChoice.danmakuTitle, fallbackChoice.danmakuEpisode = "Test", "7"
+	fallbackPlan, err := engine.nativeOpenPlayback(context.Background(), fallbackChoice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallbackPage, err := engine.nativeDanmaku(context.Background(), nativeInput{PlaybackSession: fallbackPlan.Session, DurationMS: 160000})
+	if err != nil || fallbackPage.Source != "dandanplay" || fallbackPage.EpisodeID != danmakuTestVideo {
+		t.Fatalf("hongguo failure fallback lost identity: %+v (%v)", fallbackPage, err)
+	}
+	engine.nativeReleasePlayback(fallbackPlan.Session)
+}
+

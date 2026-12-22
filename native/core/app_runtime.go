@@ -109,6 +109,8 @@ type Downloader struct {
 	previewMu             sync.Mutex
 	previewSessions       map[string]*huangguoPreviewSession
 	allowHongguoFallback  *atomic.Bool
+	dandanMu              sync.Mutex
+	dandanCache            map[string]hongguoDanmakuCacheEntry
 }
 
 func defaultConfig() Config { return Config{MaxPagesPerSort: 1, PageSize: 30, Retries: 2} }
@@ -321,6 +323,7 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 	fallbackSetting.Store(true)
 	d := &Downloader{cfg: cfg, providerHosts: map[string]string{}, proxyRouter: router,
 		allowHongguoFallback: fallbackSetting,
+		dandanCache:            map[string]hongguoDanmakuCacheEntry{},
 		limiter:              newRequestLimiter(3, 250*time.Millisecond), diagnostics: newDiagnosticLog(directory)}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
@@ -777,5 +780,7 @@ func (engine *nativeEngine) nativeResolve(ctx context.Context, input nativeInput
 	if series, video, valid := hongguoPlaybackIDs(task); valid {
 		choice.danmakuSeries, choice.danmakuVideo = series, video
 	}
+	choice.danmakuTitle = strings.TrimSpace(task.DramaTitle)
+	choice.danmakuEpisode = strings.TrimSpace(task.Chapter.EpisodeString(task.Index))
 	return engine.nativeOpenPlayback(ctx, choice)
 }

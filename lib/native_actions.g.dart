@@ -96,7 +96,6 @@ abstract final class NativeAction {
   };
   static const hongguoActions = <String>{
     cachedRecommendations,
-    danmaku,
     recommendations,
     suggestions,
   };

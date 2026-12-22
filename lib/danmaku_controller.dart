@@ -36,10 +36,7 @@ class DanmakuController extends ChangeNotifier {
   bool _anchorMoving = false;
 
   bool get supported =>
-      _plan != null &&
-      !_plan!.local &&
-      _plan!.session.isNotEmpty &&
-      _plan!.danmakuId.isNotEmpty;
+      _plan != null && !_plan!.local && _plan!.session.isNotEmpty;
   bool get visible =>
       !_closed &&
       supported &&
@@ -57,6 +54,9 @@ class DanmakuController extends ChangeNotifier {
     if (_plan?.local == true) return '本機播放不載入彈幕';
     if (_plan != null && !supported) return '本集暫不支援彈幕';
     if (canRetry) return '彈幕暫不可用，可重試';
+    if (_pages.isNotEmpty && _pages.values.first.source == 'dandanplay') {
+      return '彈彈PLAY 彈幕與站源不同步';
+    }
     if (loading && _pages.isEmpty) return '正在載入彈幕';
     if (_pages.isNotEmpty) {
       return items.isEmpty ? '這段暫無彈幕' : '已載入 ${items.length} 則彈幕';

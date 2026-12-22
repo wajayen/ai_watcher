@@ -19,11 +19,13 @@ class DanmakuPage {
     required this.startMs,
     required this.nextMs,
     required this.items,
+    this.source = 'hongguo',
   });
   final String episodeId;
   final int startMs;
   final int nextMs;
   final List<DanmakuItem> items;
+  final String source;
 
   factory DanmakuPage.fromJson(
     Map<String, dynamic> json, {
@@ -31,9 +33,12 @@ class DanmakuPage {
     required int startMs,
     required int durationMs,
   }) {
+    final source = json['source'] is String && json['source'] == 'dandanplay'
+        ? 'dandanplay'
+        : 'hongguo';
     final next = json['nextMs'];
     final rows = json['items'];
-    if (json['episodeId'] != episodeId ||
+    if ((source == 'hongguo' && json['episodeId'] != episodeId) ||
         json['startMs'] != startMs ||
         next is! int ||
         next <= startMs ||
@@ -75,6 +80,7 @@ class DanmakuPage {
       startMs: startMs,
       nextMs: next,
       items: List.unmodifiable(items),
+      source: source,
     );
   }
 }
