@@ -634,6 +634,22 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 	client.mu.Lock()
 	deviceID, installID := client.state.DeviceID, client.state.InstallID
 	client.mu.Unlock()
+	if deviceID == "" || deviceID == "0" || installID == "" || installID == "0" {
+		if reg, err := d.registerHongguoDevice(ctx); err == nil && reg != nil {
+			if reg.DeviceID != "" {
+				deviceID = reg.DeviceID
+				client.mu.Lock()
+				client.state.DeviceID = reg.DeviceID
+				client.mu.Unlock()
+			}
+			if reg.InstallID != "" {
+				installID = reg.InstallID
+				client.mu.Lock()
+				client.state.InstallID = reg.InstallID
+				client.mu.Unlock()
+			}
+		}
+	}
 	cdid := newHongguoDeviceID()
 	modelPayload := hongguoAppModelPayload(videoID, "1004")
 	preloadPayload := hongguoAppPreloadPayload(videoID)
@@ -731,6 +747,72 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 		lastErr = err
 	}
 	return providerMedia{}, lastErr
+}
+
+type hongguoDeviceReg struct {
+	DeviceID  string
+	InstallID string
+}
+
+func (d *Downloader) registerHongguoDevice(ctx context.Context) (*hongguoDeviceReg, error) {
+	body := map[string]any{
+		"magic_tag": "ss_app_log",
+		"header": map[string]any{
+			"aid":          8662,
+			"package":      "com.phoenix.read",
+			"device_model": "25053RT47C",
+			"device_brand": "Redmi",
+			"cpu_abi":      "arm64-v8a",
+			"os":           "Android",
+			"os_version":   "16",
+			"os_api":       36,
+			"channel":      "update_64",
+			"resolution":   "1220*2772",
+			"carrier":      "ChinaMobile",
+		},
+		"_gen_time": time.Now().UnixMilli(),
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	ts := strconv.FormatInt(time.Now().UnixNano(), 10)
+	u := "https://log.snssdk.com/service/2/device_register/?req_id=" + ts + "&_rticket=" + ts
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	req.Header.Set("User-Agent", "com.phoenix.read")
+	cli := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{ForceAttemptHTTP2: false}}
+	defer cli.CloseIdleConnections()
+	resp, err := cli.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("红果设备注册 HTTP %d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	var parsed struct {
+		DeviceIDStr  string `json:"device_id_str"`
+		InstallIDStr string `json:"install_id_str"`
+	}
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return nil, err
+	}
+	return &hongguoDeviceReg{DeviceID: firstNonEmptyString(parsed.DeviceIDStr), InstallID: firstNonEmptyString(parsed.InstallIDStr)}, nil
+}
+
+func firstNonEmptyString(v string) string {
+	if v == "" || v == "0" {
+		return ""
+	}
+	return v
 }
 
 func hongguoV5Gzip(raw []byte) []byte {
