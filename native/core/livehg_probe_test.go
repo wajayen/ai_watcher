@@ -236,3 +236,156 @@ func TestLiveHgWebRoute(t *testing.T) {
 func base64StdEncode(raw []byte) string {
 	return base64.StdEncoding.EncodeToString(raw)
 }
+
+// TestLiveHgNoSignRoute 驗證 miaoxiaohu/hongguoTV 無簽名取址路由（註冊身份 + 不帶簽名頭）。
+func TestLiveHgNoSignRoute(t *testing.T) {
+	engine, err := newNativeEngine(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	d := engine.downloader
+	const seriesID = "7648960473907350552"
+	const videoID = "7648966699399531544"
+	media, err := d.resolveHongguoV5Playback(ctx, seriesID, videoID)
+	if err != nil {
+		t.Fatalf("resolveHongguoV5Playback: %v", err)
+	}
+	t.Logf("media url=%s quality=%d mime=%s", media.URL, media.Quality, media.MimeType)
+}
+
+// TestLiveHgNoSignRaw 直接重放 miaoxiaohu 無簽名取址請求，印出原始回應定位空 body 根因。
+func TestLiveHgNoSignRaw(t *testing.T) {
+	engine, err := newNativeEngine(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	d := engine.downloader
+	const seriesID = "7648960473907350552"
+	const videoID = "7648966699399531544"
+	reg, err := d.registerHongguoDevice(ctx)
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	t.Logf("device device_id=%s install_id=%s", reg.DeviceID, reg.InstallID)
+	cdid := newHongguoDeviceID()
+	rt := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	ordered := []struct{ k, v string }{
+		{"aid", "8662"}, {"app_name", "novelread"}, {"version_code", "71332"},
+		{"update_version_code", "71332"}, {"manifest_version_code", "71332"},
+		{"os", "android"}, {"ssmix", "a"}, {"channel", "update_64"},
+		{"device_platform", "android"}, {"device_type", "25053RT47C"},
+		{"device_brand", "Redmi"}, {"os_version", "16"}, {"os_api", "36"},
+		{"ac", "wifi"}, {"language", "zh"}, {"host_abi", "arm64-v8a"},
+		{"resolution", "1280*2772"}, {"dpi", "520"}, {"dragon_device_type", "phone"},
+		{"pv_player", "71332"}, {"compliance_status", "0"}, {"need_personal_recommend", "1"},
+		{"player_so_load", "1"}, {"is_android_pad_screen", "0"}, {"ts", rt},
+		{"device_id", reg.DeviceID}, {"iid", reg.InstallID}, {"cdid", cdid}, {"_rticket", rt},
+	}
+	q := url.Values{}
+	for _, kv := range ordered {
+		q.Set(kv.k, kv.v)
+	}
+	payload := hongguoNoSignModelPayload(videoID)
+	body, _ := json.Marshal(payload)
+	hosts := []string{
+		"https://api5-normal-sinfonlineb.fqnovel.com",
+		"https://api5-normal-sinfonlinea.fqnovel.com",
+		"https://api5-normal-sinfonlinec.fqnovel.com",
+		"https://reading.snssdk.com",
+	}
+	for _, h := range hosts {
+		u := h + "/novel/player/multi_video_model/v1/?" + q.Encode()
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json; charset=UTF-8")
+		req.Header.Set("Accept", "application/json; charset=utf-8,application/x-protobuf")
+		req.Header.Set("User-Agent", "com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Logf("%s err=%v", h, err)
+			continue
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		t.Logf("%s status=%d len=%d head=%q", h, resp.StatusCode, len(raw), firstN(raw, 220))
+	}
+}
+func firstN(b []byte, n int) string {
+	if len(b) > n {
+		return string(b[:n])
+	}
+	return string(b)
+}
+
+// TestLiveHgWebQualities 探測網頁公開頁各清晰度位址是否實際存在。
+func TestLiveHgWebQualities(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	const videoID = "7648966699399531544"
+	for _, q := range []string{"360p", "540p", "720p", "1080p", "4k"} {
+		u := fmt.Sprintf("https://hongguoduanju.com/video/public/%s/%s.mp4", videoID, q)
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		req.Header.Set("Range", "bytes=0-65535")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Logf("%s err=%v", q, err)
+			continue
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		t.Logf("%s status=%d len=%d head=%q", q, resp.StatusCode, len(raw), firstN(raw, 32))
+	}
+}
+
+// TestLiveHgFallbackProbes 探測 djapi 明文、openhongguo 匿名與 reading.snssdk 簽名取址。
+func TestLiveHgFallbackProbes(t *testing.T) {
+	engine, err := newNativeEngine(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	d := engine.downloader
+	const seriesID = "7648960473907350552"
+	const videoID = "7648966699399531544"
+	reg, err := d.registerHongguoDevice(ctx)
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	cdid := newHongguoDeviceID()
+	q := url.Values{}
+	for key, val := range map[string]string{
+		"aid": "8662", "app_name": "novelread", "version_code": "74332",
+		"os": "android", "ssmix": "a", "channel": "vivo_8662_64",
+		"device_platform": "android", "device_type": "PGT-AN10",
+		"os_version": "12", "os_api": "36", "ac": "wifi", "language": "zh",
+		"host_abi": "arm64-v8a", "device_id": reg.DeviceID, "iid": reg.InstallID,
+		"cdid": cdid, "_rticket": strconv.FormatInt(time.Now().UnixMilli(), 10),
+	} {
+		q[key] = []string{val}
+	}
+	payload := hongguoPlayerV1Payload(videoID)
+	body, _ := json.Marshal(payload)
+	probes := []struct{ name, url string }{
+		{"djapi-plain", "http://djapi.999888456.xyz/api/hongguo/play?series_id=" + seriesID + "&video_id=" + videoID},
+		{"openhg", "https://openhongguo.com/api/play?video_id=" + videoID},
+		{"snssdk-signed", "https://reading.snssdk.com/novel/player/multi_video_model/v1/?" + q.Encode()},
+	}
+	for _, pr := range probes {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, pr.url, bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json; charset=UTF-8")
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("User-Agent", "com.phoenix.read/73932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Logf("%s err=%v", pr.name, err)
+			continue
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		t.Logf("%s status=%d len=%d head=%q", pr.name, resp.StatusCode, len(raw), firstN(raw, 200))
+	}
+}

@@ -697,6 +697,7 @@ type hongguoV5Route struct {
 	gzipBody       bool
 	userAgent      string
 	queryOverrides map[string]string
+	noSign         bool
 }
 
 func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, videoID string) (providerMedia, error) {
@@ -736,6 +737,9 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 		"use_os_player": false, "video_platform": 1024, "source": 0, "from_video_id": "",
 	}
 	routes := []hongguoV5Route{
+		// miaoxiaohu/hongguoTV 2026-10-28 實測：站方播放取址改驗「註冊身份 + 無簽名」，
+		// 帶 V5 簽名頭反而 200 空 body；此路不帶簽名頭直接取址，device_level=3 回全集 1080p。
+		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "71332", versionName: "7.1.3.32", payload: hongguoNoSignModelPayload(videoID), userAgent: "com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)", noSign: true},
 		// skydeadpeng/hongguo-android-cast 實測配方：/novel/player/multi_video_model/player/v1
 		// 三標頭 V5 簽章 + gzip 正文 + device_level=1（談成 bytevc1 可播檔），
 		// level 3/4 只回 bytevc2-only 模型，所有消費者會排除。
@@ -798,13 +802,17 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 			}
 			var signed hongguoV5Request
 			var lastSignErr error
-			for attempt := 0; attempt < 24; attempt++ {
-				stamp := time.Now().Add(time.Duration(attempt) * time.Second).Add(time.Duration(attempt*137) * time.Millisecond)
-				signed, lastSignErr = signHongguoPlaybackV5(route.base+route.path, values, body, stamp, hongguoV5Field21)
-				if lastSignErr == nil {
-					break
+			if route.noSign {
+				signed.URL = route.base + route.path + "?" + values.Encode() + "&_rticket=" + strconv.FormatUint(uint64(hongguoV5Random32()), 10)
+			} else {
+				for attempt := 0; attempt < 24; attempt++ {
+					stamp := time.Now().Add(time.Duration(attempt) * time.Second).Add(time.Duration(attempt*137) * time.Millisecond)
+					signed, lastSignErr = signHongguoPlaybackV5(route.base+route.path, values, body, stamp, hongguoV5Field21)
+					if lastSignErr == nil {
+						break
+					}
+					lastErr = lastSignErr
 				}
-				lastErr = lastSignErr
 			}
 			if lastSignErr != nil {
 				continue
@@ -1098,6 +1106,19 @@ func firstNonEmptyString(v string) string {
 		return ""
 	}
 	return v
+}
+
+// hongguoNoSignModelPayload 對齊 miaoxiaohu/hongguoTV：biz_param device_level=3、
+// need_all_video_definition=true、video_platform=1024、mixed_video_id_map 1004 通道。
+func hongguoNoSignModelPayload(videoID string) map[string]any {
+	return map[string]any{
+		"biz_param": map[string]any{
+			"detail_page_version": 0, "device_level": 3, "disable_digg_stat": false,
+			"need_all_video_definition": true, "need_mp4_align": false,
+			"use_os_player": false, "use_server_dns": false, "video_platform": 1024,
+		},
+		"mixed_video_id_map": map[string]any{"1004": []string{videoID}},
+	}
 }
 
 func hongguoPlayerV1Payload(videoID string) map[string]any {
