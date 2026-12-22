@@ -150,7 +150,7 @@ func (d *Downloader) resolveHongguoOpenHGMedia(ctx context.Context, videoID stri
 		return providerMedia{}, err
 	}
 	pb, err := client.ResolvePlayback(ctx, videoID, sdk.PlaybackOptions{})
-	if err != nil && (errors.Is(err, sdk.ErrAnonymousLimited) || errors.Is(err, sdk.ErrDeviceRejected)) {
+	if err != nil {
 		if resetErr := client.ResetDevice(ctx); resetErr == nil {
 			if retryPlayback, retryErr := client.ResolvePlayback(ctx, videoID, sdk.PlaybackOptions{}); retryErr == nil && retryPlayback != nil {
 				pb, err = retryPlayback, nil

@@ -686,7 +686,7 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 		var lastSignErr error
 		for attempt := 0; attempt < 24; attempt++ {
 			stamp := time.Now().Add(time.Duration(attempt) * time.Second).Add(time.Duration(attempt*137) * time.Millisecond)
-			signed, lastSignErr = signHongguoPlaybackV5(route.base, values, body, stamp, hongguoV5Field21)
+			signed, lastSignErr = signHongguoPlaybackV5(route.base+route.path, values, body, stamp, hongguoV5Field21)
 			if lastSignErr == nil {
 				break
 			}

@@ -267,6 +267,12 @@ func (d *Downloader) resolveHongguoWebMedia(ctx context.Context, seriesID, video
 	info, _ := page["video_player_info"].(map[string]any)
 	addresses := hongguoMediaAddresses(info)
 	if len(addresses) == 0 {
+		if ldURL, ldDuration, ok := parseHongguoJSONLDContent(body, seriesID, videoID); ok {
+			if duration, convErr := strconv.ParseFloat(mapString(info, "duration"), 64); convErr == nil && duration > 0 {
+				ldDuration = time.Duration(duration * float64(time.Second))
+			}
+			return providerMedia{URL: ldURL, Referer: pageURL + "/", Duration: ldDuration}, nil
+		}
 		return providerMedia{}, fmt.Errorf("红果该集未提供公开播放地址，可能需要登录或 App 授权；不会将试看集冒充该集下载")
 	}
 	duration, _ := strconv.ParseFloat(mapString(info, "duration"), 64)
@@ -391,4 +397,55 @@ func (d *Downloader) fetchHongguoWebPage(ctx context.Context, pageURL, referer s
 		}
 	}
 	return "", err
+}
+
+
+func parseHongguoJSONLDContent(body, seriesID, videoID string) (string, time.Duration, bool) {
+	marker := "/video/public/" + videoID + "/"
+	idx := strings.Index(body, marker)
+	if idx < 0 {
+		return "", 0, false
+	}
+	start := strings.LastIndex(body[:idx], `"contentUrl":"`)
+	if start < 0 || idx-start > 400 {
+		return "", 0, false
+	}
+	rest := body[start+len(`"contentUrl":"`):]
+	end := strings.Index(rest, `"`)
+	if end <= 0 {
+		return "", 0, false
+	}
+	rawURL := rest[:end]
+	if !strings.HasPrefix(rawURL, "https://hongguoduanju.com") || !strings.Contains(rawURL, marker) {
+		return "", 0, false
+	}
+	return rawURL, parseISO8601Duration(body, idx), true
+}
+
+func parseISO8601Duration(body string, near int) time.Duration {
+	start := near - 600
+	if start < 0 {
+		start = 0
+	}
+	window := body[start:min(near+600, len(body))]
+	m := regexp.MustCompile(`"duration":"PT([^"]+)"`).FindStringSubmatch(window)
+	if m == nil {
+		return 0
+	}
+	total := time.Duration(0)
+	for _, part := range regexp.MustCompile(`([0-9]+)([HMS])`).FindAllStringSubmatch(m[1], -1) {
+		n, err := strconv.ParseInt(part[1], 10, 64)
+		if err != nil || n <= 0 {
+			continue
+		}
+		switch part[2] {
+		case "H":
+			total += time.Duration(n) * time.Hour
+		case "M":
+			total += time.Duration(n) * time.Minute
+		case "S":
+			total += time.Duration(n) * time.Second
+		}
+	}
+	return total
 }

@@ -3,6 +3,8 @@ package core
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -191,6 +193,8 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 		}
 		request.Header.Set("User-Agent", hongguoAppUserAgent)
 		request.Header.Set("Accept", "application/json")
+		request.Header.Set("Cookie", hongguoGuestCookie(deviceID, installID))
+		request.Header.Set("X-TT-Trace-Host", hongguoTraceHost())
 		request.Header.Set("X-XS-From-Web", "0")
 		request.Header.Set("Sdk-Version", "2")
 		comment, _ := ctx.Value(hongguoCommentKey{}).(bool)
@@ -260,4 +264,22 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 		return result, nil
 	}
 	return nil, lastErr
+}
+
+
+func hongguoGuestCookie(deviceID, installID string) string {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return ""
+	}
+	token := strings.ToUpper(hex.EncodeToString(buf))
+	return fmt.Sprintf("passport_csrf_token=%s; passport_csrf_token_default=%s; install_id=%s; ttreq=1.%s.%s", token, token, installID, strconv.FormatInt(time.Now().UnixMilli(), 10), strings.ToUpper(hex.EncodeToString(buf[:4])))
+}
+
+func hongguoTraceHost() string {
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return ""
+	}
+	return strings.ToUpper(hex.EncodeToString(buf))
 }
