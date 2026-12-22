@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:watcher/player_tracks.dart';
 import 'package:watcher/subtitle_import.dart';
+import 'package:watcher/subtitle_timing.dart';
 
 import 'player_fixtures.dart';
 
@@ -96,6 +97,85 @@ void main() {
         await tester.pump();
         expect(platform.selectedSubtitles, hasLength(1));
         await tester.pumpWidget(const SizedBox());
+        await platform.dispose();
+      },
+    );
+  }
+  test('subtitle timing clamps to the allowed window and resets', () {
+    final timing = SubtitleTiming();
+    for (var i = 0; i < 30; i++) {
+      timing.shift(1.5);
+    }
+    expect(timing.offsetSeconds, SubtitleTiming.limitSeconds);
+    for (var i = 0; i < 40; i++) {
+      timing.shift(-1.5);
+    }
+    expect(timing.offsetSeconds, -SubtitleTiming.limitSeconds);
+    timing.reset();
+    expect(timing.offsetSeconds, 0);
+  });
+  for (final television in [false, true]) {
+    testWidgets(
+      'subtitle timing buttons report shifts and resets television=$television',
+      (tester) async {
+        final platform = TrackPlayer();
+        platform.state = platform.state.copyWith(
+          tracks: const Tracks(
+            subtitle: [SubtitleTrack('1', 'Subtitle', 'zh')],
+          ),
+        );
+        final shifts = <double>[];
+        var resets = 0;
+        var current = true;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PlayerTracksDialog(
+              player: Player(platformPlayer: platform),
+              isCurrent: () => current,
+              importBudget: SubtitleImportBudget(),
+              subtitleOffsetSeconds: -1.5,
+              onTimingShift: (delta) => shifts.add(delta),
+              onTimingReset: () => resets++,
+              television: television,
+            ),
+          ),
+        );
+        final texts = find
+            .byType(Text)
+            .evaluate()
+            .map((e) => (e.widget as Text).data ?? '')
+            .toList();
+        expect(texts, contains('字幕校時'));
+        expect(texts.any((s) => s.startsWith('字幕偏移 -1.5 秒')), isTrue);
+        expect(find.textContaining('字幕偏移 -1.5 秒'), findsOneWidget);
+        final advance = find.byKey(const ValueKey('timing-advance'));
+        final delay = find.byKey(const ValueKey('timing-delay'));
+        final reset = find.byKey(const ValueKey('timing-reset'));
+        await tester.ensureVisible(advance);
+        await tester.tap(advance);
+        await tester.ensureVisible(delay);
+        await tester.tap(delay);
+        await tester.ensureVisible(reset);
+        await tester.tap(reset);
+        await tester.pump();
+        expect(shifts, [-0.5, 0.5]);
+        expect(resets, 1);
+        current = false;
+        current = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PlayerTracksDialog(
+              player: Player(platformPlayer: platform),
+              isCurrent: () => current,
+              importBudget: SubtitleImportBudget(),
+              subtitleOffsetSeconds: -1.5,
+              onTimingShift: (delta) => shifts.add(delta),
+              onTimingReset: () => resets++,
+
+              television: television,
+            ),
+          ),
+        );
         await platform.dispose();
       },
     );

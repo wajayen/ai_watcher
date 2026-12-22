@@ -33,6 +33,7 @@ import 'player_menu.dart';
 import 'player_tracks.dart';
 import 'player_lifecycle.dart';
 import 'playback_track_preferences.dart';
+import 'subtitle_timing.dart';
 import 'player_video_viewport.dart';
 import 'television_controls.dart';
 import 'sources_screen.dart';
@@ -973,7 +974,11 @@ class _PlayerScreenState extends State<PlayerScreen>
       _handoffOwned = false;
       widget.handoff?.fail('接收端已更換播放內容');
     }
-    if (index != _index) _forceOnline = false;
+    if (index != _index) {
+      _forceOnline = false;
+      _subtitleTiming.reset();
+      _subtitleOffset.value = 0;
+    }
     final warmed =
         handoffPlan ??
         (recoveryAction == null && _preloadEnabled && !widget.localOnly
@@ -1005,12 +1010,15 @@ class _PlayerScreenState extends State<PlayerScreen>
       warmed: warmed,
       saveProgress: () => _saveProgress(flush: true),
       applySpeed: _interactions.applySpeed,
-      applyTracks: (plan) => _trackPreferences.apply(
-        _player,
-        plan,
-        widget.detail.drama,
-        widget.detail.episodes[index],
-      ),
+      applyTracks: (plan) async {
+        await _trackPreferences.apply(
+          _player,
+          plan,
+          widget.detail.drama,
+          widget.detail.episodes[index],
+        );
+        await _subtitleTiming.apply(_player);
+      },
       shouldPlay: () => _foreground && _playIntent,
       casting: () =>
           CastController.current.isCasting &&
@@ -1200,6 +1208,8 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   final _trackPreferences = PlaybackTrackPreferences();
+  final _subtitleTiming = SubtitleTiming();
+  final _subtitleOffset = ValueNotifier<double>(0);
 
   Future<void> _openTracks() async {
     if (_closed || _plan == null || CastController.current.isCasting) {
@@ -1209,27 +1219,50 @@ class _PlayerScreenState extends State<PlayerScreen>
     final generation = _playback.generation;
     await showDialog<void>(
       context: context,
-      builder: (_) => PlayerTracksDialog(
-        player: _player,
-        television: _television,
-        importBudget: _trackPreferences.importBudget,
-        onAudioSelected: (track) => _trackPreferences.capture(
-          _player,
-          _plan!,
-          widget.detail.drama,
-          widget.detail.episodes[_index],
-          audio: track,
+      builder: (_) => ValueListenableBuilder<double>(
+        valueListenable: _subtitleOffset,
+        builder: (context, offset, child) => PlayerTracksDialog(
+          subtitleOffsetSeconds: offset,
+          onTimingShift: (delta) => _shiftSubtitle(delta),
+          onTimingReset: () => _resetSubtitleTiming(),
+          player: _player,
+          television: _television,
+          importBudget: _trackPreferences.importBudget,
+          onAudioSelected: (track) => _trackPreferences.capture(
+            _player,
+            _plan!,
+            widget.detail.drama,
+            widget.detail.episodes[_index],
+            audio: track,
+          ),
+          onSubtitleSelected: (track) => _trackPreferences.capture(
+            _player,
+            _plan!,
+            widget.detail.drama,
+            widget.detail.episodes[_index],
+            subtitle: track,
+          ),
+          isCurrent: () =>
+              mounted && !_closed && _playback.isCurrent(generation),
         ),
-        onSubtitleSelected: (track) => _trackPreferences.capture(
-          _player,
-          _plan!,
-          widget.detail.drama,
-          widget.detail.episodes[_index],
-          subtitle: track,
-        ),
-        isCurrent: () => mounted && !_closed && _playback.isCurrent(generation),
       ),
     );
+  }
+
+  Future<void> _shiftSubtitle(double delta) async {
+    if (_closed || _plan == null || CastController.current.isCasting) return;
+    _subtitleTiming.shift(delta);
+    _subtitleOffset.value = _subtitleTiming.offsetSeconds;
+    await _subtitleTiming.apply(_player);
+    if (mounted && !_closed) setState(() {});
+  }
+
+  Future<void> _resetSubtitleTiming() async {
+    if (_closed || _plan == null || CastController.current.isCasting) return;
+    _subtitleTiming.reset();
+    _subtitleOffset.value = 0;
+    await _subtitleTiming.apply(_player);
+    if (mounted && !_closed) setState(() {});
   }
 
   Future<void> _markSkip(SkipTarget target) async {

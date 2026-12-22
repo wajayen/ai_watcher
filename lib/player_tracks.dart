@@ -16,6 +16,9 @@ class PlayerTracksDialog extends StatefulWidget {
     this.television = false,
     this.onAudioSelected,
     this.onSubtitleSelected,
+    this.subtitleOffsetSeconds = 0,
+    this.onTimingShift,
+    this.onTimingReset,
   });
   final Player player;
   final bool Function() isCurrent;
@@ -23,6 +26,9 @@ class PlayerTracksDialog extends StatefulWidget {
   final bool television;
   final void Function(AudioTrack)? onAudioSelected;
   final void Function(SubtitleTrack)? onSubtitleSelected;
+  final double subtitleOffsetSeconds;
+  final void Function(double delta)? onTimingShift;
+  final VoidCallback? onTimingReset;
 
   @override
   State<PlayerTracksDialog> createState() => _PlayerTracksDialogState();
@@ -97,6 +103,31 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
     await widget.player.setSubtitleTrack(track);
     if (widget.isCurrent()) widget.onSubtitleSelected?.call(track);
   });
+
+  Widget _timingButton(String key, String label, double? delta) {
+    final enabled =
+        !_busy && widget.isCurrent() && widget.onTimingShift != null;
+    if (widget.television) {
+      return RemoteButton(
+        key: ValueKey(key),
+        label: label,
+        onPressed: enabled
+            ? () => delta == null
+                  ? widget.onTimingReset!()
+                  : widget.onTimingShift!(delta)
+            : null,
+      );
+    }
+    return OutlinedButton(
+      key: ValueKey(key),
+      onPressed: enabled
+          ? () => delta == null
+                ? widget.onTimingReset!()
+                : widget.onTimingShift!(delta)
+          : null,
+      child: Text(label),
+    );
+  }
 
   Widget _option(
     String key,
@@ -217,6 +248,26 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                 _import,
               ),
               const Text('外掛字幕僅套用目前影片；支援 UTF-8、UTF-16，最多 4 MB。'),
+              const SizedBox(height: 12),
+              const Text('字幕校時'),
+              Text(
+                widget.subtitleOffsetSeconds == 0
+                    ? '目前與原始時間軸同步'
+                    : '字幕偏移 ${widget.subtitleOffsetSeconds.toStringAsFixed(1)} 秒（負值提前，正值延後）',
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _timingButton('timing-advance', '提前 0.5 秒', -0.5),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _timingButton('timing-delay', '延後 0.5 秒', 0.5),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: _timingButton('timing-reset', '校時重設', null)),
+                ],
+              ),
             ],
           ),
         ),
