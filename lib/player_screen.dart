@@ -447,8 +447,9 @@ class _PlayerScreenState extends State<PlayerScreen>
       position.inMilliseconds / 1000,
       duration / 1000,
     );
-    if (decision != null)
+    if (decision != null) {
       unawaited(_seekTo(Duration(seconds: decision.targetSeconds.round())));
+    }
   }
 
   void _onPlayerStateChanged() {
@@ -691,7 +692,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final position = state.position.inMilliseconds;
     if (duration <= 0 ||
         position < 2000 ||
-        (position < duration ~/ 2 && duration - position > 45000) ||
+        duration - position > 45000 ||
         state.buffer.inMilliseconds - position < 5000) {
       return;
     }

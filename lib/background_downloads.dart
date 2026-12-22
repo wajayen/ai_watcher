@@ -261,8 +261,9 @@ class BackgroundDownloads {
       return;
     }
     final text = _castNotification(deviceName) ?? '正在處理背景工作';
-    if (asyncPrefs != null)
+    if (asyncPrefs != null) {
       await asyncPrefs.setString(_castDeliveryKey, deviceName);
+    }
     if (await _isServiceRunning()) {
       final result = await FlutterForegroundTask.updateService(
         notificationTitle: appName,
