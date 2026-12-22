@@ -11,7 +11,6 @@ abstract final class FailurePolicy {
     'suggestions',
     'recommendations',
     'metadata',
-    'danmaku',
     'detail',
     'downloads',
     'storage',

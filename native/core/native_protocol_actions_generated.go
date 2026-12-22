@@ -11,7 +11,6 @@ var nativeProtocolActions = map[string]struct{}{
 	"controlDownloadBatch":      {},
 	"controlDownloads":          {},
 	"cover":                     {},
-	"danmaku":                   {},
 	"detail":                    {},
 	"downloadDirectory":         {},
 	"downloads":                 {},

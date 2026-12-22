@@ -6,7 +6,6 @@ import 'package:path_provider/path_provider.dart';
 export 'app_repository.dart';
 import 'app_repository.dart';
 import 'models.dart';
-import 'danmaku_models.dart';
 import 'background_downloads.dart';
 import 'local_store.dart';
 import 'lan_controller.dart';
@@ -245,9 +244,6 @@ class NativeRepository extends AppRepository {
   }
 
   @override
-  Future<void> cancelDanmaku() => _cancelReads('danmaku');
-
-  @override
   Future<void> cancelPreload() async {
     await _cancelReads('preload');
   }
@@ -278,28 +274,6 @@ class NativeRepository extends AppRepository {
         'quality': quality,
         'force': true,
       }),
-    );
-  }
-
-  @override
-  Future<DanmakuPage> danmaku(
-    PlaybackPlan plan, {
-    required int startMs,
-    required int durationMs,
-  }) async {
-    if (plan.local || plan.session.isEmpty) {
-      throw AppFailure('本集暂不支持弹幕');
-    }
-    return DanmakuPage.fromJson(
-      await _read('danmaku', {
-        'action': NativeAction.danmaku,
-        'playbackSession': plan.session,
-        'startMs': startMs,
-        'durationMs': durationMs,
-      }),
-      episodeId: plan.danmakuId,
-      startMs: startMs,
-      durationMs: durationMs,
     );
   }
 

@@ -66,10 +66,6 @@ func nativeRouteBetter(a, b nativeRouteTelemetry) bool {
 }
 
 type nativePlaybackChoice struct {
-	danmakuSeries string
-	danmakuVideo  string
-	danmakuTitle   string
-	danmakuEpisode string
 	media         []providerMedia
 	index         int
 	qualities     []int
@@ -165,7 +161,6 @@ func (engine *nativeEngine) nativeOpenPlayback(ctx context.Context, choice nativ
 	plan := nativePlan{
 		MimeType:   media.MimeType,
 		DurationMS: media.Duration.Milliseconds(),
-		DanmakuID:  choice.danmakuVideo,
 		URL:        media.URL, Headers: map[string]string{"User-Agent": userAgent, "Referer": media.Referer},
 		Key: hex.EncodeToString(media.CENCKey), Quality: media.Quality, Qualities: choice.qualities,
 		RouteIndex: choice.index, RouteCount: len(choice.media), Session: hex.EncodeToString(tokenBytes),

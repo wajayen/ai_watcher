@@ -10,9 +10,6 @@ func (engine *nativeEngine) nativeMediaAction(ctx context.Context, input nativeI
 	case "prepareHandoff":
 		value, err := engine.nativeResolve(ctx, input)
 		return value, true, err
-	case "danmaku":
-		value, err := engine.nativeDanmaku(ctx, input)
-		return value, true, err
 	case "cover":
 		value, err := engine.loadCover(ctx, input.Drama, input.Force)
 		return value, true, err

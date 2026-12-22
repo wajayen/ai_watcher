@@ -9,7 +9,6 @@ abstract final class NativeAction {
   static const controlDownloadBatch = 'controlDownloadBatch';
   static const controlDownloads = 'controlDownloads';
   static const cover = 'cover';
-  static const danmaku = 'danmaku';
   static const detail = 'detail';
   static const downloadDirectory = 'downloadDirectory';
   static const downloads = 'downloads';
@@ -52,7 +51,6 @@ abstract final class NativeAction {
     controlDownloadBatch,
     controlDownloads,
     cover,
-    danmaku,
     detail,
     downloadDirectory,
     downloads,

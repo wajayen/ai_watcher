@@ -304,7 +304,6 @@ class PlaybackPlan {
     this.quality = 0,
     this.qualities = const [],
     this.session = '',
-    this.danmakuId = '',
     this.prefetchedBytes = 0,
     this.durationMs = 0,
     this.expiresAt = 0,
@@ -325,7 +324,6 @@ class PlaybackPlan {
   final int quality;
   final List<int> qualities;
   final String session;
-  final String danmakuId;
   final int prefetchedBytes;
   final int durationMs;
   Duration get duration => Duration(milliseconds: durationMs);
@@ -346,7 +344,6 @@ class PlaybackPlan {
     qualities: (json['qualities'] as List? ?? []).map(intValue).toSet().toList()
       ..sort((a, b) => b.compareTo(a)),
     session: json['session'] as String? ?? '',
-    danmakuId: json['danmakuId'] as String? ?? '',
     prefetchedBytes: intValue(json['prefetchedBytes']),
     durationMs: intValue(json['durationMs']),
     expiresAt: intValue(json['expiresAt']),

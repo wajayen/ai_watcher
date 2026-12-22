@@ -1,5 +1,4 @@
 import 'app_failure.dart';
-import 'danmaku_models.dart';
 import 'models.dart';
 
 mixin PlaybackRepository {
@@ -16,12 +15,6 @@ mixin PlaybackRepository {
     int quality = 0,
     bool online = false,
   }) async => null;
-  Future<void> cancelDanmaku() async {}
-  Future<DanmakuPage> danmaku(
-    PlaybackPlan plan, {
-    required int startMs,
-    required int durationMs,
-  }) async => throw AppFailure('目前環境不支援彈幕');
   Future<PlaybackPlan?> localPlayback(Drama drama, Episode episode) async =>
       null;
   Future<PlaybackPlan?> downloadedPlayback(

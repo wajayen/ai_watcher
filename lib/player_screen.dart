@@ -16,8 +16,6 @@ import 'cast_controller.dart';
 import 'cast_dialog.dart';
 import 'cast_playback_coordinator.dart';
 import 'core_bridge.dart';
-import 'danmaku_controller.dart';
-import 'danmaku_overlay.dart';
 import 'local_store.dart';
 import 'models.dart';
 import 'playback_controller.dart';
@@ -105,9 +103,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   late final CastPlaybackCoordinator _castPlayback;
   PlaybackPreloader get _preloader => _playback.preloader;
   bool _preloadEnabled = true;
-  late final DanmakuController _danmaku;
   int _seekSequence = 0;
-  bool _danmakuEnabled = true;
   late final PlayerInteractions _interactions;
   final _playerFocus = FocusNode(debugLabel: 'player-surface');
   final _videoPaneKey = GlobalKey();
@@ -158,7 +154,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     speed: _speed,
     quality: _requestedQuality,
     autoAdvance: _autoAdvance,
-    danmaku: _danmakuEnabled,
     preload: _preloadEnabled,
   );
   String get _qualityLabel => _plan?.local == true
@@ -200,15 +195,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     _speed = preferences.speed;
     _requestedQuality = preferences.quality;
     _autoAdvance = preferences.autoAdvance;
-    _danmakuEnabled = preferences.danmaku;
     _preloadEnabled = preferences.preload;
     _castPlayback = CastPlaybackCoordinator(
       widget.repository,
       CastController.current,
     );
     CastController.current.addListener(_castPlaybackChanged);
-    _danmaku = DanmakuController(widget.repository)
-      ..setEnabled(_danmakuEnabled);
     widget.store.addListener(_accessChanged);
     _player =
         widget.playerFactory?.call() ??
@@ -326,9 +318,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (!_closed &&
         (widget.store.profileEpoch != _profileEpoch ||
             widget.store.locked ||
-            !widget.store.allowsSource('hongguo'))) {
-      _danmaku.setPlan(null);
-    }
+            !widget.store.allowsSource('hongguo'))) {}
   }
 
   void _onPlayerError(String error) {
@@ -433,7 +423,6 @@ class _PlayerScreenState extends State<PlayerScreen>
         _resumePosition = position.inMilliseconds / 1000;
       }
     }
-    _syncDanmaku();
     _syncPreload();
     _acknowledgeHandoff();
     _applySkip(position);
@@ -455,7 +444,6 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   void _onPlayerStateChanged() {
-    _syncDanmaku();
     _syncPreload();
     _acknowledgeHandoff();
   }
@@ -718,27 +706,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     unawaited(cast.prepareNext(plan));
   }
 
-  void _syncDanmaku({bool discontinuity = false}) {
-    if (_closed) return;
-    final state = _player.state;
-    _danmaku.update(
-      position: state.position,
-      duration: state.duration,
-      speed: state.rate,
-      playing: state.playing && _playIntent && !state.completed,
-      buffering: state.buffering,
-      foreground: _foreground,
-      available:
-          !_loading &&
-          _error == null &&
-          _openedIndex == _index &&
-          widget.store.profileEpoch == _profileEpoch &&
-          !widget.store.locked &&
-          widget.store.allowsSource('hongguo'),
-      discontinuity: discontinuity,
-    );
-  }
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -769,7 +736,6 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = isPlaybackForegroundState(state, defaultTargetPlatform);
-    _syncDanmaku();
     _syncPreload();
     _health.reset();
     if (!_foreground) _interactions.cancel();
@@ -823,7 +789,6 @@ class _PlayerScreenState extends State<PlayerScreen>
       return;
     }
     _acceptErrors = false;
-    _danmaku.setPlan(null);
     _errorTimer?.cancel();
     final position = _currentPosition;
     _pendingError = false;
@@ -872,7 +837,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
     unawaited(_player.playOrPause());
     if (!_playIntent) unawaited(_saveProgress(flush: true));
-    _syncDanmaku();
   }
 
   WatchEntry? _shutdownProgress;
@@ -994,7 +958,6 @@ class _PlayerScreenState extends State<PlayerScreen>
             : null);
     if (!CastController.current.isCasting) _preloader.clear();
     _seekSequence++;
-    _danmaku.setPlan(null);
     _acceptErrors = false;
     _pendingError = false;
     _errorTimer?.cancel();
@@ -1055,12 +1018,9 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (result.casting) {
         _resumeGuard.begin(Duration.zero);
         _playIntent = false;
-        _danmaku.setPlan(null);
       } else {
         _attachLanPlayback();
         _health.reset();
-        _danmaku.setPlan(result.plan);
-        _syncDanmaku();
         _acknowledgeHandoff();
       }
       _menuRevision.value++;
@@ -1187,11 +1147,8 @@ class _PlayerScreenState extends State<PlayerScreen>
       _speed = preferences.speed;
       _requestedQuality = preferences.quality;
       _autoAdvance = preferences.autoAdvance;
-      _danmakuEnabled = preferences.danmaku;
       _preloadEnabled = preferences.preload;
     });
-    _danmaku.setEnabled(_danmakuEnabled);
-    _syncDanmaku();
     if (qualityChanged || !_preloadEnabled) _preloader.clear();
     _syncPreload();
     _menuRevision.value++;
@@ -1311,7 +1268,6 @@ class _PlayerScreenState extends State<PlayerScreen>
             animation: Listenable.merge([
               _menuRevision,
               widget.store,
-              _danmaku,
               _preloader,
             ]),
             builder: (_, _) => PlayerMenu(
@@ -1327,9 +1283,6 @@ class _PlayerScreenState extends State<PlayerScreen>
               onEpisode: (index) => Navigator.pop(menuContext, index),
               onPreferences: _setPreferences,
               onTracks: _openTracks,
-              showDanmaku: widget.detail.drama.source == 'hongguo',
-              danmakuStatus: _danmaku.status,
-              onRetryDanmaku: _danmaku.canRetry ? _danmaku.retry : null,
               skipPlan: _skipPlan ?? const EpisodeSkipPlan(),
               currentPosition: _currentPosition,
               durationSeconds: (_player.state.duration.inMilliseconds) / 1000,
@@ -1369,7 +1322,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     _resumeGuard.begin(Duration.zero);
     final ticket = ++_seekSequence;
     final generation = _playback.generation;
-    _danmaku.beginSeek();
     var succeeded = false;
     try {
       await _player.seek(target);
@@ -1381,7 +1333,6 @@ class _PlayerScreenState extends State<PlayerScreen>
           ticket == _seekSequence &&
           _playback.isCurrent(generation)) {
         if (succeeded) _resumePosition = target.inMilliseconds / 1000;
-        _danmaku.endSeek(succeeded ? target : _player.state.position);
       }
     }
   }
@@ -1431,7 +1382,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       selection = await showDialog<TelevisionPlaybackSetting>(
         context: context,
         builder: (_) => AnimatedBuilder(
-          animation: Listenable.merge([_danmaku, _preloader]),
+          animation: Listenable.merge([_preloader]),
           builder: (_, _) => TelevisionSettingsDialog(
             speed: _speed,
             quality: _requestedQuality,
@@ -1440,10 +1391,6 @@ class _PlayerScreenState extends State<PlayerScreen>
             onFavorite: _toggleFavorite,
             onTracks: _openTracks,
             autoAdvance: _autoAdvance,
-            danmaku: _danmakuEnabled,
-            showDanmaku: widget.detail.drama.source == 'hongguo',
-            danmakuStatus: _danmaku.status,
-            onRetryDanmaku: _danmaku.canRetry ? _danmaku.retry : null,
             preload: _preloadEnabled,
             preloadStatus: _preloader.status,
           ),
@@ -1459,7 +1406,6 @@ class _PlayerScreenState extends State<PlayerScreen>
           speed: selection.speed,
           quality: selection.quality,
           autoAdvance: selection.autoAdvance,
-          danmaku: selection.danmaku,
           preload: selection.preload,
         ),
       );
@@ -1484,7 +1430,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     widget.handoff?.fail('接收端已退出播放');
     widget.store.removeListener(_accessChanged);
     CastController.current.removeListener(_castPlaybackChanged);
-    _danmaku.dispose();
     _preloader.dispose();
     _playback.invalidate();
     WidgetsBinding.instance.removeObserver(this);
@@ -1715,7 +1660,6 @@ class _PlayerScreenState extends State<PlayerScreen>
       videoPaneKey: _videoPaneKey,
       videoController: _video,
       videoBuilder: widget.videoBuilder,
-      danmaku: DanmakuOverlay(controller: _danmaku, aspectRatio: _aspectRatio),
       controls: controls,
       loading: _loading,
       loadingMessage: _loadingMessage,
@@ -1797,8 +1741,8 @@ class _PlayerScreenState extends State<PlayerScreen>
             icon: const Icon(Icons.fast_forward_rounded),
           ),
           IconButton(
-            key: const ValueKey('player-danmaku-settings'),
-            tooltip: '播放設定 · 畫質、倍速與彈幕',
+            key: const ValueKey('player-playback-settings'),
+            tooltip: '播放設定 · 畫質與倍速',
             onPressed: () => _openPanel(PlayerMenuSection.settings),
             icon: const Icon(Icons.tune_rounded),
           ),

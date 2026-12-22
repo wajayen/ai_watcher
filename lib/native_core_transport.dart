@@ -26,7 +26,6 @@ class NativeCoreTransport {
     'suggestions',
     'recommendations',
     'metadata',
-    'danmaku',
     'preload',
     'prepareHandoff',
   };
@@ -244,8 +243,6 @@ class NativeCoreTransport {
         ? 5
         : action == 'moveDownloads'
         ? 620
-        : action == 'danmaku'
-        ? 15
         : action == 'preload'
         ? 20
         : 70,

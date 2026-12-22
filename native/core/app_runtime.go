@@ -109,8 +109,6 @@ type Downloader struct {
 	previewMu             sync.Mutex
 	previewSessions       map[string]*huangguoPreviewSession
 	allowHongguoFallback  *atomic.Bool
-	dandanMu              sync.Mutex
-	dandanCache            map[string]hongguoDanmakuCacheEntry
 }
 
 func defaultConfig() Config { return Config{MaxPagesPerSort: 1, PageSize: 30, Retries: 2} }
@@ -190,7 +188,6 @@ type nativePlan struct {
 	DurationMS      int64             `json:"durationMs,omitempty"`
 	ExpiresAt       int64             `json:"expiresAt,omitempty"`
 	PrefetchedBytes int64             `json:"prefetchedBytes,omitempty"`
-	DanmakuID       string            `json:"danmakuId,omitempty"`
 	Local           bool              `json:"local"`
 	URL             string            `json:"url"`
 	Headers         map[string]string `json:"headers"`
@@ -323,7 +320,6 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 	fallbackSetting.Store(true)
 	d := &Downloader{cfg: cfg, providerHosts: map[string]string{}, proxyRouter: router,
 		allowHongguoFallback: fallbackSetting,
-		dandanCache:            map[string]hongguoDanmakuCacheEntry{},
 		limiter:              newRequestLimiter(3, 250*time.Millisecond), diagnostics: newDiagnosticLog(directory)}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
@@ -476,14 +472,12 @@ func nativeDispatch(input nativeInput) (any, error) {
 	duration := 60 * time.Second
 	if input.Action == "moveDownloads" || input.Action == "downloadMP4" && input.Command == "commit" {
 		duration = 10 * time.Minute
-	} else if input.Action == "danmaku" {
-		duration = 10 * time.Second
 	} else if input.Action == "preload" {
 		duration = 15 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), duration)
 	defer cancel()
-	if input.Action == "danmaku" || input.Action == "preload" || input.Action == "prepareHandoff" || input.Session != "" && (input.Action == "detail" || input.Action == "catalog" || input.Action == "categories" || input.Action == "suggestions" || input.Action == "recommendations" || input.Action == "metadata") {
+	if input.Action == "preload" || input.Action == "prepareHandoff" || input.Session != "" && (input.Action == "detail" || input.Action == "catalog" || input.Action == "categories" || input.Action == "suggestions" || input.Action == "recommendations" || input.Action == "metadata") {
 		work, finish, err := engine.beginRead(ctx, input)
 		if err != nil {
 			return nil, err
@@ -777,10 +771,5 @@ func (engine *nativeEngine) nativeResolve(ctx context.Context, input nativeInput
 	}
 	choice := nativePlaybackChoices(media, input.Quality, engine.nativeRouteWindows(task.DramaID))
 	engine.observeNativeRoute(routeSource, true, resolveElapsed, choice.media[choice.index].Quality)
-	if series, video, valid := hongguoPlaybackIDs(task); valid {
-		choice.danmakuSeries, choice.danmakuVideo = series, video
-	}
-	choice.danmakuTitle = strings.TrimSpace(task.DramaTitle)
-	choice.danmakuEpisode = strings.TrimSpace(task.Chapter.EpisodeString(task.Index))
 	return engine.nativeOpenPlayback(ctx, choice)
 }

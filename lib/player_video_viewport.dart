@@ -9,7 +9,6 @@ class PlayerVideoViewport extends StatelessWidget {
     required this.videoPaneKey,
     required this.videoController,
     required this.videoBuilder,
-    required this.danmaku,
     required this.controls,
     required this.loading,
     required this.loadingMessage,
@@ -28,7 +27,6 @@ class PlayerVideoViewport extends StatelessWidget {
   final Key videoPaneKey;
   final VideoController? videoController;
   final Widget Function(Widget)? videoBuilder;
-  final Widget danmaku;
   final Widget controls;
   final bool loading;
   final String loadingMessage;
@@ -45,10 +43,7 @@ class PlayerVideoViewport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final layeredControls = Stack(
-      fit: StackFit.expand,
-      children: [danmaku, controls],
-    );
+    final layeredControls = Stack(fit: StackFit.expand, children: [controls]);
     return Stack(
       key: videoPaneKey,
       fit: StackFit.expand,
