@@ -217,6 +217,13 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 	if err := ctx.Err(); err != nil {
 		return providerMedia{}, err
 	}
+	media, v5Err := d.resolveHongguoV5Playback(ctx, seriesID, videoID)
+	if v5Err == nil {
+		return media, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return providerMedia{}, err
+	}
 	media, nativeErr := d.resolveHongguoAppMedia(ctx, videoID)
 	if nativeErr == nil {
 		return media, nil
@@ -236,15 +243,15 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 	}
 	if d.allowHongguoFallback != nil && !d.allowHongguoFallback.Load() {
 		return providerMedia{}, fmt.Errorf(
-			"紅果第三方備援取流已停用；V5：%v；App：%v；網頁：%w",
-			publicError(openHGErr), publicError(nativeErr), pageErr,
+			"紅果第三方備援取流已停用；V5：%v；OpenHG：%v；App：%v；網頁：%w",
+			publicError(v5Err), publicError(openHGErr), publicError(nativeErr), pageErr,
 		)
 	}
 	media, apiErr := d.resolveHongguoPlaybackAPI(ctx, seriesID, videoID)
 	if apiErr == nil {
 		return media, nil
 	}
-	return providerMedia{}, fmt.Errorf("红果 V5 取流失败：%v；App 取流失败：%v；网页取流失败：%v；备用取流失败：%w", publicError(openHGErr), publicError(nativeErr), publicError(pageErr), apiErr)
+	return providerMedia{}, fmt.Errorf("红果 V5 取流失败：%v；OpenHG 取流失败：%v；App 取流失败：%v；网页取流失败：%v；备用取流失败：%w", publicError(v5Err), publicError(openHGErr), publicError(nativeErr), publicError(pageErr), apiErr)
 }
 
 func (d *Downloader) resolveHongguoWebMedia(ctx context.Context, seriesID, videoID string) (providerMedia, error) {
