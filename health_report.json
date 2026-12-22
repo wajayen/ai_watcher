@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T19:42:28+08:00",
+  "generatedAt": "2026-12-22T20:37:31+08:00",
   "sources": [
     {
       "source": "huangdou",
@@ -7,7 +7,7 @@
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:40:23.7020227+08:00",
+        "checkedAt": "2026-12-22T20:35:16.7053395+08:00",
         "state": "ok",
         "sample": "快感转移",
         "steps": [
@@ -18,7 +18,7 @@
             "message": "已解析 31 部剧",
             "host": "jaorexkn.cc",
             "httpStatus": 200,
-            "elapsedMs": 135,
+            "elapsedMs": 288,
             "cfRay": ""
           },
           {
@@ -58,7 +58,7 @@
             "message": "1 集，检测第 1 集",
             "host": "jaorexkn.cc",
             "httpStatus": 200,
-            "elapsedMs": 141,
+            "elapsedMs": 33,
             "cfRay": ""
           },
           {
@@ -68,7 +68,7 @@
             "message": "已取得可识别的播放地址",
             "host": "jaorexkn.cc",
             "httpStatus": 200,
-            "elapsedMs": 274,
+            "elapsedMs": 276,
             "cfRay": ""
           },
           {
@@ -88,7 +88,7 @@
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
             "host": "newbofang03c.hzlld56.com",
             "httpStatus": 206,
-            "elapsedMs": 285,
+            "elapsedMs": 300,
             "cfRay": ""
           }
         ]
@@ -98,20 +98,20 @@
       "source": "hongguo",
       "name": "紅果",
       "stage": "未完成",
-      "error": "hongguo播放「解析播放地址」階段失敗：红果 V5 取流失败：红果 V5 接口 HTTP 404；OpenHG 取流失败：openhongguo: anonymous response was empty (anonymous device may be rate-limited)；App 取流失败：红果 App 接口未返回有效数据；网页取流失败：hongguoduanju.com HTTP 403：站方拒絕請求，请在 36 秒后重试；备用取流失败：Get \"https://djapi.999888456.xyz/api/hongguo/play?[redacted]\": remote error: tls: no application protocol",
+      "error": "hongguo播放「解析播放地址」階段失敗：红果 V5 取流失败：红果 V5 接口 HTTP 404；OpenHG 取流失败：openhongguo: anonymous response was empty (anonymous device may be rate-limited)；App 取流失败：红果 App 接口未返回有效数据；网页取流失败：红果该集未提供公开播放地址，可能需要登录或 App 授权；不会将试看集冒充该集下载；备用取流失败：Get \"https://djapi.999888456.xyz/api/hongguo/play?[redacted]\": remote error: tls: no application protocol",
       "health": {
-        "checkedAt": "2026-12-22T19:40:51.5978773+08:00",
+        "checkedAt": "2026-12-22T20:35:45.8372948+08:00",
         "state": "failed",
-        "sample": "一笼人间烟火",
+        "sample": "一纸休书后，我手握空间带娘家致富",
         "steps": [
           {
             "id": "catalog",
             "name": "入口与目录",
             "state": "ok",
-            "message": "已解析 80 部剧",
+            "message": "已解析 84 部剧",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 3185,
+            "elapsedMs": 2670,
             "cfRay": ""
           },
           {
@@ -121,17 +121,17 @@
             "message": "已解析 4 个分类",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 237,
+            "elapsedMs": 261,
             "cfRay": ""
           },
           {
             "id": "search",
             "name": "在线搜索",
             "state": "warning",
-            "message": "关键词 一笼人间烟火，返回 11 部剧；红果综合搜索暂不可用，已保留名称匹配结果，可重试",
+            "message": "关键词 一纸休书后，我手握空间带娘家致富，返回 13 部剧；红果综合搜索暂不可用，已保留名称匹配结果，可重试",
             "host": "hongguoduanju.com",
-            "httpStatus": 403,
-            "elapsedMs": 962,
+            "httpStatus": 444,
+            "elapsedMs": 1156,
             "cfRay": ""
           },
           {
@@ -148,20 +148,20 @@
             "id": "detail",
             "name": "分集目录",
             "state": "ok",
-            "message": "21 集，检测第 1 集",
+            "message": "45 集，检测第 1 集",
             "host": "api5-normal-sinfonlinea.fqnovel.com",
             "httpStatus": 200,
-            "elapsedMs": 1762,
+            "elapsedMs": 1637,
             "cfRay": ""
           },
           {
             "id": "playlist",
             "name": "播放地址与播放列表",
             "state": "failed",
-            "message": "hongguo播放「解析播放地址」階段失敗：红果 V5 取流失败：红果 V5 接口 HTTP 404；OpenHG 取流失败：openhongguo: anonymous response was empty (anonymous device may be rate-limited)；App 取流失败：红果 App 接口未返回有效数据；网页取流失败：hongguoduanju.com HTTP 403：站方拒絕請求，请在 36 秒后重试；备用取流失败：Get \"https://djapi.999888456.xyz/api/hongguo/play?[redacted]\": remote error: tls: no application protocol",
+            "message": "hongguo播放「解析播放地址」階段失敗：红果 V5 取流失败：红果 V5 接口 HTTP 404；OpenHG 取流失败：openhongguo: anonymous response was empty (anonymous device may be rate-limited)；App 取流失败：红果 App 接口未返回有效数据；网页取流失败：红果该集未提供公开播放地址，可能需要登录或 App 授权；不会将试看集冒充该集下载；备用取流失败：Get \"https://djapi.999888456.xyz/api/hongguo/play?[redacted]\": remote error: tls: no application protocol",
             "host": "djapi.999888456.xyz",
             "httpStatus": 502,
-            "elapsedMs": 22585,
+            "elapsedMs": 24306,
             "cfRay": ""
           }
         ]
@@ -173,7 +173,7 @@
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:40:56.6278555+08:00",
+        "checkedAt": "2026-12-22T20:35:52.5183992+08:00",
         "state": "ok",
         "sample": "神瞳觉醒 第一季",
         "steps": [
@@ -184,7 +184,7 @@
             "message": "已解析 48 部剧",
             "host": "huangguoai.com",
             "httpStatus": 200,
-            "elapsedMs": 812,
+            "elapsedMs": 808,
             "cfRay": ""
           },
           {
@@ -194,7 +194,7 @@
             "message": "已解析 3 个分类",
             "host": "huangguoai.com",
             "httpStatus": 200,
-            "elapsedMs": 497,
+            "elapsedMs": 505,
             "cfRay": ""
           },
           {
@@ -234,7 +234,7 @@
             "message": "已取得可识别的播放地址",
             "host": "yd-lphu-hls.bustvg.cn",
             "httpStatus": 200,
-            "elapsedMs": 910,
+            "elapsedMs": 963,
             "cfRay": ""
           },
           {
@@ -244,7 +244,7 @@
             "message": "密钥可达且长度有效",
             "host": "tp2.hfdqcn.cn",
             "httpStatus": 200,
-            "elapsedMs": 673,
+            "elapsedMs": 641,
             "cfRay": ""
           },
           {
@@ -254,7 +254,7 @@
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
             "host": "tp2.hfdqcn.cn",
             "httpStatus": 206,
-            "elapsedMs": 318,
+            "elapsedMs": 304,
             "cfRay": ""
           }
         ]
@@ -266,7 +266,7 @@
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:41:01.4623036+08:00",
+        "checkedAt": "2026-12-22T20:35:57.9616322+08:00",
         "state": "ok",
         "sample": "风华神女录 EP4｜周更",
         "steps": [
@@ -277,7 +277,7 @@
             "message": "已解析 187 部剧",
             "host": "dr6skssi3nxbk.cloudfront.net",
             "httpStatus": 200,
-            "elapsedMs": 1818,
+            "elapsedMs": 1911,
             "cfRay": ""
           },
           {
@@ -287,7 +287,7 @@
             "message": "已解析 7 个分类",
             "host": "dr6skssi3nxbk.cloudfront.net",
             "httpStatus": 200,
-            "elapsedMs": 347,
+            "elapsedMs": 405,
             "cfRay": ""
           },
           {
@@ -317,7 +317,7 @@
             "message": "1 集，检测第 1 集",
             "host": "dr6skssi3nxbk.cloudfront.net",
             "httpStatus": 200,
-            "elapsedMs": 144,
+            "elapsedMs": 78,
             "cfRay": ""
           },
           {
@@ -327,7 +327,7 @@
             "message": "已取得可识别的播放地址",
             "host": "dr6skssi3nxbk.cloudfront.net",
             "httpStatus": 200,
-            "elapsedMs": 69,
+            "elapsedMs": 344,
             "cfRay": ""
           },
           {
@@ -337,7 +337,7 @@
             "message": "密钥可达且长度有效",
             "host": "dr6skssi3nxbk.cloudfront.net",
             "httpStatus": 200,
-            "elapsedMs": 52,
+            "elapsedMs": 99,
             "cfRay": ""
           },
           {
@@ -347,7 +347,7 @@
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
             "host": "sjljsla.lkkwip.cn",
             "httpStatus": 206,
-            "elapsedMs": 146,
+            "elapsedMs": 307,
             "cfRay": ""
           }
         ]
@@ -359,7 +359,7 @@
       "stage": "未完成",
       "error": "video.huangju.net HTTP 403：站方拒絕請求，请在 1 秒后重试",
       "health": {
-        "checkedAt": "2026-12-22T19:41:25.8832809+08:00",
+        "checkedAt": "2026-12-22T20:36:18.8827268+08:00",
         "state": "failed",
         "sample": "同学妈妈(无删减版)",
         "steps": [
@@ -370,7 +370,7 @@
             "message": "已解析 20 部剧",
             "host": "api.huangju.net",
             "httpStatus": 200,
-            "elapsedMs": 312,
+            "elapsedMs": 311,
             "cfRay": ""
           },
           {
@@ -380,7 +380,7 @@
             "message": "已解析 444 个分类",
             "host": "api.huangju.net",
             "httpStatus": 200,
-            "elapsedMs": 301,
+            "elapsedMs": 402,
             "cfRay": ""
           },
           {
@@ -390,7 +390,7 @@
             "message": "关键词 同学妈妈(无删减版)，返回 2 部剧",
             "host": "api.huangju.net",
             "httpStatus": 200,
-            "elapsedMs": 236,
+            "elapsedMs": 220,
             "cfRay": ""
           },
           {
@@ -410,7 +410,7 @@
             "message": "7 集，检测第 1 集",
             "host": "api.huangju.net",
             "httpStatus": 200,
-            "elapsedMs": 201,
+            "elapsedMs": 113,
             "cfRay": ""
           },
           {
@@ -420,7 +420,7 @@
             "message": "已取得可识别的播放地址",
             "host": "video.huangju.net",
             "httpStatus": 200,
-            "elapsedMs": 929,
+            "elapsedMs": 1017,
             "cfRay": ""
           },
           {
@@ -440,286 +440,7 @@
             "message": "video.huangju.net HTTP 403：站方拒絕請求，请在 1 秒后重试",
             "host": "video.huangju.net",
             "httpStatus": 403,
-            "elapsedMs": 61004,
-            "cfRay": ""
-          }
-        ]
-      }
-    },
-    {
-      "source": "gimyai",
-      "name": "Gimy 劇迷",
-      "stage": "已完成",
-      "error": "",
-      "health": {
-        "checkedAt": "2026-12-22T19:41:41.5422497+08:00",
-        "state": "ok",
-        "sample": "復仇者聯盟5",
-        "steps": [
-          {
-            "id": "catalog",
-            "name": "入口与目录",
-            "state": "ok",
-            "message": "已解析 56 部剧",
-            "host": "play.dyttzyv.com",
-            "httpStatus": 200,
-            "elapsedMs": 37179,
-            "cfRay": ""
-          },
-          {
-            "id": "categories",
-            "name": "分类",
-            "state": "ok",
-            "message": "已解析 9 个分类",
-            "host": "gimyai.tw",
-            "httpStatus": 200,
-            "elapsedMs": 154,
-            "cfRay": "a6dedbcc2e15df9a-SJC"
-          },
-          {
-            "id": "search",
-            "name": "在线搜索",
-            "state": "unsupported",
-            "message": "此站源仅支持本地目录筛选",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "searchPage",
-            "name": "搜索分页",
-            "state": "unsupported",
-            "message": "此站源未声明在线搜索",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "detail",
-            "name": "分集目录",
-            "state": "ok",
-            "message": "11 集，检测第 1 集",
-            "host": "gimyai.tw",
-            "httpStatus": 200,
-            "elapsedMs": 250,
-            "cfRay": "a6dedbcdbfacdf9a-SJC"
-          },
-          {
-            "id": "playlist",
-            "name": "播放地址与播放列表",
-            "state": "ok",
-            "message": "已取得可识别的播放地址",
-            "host": "vip.dytt-network.com",
-            "httpStatus": 200,
-            "elapsedMs": 1767,
-            "cfRay": ""
-          },
-          {
-            "id": "key",
-            "name": "播放密钥",
-            "state": "ok",
-            "message": "当前媒体无需额外密钥",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "media",
-            "name": "媒体连接",
-            "state": "ok",
-            "message": "已读取媒体开头；实际播放效果请在播放器确认",
-            "host": "vip.dytt-network.com",
-            "httpStatus": 206,
-            "elapsedMs": 286,
-            "cfRay": ""
-          }
-        ]
-      }
-    },
-    {
-      "source": "dramasq",
-      "name": "DramasQ",
-      "stage": "已完成",
-      "error": "",
-      "health": {
-        "checkedAt": "2026-12-22T19:41:45.55639+08:00",
-        "state": "ok",
-        "sample": "心訴",
-        "steps": [
-          {
-            "id": "catalog",
-            "name": "入口与目录",
-            "state": "ok",
-            "message": "已解析 22 部剧",
-            "host": "dramasq.io",
-            "httpStatus": 200,
-            "elapsedMs": 185,
-            "cfRay": "a6dedbeacddeff7f-SIN"
-          },
-          {
-            "id": "categories",
-            "name": "分类",
-            "state": "ok",
-            "message": "已解析 6 个分类",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 2,
-            "cfRay": ""
-          },
-          {
-            "id": "search",
-            "name": "在线搜索",
-            "state": "unsupported",
-            "message": "此站源仅支持本地目录筛选",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "searchPage",
-            "name": "搜索分页",
-            "state": "unsupported",
-            "message": "此站源未声明在线搜索",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "detail",
-            "name": "分集目录",
-            "state": "ok",
-            "message": "12 集，检测第 1 集",
-            "host": "dramasq.io",
-            "httpStatus": 200,
-            "elapsedMs": 131,
-            "cfRay": "a6dedbeba838ff7f-SIN"
-          },
-          {
-            "id": "playlist",
-            "name": "播放地址与播放列表",
-            "state": "ok",
-            "message": "已取得可识别的播放地址",
-            "host": "setup.ffzy-ting.com",
-            "httpStatus": 200,
-            "elapsedMs": 1168,
-            "cfRay": ""
-          },
-          {
-            "id": "key",
-            "name": "播放密钥",
-            "state": "ok",
-            "message": "当前媒体无需额外密钥",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "media",
-            "name": "媒体连接",
-            "state": "ok",
-            "message": "已读取媒体开头；实际播放效果请在播放器确认",
-            "host": "setup.ffzy-ting.com",
-            "httpStatus": 206,
-            "elapsedMs": 151,
-            "cfRay": ""
-          }
-        ]
-      }
-    },
-    {
-      "source": "dramaq",
-      "name": "DramaQ",
-      "stage": "已完成",
-      "error": "",
-      "health": {
-        "checkedAt": "2026-12-22T19:41:51.3891048+08:00",
-        "state": "ok",
-        "sample": "梅菲爾女巫：塞勒姆女巫團",
-        "steps": [
-          {
-            "id": "catalog",
-            "name": "入口与目录",
-            "state": "ok",
-            "message": "已解析 28 部剧",
-            "host": "tw.dramaq.io",
-            "httpStatus": 200,
-            "elapsedMs": 693,
-            "cfRay": "a6dedbfecd21ee01-SJC"
-          },
-          {
-            "id": "categories",
-            "name": "分类",
-            "state": "ok",
-            "message": "已解析 11 个分类",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 2,
-            "cfRay": ""
-          },
-          {
-            "id": "search",
-            "name": "在线搜索",
-            "state": "ok",
-            "message": "关键词 梅菲爾女巫：塞勒姆女巫團，返回 1 部剧",
-            "host": "tw.dramaq.io",
-            "httpStatus": 200,
-            "elapsedMs": 388,
-            "cfRay": "a6dedc018df7ee01-SJC"
-          },
-          {
-            "id": "searchPage",
-            "name": "搜索分页",
-            "state": "skipped",
-            "message": "当前搜索没有可检测的下一页",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "detail",
-            "name": "分集目录",
-            "state": "ok",
-            "message": "1 集，检测第 1 集",
-            "host": "tw.dramaq.io",
-            "httpStatus": 200,
-            "elapsedMs": 373,
-            "cfRay": "a6dedc03ee4eee01-SJC"
-          },
-          {
-            "id": "playlist",
-            "name": "播放地址与播放列表",
-            "state": "ok",
-            "message": "已取得可识别的播放地址",
-            "host": "bfikuncdn.com",
-            "httpStatus": 200,
-            "elapsedMs": 2755,
-            "cfRay": ""
-          },
-          {
-            "id": "key",
-            "name": "播放密钥",
-            "state": "ok",
-            "message": "当前媒体无需额外密钥",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "media",
-            "name": "媒体连接",
-            "state": "ok",
-            "message": "已读取媒体开头；实际播放效果请在播放器确认",
-            "host": "bfikuncdn.com",
-            "httpStatus": 206,
-            "elapsedMs": 254,
+            "elapsedMs": 61005,
             "cfRay": ""
           }
         ]
@@ -731,7 +452,7 @@
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:41:51.895613+08:00",
+        "checkedAt": "2026-12-22T20:36:43.8645122+08:00",
         "state": "partial",
         "sample": "最後一名：約翰·塔格爾的故事",
         "steps": [
@@ -740,9 +461,9 @@
             "name": "入口与目录",
             "state": "ok",
             "message": "已解析 42 部剧",
-            "host": "v9.ppqrrs.com",
+            "host": "hd.kuktxu.com",
             "httpStatus": 200,
-            "elapsedMs": 19073,
+            "elapsedMs": 17719,
             "cfRay": ""
           },
           {
@@ -752,8 +473,8 @@
             "message": "已解析 23 个分类",
             "host": "www.mvffm.net",
             "httpStatus": 200,
-            "elapsedMs": 444,
-            "cfRay": "a6dedc03ed812702-SJC"
+            "elapsedMs": 489,
+            "cfRay": "a6df2c5f6ed233ed-SJC"
           },
           {
             "id": "search",
@@ -762,8 +483,8 @@
             "message": "关键词 最後一名：約翰·塔格爾的故事，返回 0 部剧；未找到样本，需更换关键词确认",
             "host": "www.mvffm.net",
             "httpStatus": 200,
-            "elapsedMs": 1288,
-            "cfRay": "a6dedc0c8e632702-SJC"
+            "elapsedMs": 1301,
+            "cfRay": "a6df2c684e2333ed-SJC"
           },
           {
             "id": "searchPage",
@@ -782,8 +503,8 @@
             "message": "11 集，检测第 1 集",
             "host": "www.mvffm.net",
             "httpStatus": 200,
-            "elapsedMs": 490,
-            "cfRay": "a6dedc0ec92f2702-SJC"
+            "elapsedMs": 482,
+            "cfRay": "a6df2c6aed3e33ed-SJC"
           },
           {
             "id": "playlist",
@@ -792,7 +513,7 @@
             "message": "已取得可识别的播放地址",
             "host": "hd.kuktxu.com",
             "httpStatus": 200,
-            "elapsedMs": 555,
+            "elapsedMs": 721,
             "cfRay": ""
           },
           {
@@ -802,7 +523,7 @@
             "message": "密钥可达且长度有效",
             "host": "hd.kuktxu.com",
             "httpStatus": 200,
-            "elapsedMs": 466,
+            "elapsedMs": 121,
             "cfRay": ""
           },
           {
@@ -812,7 +533,193 @@
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
             "host": "c.baisiweiting.com",
             "httpStatus": 206,
-            "elapsedMs": 638,
+            "elapsedMs": 1118,
+            "cfRay": ""
+          }
+        ]
+      }
+    },
+    {
+      "source": "gimyai",
+      "name": "Gimy 劇迷",
+      "stage": "已完成",
+      "error": "",
+      "health": {
+        "checkedAt": "2026-12-22T20:36:45.9870124+08:00",
+        "state": "ok",
+        "sample": "復仇者聯盟5",
+        "steps": [
+          {
+            "id": "catalog",
+            "name": "入口与目录",
+            "state": "ok",
+            "message": "已解析 57 部剧",
+            "host": "play.dyttzyv.com",
+            "httpStatus": 200,
+            "elapsedMs": 42612,
+            "cfRay": ""
+          },
+          {
+            "id": "categories",
+            "name": "分类",
+            "state": "ok",
+            "message": "已解析 9 个分类",
+            "host": "gimyai.tw",
+            "httpStatus": 200,
+            "elapsedMs": 150,
+            "cfRay": "a6df2c77bbc8ed3b-SJC"
+          },
+          {
+            "id": "search",
+            "name": "在线搜索",
+            "state": "unsupported",
+            "message": "此站源仅支持本地目录筛选",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "searchPage",
+            "name": "搜索分页",
+            "state": "unsupported",
+            "message": "此站源未声明在线搜索",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "detail",
+            "name": "分集目录",
+            "state": "ok",
+            "message": "11 集，检测第 1 集",
+            "host": "gimyai.tw",
+            "httpStatus": 200,
+            "elapsedMs": 223,
+            "cfRay": "a6df2c794830ed3b-SJC"
+          },
+          {
+            "id": "playlist",
+            "name": "播放地址与播放列表",
+            "state": "ok",
+            "message": "已取得可识别的播放地址",
+            "host": "vip.dytt-network.com",
+            "httpStatus": 200,
+            "elapsedMs": 1830,
+            "cfRay": ""
+          },
+          {
+            "id": "key",
+            "name": "播放密钥",
+            "state": "ok",
+            "message": "当前媒体无需额外密钥",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "media",
+            "name": "媒体连接",
+            "state": "ok",
+            "message": "已读取媒体开头；实际播放效果请在播放器确认",
+            "host": "vip.dytt-network.com",
+            "httpStatus": 206,
+            "elapsedMs": 296,
+            "cfRay": ""
+          }
+        ]
+      }
+    },
+    {
+      "source": "dramasq",
+      "name": "DramasQ",
+      "stage": "已完成",
+      "error": "",
+      "health": {
+        "checkedAt": "2026-12-22T20:36:46.7119312+08:00",
+        "state": "ok",
+        "sample": "聖丹尼斯醫院 第三季",
+        "steps": [
+          {
+            "id": "catalog",
+            "name": "入口与目录",
+            "state": "ok",
+            "message": "已解析 24 部剧",
+            "host": "dramasq.io",
+            "httpStatus": 200,
+            "elapsedMs": 129,
+            "cfRay": "a6df2c866dbe4a0f-TPE"
+          },
+          {
+            "id": "categories",
+            "name": "分类",
+            "state": "ok",
+            "message": "已解析 6 个分类",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 5,
+            "cfRay": ""
+          },
+          {
+            "id": "search",
+            "name": "在线搜索",
+            "state": "unsupported",
+            "message": "此站源仅支持本地目录筛选",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "searchPage",
+            "name": "搜索分页",
+            "state": "unsupported",
+            "message": "此站源未声明在线搜索",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "detail",
+            "name": "分集目录",
+            "state": "ok",
+            "message": "7 集，检测第 1 集",
+            "host": "dramasq.io",
+            "httpStatus": 200,
+            "elapsedMs": 195,
+            "cfRay": "a6df2c87cf1b4a0f-TPE"
+          },
+          {
+            "id": "playlist",
+            "name": "播放地址与播放列表",
+            "state": "ok",
+            "message": "已取得可识别的播放地址",
+            "host": "v.lzcdn27.com",
+            "httpStatus": 200,
+            "elapsedMs": 464,
+            "cfRay": ""
+          },
+          {
+            "id": "key",
+            "name": "播放密钥",
+            "state": "ok",
+            "message": "当前媒体无需额外密钥",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "media",
+            "name": "媒体连接",
+            "state": "ok",
+            "message": "已读取媒体开头；实际播放效果请在播放器确认",
+            "host": "v.lzcdn27.com",
+            "httpStatus": 206,
+            "elapsedMs": 30,
             "cfRay": ""
           }
         ]
@@ -824,19 +731,19 @@
       "stage": "未完成",
       "error": "黃果影片詳情暫時受限，尚未取得分集。可先切換至黃果 AI 或黃果舊版，稍後再試。huangguo.video HTTP 403：站方拒絕請求，请在 1 秒后重试",
       "health": {
-        "checkedAt": "2026-12-22T19:41:57.1155633+08:00",
+        "checkedAt": "2026-12-22T20:36:50.0418458+08:00",
         "state": "failed",
-        "sample": "人妻交换游戏",
+        "sample": "韵母攻略第二季",
         "steps": [
           {
             "id": "catalog",
             "name": "入口与目录",
             "state": "ok",
-            "message": "已解析 44 部剧",
+            "message": "已解析 51 部剧",
             "host": "huangguo.video",
             "httpStatus": 200,
-            "elapsedMs": 674,
-            "cfRay": "a6deda030b5aa2d3-SIN"
+            "elapsedMs": 676,
+            "cfRay": "a6df2a672a80fd00-SIN"
           },
           {
             "id": "categories",
@@ -845,8 +752,8 @@
             "message": "已解析 5 个分类",
             "host": "huangguo.video",
             "httpStatus": 200,
-            "elapsedMs": 581,
-            "cfRay": "a6deda069f21a2d3-SIN"
+            "elapsedMs": 563,
+            "cfRay": "a6df2a6abd75fd00-SIN"
           },
           {
             "id": "search",
@@ -876,7 +783,7 @@
             "host": "huangguo.video",
             "httpStatus": 403,
             "elapsedMs": 90000,
-            "cfRay": "a6dedbe1cb31a2d3-SIN"
+            "cfRay": "a6df2c474fbafd00-SIN"
           }
         ]
       }
@@ -887,7 +794,7 @@
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:41:56.3072121+08:00",
+        "checkedAt": "2026-12-22T20:36:51.4022833+08:00",
         "state": "ok",
         "sample": "五月天5525大電影：昨日重現",
         "steps": [
@@ -898,8 +805,8 @@
             "message": "已解析 58 部剧",
             "host": "chinaq.fun",
             "httpStatus": 200,
-            "elapsedMs": 192,
-            "cfRay": "a6dedc231e5f9bc7-SIN"
+            "elapsedMs": 198,
+            "cfRay": "a6df2c99fb96fdf4-SIN"
           },
           {
             "id": "categories",
@@ -908,7 +815,7 @@
             "message": "已解析 5 个分类",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 2,
+            "elapsedMs": 5,
             "cfRay": ""
           },
           {
@@ -938,8 +845,8 @@
             "message": "1 集，检测第 1 集",
             "host": "chinaq.fun",
             "httpStatus": 200,
-            "elapsedMs": 138,
-            "cfRay": "a6dedc23f93c9bc7-SIN"
+            "elapsedMs": 75,
+            "cfRay": "a6df2c9acdf4fdf4-SIN"
           },
           {
             "id": "playlist",
@@ -948,7 +855,7 @@
             "message": "已取得可识别的播放地址",
             "host": "hn.bfvvs.com",
             "httpStatus": 200,
-            "elapsedMs": 1800,
+            "elapsedMs": 1015,
             "cfRay": ""
           },
           {
@@ -958,7 +865,7 @@
             "message": "密钥可达且长度有效",
             "host": "hn.bfvvs.com",
             "httpStatus": 200,
-            "elapsedMs": 179,
+            "elapsedMs": 103,
             "cfRay": ""
           },
           {
@@ -968,51 +875,51 @@
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
             "host": "hnts.ymuuy.com",
             "httpStatus": 206,
-            "elapsedMs": 1069,
+            "elapsedMs": 1062,
             "cfRay": ""
           }
         ]
       }
     },
     {
-      "source": "gimy-anime",
-      "name": "Gimy 動漫",
+      "source": "dramaq",
+      "name": "DramaQ",
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:41:56.2512803+08:00",
+        "checkedAt": "2026-12-22T20:36:53.821798+08:00",
         "state": "ok",
-        "sample": "沉睡千年",
+        "sample": "非常律師南田南",
         "steps": [
           {
             "id": "catalog",
             "name": "入口与目录",
             "state": "ok",
-            "message": "已解析 60 部剧",
-            "host": "gimy.tw",
+            "message": "已解析 37 部剧",
+            "host": "tw.dramaq.io",
             "httpStatus": 200,
-            "elapsedMs": 605,
-            "cfRay": "a6dedc245e7158dc-SJC"
+            "elapsedMs": 956,
+            "cfRay": "a6df2c9b281dcf0a-SJC"
           },
           {
             "id": "categories",
             "name": "分类",
             "state": "ok",
-            "message": "已解析 7 个分类",
+            "message": "已解析 11 个分类",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 2,
+            "elapsedMs": 5,
             "cfRay": ""
           },
           {
             "id": "search",
             "name": "在线搜索",
             "state": "ok",
-            "message": "关键词 沉睡千年，返回 1 部剧",
-            "host": "gimy.tw",
+            "message": "关键词 非常律師南田南，返回 1 部剧",
+            "host": "tw.dramaq.io",
             "httpStatus": 200,
-            "elapsedMs": 298,
-            "cfRay": "a6dedc26896c58dc-SJC"
+            "elapsedMs": 372,
+            "cfRay": "a6df2c9fc8a4cf0a-SJC"
           },
           {
             "id": "searchPage",
@@ -1028,20 +935,20 @@
             "id": "detail",
             "name": "分集目录",
             "state": "ok",
-            "message": "68 集，检测第 1 集",
-            "host": "gimy.tw",
+            "message": "10 集，检测第 1 集",
+            "host": "tw.dramaq.io",
             "httpStatus": 200,
-            "elapsedMs": 331,
-            "cfRay": "a6dedc286c0a58dc-SJC"
+            "elapsedMs": 572,
+            "cfRay": "a6df2ca23904cf0a-SJC"
           },
           {
             "id": "playlist",
             "name": "播放地址与播放列表",
             "state": "ok",
             "message": "已取得可识别的播放地址",
-            "host": "play.modujx17.com",
+            "host": "bfikuncdn.com",
             "httpStatus": 200,
-            "elapsedMs": 1573,
+            "elapsedMs": 2649,
             "cfRay": ""
           },
           {
@@ -1059,9 +966,9 @@
             "name": "媒体连接",
             "state": "ok",
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
-            "host": "bf.modujx17.com",
+            "host": "bfikuncdn.com",
             "httpStatus": 206,
-            "elapsedMs": 498,
+            "elapsedMs": 243,
             "cfRay": ""
           }
         ]
@@ -1073,7 +980,7 @@
       "stage": "未完成",
       "error": "stream.janime.cc HTTP 403：站方拒絕請求，请在 60 秒后重试",
       "health": {
-        "checkedAt": "2026-12-22T19:42:00.6330253+08:00",
+        "checkedAt": "2026-12-22T20:36:54.2079041+08:00",
         "state": "failed",
         "sample": "愚者之夜",
         "steps": [
@@ -1084,8 +991,8 @@
             "message": "已解析 24 部剧",
             "host": "janime.cc",
             "httpStatus": 200,
-            "elapsedMs": 869,
-            "cfRay": "a6dedc49bf27f8f3-SJC"
+            "elapsedMs": 1209,
+            "cfRay": "a6df2cae0f87d116-SJC"
           },
           {
             "id": "categories",
@@ -1094,7 +1001,7 @@
             "message": "已解析 6 个分类",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 3,
+            "elapsedMs": 6,
             "cfRay": ""
           },
           {
@@ -1104,7 +1011,7 @@
             "message": "关键词 愚者之夜，返回 1 部剧",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 4,
+            "elapsedMs": 2,
             "cfRay": ""
           },
           {
@@ -1124,8 +1031,8 @@
             "message": "12 集，检测第 1 集",
             "host": "janime.cc",
             "httpStatus": 200,
-            "elapsedMs": 171,
-            "cfRay": "a6dedc4dab85f8f3-SJC"
+            "elapsedMs": 402,
+            "cfRay": "a6df2cb43f88d116-SJC"
           },
           {
             "id": "playlist",
@@ -1134,8 +1041,8 @@
             "message": "已取得可识别的播放地址",
             "host": "janime.cc",
             "httpStatus": 200,
-            "elapsedMs": 248,
-            "cfRay": "a6dedc4f3d27f8f3-SJC"
+            "elapsedMs": 156,
+            "cfRay": "a6df2cb70e8ad116-SJC"
           },
           {
             "id": "key",
@@ -1154,8 +1061,101 @@
             "message": "stream.janime.cc HTTP 403：站方拒絕請求，请在 60 秒后重试",
             "host": "stream.janime.cc",
             "httpStatus": 403,
-            "elapsedMs": 411,
-            "cfRay": "a6dedc51f936c6bb-SJC"
+            "elapsedMs": 430,
+            "cfRay": "a6df2cb9ec18963f-SJC"
+          }
+        ]
+      }
+    },
+    {
+      "source": "gimy-anime",
+      "name": "Gimy 動漫",
+      "stage": "已完成",
+      "error": "",
+      "health": {
+        "checkedAt": "2026-12-22T20:36:55.5544646+08:00",
+        "state": "ok",
+        "sample": "​一念永恆完結季​",
+        "steps": [
+          {
+            "id": "catalog",
+            "name": "入口与目录",
+            "state": "ok",
+            "message": "已解析 69 部剧",
+            "host": "gimy.tw",
+            "httpStatus": 200,
+            "elapsedMs": 698,
+            "cfRay": "a6df2cadfeb1ebe4-SJC"
+          },
+          {
+            "id": "categories",
+            "name": "分类",
+            "state": "ok",
+            "message": "已解析 7 个分类",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 5,
+            "cfRay": ""
+          },
+          {
+            "id": "search",
+            "name": "在线搜索",
+            "state": "ok",
+            "message": "关键词 ​一念永恆完結季​，返回 1 部剧",
+            "host": "gimy.tw",
+            "httpStatus": 200,
+            "elapsedMs": 557,
+            "cfRay": "a6df2cb0ed81ebe4-SJC"
+          },
+          {
+            "id": "searchPage",
+            "name": "搜索分页",
+            "state": "skipped",
+            "message": "当前搜索没有可检测的下一页",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "detail",
+            "name": "分集目录",
+            "state": "ok",
+            "message": "25 集，检测第 1 集",
+            "host": "gimy.tw",
+            "httpStatus": 200,
+            "elapsedMs": 558,
+            "cfRay": "a6df2cb47dd2ebe4-SJC"
+          },
+          {
+            "id": "playlist",
+            "name": "播放地址与播放列表",
+            "state": "ok",
+            "message": "已取得可识别的播放地址",
+            "host": "cdn.yzzy30-play.com",
+            "httpStatus": 200,
+            "elapsedMs": 1654,
+            "cfRay": ""
+          },
+          {
+            "id": "key",
+            "name": "播放密钥",
+            "state": "ok",
+            "message": "当前媒体无需额外密钥",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "media",
+            "name": "媒体连接",
+            "state": "ok",
+            "message": "已读取媒体开头；实际播放效果请在播放器确认",
+            "host": "cdn.yzzy30-play.com",
+            "httpStatus": 206,
+            "elapsedMs": 152,
+            "cfRay": ""
           }
         ]
       }
@@ -1166,7 +1166,7 @@
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:42:01.6139993+08:00",
+        "checkedAt": "2026-12-22T20:37:00.3659325+08:00",
         "state": "ok",
         "sample": "沉迷於認真乖巧的你的身體",
         "steps": [
@@ -1174,11 +1174,11 @@
             "id": "catalog",
             "name": "入口与目录",
             "state": "ok",
-            "message": "已解析 208 部剧",
+            "message": "已解析 219 部剧",
             "host": "avbebe.com",
             "httpStatus": 200,
-            "elapsedMs": 276,
-            "cfRay": "a6dedc48aa715037-SIN"
+            "elapsedMs": 101,
+            "cfRay": "a6df2cbf1958c97a-TPE"
           },
           {
             "id": "categories",
@@ -1187,7 +1187,7 @@
             "message": "已解析 6 个分类",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 1,
+            "elapsedMs": 6,
             "cfRay": ""
           },
           {
@@ -1197,8 +1197,8 @@
             "message": "关键词 沉迷於認真乖巧的你的身體，返回 1 部剧",
             "host": "avbebe.com",
             "httpStatus": 200,
-            "elapsedMs": 78,
-            "cfRay": "a6dedc49bd605037-SIN"
+            "elapsedMs": 2991,
+            "cfRay": "a6df2cc07d67c97a-TPE"
           },
           {
             "id": "searchPage",
@@ -1217,8 +1217,8 @@
             "message": "1 集，检测第 1 集",
             "host": "avbebe.com",
             "httpStatus": 200,
-            "elapsedMs": 904,
-            "cfRay": "a6dedc4efa2e5037-SIN"
+            "elapsedMs": 582,
+            "cfRay": "a6df2cd88f21c97a-TPE"
           },
           {
             "id": "playlist",
@@ -1227,7 +1227,7 @@
             "message": "已取得可识别的播放地址",
             "host": "52cute.com",
             "httpStatus": 200,
-            "elapsedMs": 1220,
+            "elapsedMs": 1086,
             "cfRay": ""
           },
           {
@@ -1247,100 +1247,7 @@
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
             "host": "52cute.com",
             "httpStatus": 206,
-            "elapsedMs": 200,
-            "cfRay": ""
-          }
-        ]
-      }
-    },
-    {
-      "source": "tinyavideo",
-      "name": "TinyAVideo",
-      "stage": "已完成",
-      "error": "",
-      "health": {
-        "checkedAt": "2026-12-22T19:42:03.7331678+08:00",
-        "state": "ok",
-        "sample": "混血女大學生",
-        "steps": [
-          {
-            "id": "catalog",
-            "name": "入口与目录",
-            "state": "ok",
-            "message": "已解析 54 部剧",
-            "host": "tinyavideo.com",
-            "httpStatus": 200,
-            "elapsedMs": 492,
-            "cfRay": "a6dedc5c8cca6ad1-SJC"
-          },
-          {
-            "id": "categories",
-            "name": "分类",
-            "state": "ok",
-            "message": "已解析 10 个分类",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 3,
-            "cfRay": ""
-          },
-          {
-            "id": "search",
-            "name": "在线搜索",
-            "state": "ok",
-            "message": "关键词 混血女大學生，返回 5 部剧",
-            "host": "tinyavideo.com",
-            "httpStatus": 200,
-            "elapsedMs": 192,
-            "cfRay": "a6dedc5e0f1d6ad1-SJC"
-          },
-          {
-            "id": "searchPage",
-            "name": "搜索分页",
-            "state": "skipped",
-            "message": "当前搜索没有可检测的下一页",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "detail",
-            "name": "分集目录",
-            "state": "ok",
-            "message": "1 集，检测第 1 集",
-            "host": "tinyavideo.com",
-            "httpStatus": 200,
-            "elapsedMs": 433,
-            "cfRay": "a6dedc60bba86ad1-SJC"
-          },
-          {
-            "id": "playlist",
-            "name": "播放地址与播放列表",
-            "state": "ok",
-            "message": "已取得可识别的播放地址",
-            "host": "t27.cdn2020.com",
-            "httpStatus": 200,
-            "elapsedMs": 654,
-            "cfRay": ""
-          },
-          {
-            "id": "key",
-            "name": "播放密钥",
-            "state": "ok",
-            "message": "当前媒体无需额外密钥",
-            "host": "",
-            "httpStatus": 0,
-            "elapsedMs": 0,
-            "cfRay": ""
-          },
-          {
-            "id": "media",
-            "name": "媒体连接",
-            "state": "ok",
-            "message": "已读取媒体开头；实际播放效果请在播放器确认",
-            "host": "t27.cdn2020.com",
-            "httpStatus": 206,
-            "elapsedMs": 25,
+            "elapsedMs": 211,
             "cfRay": ""
           }
         ]
@@ -1352,7 +1259,7 @@
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:42:03.8818973+08:00",
+        "checkedAt": "2026-12-22T20:37:03.596645+08:00",
         "state": "ok",
         "sample": "工作女郎",
         "steps": [
@@ -1363,8 +1270,8 @@
             "message": "已解析 36 部剧",
             "host": "tw.xiaoyakankan.com",
             "httpStatus": 200,
-            "elapsedMs": 173,
-            "cfRay": "a6dedc5b5e070cea-SIN"
+            "elapsedMs": 187,
+            "cfRay": "a6df2ce8edda0af4-SIN"
           },
           {
             "id": "categories",
@@ -1373,7 +1280,7 @@
             "message": "已解析 12 个分类",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 2,
+            "elapsedMs": 5,
             "cfRay": ""
           },
           {
@@ -1403,8 +1310,8 @@
             "message": "1 集，检测第 1 集",
             "host": "tw.xiaoyakankan.com",
             "httpStatus": 200,
-            "elapsedMs": 135,
-            "cfRay": "a6dedc5c4fee0cea-SIN"
+            "elapsedMs": 105,
+            "cfRay": "a6df2ce9c83b0af4-SIN"
           },
           {
             "id": "playlist",
@@ -1413,7 +1320,7 @@
             "message": "已取得可识别的播放地址",
             "host": "v.huosucdn.com",
             "httpStatus": 200,
-            "elapsedMs": 1461,
+            "elapsedMs": 1503,
             "cfRay": ""
           },
           {
@@ -1433,7 +1340,100 @@
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
             "host": "v.huosucdn.com",
             "httpStatus": 206,
-            "elapsedMs": 171,
+            "elapsedMs": 173,
+            "cfRay": ""
+          }
+        ]
+      }
+    },
+    {
+      "source": "tinyavideo",
+      "name": "TinyAVideo",
+      "stage": "已完成",
+      "error": "",
+      "health": {
+        "checkedAt": "2026-12-22T20:37:01.8604216+08:00",
+        "state": "ok",
+        "sample": "老師的家訪學生期待已久和老師的性愛",
+        "steps": [
+          {
+            "id": "catalog",
+            "name": "入口与目录",
+            "state": "ok",
+            "message": "已解析 79 部剧",
+            "host": "tinyavideo.com",
+            "httpStatus": 200,
+            "elapsedMs": 561,
+            "cfRay": "a6df2cd76c40ed3c-SJC"
+          },
+          {
+            "id": "categories",
+            "name": "分类",
+            "state": "ok",
+            "message": "已解析 10 个分类",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 2,
+            "cfRay": ""
+          },
+          {
+            "id": "search",
+            "name": "在线搜索",
+            "state": "ok",
+            "message": "关键词 老師的家訪學生期待已久和老師的性愛，返回 1 部剧",
+            "host": "tinyavideo.com",
+            "httpStatus": 200,
+            "elapsedMs": 996,
+            "cfRay": "a6df2cd938deed3c-SJC"
+          },
+          {
+            "id": "searchPage",
+            "name": "搜索分页",
+            "state": "skipped",
+            "message": "当前搜索没有可检测的下一页",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "detail",
+            "name": "分集目录",
+            "state": "ok",
+            "message": "1 集，检测第 1 集",
+            "host": "tinyavideo.com",
+            "httpStatus": 200,
+            "elapsedMs": 1088,
+            "cfRay": "a6df2ce22dfded3c-SJC"
+          },
+          {
+            "id": "playlist",
+            "name": "播放地址与播放列表",
+            "state": "ok",
+            "message": "已取得可识别的播放地址",
+            "host": "t27.cdn2020.com",
+            "httpStatus": 200,
+            "elapsedMs": 676,
+            "cfRay": ""
+          },
+          {
+            "id": "key",
+            "name": "播放密钥",
+            "state": "ok",
+            "message": "当前媒体无需额外密钥",
+            "host": "",
+            "httpStatus": 0,
+            "elapsedMs": 0,
+            "cfRay": ""
+          },
+          {
+            "id": "media",
+            "name": "媒体连接",
+            "state": "ok",
+            "message": "已读取媒体开头；实际播放效果请在播放器确认",
+            "host": "t27.cdn2020.com",
+            "httpStatus": 206,
+            "elapsedMs": 30,
             "cfRay": ""
           }
         ]
@@ -1445,7 +1445,7 @@
       "stage": "已完成",
       "error": "",
       "health": {
-        "checkedAt": "2026-12-22T19:42:27.5911775+08:00",
+        "checkedAt": "2026-12-22T20:37:30.6129024+08:00",
         "state": "ok",
         "sample": "精選",
         "steps": [
@@ -1453,10 +1453,10 @@
             "id": "catalog",
             "name": "入口与目录",
             "state": "ok",
-            "message": "已解析 114 部剧",
+            "message": "已解析 130 部剧",
             "host": "18jav.tv",
             "httpStatus": 200,
-            "elapsedMs": 12098,
+            "elapsedMs": 20213,
             "cfRay": ""
           },
           {
@@ -1466,7 +1466,7 @@
             "message": "已解析 11 个分类",
             "host": "",
             "httpStatus": 0,
-            "elapsedMs": 2,
+            "elapsedMs": 3,
             "cfRay": ""
           },
           {
@@ -1476,7 +1476,7 @@
             "message": "关键词 精選，返回 12 部剧",
             "host": "18jav.tv",
             "httpStatus": 200,
-            "elapsedMs": 3385,
+            "elapsedMs": 3371,
             "cfRay": ""
           },
           {
@@ -1486,7 +1486,7 @@
             "message": "第 2 页，新增 12 部剧",
             "host": "18jav.tv",
             "httpStatus": 200,
-            "elapsedMs": 3374,
+            "elapsedMs": 3394,
             "cfRay": ""
           },
           {
@@ -1496,7 +1496,7 @@
             "message": "1 集，检测第 1 集",
             "host": "18jav.tv",
             "httpStatus": 200,
-            "elapsedMs": 3406,
+            "elapsedMs": 3388,
             "cfRay": ""
           },
           {
@@ -1506,8 +1506,8 @@
             "message": "已取得可识别的播放地址",
             "host": "s2.hshdkshd.com",
             "httpStatus": 200,
-            "elapsedMs": 5948,
-            "cfRay": "a6dedcea8a39eb21-SJC"
+            "elapsedMs": 4964,
+            "cfRay": "a6df2d94bd95f46e-SJC"
           },
           {
             "id": "key",
@@ -1526,8 +1526,8 @@
             "message": "已读取媒体开头；实际播放效果请在播放器确认",
             "host": "s2.hshdkshd.com",
             "httpStatus": 206,
-            "elapsedMs": 363,
-            "cfRay": "a6dedcf92d85eb21-SJC"
+            "elapsedMs": 315,
+            "cfRay": "a6df2d9c9eeff46e-SJC"
           }
         ]
       }
