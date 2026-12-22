@@ -551,7 +551,29 @@ func (d *Downloader) resolveJanimePlayback(ctx context.Context, task Task) (prov
 	if len(candidates) == 0 {
 		return providerMedia{}, errors.New("簡愛動漫此分集暫無可用播放地址")
 	}
-	return d.resolvePlaylistCandidates(ctx, candidates)
+	resolveMedia, resolveErr := d.resolvePlaylistCandidates(ctx, candidates)
+	if resolveErr == nil {
+		return resolveMedia, nil
+	}
+	var block *requestBackoff
+	if errors.As(resolveErr, &block) && block.status == 403 {
+		delay := time.Until(block.until)
+		if delay < 60*time.Second {
+			delay = 60 * time.Second
+		}
+		if delay > 75*time.Second {
+			delay = 75 * time.Second
+		}
+		select {
+		case <-ctx.Done():
+			return providerMedia{}, ctx.Err()
+		case <-time.After(delay):
+		}
+		if retryMedia, retryErr := d.resolvePlaylistCandidates(ctx, candidates); retryErr == nil {
+			return retryMedia, nil
+		}
+	}
+	return providerMedia{}, resolveErr
 }
 
 func selectJanimeEpisode(episodes []janimeEpisode, task Task) *janimeEpisode {

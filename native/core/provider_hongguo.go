@@ -150,7 +150,7 @@ func (d *Downloader) fetchHongguoChapters(ctx context.Context, sourceID string) 
 }
 
 func (d *Downloader) fetchHongguoWebChapters(ctx context.Context, sourceID string) (string, []Chapter, error) {
-	body, err := d.fetchProviderText(ctx, hongguoBaseURL+"/detail?series_id="+url.QueryEscape(sourceID), hongguoBaseURL+"/")
+	body, err := d.fetchHongguoWebPage(ctx, hongguoBaseURL+"/detail?series_id="+url.QueryEscape(sourceID), hongguoBaseURL+"/")
 	if err != nil {
 		return "", nil, err
 	}
@@ -256,7 +256,7 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 
 func (d *Downloader) resolveHongguoWebMedia(ctx context.Context, seriesID, videoID string) (providerMedia, error) {
 	pageURL := hongguoBaseURL + "/player/" + url.PathEscape(seriesID) + "/" + url.PathEscape(videoID)
-	body, err := d.fetchProviderText(ctx, pageURL, hongguoBaseURL+"/")
+	body, err := d.fetchHongguoWebPage(ctx, pageURL, hongguoBaseURL+"/")
 	if err != nil {
 		return providerMedia{}, err
 	}
@@ -372,4 +372,23 @@ func anyList(v any) []any {
 		}
 	}
 	return nil
+}
+
+const hongguoWebPlainUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
+
+func (d *Downloader) fetchHongguoWebPage(ctx context.Context, pageURL, referer string) (string, error) {
+	body, err := d.fetchProviderTextWithCooldown(ctx, pageURL, referer)
+	if err == nil {
+		return body, nil
+	}
+	var block *requestBackoff
+	if errors.As(err, &block) && (block.status == 403 || block.reason != "") {
+		if plainURL, parseErr := url.Parse(pageURL); parseErr == nil {
+			plainURL.Scheme = "http"
+			if plainBody, plainErr := d.fetchPlainBrowserText(ctx, plainURL.String(), hongguoBaseURL+"/", hongguoWebPlainUA, 30*time.Second); plainErr == nil {
+				return plainBody, nil
+			}
+		}
+	}
+	return "", err
 }

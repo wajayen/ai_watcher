@@ -701,6 +701,11 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 		}
 		if response.StatusCode != http.StatusOK {
 			lastErr = fmt.Errorf("红果 V5 接口 HTTP %d", response.StatusCode)
+			if route.method == http.MethodPost {
+				if fallbackMedia, fallbackErr := d.retryHongguoV5RouteAsGet(ctx, signed); fallbackErr == nil {
+					return fallbackMedia, nil
+				}
+			}
 			continue
 		}
 		if len(content) == 0 {
@@ -734,4 +739,42 @@ func hongguoV5Gzip(raw []byte) []byte {
 	zw.Write(raw)
 	zw.Close()
 	return out.Bytes()
+}
+
+func (d *Downloader) retryHongguoV5RouteAsGet(ctx context.Context, signed hongguoV5Request) (providerMedia, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, signed.URL, nil)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	request.Header.Set("User-Agent", hongguoAppUserAgent)
+	for key, value := range signed.Headers {
+		if key == "x-ss-stub" {
+			continue
+		}
+		request.Header.Set(key, value)
+	}
+	client := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{ForceAttemptHTTP2: false}}
+	response, err := client.Do(request)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	defer response.Body.Close()
+	content, err := io.ReadAll(io.LimitReader(response.Body, providerMaxBodyBytes+1))
+	if err != nil {
+		return providerMedia{}, err
+	}
+	if response.StatusCode != http.StatusOK || len(content) == 0 || len(content) > providerMaxBodyBytes {
+		return providerMedia{}, fmt.Errorf("红果 V5 GET 備援 HTTP %d", response.StatusCode)
+	}
+	var result map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	decoder.UseNumber()
+	if err := decoder.Decode(&result); err != nil || result == nil {
+		return providerMedia{}, errors.New("红果 V5 GET 備援返回格式異常")
+	}
+	model, ok := findHongguoVideoModel(result)
+	if !ok {
+		return providerMedia{}, errors.New("红果 V5 GET 備援未返回播放資訊")
+	}
+	return selectHongguoAppMedia(model)
 }

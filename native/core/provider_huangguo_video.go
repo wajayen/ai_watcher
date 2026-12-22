@@ -45,6 +45,14 @@ func (d *Downloader) fetchHuangguoVideoDetail(ctx context.Context, sourceID stri
 			if retryBody, retryErr := d.fetchProviderText(ctx, detailURL, huangguoVideoBaseURL+"/"); retryErr == nil {
 				body, err = retryBody, nil
 			}
+			if err != nil {
+				var plainBlock *requestBackoff
+				if errors.As(err, &plainBlock) && (plainBlock.status == 403 || plainBlock.reason != "") {
+					if plainBody, plainErr := d.fetchPlainBrowserText(ctx, "http://huangguo.video/"+detailPath, huangguoAIPlainReferer, huangguoVideoPlainUA, 30*time.Second); plainErr == nil {
+						body, err = plainBody, nil
+					}
+				}
+			}
 		}
 		if err != nil {
 			var backoff *requestBackoff
@@ -187,3 +195,6 @@ func parseHuangguoVideoEpisodes(rawHTML, pageURL string) []providerEpisode {
 	sortProviderEpisodes(result)
 	return result
 }
+
+const huangguoVideoPlainUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
+const huangguoAIPlainReferer = "https://huangguoai.com/"

@@ -754,3 +754,55 @@ func valueEmpty(v any) bool {
 	s := strings.TrimSpace(fmt.Sprint(v))
 	return s == "" || s == "0" || s == "<nil>"
 }
+
+func (d *Downloader) fetchProviderTextWithCooldown(ctx context.Context, rawURL, referer string) (string, error) {
+	body, err := d.fetchProviderText(ctx, rawURL, referer)
+	if err == nil {
+		return body, nil
+	}
+	var block *requestBackoff
+	if !errors.As(err, &block) || (block.status != 403 && block.reason == "") {
+		return "", err
+	}
+	delay := time.Until(block.until)
+	if delay < 5*time.Second {
+		delay = 5 * time.Second
+	}
+	if delay > 65*time.Second {
+		delay = 65 * time.Second
+	}
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case <-time.After(delay):
+	}
+	if retryBody, retryErr := d.fetchProviderText(ctx, rawURL, referer); retryErr == nil {
+		return retryBody, nil
+	}
+	return "", err
+}
+
+func (d *Downloader) fetchPlainBrowserText(ctx context.Context, rawURL, referer, userAgent string, timeout time.Duration) (string, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("User-Agent", userAgent)
+	request.Header.Set("Referer", referer)
+	request.Header.Set("Accept-Language", "zh-CN,zh;q=0.9")
+	request.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	client := &http.Client{Timeout: timeout, Transport: &http.Transport{ForceAttemptHTTP2: false}}
+	response, err := client.Do(request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, providerMaxBodyBytes+1))
+	if err != nil {
+		return "", err
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 || len(body) > providerMaxBodyBytes {
+		return "", fmt.Errorf("純 HTTP 備援 HTTP %d", response.StatusCode)
+	}
+	return string(body), nil
+}
