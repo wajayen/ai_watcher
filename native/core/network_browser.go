@@ -54,7 +54,7 @@ func (transport *huangguoBrowserTransport) matches(request *http.Request) bool {
 	if strings.EqualFold(request.URL.Host, transport.host) || strings.EqualFold(request.URL.Hostname(), "huangguo.video") {
 		return true
 	}
-	return is18JavHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname())
+	return isAdultBrowserHost(request.URL.Hostname())
 }
 
 func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHTTPClient, error) {
@@ -146,7 +146,7 @@ func huangguoBrowserHeaders(request *http.Request) fhttp.Header {
 }
 
 func browserHeadersFor(request *http.Request) fhttp.Header {
-	if isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname()) {
+	if isAdultBrowserHost(request.URL.Hostname()) {
 		return missavChrome120Headers(request)
 	}
 	return huangguoBrowserHeaders(request)
@@ -188,7 +188,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 	if !transport.matches(request) {
 		return transport.base.RoundTrip(request)
 	}
-	if is18JavHost(request.URL.Hostname()) && transport.edge != nil {
+	if isAdultEdgeHost(request.URL.Hostname()) && transport.edge != nil {
 		html, err := transport.edge.fetchPage(request.Context(), request.URL.String())
 		if err != nil {
 			return nil, publicError(err)

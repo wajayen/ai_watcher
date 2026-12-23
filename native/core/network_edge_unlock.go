@@ -61,6 +61,27 @@ func isJableHost(hostname string) bool {
 	return host == "jable.tv" || strings.HasSuffix(host, ".jable.tv")
 }
 
+var adultEdgeDomains = []string{
+	"85xvideo.com", "hohoj.tv", "jav.ninja", "njavtv.com", "supjav.com", "javfilms.com", "goodav17.com",
+	"hayav.com", "getav.net", "ggjav.com", "www.bestjavporn.com", "www.javdock.com", "www.njav.com",
+	"www.thanju.com", "3kor.com", "www.av01.media", "tktube.com", "www.yfsp.tv", "www1.ikanbot.com",
+	"missav.ws", "jable.tv",
+}
+
+func isAdultEdgeHost(hostname string) bool {
+	host := strings.ToLower(strings.TrimPrefix(hostname, "www."))
+	for _, domain := range adultEdgeDomains {
+		if host == domain || strings.HasSuffix(host, "."+domain) {
+			return true
+		}
+	}
+	return false
+}
+
+func isAdultBrowserHost(hostname string) bool {
+	return isMissavHost(hostname) || isJableHost(hostname) || isAdultEdgeHost(hostname)
+}
+
 func (u *edgeUnlocker) locateEdge() error {
 	if u.edgePath != "" {
 		return nil

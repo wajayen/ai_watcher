@@ -49,6 +49,44 @@ func (site directVideoSite) searchAddress(query string, page int) string {
 	case sourceJable:
 		target.Path = "/search/" + query + "/"
 		target.RawPath = "/search/" + url.PathEscape(query) + "/"
+	case source85xvideo, sourceNjavtv, sourceGoodav17:
+		target.Path = "/"
+		values.Set("s", query)
+		if page > 1 {
+			values.Set("page", strconv.Itoa(page))
+		}
+	case sourceHohoj:
+		target.Path = "/search"
+		values.Set("text", query)
+	case sourceHayav, sourceAv01, sourceJavninja, sourceGetav:
+		target.Path = "/search"
+		values.Set("q", query)
+	case sourceNjav:
+		target.Path = "/tw/search"
+		values.Set("q", query)
+	case sourceSupjav:
+		target.Path = "/zh/"
+		values.Set("s", query)
+	case sourceJavfilms, sourceBestjavporn, sourceTktube:
+		target.Path = "/zh/search/" + query
+		target.RawPath = "/zh/search/" + url.PathEscape(query) + "/"
+	case sourceGgjave:
+		target.Path = "/main/search"
+		values.Set("string", query)
+	case sourceThanju:
+		target.Path = "/index.php"
+		values.Set("s", "vod-search")
+		values.Set("wd", query)
+	case source3kor:
+		target.Path = "/search/"
+		values.Set("show", "searchkey")
+		values.Set("keyboard", query)
+	case sourceYfsp:
+		target.Path = "/search/-------------.html"
+		values.Set("wd", query)
+	case sourceIkanbot:
+		target.Path = "/vodsearch/-------------.html"
+		values.Set("wd", query)
 	}
 	target.RawQuery = values.Encode()
 	return target.String()
@@ -94,6 +132,9 @@ func (site directVideoSite) searchPage(ctx context.Context, d *Downloader, query
 		}
 	}
 	visit(document)
+	if scope == nil && directVideoFallbackScope(site.id) {
+		scope = document
+	}
 	if scope == nil {
 		return nativeProviderSearchPage{}, errors.New("未找到搜尋結果區塊，請稍後重試")
 	}
@@ -102,6 +143,9 @@ func (site directVideoSite) searchPage(ctx context.Context, d *Downloader, query
 		return nativeProviderSearchPage{}, errors.New("搜尋結果無法解析")
 	}
 	items := site.parseCatalog(fragment.String())
+	if len(items) == 0 {
+		return nativeProviderSearchPage{}, errors.New("搜尋頁未回傳可辨識的影片目錄")
+	}
 	more := false
 	if len(items) > 0 {
 		switch site.id {

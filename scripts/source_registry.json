@@ -268,6 +268,253 @@
       ]
     },
     {
+      "id": "85xvideo",
+      "name": "85xvideo",
+      "description": "成人站源 85xvideo.com：首頁目錄與詳情頁解析，filemoon／streamtape／vinovo 嵌入頁取流。",
+      "group": "adult",
+      "entryName": "85xvideo",
+      "status": "active",
+      "aliases": [
+        "85xvideo",
+        "85xvideo.com",
+        "www.85xvideo.com"
+      ]
+      },
+      {
+        "id": "hohoj",
+        "name": "hohoj",
+        "description": "成人站源 hohoj.tv：列表頁取 /video?id= 詳情，解析頁面 m3u8 直鏈。",
+        "group": "adult",
+        "entryName": "hohoj",
+        "status": "active",
+        "aliases": [
+          "hohoj",
+          "hohoj.tv",
+          "www.hohoj.tv"
+        ]
+      },
+      {
+        "id": "javninja",
+        "name": "javninja",
+        "description": "成人站源 jav.ninja：/video/ID 詳情頁嵌入解析取流。",
+        "group": "adult",
+        "entryName": "javninja",
+        "status": "active",
+        "aliases": [
+          "javninja",
+          "jav.ninja",
+          "www.jav.ninja"
+        ]
+      },
+      {
+        "id": "njavtv",
+        "name": "njavtv",
+        "description": "成人站源 njavtv.com：詳情頁 surrit m3u8 直鏈。",
+        "group": "adult",
+        "entryName": "njavtv",
+        "status": "active",
+        "aliases": [
+          "njavtv",
+          "njavtv.com",
+          "www.njavtv.com"
+        ]
+      },
+      {
+        "id": "supjav",
+        "name": "supjav",
+        "description": "成人站源 supjav.com：/zh/ID.html 詳情頁 dz_video bg 與 btn-server 取流。",
+        "group": "adult",
+        "entryName": "supjav",
+        "status": "active",
+        "aliases": [
+          "supjav",
+          "supjav.com",
+          "www.supjav.com"
+        ]
+      },
+      {
+        "id": "javfilms",
+        "name": "javfilms",
+        "description": "成人站源 javfilms.com：/zh/video/ID/ 詳情頁 generic m3u8／mp4 掃描。",
+        "group": "adult",
+        "entryName": "javfilms",
+        "status": "active",
+        "aliases": [
+          "javfilms",
+          "javfilms.com",
+          "www.javfilms.com"
+        ]
+      },
+      {
+        "id": "goodav17",
+        "name": "goodav17",
+        "description": "成人站源 goodav17.com：詳情頁嵌入頁解析取流，video-*.ggjav.com 鏡像回退。",
+        "group": "adult",
+        "entryName": "goodav17",
+        "status": "active",
+        "aliases": [
+          "goodav17",
+          "goodav17.com",
+          "www.goodav17.com"
+        ]
+      },
+      {
+        "id": "hayav",
+        "name": "hayav",
+        "description": "成人站源 hayav.com：data-secret 解碼取流，hglink.to／masukestin.com／dhcplay.com 鏡像回退。",
+        "group": "adult",
+        "entryName": "hayav",
+        "status": "active",
+        "aliases": [
+          "hayav",
+          "hayav.com",
+          "www.hayav.com"
+        ]
+      },
+      {
+        "id": "getav",
+        "name": "getav",
+        "description": "成人站源 getav.net：storage_base 拼接直鏈，static.worldstatic.com 鏡像回退。",
+        "group": "adult",
+        "entryName": "getav",
+        "status": "active",
+        "aliases": [
+          "getav",
+          "getav.net",
+          "www.getav.net"
+        ]
+      },
+      {
+        "id": "ggjav",
+        "name": "ggjav",
+        "description": "成人站源 ggjav.com：/main/search?string= 搜尋與 /main/video?id= 詳情頁 var l blob 解碼取流。",
+        "group": "adult",
+        "entryName": "ggjav",
+        "status": "active",
+        "aliases": [
+          "ggjav",
+          "ggjav.com",
+          "www.ggjav.com"
+        ]
+      },
+      {
+        "id": "bestjavporn",
+        "name": "bestjavporn",
+        "description": "成人站源 bestjavporn.com：/zh/search/ 與 /zh/video/ID/ 詳情頁 data-config 解碼取流。",
+        "group": "adult",
+        "entryName": "bestjavporn",
+        "status": "active",
+        "aliases": [
+          "bestjavporn",
+          "bestjavporn.com",
+          "www.bestjavporn.com"
+        ]
+      },
+      {
+        "id": "javdock",
+        "name": "javdock",
+        "description": "成人站源 javdock.com：/zh/video/IDc/ 詳情頁取流。",
+        "group": "adult",
+        "entryName": "javdock",
+        "status": "active",
+        "aliases": [
+          "javdock",
+          "javdock.com",
+          "www.javdock.com"
+        ]
+      },
+      {
+        "id": "njav",
+        "name": "njav",
+        "description": "成人站源 njav.com：/tw/search?q= 搜尋與 /tw/xvideos/ID 詳情頁播放器 id／data-id 取流。",
+        "group": "adult",
+        "entryName": "njav",
+        "status": "active",
+        "aliases": [
+          "njav",
+          "njav.com",
+          "www.njav.com"
+        ]
+      },
+      {
+        "id": "thanju",
+        "name": "thanju",
+        "description": "成人站源 thanju.com：/index.php?s=vod-search&wd= 搜尋與 /detail/ID 詳情頁 encrypt 解碼取流。",
+        "group": "adult",
+        "entryName": "thanju",
+        "status": "active",
+        "aliases": [
+          "thanju",
+          "thanju.com",
+          "www.thanju.com"
+        ]
+      },
+      {
+        "id": "3kor",
+        "name": "3kor",
+        "description": "成人站源 3kor.com：/search/?show=searchkey&keyboard= 搜尋與 /detail/ID.html 詳情頁 bb_a payload 解碼取流。",
+        "group": "adult",
+        "entryName": "3kor",
+        "status": "active",
+        "aliases": [
+          "3kor",
+          "3kor.com",
+          "www.3kor.com"
+        ]
+      },
+      {
+        "id": "av01",
+        "name": "av01",
+        "description": "成人站源 av01.media：/tw/search?q= 搜尋與 /tw/video/ID/ 詳情頁 access_token 取流，files.iw01.xyz 鏡像回退。",
+        "group": "adult",
+        "entryName": "av01",
+        "status": "active",
+        "aliases": [
+          "av01",
+          "av01.media",
+          "www.av01.media"
+        ]
+      },
+      {
+        "id": "tktube",
+        "name": "tktube",
+        "description": "成人站源 tktube.com：/zh/search/ 與 /zh/video/ID/ 詳情頁 get_file 直鏈，按畫質排序。",
+        "group": "adult",
+        "entryName": "tktube",
+        "status": "active",
+        "aliases": [
+          "tktube",
+          "tktube.com",
+          "www.tktube.com"
+        ]
+      },
+      {
+        "id": "yfsp",
+        "name": "yfsp",
+        "description": "成人站源 yfsp.tv（已退役：DNS 解析失敗 no such host，2026-12-23 live 探測確認）。",
+        "group": "adult",
+        "entryName": "yfsp",
+        "status": "retired",
+        "aliases": [
+          "yfsp",
+          "yfsp.tv",
+          "www.yfsp.tv"
+        ]
+      },
+      {
+        "id": "ikanbot",
+        "name": "ikanbot",
+        "description": "成人站源 ikanbot.com：/vodsearch/-------------.html?wd= 搜尋與 /voddetail/ID.html 詳情頁 current_id＋e_token 取流。",
+        "group": "adult",
+        "entryName": "ikanbot",
+        "status": "active",
+        "aliases": [
+          "ikanbot",
+          "www1.ikanbot.com",
+          "ikanbot.com"
+        ]
+      },
+    {
       "id": "agedm",
       "name": "agedm",
       "description": "",

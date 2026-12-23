@@ -1,1316 +1,1487 @@
 package core
 
-
-
-
-
-
-
 import (
+	"crypto/aes"
 
+	"crypto/cipher"
 
+	"crypto/rc4"
+
+	"crypto/sha256"
 
 	"context"
 
+	"encoding/base64"
 
+	"encoding/json"
 
 	"errors"
 
-
+	"fmt"
 
 	"html"
 
+	"io"
 
+	"net/http"
 
 	"net/url"
 
-
-
 	"regexp"
-
-
 
 	"sort"
 
-
-
 	"strconv"
-
-
 
 	"strings"
 
-
-
 	"time"
-
-
-
 )
 
-
-
-
-
-
-
 const (
+	sourceAVBebe = "avbebe"
 
+	source18JAV = "18jav"
 
+	sourceTinyAVideo = "tinyavideo"
 
-	sourceAVBebe      = "avbebe"
+	sourceAVJoy = "avjoy"
 
+	sourceMissav = "missav"
 
+	sourceJable = "jable"
 
-	source18JAV       = "18jav"
+	source85xvideo = "85xvideo"
 
+	sourceHohoj = "hohoj"
 
+	sourceJavninja = "javninja"
 
-	sourceTinyAVideo  = "tinyavideo"
+	sourceNjavtv = "njavtv"
 
+	sourceSupjav = "supjav"
 
+	sourceJavfilms = "javfilms"
 
-	sourceAVJoy       = "avjoy"
+	sourceGoodav17 = "goodav17"
 
+	sourceHayav = "hayav"
 
+	sourceGetav = "getav"
 
-	sourceMissav      = "missav"
+	sourceGgjave = "ggjav"
 
+	sourceBestjavporn = "bestjavporn"
 
+	sourceJavdock = "javdock"
 
-	sourceJable       = "jable"
+	sourceNjav = "njav"
 
+	sourceThanju = "thanju"
 
+	source3kor = "3kor"
 
-	avbebeBaseURL     = "https://avbebe.com"
+	sourceAv01 = "av01"
 
+	sourceTktube = "tktube"
 
+	sourceYfsp = "yfsp"
 
-	jav18BaseURL      = "https://18jav.tv"
+	sourceIkanbot = "ikanbot"
 
+	avbebeBaseURL = "https://avbebe.com"
 
+	jav18BaseURL = "https://18jav.tv"
 
 	tinyAVideoBaseURL = "https://tinyavideo.com"
 
+	avJoyBaseURL = "https://avjoy.me"
 
+	missavBaseURL = "https://missav.ws"
 
-	avJoyBaseURL      = "https://avjoy.me"
+	jableBaseURL = "https://jable.tv"
 
+	base85xvideo = "https://85xvideo.com"
 
+	baseHohoj = "https://hohoj.tv"
 
-	missavBaseURL     = "https://missav.ws"
+	baseJavninja = "https://jav.ninja"
 
+	baseNjavtv = "https://njavtv.com"
 
+	baseSupjav = "https://supjav.com"
 
-	jableBaseURL      = "https://jable.tv"
+	baseJavfilms = "https://javfilms.com"
 
+	baseGoodav17 = "https://goodav17.com"
 
+	baseHayav = "https://hayav.com"
 
+	baseGetav = "https://getav.net"
+
+	baseGgjave = "https://ggjav.com"
+
+	baseBestjavporn = "https://www.bestjavporn.com"
+
+	baseJavdock = "https://www.javdock.com"
+
+	baseNjav = "https://www.njav.com"
+
+	baseThanju = "https://www.thanju.com"
+
+	base3kor = "https://3kor.com"
+
+	baseAv01 = "https://www.av01.media"
+
+	baseTktube = "https://tktube.com"
+
+	baseYfsp = "https://www.yfsp.tv"
+
+	baseIkanbot = "https://www1.ikanbot.com"
 )
 
-
-
-
-
-
-
 type directVideoSite struct {
+	id, name, base string
 
-
-
-	id, name, base      string
-
-
-
-	videoPath, mediaURL  *regexp.Regexp
-
-
+	videoPath, mediaURL *regexp.Regexp
 
 	fallbackMediaURL *regexp.Regexp
 
+	directMP4 bool
 
+	pageURL func(base, id string) string
 
-	directMP4           bool
+	detailPath func(id string) string
 
+	catalogID string
 
+	detailHasMedia func(body string) bool
 
+	playback func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error)
 }
 
-
-
-
-
-
-
 var (
-
-
-
-	reDirectVideoLink  = regexp.MustCompile(`(?is)<a\b[^>]*>(.*?)</a>`)
-
-
+	reDirectVideoLink = regexp.MustCompile(`(?is)<a\b[^>]*>(.*?)</a>`)
 
 	reDirectVideoImage = regexp.MustCompile(`(?is)<img\b[^>]*>`)
 
-
-
-	avbebeSite         = directVideoSite{
-
-
+	avbebeSite = directVideoSite{
 
 		id: sourceAVBebe, name: "AVBebe", base: avbebeBaseURL,
 
-
-
 		videoPath: regexp.MustCompile(`^/archives/(\d{1,12})/?$`),
 
-
-
-		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//(?:www\.)?52cute\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
-
-
-
+		mediaURL: regexp.MustCompile(`(?i)(?:https:)?//(?:www\.)?52cute\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
 	}
-
-
 
 	jav18Site = directVideoSite{
 
-
-
 		id: source18JAV, name: "18JAV", base: jav18BaseURL,
-
-
 
 		videoPath: regexp.MustCompile(`^/videos/([[:alnum:]_-]{1,180})/?$`),
 
-
-
-		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//(?:[a-z0-9-]+\.)*hshdkshd\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
-
-
+		mediaURL: regexp.MustCompile(`(?i)(?:https:)?//(?:[a-z0-9-]+\.)*hshdkshd\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
 
 		fallbackMediaURL: regexp.MustCompile(`(?i)(?:https:)?//cdn\.18jav\.tv/storage/[A-Za-z0-9_-]{1,80}/preview\.mp4(?:\?[^"'\s<>\\]*)?`),
-
-
-
 	}
-
-
 
 	tinyAVideoSite = directVideoSite{
 
-
-
 		id: sourceTinyAVideo, name: "TinyAVideo", base: tinyAVideoBaseURL,
-
-
 
 		videoPath: regexp.MustCompile(`^/video/([[:alnum:]_-]{1,180})/?$`),
 
-
-
-		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//t\d+\.cdn2020\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
-
-
-
+		mediaURL: regexp.MustCompile(`(?i)(?:https:)?//t\d+\.cdn2020\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
 	}
-
-
 
 	avJoySite = directVideoSite{
 
-
-
 		id: sourceAVJoy, name: "AVJoy", base: avJoyBaseURL,
-
-
 
 		videoPath: regexp.MustCompile(`^/video/(\d{1,12}/[^/\\?#.]{1,180})/?$`),
 
-
-
-		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//media-cdn\d+\.avjoy\.me/[^"'\s<>\\]+?\.mp4(?:\?[^"'\s<>\\]*)?`),
-
-
+		mediaURL: regexp.MustCompile(`(?i)(?:https:)?//media-cdn\d+\.avjoy\.me/[^"'\s<>\\]+?\.mp4(?:\?[^"'\s<>\\]*)?`),
 
 		directMP4: true,
-
-
-
 	}
-
-
 
 	missavSite = directVideoSite{
 
-
-
 		id: sourceMissav, name: "Missav", base: missavBaseURL,
-
-
 
 		videoPath: regexp.MustCompile(`^/(?:([a-z0-9]{2,10}-\d{1,6})|dm\d+/[a-z0-9-]{1,180})/?$`),
 
-
-
-		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//(?:c\.|d\.)?surrit\.com/[^"'\s<>\\\\]+?\.m3u8(?:\\?[^"'\s<>\\\\]*)?`),
-
-
-
+		mediaURL: regexp.MustCompile(`(?i)(?:https:)?//(?:c\.|d\.)?surrit\.com/[^"'\s<>\\\\]+?\.m3u8(?:\\?[^"'\s<>\\\\]*)?`),
 	}
-
-
 
 	jableSite = directVideoSite{
 
-
-
 		id: sourceJable, name: "Jable", base: jableBaseURL,
-
-
 
 		videoPath: regexp.MustCompile(`^/videos/([[:alnum:]_-]{1,180})/?$`),
 
-
-
-		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//(?:[a-z0-9.-]+\.)?mushroomtrack\.com/[^"'\s<>\\\\]+?\.m3u8(?:\\?[^"'\s<>\\\\]*)?`),
-
-
-
+		mediaURL: regexp.MustCompile(`(?i)(?:https:)?//(?:[a-z0-9.-]+\.)?mushroomtrack\.com/[^"'\s<>\\\\]+?\.m3u8(?:\\?[^"'\s<>\\\\]*)?`),
 	}
-
-
-
 )
 
+var (
+	Site85xvideo = directVideoSite{
+		id: source85xvideo, name: "85XVideo", base: base85xvideo,
+		videoPath:  regexp.MustCompile(`^/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/" + id },
+		playback: func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+			return genericPlayback(ctx, d, site, page, body, "filemoon.", "streamtape.", "vinovo.")
+		},
+	}
 
+	SiteHohoj = directVideoSite{
+		id: sourceHohoj, name: "HoHoJ", base: baseHohoj,
+		videoPath:  regexp.MustCompile(`^/[[:alnum:]_-]{1,120}/?$`),
+		detailPath: func(id string) string { return "/video?id=" + id },
+		catalogID:  "video",
+		playback:   hohojPlayback,
+	}
 
+	SiteJavninja = directVideoSite{
+		id: sourceJavninja, name: "JavNinja", base: baseJavninja,
+		videoPath: regexp.MustCompile(`^/video/([[:alnum:]_-]{1,120})/?$`),
+		playback: func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+			return genericPlayback(ctx, d, site, page, body, "filemoon.", "streamtape.", "vinovo.")
+		},
+	}
 
+	SiteNjavtv = directVideoSite{
+		id: sourceNjavtv, name: "NjavTV", base: baseNjavtv,
+		videoPath:  regexp.MustCompile(`^/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/" + id },
+		mediaURL:   reSurritM3U8,
+	}
 
+	SiteSupjav = directVideoSite{
+		id: sourceSupjav, name: "SupJav", base: baseSupjav,
+		videoPath:  regexp.MustCompile(`^/zh/([[:alnum:]_-]{1,120})\.html/?$`),
+		detailPath: func(id string) string { return "/zh/" + id + ".html" },
+		playback:   supjavPlayback,
+	}
 
+	SiteJavfilms = directVideoSite{
+		id: sourceJavfilms, name: "JavFilms", base: baseJavfilms,
+		videoPath:  regexp.MustCompile(`^/zh/video/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/zh/video/" + id + "/" },
+		playback: func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+			return genericPlayback(ctx, d, site, page, body)
+		},
+	}
+
+	SiteGoodav17 = directVideoSite{
+		id: sourceGoodav17, name: "GoodAV17", base: baseGoodav17,
+		videoPath:  regexp.MustCompile(`^/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/" + id },
+		playback:   goodav17Playback,
+	}
+
+	SiteHayav = directVideoSite{
+		id: sourceHayav, name: "HayAV", base: baseHayav,
+		videoPath:  regexp.MustCompile(`^/video/chinese-subtitles/([[:alnum:]_-]{1,120})c/?$`),
+		detailPath: func(id string) string { return "/video/chinese-subtitles/" + id + "c/" },
+		playback:   hayavPlayback,
+	}
+
+	SiteGetav = directVideoSite{
+		id: sourceGetav, name: "GetAV", base: baseGetav,
+		videoPath:  regexp.MustCompile(`^/zh/videos/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/zh/videos/" + id },
+		playback:   getavPlayback,
+	}
+
+	SiteGgjave = directVideoSite{
+		id: sourceGgjave, name: "GGJAV", base: baseGgjave,
+		videoPath:  regexp.MustCompile(`^/[[:alnum:]_-]{1,120}/?$`),
+		detailPath: func(id string) string { return "/main/video?id=" + id },
+		catalogID:  "video",
+		playback:   ggjavPlayback,
+	}
+
+	SiteBestjavporn = directVideoSite{
+		id: sourceBestjavporn, name: "BestJavPorn", base: baseBestjavporn,
+		videoPath:  regexp.MustCompile(`^/zh/video/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/zh/video/" + id + "/" },
+		playback:   bestjavPlayback,
+	}
+
+	SiteJavdock = directVideoSite{
+		id: sourceJavdock, name: "JavDock", base: baseJavdock,
+		videoPath:  regexp.MustCompile(`^/zh/video/([[:alnum:]_-]{1,120})c/?$`),
+		detailPath: func(id string) string { return "/zh/video/" + id + "c/" },
+		playback:   javdockPlayback,
+	}
+
+	SiteNjav = directVideoSite{
+		id: sourceNjav, name: "NJav", base: baseNjav,
+		videoPath:  regexp.MustCompile(`^/tw/xvideos/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/tw/xvideos/" + id },
+		playback:   njavPlayback,
+	}
+
+	SiteThanju = directVideoSite{
+		id: sourceThanju, name: "ThanJu", base: baseThanju,
+		videoPath:  regexp.MustCompile(`^/detail/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/detail/" + id },
+		playback:   thanjuPlayback,
+	}
+
+	Site3kor = directVideoSite{
+		id: source3kor, name: "3Kor", base: base3kor,
+		videoPath:  regexp.MustCompile(`^/detail/([[:alnum:]_-]{1,120})\.html/?$`),
+		detailPath: func(id string) string { return "/detail/" + id + ".html" },
+		playback:   korPlayback,
+	}
+
+	SiteAv01 = directVideoSite{
+		id: sourceAv01, name: "AV01", base: baseAv01,
+		videoPath:  regexp.MustCompile(`^/tw/video/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/tw/video/" + id + "/" },
+		playback:   av01Playback,
+	}
+
+	SiteTktube = directVideoSite{
+		id: sourceTktube, name: "TkTube", base: baseTktube,
+		videoPath:  regexp.MustCompile(`^/zh/video/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/zh/video/" + id + "/" },
+		playback:   tktubePlayback,
+	}
+
+	SiteYfsp = directVideoSite{
+		id: sourceYfsp, name: "YfspTV", base: baseYfsp,
+		videoPath:  regexp.MustCompile(`^/play/([[:alnum:]_-]{1,120})/?$`),
+		detailPath: func(id string) string { return "/play/" + id + "/" },
+		playback: func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+			return genericPlayback(ctx, d, site, page, body)
+		},
+	}
+
+	SiteIkanbot = directVideoSite{
+		id: sourceIkanbot, name: "Ikanbot", base: baseIkanbot,
+		videoPath:  regexp.MustCompile(`^/voddetail/([[:alnum:]_-]{1,120})\.html/?$`),
+		detailPath: func(id string) string { return "/voddetail/" + id + ".html" },
+		playback:   ikanbotPlayback,
+	}
+)
 
 func (site directVideoSite) adapter() nativeProviderAdapter {
 
-
-
 	return nativeProviderAdapter{
-
-
 
 		pagedSearch: site.id != sourceAVJoy,
 
-
-
 		search: func(ctx context.Context, engine *nativeEngine, query string, page int) (nativeProviderSearchPage, error) {
-
-
 
 			return site.searchPage(ctx, engine.downloader, query, page)
 
-
-
 		},
-
-
 
 		categories: func(context.Context, *nativeEngine, bool) ([]nativeCategory, error) {
 
-
-
 			categories := []nativeCategory{{ID: "latest", Name: "最新影片"}}
-
-
 
 			for _, category := range directVideoCategories[site.id] {
 
-
-
 				categories = append(categories, nativeCategory{ID: category.id, Name: category.name})
 
-
-
 			}
-
-
 
 			return categories, nil
 
-
-
 		},
-
-
 
 		catalog: func(ctx context.Context, engine *nativeEngine, page int, category string) (nativeProviderCatalogPage, error) {
 
-
-
 			return site.catalogPage(ctx, engine.downloader, page, category)
 
-
-
 		},
-
-
 
 		detail: func(ctx context.Context, d *Downloader, sourceID string) (string, Drama, []Chapter, error) {
 
-
-
 			page, body, err := site.fetchPage(ctx, d, sourceID)
 
-
-
 			if err != nil {
-
-
 
 				return "", Drama{}, nil, err
 
-
-
 			}
-
-
 
 			title := firstNonEmpty(extractPageTitle(body), site.name)
 
-
-
 			drama := Drama{
-
-
 
 				ID: providerDramaID(site.id, sourceID), Source: site.id, SourceID: sourceID,
 
-
-
 				Title: title, Name: title, ChannelName: site.name, Cover: directVideoDetailCover(body, page),
+			}
 
+			hasMedia := len(site.mediaCandidates(body, page)) > 0
 
+			if site.detailHasMedia != nil {
+
+				hasMedia = hasMedia || site.detailHasMedia(body)
 
 			}
 
-
-
-			if len(site.mediaCandidates(body, page)) == 0 {
-
-
+			if !hasMedia {
 
 				return title, drama, nil, nil
 
-
-
 			}
-
-
 
 			return title, drama, []Chapter{{
 
-
-
 				ID: providerChapterID(site.id, sourceID, "video"), Source: site.id,
-
-
 
 				Title: title, PageURL: page, VideoURL: site.id + "-play://" + sourceID,
 
-
-
 				CurrentEpisode: []byte("1"),
-
-
-
 			}}, nil
 
-
-
 		},
-
-
 
 		playback: func(ctx context.Context, d *Downloader, task Task) (providerMedia, error) {
 
-
-
 			_, sourceID, _ := splitProviderDramaID(task.DramaID)
-
-
 
 			page, body, err := site.fetchPage(ctx, d, sourceID)
 
-
-
 			if err != nil {
-
-
 
 				return providerMedia{}, err
 
-
-
 			}
 
+			if site.playback != nil {
 
+				return site.playback(ctx, d, site, page, body)
+
+			}
 
 			return site.resolveMedia(ctx, d, site.mediaCandidates(body, page))
 
-
-
 		},
-
-
-
 	}
 
-
-
 }
-
-
-
-
-
-
 
 func (site directVideoSite) parseCatalog(body string) []Drama {
 
-
-
 	indices := make(map[string]int)
-
-
 
 	covers := make(map[string]string)
 
-
-
 	items := []Drama{}
-
-
 
 	for _, link := range reDirectVideoLink.FindAllStringSubmatch(body, -1) {
 
-
-
 		opening, _, _ := strings.Cut(link[0], ">")
-
-
 
 		address := resolveProviderURL(site.base, extractAttr(opening+">", "href"))
 
-
-
 		parsed, err := url.Parse(address)
-
-
 
 		if err != nil || parsed.Scheme != "https" || parsed.User != nil ||
 
-
-
 			strings.TrimPrefix(parsed.Host, "www.") != strings.TrimPrefix(strings.TrimPrefix(site.base, "https://"), "www.") {
 
-
-
 			continue
-
-
 
 		}
 
+		var id string
 
+		if site.catalogID != "" {
 
-		match := site.videoPath.FindStringSubmatch(parsed.Path)
+			id = parsed.Query().Get(site.catalogID)
 
+		} else {
 
+			match := site.videoPath.FindStringSubmatch(parsed.Path)
 
-		if len(match) == 0 {
+			if len(match) == 0 {
 
+				continue
 
+			}
 
-			continue
-
-
+			id = match[1]
 
 		}
 
+		if id == "" || !validProviderCatalogID(id) {
 
+			continue
 
-		id := match[1]
-
-
+		}
 
 		cover := covers[id]
 
-
-
 		if cover == "" {
-
-
 
 			for _, image := range reDirectVideoImage.FindAllString(link[1], -1) {
 
-
-
 				for _, attr := range []string{"data-src", "data-original", "data-lazy-src", "src"} {
-
-
 
 					cover = providerCoverAddress(extractAttr(image, attr), site.base)
 
-
-
 					if cover != "" {
-
-
 
 						break
 
-
-
 					}
 
-
-
 				}
-
-
 
 				if cover != "" {
 
-
-
 					covers[id] = cover
-
-
 
 					break
 
-
-
 				}
-
-
 
 			}
 
-
-
 		}
-
-
 
 		if index, found := indices[id]; found {
 
-
-
 			items[index].Cover = cover
-
-
 
 			continue
 
-
-
 		}
-
-
 
 		title := firstNonEmpty(cleanText(link[1]), cleanText(extractAttr(link[1], "alt")), cleanText(extractAttr(opening+">", "title")))
 
-
-
 		if title == "" {
-
-
 
 			continue
 
-
-
 		}
-
-
 
 		indices[id] = len(items)
 
-
-
 		items = append(items, Drama{
-
-
 
 			ID: providerDramaID(site.id, id), Source: site.id, SourceID: id,
 
-
-
 			Title: title, Name: title, ChannelName: site.name, TotalEpisode: 1, Cover: cover,
-
-
-
 		})
 
-
-
 	}
-
-
 
 	return items
 
-
-
 }
-
-
-
-
-
-
 
 func directVideoDetailCover(body, page string) string {
 
-
-
 	for _, tag := range coverMetaTag.FindAllString(body, -1) {
-
-
 
 		switch strings.ToLower(extractAttr(tag, "property", "name")) {
 
-
-
 		case "og:image", "og:image:secure_url", "twitter:image", "twitter:image:src":
-
-
 
 			if address := providerCoverAddress(extractAttr(tag, "content"), page); address != "" {
 
-
-
 				return address
-
-
 
 			}
 
-
-
 		}
 
-
-
 	}
-
-
 
 	return ""
 
-
-
 }
-
-
-
-
-
-
 
 func (site directVideoSite) fetchPage(ctx context.Context, d *Downloader, sourceID string) (string, string, error) {
 
-
+	if site.detailPath != nil {
+		page := site.base + site.detailPath(sourceID)
+		body, err := d.fetchProviderText(ctx, page, site.base+"/")
+		return page, body, err
+	}
 
 	dir := "/video/"
 
-
-
 	switch site.id {
-
-
 
 	case sourceAVBebe:
 
-
-
 		dir = "/archives/"
-
-
 
 	case source18JAV:
 
-
-
 		dir = "/videos/"
-
-
 
 	case sourceJable:
 
-
-
 		dir = "/videos/"
-
-
 
 	case sourceMissav:
 
-
-
 		dir = "/"
 
-
-
 	}
-
-
 
 	path := dir + sourceID + "/"
 
-
-
 	match := site.videoPath.FindStringSubmatch(path)
-
-
 
 	if len(match) == 0 || match[1] != sourceID {
 
-
-
 		return "", "", errors.New("影片識別碼無效")
 
-
-
 	}
-
-
 
 	page := site.base + (&url.URL{Path: path}).EscapedPath()
 
-
-
 	body, err := d.fetchProviderText(ctx, page, site.base+"/")
-
-
 
 	return page, body, err
 
-
-
 }
-
-
-
-
-
-
 
 func (site directVideoSite) mediaCandidates(body, page string) []providerMedia {
 
-
-
 	body = html.UnescapeString(strings.ReplaceAll(body, `\/`, "/"))
-
-
 
 	if site.id == sourceMissav {
 
-
-
 		if decoded := decodeJSPackerM3U8(body); decoded != "" {
-
-
 
 			body = body + "\n" + decoded
 
-
-
 		}
 
-
-
 	}
-
-
 
 	const limit = 8
 
-
-
 	candidates := make([]providerMedia, 0, limit)
-
-
 
 	seen := make(map[string]bool)
 
-
-
 	for _, match := range site.mediaURL.FindAllString(body, -1) {
-
-
 
 		address := resolveProviderURL(page, match)
 
-
-
 		if !isProviderHTTPMediaURL(address) || seen[address] {
-
-
 
 			continue
 
-
-
 		}
-
-
 
 		seen[address] = true
 
-
-
 		candidates = append(candidates, providerMedia{URL: address, Referer: page})
-
-
 
 		if len(candidates) == limit {
 
-
-
 			break
-
-
 
 		}
 
-
-
 	}
 
+	if site.fallbackMediaURL != nil {
 
+		for _, match := range site.fallbackMediaURL.FindAllString(body, -1) {
 
-			if site.fallbackMediaURL != nil {
+			address := resolveProviderURL(page, match)
 
+			if !isProviderHTTPMediaURL(address) || seen[address] {
 
-
-				for _, match := range site.fallbackMediaURL.FindAllString(body, -1) {
-
-
-
-					address := resolveProviderURL(page, match)
-
-
-
-					if !isProviderHTTPMediaURL(address) || seen[address] {
-
-
-
-						continue
-
-
-
-					}
-
-
-
-					seen[address] = true
-
-
-
-					candidates = append(candidates, providerMedia{URL: address, Referer: page})
-
-
-
-					if len(candidates) >= limit {
-
-
-
-						break
-
-
-
-					}
-
-
-
-				}
-
-
+				continue
 
 			}
 
+			seen[address] = true
 
+			candidates = append(candidates, providerMedia{URL: address, Referer: page})
+
+			if len(candidates) >= limit {
+
+				break
+
+			}
+
+		}
+
+	}
 
 	return candidates
 
-
-
 }
-
-
-
-
-
-
 
 func (site directVideoSite) resolveMedia(ctx context.Context, d *Downloader, candidates []providerMedia) (providerMedia, error) {
 
-
-
 	if len(candidates) == 0 {
-
-
 
 		return providerMedia{}, errors.New("影片頁未提供可直接播放的媒體")
 
-
-
 	}
-
-
 
 	if site.directMP4 {
 
-
-
 		first := candidates[0]
-
-
 
 		first.Variants = candidates[1:]
 
-
-
 		return first, nil
 
-
-
 	}
-
-
 
 	return d.resolvePlaylistCandidates(ctx, candidates)
 
-
-
 }
-
-
-
-
-
-
 
 func (d *Downloader) resolvePlaylistCandidates(ctx context.Context, candidates []providerMedia) (providerMedia, error) {
 
-
-
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
-
-
 
 	defer cancel()
 
-
-
 	var lastErr error
-
-
 
 	for index, candidate := range candidates {
 
-
-
 		if err := ctx.Err(); err != nil {
-
-
 
 			return providerMedia{}, err
 
-
-
 		}
-
-
 
 		address, _ := url.Parse(candidate.URL)
 
-
-
 		if !strings.HasSuffix(strings.ToLower(address.Path), ".m3u8") {
-
-
 
 			candidate.Variants = candidates[index+1:]
 
-
-
 			return candidate, nil
 
-
-
 		}
-
-
 
 		probe, stop := context.WithTimeout(ctx, 3*time.Second)
 
-
-
 		playlist, finalURL, err := d.fetchMediaPlaylist(probe, candidate.URL, candidate.Referer)
-
-
 
 		stop()
 
-
-
 		if err != nil {
-
-
 
 			lastErr = err
 
-
-
 			continue
 
-
-
 		}
-
-
 
 		duration := m3u8Duration(playlist)
 
-
-
 		if duration <= 0 && !strings.Contains(playlist, "#EXT-X-STREAM-INF:") {
-
-
 
 			lastErr = errors.New("播放清單未提供媒體片段")
 
-
-
 			continue
 
-
-
 		}
-
-
 
 		candidate.URL, candidate.Playlist = finalURL, playlist
 
-
-
 		if duration > 0 {
-
-
 
 			candidate.Duration = duration
 
-
-
 		}
-
-
 
 		candidate.Variants = candidates[index+1:]
 
-
-
 		return candidate, nil
 
-
-
 	}
-
-
 
 	return providerMedia{}, lastErr
 
-
-
 }
-
-
-
-
-
-
 
 var reJSPackerDict = regexp.MustCompile(`m3u8\|([A-Za-z0-9|]+)`)
 
-
-
 var reJSPackerHex = regexp.MustCompile(`(?i)\b([0-9a-f])\b`)
-
-
 
 var reDecodedURL = regexp.MustCompile(`(?i)https?://[^"'<>\\ ]+`)
 
-
-
-
-
-
-
 func decodeJSPackerM3U8(body string) string {
-
-
 
 	match := reJSPackerDict.FindStringSubmatch(body)
 
-
-
 	if len(match) != 2 {
-
-
 
 		return ""
 
-
-
 	}
-
-
 
 	tokens := append([]string{"m3u8"}, strings.Split(match[1], "|")...)
 
-
-
 	if len(tokens) == 0 || tokens[0] != "m3u8" {
-
-
 
 		return ""
 
-
-
 	}
-
-
 
 	dict := make(map[string]string, len(tokens))
 
-
-
 	for index, token := range tokens {
-
-
 
 		if index < len(tokens) {
 
-
-
 			dict[hexToken(index)] = token
-
-
 
 		}
 
-
-
 	}
-
-
 
 	decoded := reJSPackerHex.ReplaceAllStringFunc(body, func(m string) string { return dict[m] })
 
-
-
 	decoded = html.UnescapeString(strings.ReplaceAll(decoded, `\/`, "/"))
-
-
 
 	decoded = strings.ReplaceAll(decoded, "://.surrit.com/", "://c.surrit.com/")
 
-
-
 	var urls []string
-
-
 
 	for _, candidate := range reDecodedURL.FindAllString(decoded, -1) {
 
-
-
 		if strings.Contains(candidate, ".m3u8") {
-
-
 
 			urls = append(urls, candidate)
 
-
-
 		}
 
-
-
 	}
-
-
 
 	if len(urls) == 0 {
 
-
-
 		return ""
 
-
-
 	}
-
-
 
 	sort.SliceStable(urls, func(i, j int) bool {
 
-
-
 		return strings.Contains(urls[i], "1080p") && !strings.Contains(urls[j], "1080p")
 
-
-
-	});
-
-
+	})
 
 	return strings.Join(urls, "\n")
 
-
-
 }
 
+var reNjavIframeURL = regexp.MustCompile(`(?i)<iframe[^>]+src="([^"]+)"`)
+var re3korPayload = regexp.MustCompile(`(?i)data-payload="([A-Za-z0-9+/=]{48,})"`)
+var reGGJavMirrorURL = regexp.MustCompile(`(?i)https?://video-[a-z0-9.-]+\.ggjav\.com/[^"'<>\s\\]+?\.m3u8(?:\?[^"'<>\s\\]*)?`)
 
+var reGenericMediaURL = regexp.MustCompile(`(?i)https?://[^"'<>\s\\]+?\.(?:m3u8|mp4)(?:\?[^"'<>\s\\]*)?`)
+var reImageMediaSuffix = regexp.MustCompile(`(?i)\.(?:jpg|jpeg|png|webp|gif|svg)$`)
+var reEmbedUParam = regexp.MustCompile(`(?i)[?&]u=([A-Za-z0-9+/=_%-]+)`)
+var reGGJavBlobVar = regexp.MustCompile(`var\s+l\s*=\s*'([A-Za-z0-9+/=]+)'`)
+var reSurritM3U8 = regexp.MustCompile(`(?i)(?:https:)?//(?:c\.|d\.)?surrit\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`)
+var reSupjavVideoBG = regexp.MustCompile(`id="dz_video"[^>]*bg="([^"]+)"`)
+var reSupjavServerLink = regexp.MustCompile(`class="btn-server"[^>]*data-link="([^"]+)"`)
+var reSupjavPageToken = regexp.MustCompile(`\?c=([A-Za-z0-9+/=_%.-]+)`)
+var reHayavSecret = regexp.MustCompile(`data-secret="([A-Za-z0-9+/=]+)"`)
+var reGetavStorageBase = regexp.MustCompile(`storage_base\s*[:=]\s*['"]([^'"]+)['"]`)
+var reGeojTokenV2 = regexp.MustCompile(`token_v2\s*[:=]\s*['"]([^'"]+)['"]`)
+var reGeojExpires = regexp.MustCompile(`expires\s*[:=]\s*['"]?(\d+)['"]?`)
+var reAv01Access = regexp.MustCompile(`access_token\s*[:=]\s*['"]([^'"]+)['"]`)
+var reNjavVideoID = regexp.MustCompile(`Video\(\{id:\s*['"]?(\d+)`)
+var reNjavDataID = regexp.MustCompile(`data-id="(\d+)"`)
+var reNjavPlayerM3U8 = regexp.MustCompile(`(?i)(?:https:)?//[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`)
+var reNjavPlayerFile = regexp.MustCompile(`(?i)(?:https:)?//[^"'\s<>\\]+?\.mp4(?:\?[^"'\s<>\\]*)?`)
+var reThanjuPlayLink = regexp.MustCompile(`(?i)href="(/play/\d+/\d+-1\.html[^"]*)"`)
+var reThanjuEncrypt = regexp.MustCompile(`encrypt=(\d)`)
+var re3korPlayID = regexp.MustCompile(`bb_a\('([A-Za-z0-9_-]+)'`)
+var reBestjavConfig = regexp.MustCompile(`data-config="([A-Za-z0-9+/=]+)"`)
+var reTktubeFile = regexp.MustCompile(`(?i)/get_file/[A-Za-z0-9_-]+/([A-Za-z0-9_-]+)_(\d{3,4})p\.mp4`)
+var reIkanbotCurrentID = regexp.MustCompile(`current_id\s*[:=]\s*['"]?(\d+)`)
+var reIkanbotMtype = regexp.MustCompile(`mtype\s*[:=]\s*['"]?(\w+)['"]?`)
+var reIkanbotToken = regexp.MustCompile(`e_token\s*[:=]\s*['"]([^'"]+)['"]`)
 
+func scanGenericMedia(page, body string, excludes ...string) []providerMedia {
+	decoded := html.UnescapeString(strings.ReplaceAll(body, `\/`, "/"))
+	const limit = 8
+	candidates := make([]providerMedia, 0, limit)
+	seen := map[string]bool{}
+	for _, match := range reGenericMediaURL.FindAllString(decoded, -1) {
+		address := resolveProviderURL(page, match)
+		parsed, err := url.Parse(address)
+		if err != nil || !isProviderHTTPMediaURL(address) || seen[address] {
+			continue
+		}
+		if reImageMediaSuffix.MatchString(parsed.Path) {
+			continue
+		}
+		lower := strings.ToLower(parsed.Host + parsed.Path)
+		skip := false
+		for _, exclude := range excludes {
+			if exclude != "" && strings.Contains(lower, exclude) {
+				skip = true
+				break
+			}
+		}
+		if skip {
+			continue
+		}
+		seen[address] = true
+		candidates = append(candidates, providerMedia{URL: address, Referer: page})
+		if len(candidates) == limit {
+			break
+		}
+	}
+	return candidates
+}
 
+func genericPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string, excludes ...string) (providerMedia, error) {
+	return site.resolveMedia(ctx, d, scanGenericMedia(page, body, excludes...))
+}
 
+func decodeBytesShift(raw []byte, delta byte) []byte {
+	out := make([]byte, len(raw))
+	for index := range raw {
+		out[index] = raw[index] - delta
+	}
+	return out
+}
 
+func decodeBase64String(value string) ([]byte, bool) {
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(value))
+	return decoded, err == nil && len(decoded) > 0
+}
+
+func decodeEmbedB64(value string) string {
+	decoded, ok := decodeBase64String(value)
+	if !ok {
+		return ""
+	}
+	return string(decoded)
+}
+
+func withEmbedDecoded(candidates []providerMedia) []providerMedia {
+	if len(candidates) == 0 {
+		return candidates
+	}
+	seen := map[string]bool{}
+	result := make([]providerMedia, 0, len(candidates))
+	for _, candidate := range candidates {
+		address := candidate.URL
+		if parsed, err := url.Parse(address); err == nil {
+			if encoded := parsed.Query().Get("u"); encoded != "" {
+				if decoded, ok := decodeBase64String(encoded); ok {
+					address = string(decoded)
+					parsed.RawQuery = ""
+				}
+			}
+		}
+		if address == "" || seen[address] {
+			continue
+		}
+		seen[address] = true
+		candidate.URL = address
+		result = append(result, candidate)
+	}
+	return result
+}
+
+func scanJSONMediaURLs(body string) []string {
+	if !json.Valid([]byte(body)) {
+		return nil
+	}
+	var payload any
+	if err := json.Unmarshal([]byte(body), &payload); err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	urls := []string{}
+	var visit func(value any)
+	visit = func(value any) {
+		switch item := value.(type) {
+		case map[string]any:
+			for key, child := range item {
+				lower := strings.ToLower(key)
+				if strings.Contains(lower, "url") || lower == "src" || lower == "playurl" {
+					if text, ok := child.(string); ok && strings.HasPrefix(text, "http") && !seen[text] {
+						seen[text] = true
+						urls = append(urls, text)
+					}
+				}
+				visit(child)
+			}
+		case []any:
+			for _, child := range item {
+				visit(child)
+			}
+		}
+	}
+	visit(payload)
+	return urls
+}
+
+func candidatesFromURLs(page string, urls []string) []providerMedia {
+	const limit = 8
+	candidates := make([]providerMedia, 0, limit)
+	seen := map[string]bool{}
+	for _, raw := range urls {
+		address := resolveProviderURL(page, raw)
+		if !isProviderHTTPMediaURL(address) || seen[address] {
+			continue
+		}
+		seen[address] = true
+		candidates = append(candidates, providerMedia{URL: address, Referer: page})
+		if len(candidates) == limit {
+			break
+		}
+	}
+	return candidates
+}
+
+func hohojPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	if match := reEmbedUParam.FindStringSubmatch(body); len(match) == 2 {
+		if decoded, ok := decodeBase64String(match[1]); ok {
+			if urls := scanJSONMediaURLs(string(decoded)); len(urls) > 0 {
+				return site.resolveMedia(ctx, d, withEmbedDecoded(candidatesFromURLs(page, urls)))
+			}
+			if inner := decodeEmbedB64(string(decoded)); inner != "" {
+				if urls := scanJSONMediaURLs(inner); len(urls) > 0 {
+					return site.resolveMedia(ctx, d, withEmbedDecoded(candidatesFromURLs(page, urls)))
+				}
+			}
+		}
+	}
+	return genericPlayback(ctx, d, site, page, body)
+}
+
+func ggjavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	if match := reGGJavBlobVar.FindStringSubmatch(body); len(match) == 2 {
+		if decoded, ok := decodeBase64String(decodeEmbedB64(match[1])); ok {
+			if json.Valid(decoded) {
+				if urls := scanJSONMediaURLs(string(decoded)); len(urls) > 0 {
+					return site.resolveMedia(ctx, d, withEmbedDecoded(candidatesFromURLs(page, urls)))
+				}
+			}
+		}
+	}
+	return genericPlayback(ctx, d, site, page, body)
+}
+
+func goodav17Playback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	if match := reEmbedUParam.FindStringSubmatch(body); len(match) == 2 {
+		if decoded := decodeEmbedB64(match[1]); decoded != "" {
+			if urls := scanJSONMediaURLs(decoded); len(urls) > 0 {
+				return site.resolveMedia(ctx, d, withEmbedDecoded(candidatesFromURLs(page, urls)))
+			}
+		}
+	}
+	mirror := reGGJavMirrorURL.FindStringSubmatch(body)
+	if len(mirror) == 2 {
+		if address := resolveProviderURL(page, mirror[1]); isProviderHTTPMediaURL(address) {
+			return site.resolveMedia(ctx, d, []providerMedia{{URL: address, Referer: page}})
+		}
+	}
+	return genericPlayback(ctx, d, site, page, body)
+}
+
+func supjavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	bg := reSupjavVideoBG.FindStringSubmatch(body)
+	server := reSupjavServerLink.FindStringSubmatch(body)
+	if len(bg) != 2 || len(server) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	bridge := resolveProviderURL(page, server[1]+"?l="+bg[1])
+	bridgeBody, err := d.fetchProviderText(ctx, bridge, page)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	token := reSupjavPageToken.FindStringSubmatch(bridgeBody)
+	if len(token) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	decoded, ok := decodeBase64String(token[1])
+	if !ok {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	reversed := append([]byte(nil), decoded...)
+	for left, right := 0, len(reversed)-1; left < right; left, right = left+1, right-1 {
+		reversed[left], reversed[right] = reversed[right], reversed[left]
+	}
+	final := resolveProviderURL(bridge, "?c="+string(reversed))
+	return site.resolveMedia(ctx, d, []providerMedia{{URL: final, Referer: bridge}})
+}
+
+func hayavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	secret := reHayavSecret.FindStringSubmatch(body)
+	if len(secret) != 2 {
+		return hayavMirrorFallback(ctx, d, site, page, body)
+	}
+	key := []byte("MySuperSecretKey2026")
+	decoded, ok := decodeBase64String(secret[1])
+	if !ok {
+		return hayavMirrorFallback(ctx, d, site, page, body)
+	}
+	xored := make([]byte, len(decoded))
+	for index := range decoded {
+		xored[index] = decoded[index] ^ key[index%len(key)]
+	}
+	if urls := scanJSONMediaURLs(string(xored)); len(urls) > 0 {
+		return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+	}
+	return hayavMirrorFallback(ctx, d, site, page, string(xored))
+}
+
+func hayavMirrorFallback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	for _, mirror := range []string{"hglink.to/e/", "dhcplay.com/e/", "masukestin.com/e/"} {
+		match := strings.Contains(body, mirror)
+		if !match {
+			continue
+		}
+		start := strings.Index(body, mirror)
+		tail := body[start+len(mirror):]
+		end := strings.IndexAny(tail, "\"'<")
+		if end <= 0 {
+			continue
+		}
+		address := resolveProviderURL(page, mirror+tail[:end])
+		if isProviderHTTPMediaURL(address) {
+			return site.resolveMedia(ctx, d, []providerMedia{{URL: address, Referer: page}})
+		}
+	}
+	return genericPlayback(ctx, d, site, page, body)
+}
+
+func getavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	candidates := scanGenericMedia(page, body)
+	if len(candidates) > 0 {
+		return site.resolveMedia(ctx, d, candidates)
+	}
+	storage := reGetavStorageBase.FindStringSubmatch(body)
+	if len(storage) != 2 {
+		return providerMedia{}, errors.New("GetAV 詳情頁未提供播放地址")
+	}
+	indexBody, err := d.fetchProviderText(ctx, "https://static.worldstatic.com/index.txt", page)
+	if err != nil {
+		return providerMedia{}, errors.New("GetAV 索引檔不可用：" + err.Error())
+	}
+	if urls := scanGenericMedia(page, indexBody); len(urls) > 0 {
+		return site.resolveMedia(ctx, d, urls)
+	}
+	return providerMedia{}, errors.New("GetAV 索引與詳情頁皆無可播放地址")
+}
+
+func bestjavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	config := reBestjavConfig.FindStringSubmatch(body)
+	if len(config) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	jsonBody, ok := rc4DoubleDecode(page, page, config[1])
+	if !ok {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	urls := scanJSONMediaURLs(string(jsonBody))
+	if len(urls) == 0 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+}
+
+func javdockPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	config := reBestjavConfig.FindStringSubmatch(body)
+	if len(config) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	parsed, _ := url.Parse(page)
+	slug := strings.Trim(parsed.Path, "/")
+	key := slug + "_0x48107a"
+	jsonBody, ok := rc4KeyDecode(key, config[1])
+	if !ok {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	urls := scanJSONMediaURLs(string(jsonBody))
+	if len(urls) == 0 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+}
+
+func rc4KeyDecode(key string, configB64 string) ([]byte, bool) {
+	raw, ok := decodeBase64String(configB64)
+	if !ok {
+		return nil, false
+	}
+	cipher, err := rc4.NewCipher([]byte(key))
+	if err != nil {
+		return nil, false
+	}
+	out := make([]byte, len(raw))
+	cipher.XORKeyStream(out, raw)
+	for left, right := 0, len(out)-1; left < right; left, right = left+1, right-1 {
+		out[left], out[right] = out[right], out[left]
+	}
+	cipher2, err := rc4.NewCipher([]byte(key))
+	if err != nil {
+		return nil, false
+	}
+	cipher2.XORKeyStream(out, out)
+	return out, json.Valid(out)
+}
+
+func rc4DoubleDecode(page, path, configB64 string) ([]byte, bool) {
+	return rc4KeyDecode(base64.StdEncoding.EncodeToString([]byte(page+"?"+path)), configB64)
+}
+
+func njavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	videoID := ""
+	if match := reNjavVideoID.FindStringSubmatch(body); len(match) == 2 {
+		videoID = match[1]
+	} else if match := reNjavDataID.FindStringSubmatch(body); len(match) == 2 {
+		videoID = match[1]
+	}
+	if videoID == "" {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	api := site.base + "/api/v/" + videoID + "/videos"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api, nil)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
+	resp, err := d.client.Do(req)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	defer resp.Body.Close()
+	apiBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	if urls := scanJSONMediaURLs(string(apiBody)); len(urls) > 0 {
+		return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+	}
+	if iframe := reNjavIframeURL.FindStringSubmatch(string(apiBody)); len(iframe) == 2 {
+		iframeURL := resolveProviderURL(api, iframe[1])
+		iframeBody, err := d.fetchProviderText(ctx, iframeURL, api)
+		if err == nil {
+			if match := reNjavPlayerM3U8.FindStringSubmatch(iframeBody); len(match) > 0 {
+				return site.resolveMedia(ctx, d, []providerMedia{{URL: resolveProviderURL(iframeURL, match[0]), Referer: iframeURL}})
+			}
+			if match := reNjavPlayerFile.FindStringSubmatch(iframeBody); len(match) > 0 {
+				return site.resolveMedia(ctx, d, []providerMedia{{URL: resolveProviderURL(iframeURL, match[0]), Referer: iframeURL, MimeType: "video/mp4"}})
+			}
+		}
+	}
+	return genericPlayback(ctx, d, site, page, body)
+}
+
+func thanjuPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	match := reThanjuPlayLink.FindStringSubmatch(body)
+	if len(match) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	playURL := resolveProviderURL(page, match[1])
+	playBody, err := d.fetchProviderText(ctx, playURL, page)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	if encrypt := reThanjuEncrypt.FindStringSubmatch(playBody); len(encrypt) == 2 {
+		switch encrypt[1] {
+		case "1":
+			if decoded, err := url.QueryUnescape(playBody); err == nil {
+				if urls := scanGenericMedia(playURL, decoded); len(urls) > 0 {
+					return site.resolveMedia(ctx, d, urls)
+				}
+			}
+		case "2":
+			if decoded := decodeEmbedB64(playBody); decoded != "" {
+				if urls := scanGenericMedia(playURL, decoded); len(urls) > 0 {
+					return site.resolveMedia(ctx, d, urls)
+				}
+			}
+		}
+	}
+	return genericPlayback(ctx, d, site, page, body)
+}
+
+func korPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	match := re3korPlayID.FindStringSubmatch(body)
+	if len(match) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	playURL := site.base + "/?play=" + match[1]
+	playBody, err := d.fetchProviderText(ctx, playURL, page)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	payload := re3korPayload.FindStringSubmatch(playBody)
+	if len(payload) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	raw, ok := decodeBase64String(payload[1])
+	if !ok || len(raw) < 32 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	iv := raw[:16]
+	key := []byte("my-to-newhan-2025")
+	for len(key) < 32 {
+		key = append(key, 0)
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	decrypted := make([]byte, len(raw)-16)
+	cipher.NewCBCDecrypter(block, iv).CryptBlocks(decrypted, raw[16:])
+	padding := int(decrypted[len(decrypted)-1])
+	if padding > 0 && padding <= 16 {
+		decrypted = decrypted[:len(decrypted)-padding]
+	}
+	if urls := scanJSONMediaURLs(string(decrypted)); len(urls) > 0 {
+		return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+	}
+	return genericPlayback(ctx, d, site, page, string(decrypted))
+}
+
+func av01Playback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	parsed, _ := url.Parse(page)
+	id := strings.Trim(strings.TrimPrefix(parsed.Path, "/tw/video/"), "/")
+	if id == "" {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	storage := reGetavStorageBase.FindStringSubmatch(body)
+	tokenV2 := reGeojTokenV2.FindStringSubmatch(body)
+	expires := reGeojExpires.FindStringSubmatch(body)
+	if len(storage) != 2 || len(tokenV2) != 2 || len(expires) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	geoURL := storage[1] + "/edge/geo.js?json=" + tokenV2[1] + "&expires=" + expires[1]
+	geoBody, err := d.fetchProviderText(ctx, geoURL, page)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	access := reAv01Access.FindStringSubmatch(geoBody)
+	if len(access) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	cdnURL := site.base + "/api/v1/videos/" + id + "/cdn-access"
+	cdnReq, err := http.NewRequestWithContext(ctx, http.MethodGet, cdnURL, nil)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	cdnReq.Header.Set("X-Token-V2", tokenV2[1])
+	cdnReq.Header.Set("X-Token-Expires", expires[1])
+	cdnResp, err := d.client.Do(cdnReq)
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	defer cdnResp.Body.Close()
+	cdnBody, err := io.ReadAll(io.LimitReader(cdnResp.Body, 1<<20))
+	if err != nil {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	if urls := scanJSONMediaURLs(string(cdnBody)); len(urls) > 0 {
+		return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+	}
+	hash := fmt.Sprintf("%x", sha256.Sum256([]byte(storage[1])))
+	manifest := site.base + "/api/v1/videos/" + id + "/manifest/master.m3u8?hb=" + hash[:16] + "&token=" + access[1]
+	return site.resolveMedia(ctx, d, []providerMedia{{URL: manifest, Referer: page}})
+}
+
+func tktubePlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	candidates := scanGenericMedia(page, body)
+	sort.SliceStable(candidates, func(i, j int) bool {
+		return tktubeQualityRank(candidates[i].URL) > tktubeQualityRank(candidates[j].URL)
+	})
+	if len(candidates) == 0 {
+		return providerMedia{}, errors.New("TkTube 詳情頁未提供 MP4 播放地址")
+	}
+	candidates[0].MimeType = "video/mp4"
+	candidates[0].Variants = candidates[1:]
+	return candidates[0], nil
+}
+
+func tktubeQualityRank(address string) int {
+	match := reTktubeFile.FindStringSubmatch(address)
+	if len(match) != 3 {
+		return 0
+	}
+	rank, err := strconv.Atoi(match[2])
+	if err != nil {
+		return 0
+	}
+	return rank
+}
+
+func ikanbotPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	current := reIkanbotCurrentID.FindStringSubmatch(body)
+	mtype := reIkanbotMtype.FindStringSubmatch(body)
+	token := reIkanbotToken.FindStringSubmatch(body)
+	if len(current) != 2 || len(mtype) != 2 || len(token) != 2 {
+		return genericPlayback(ctx, d, site, page, body)
+	}
+	raw := []byte(token[1])
+	variants := [][]byte{raw[2:], raw[:len(raw)-2], raw[2:34]}
+	if len(raw) >= 4 {
+		offset := len(raw)%3 + 1
+		if offset+8 <= len(raw) {
+			variants = append(variants, raw[offset:offset+8])
+		}
+	}
+	for _, candidate := range variants {
+		apiURL := site.base + "/api/getResN?videoId=" + current[1] + "&mtype=" + mtype[1] + "&token=" + string(candidate)
+		apiBody, err := d.fetchProviderText(ctx, apiURL, page)
+		if err != nil {
+			continue
+		}
+		if urls := scanJSONMediaURLs(apiBody); len(urls) > 0 {
+			return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+		}
+		if generic := scanGenericMedia(page, apiBody); len(generic) > 0 {
+			return site.resolveMedia(ctx, d, generic)
+		}
+	}
+	return genericPlayback(ctx, d, site, page, body)
+}
+
+func validProviderCatalogID(id string) bool {
+	if id == "" || len([]rune(id)) > 180 {
+		return false
+	}
+	for _, r := range id {
+		if r <= ' ' || r == '\n' || r == '\r' || r == '\t' {
+			return false
+		}
+	}
+	return true
+}
+
+func directVideoFallbackScope(source string) bool {
+	switch source {
+	case source85xvideo, sourceHohoj, sourceNjavtv, sourceSupjav, sourceJavfilms, sourceGoodav17, sourceHayav, sourceGetav, sourceGgjave, sourceBestjavporn, sourceJavdock, sourceNjav, sourceThanju, source3kor, sourceAv01, sourceTktube, sourceYfsp, sourceIkanbot, sourceMissav:
+		return true
+	}
+	return false
+}
 
 func hexToken(index int) string {
 
-
-
 	if index < 0 || index > 15 {
-
-
 
 		return ""
 
-
-
 	}
-
-
 
 	return strconv.FormatInt(int64(index), 16)
 
-
-
 }
-
-
-

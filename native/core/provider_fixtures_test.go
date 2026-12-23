@@ -81,6 +81,44 @@ func fixtureCatalog(t *testing.T, f versionedProviderFixture) []Drama {
 		return missavSite.parseCatalog(f.Catalog)
 	case sourceJable:
 		return jableSite.parseCatalog(f.Catalog)
+	case source85xvideo:
+		return Site85xvideo.parseCatalog(f.Catalog)
+	case sourceHohoj:
+		return SiteHohoj.parseCatalog(f.Catalog)
+	case sourceJavninja:
+		return SiteJavninja.parseCatalog(f.Catalog)
+	case sourceNjavtv:
+		return SiteNjavtv.parseCatalog(f.Catalog)
+	case sourceSupjav:
+		return SiteSupjav.parseCatalog(f.Catalog)
+	case sourceJavfilms:
+		return SiteJavfilms.parseCatalog(f.Catalog)
+	case sourceGoodav17:
+		return SiteGoodav17.parseCatalog(f.Catalog)
+	case sourceHayav:
+		return SiteHayav.parseCatalog(f.Catalog)
+	case sourceGetav:
+		return SiteGetav.parseCatalog(f.Catalog)
+	case sourceGgjave:
+		return SiteGgjave.parseCatalog(f.Catalog)
+	case sourceBestjavporn:
+		return SiteBestjavporn.parseCatalog(f.Catalog)
+	case sourceJavdock:
+		return SiteJavdock.parseCatalog(f.Catalog)
+	case sourceNjav:
+		return SiteNjav.parseCatalog(f.Catalog)
+	case sourceThanju:
+		return SiteThanju.parseCatalog(f.Catalog)
+	case source3kor:
+		return Site3kor.parseCatalog(f.Catalog)
+	case sourceAv01:
+		return SiteAv01.parseCatalog(f.Catalog)
+	case sourceTktube:
+		return SiteTktube.parseCatalog(f.Catalog)
+	case sourceYfsp:
+		return SiteYfsp.parseCatalog(f.Catalog)
+	case sourceIkanbot:
+		return SiteIkanbot.parseCatalog(f.Catalog)
 	case sourceAVJoy:
 		return avJoySite.parseCatalog(f.Catalog)
 	case sourceXiaoyakankan:

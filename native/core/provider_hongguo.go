@@ -217,7 +217,9 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 		run  func(context.Context) (providerMedia, error)
 	}{
 		{"OpenHG", func(c context.Context) (providerMedia, error) { return d.resolveHongguoOpenHGMedia(c, videoID) }},
-		{"V5", func(c context.Context) (providerMedia, error) { return d.resolveHongguoV5Playback(c, seriesID, videoID) }},
+		{"V5", func(c context.Context) (providerMedia, error) {
+			return d.resolveHongguoV5Playback(c, seriesID, videoID)
+		}},
 		{"App", func(c context.Context) (providerMedia, error) { return d.resolveHongguoAppMedia(c, videoID) }},
 	}
 	type raceResult struct {

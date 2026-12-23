@@ -63,6 +63,44 @@ func (d *Downloader) providerBaseURL(source string) string {
 		fallback = missavBaseURL
 	case sourceJable:
 		fallback = jableBaseURL
+	case source85xvideo:
+		fallback = base85xvideo
+	case sourceHohoj:
+		fallback = baseHohoj
+	case sourceJavninja:
+		fallback = baseJavninja
+	case sourceNjavtv:
+		fallback = baseNjavtv
+	case sourceSupjav:
+		fallback = baseSupjav
+	case sourceJavfilms:
+		fallback = baseJavfilms
+	case sourceGoodav17:
+		fallback = baseGoodav17
+	case sourceHayav:
+		fallback = baseHayav
+	case sourceGetav:
+		fallback = baseGetav
+	case sourceGgjave:
+		fallback = baseGgjave
+	case sourceBestjavporn:
+		fallback = baseBestjavporn
+	case sourceJavdock:
+		fallback = baseJavdock
+	case sourceNjav:
+		fallback = baseNjav
+	case sourceThanju:
+		fallback = baseThanju
+	case source3kor:
+		fallback = base3kor
+	case sourceAv01:
+		fallback = baseAv01
+	case sourceTktube:
+		fallback = baseTktube
+	case sourceYfsp:
+		fallback = baseYfsp
+	case sourceIkanbot:
+		fallback = baseIkanbot
 	default:
 		fallback = "https://d2pypzndaqisk.cloudfront.net"
 	}
@@ -112,6 +150,44 @@ func providerSourceForURL(raw string) string {
 		return sourceMissav
 	case host == "jable.tv" || strings.HasSuffix(host, ".jable.tv"):
 		return sourceJable
+	case host == "85xvideo.com" || strings.HasSuffix(host, ".85xvideo.com"):
+		return source85xvideo
+	case host == "hohoj.tv" || strings.HasSuffix(host, ".hohoj.tv"):
+		return sourceHohoj
+	case host == "jav.ninja" || strings.HasSuffix(host, ".jav.ninja"):
+		return sourceJavninja
+	case host == "njavtv.com" || strings.HasSuffix(host, ".njavtv.com"):
+		return sourceNjavtv
+	case host == "supjav.com" || strings.HasSuffix(host, ".supjav.com") || host == "lk1.supremejav.com":
+		return sourceSupjav
+	case host == "javfilms.com" || strings.HasSuffix(host, ".javfilms.com"):
+		return sourceJavfilms
+	case host == "goodav17.com" || strings.HasSuffix(host, ".goodav17.com") || strings.HasPrefix(host, "video-") && strings.HasSuffix(host, ".ggjav.com"):
+		return sourceGoodav17
+	case host == "hayav.com" || strings.HasSuffix(host, ".hayav.com") || host == "hglink.to" || host == "masukestin.com" || host == "dhcplay.com":
+		return sourceHayav
+	case host == "getav.net" || strings.HasSuffix(host, ".getav.net") || host == "static.worldstatic.com":
+		return sourceGetav
+	case host == "ggjav.com" || strings.HasSuffix(host, ".ggjav.com"):
+		return sourceGgjave
+	case host == "www.bestjavporn.com" || strings.HasSuffix(host, ".bestjavporn.com"):
+		return sourceBestjavporn
+	case host == "www.javdock.com" || strings.HasSuffix(host, ".javdock.com"):
+		return sourceJavdock
+	case host == "www.njav.com" || strings.HasSuffix(host, ".njav.com"):
+		return sourceNjav
+	case host == "www.thanju.com" || strings.HasSuffix(host, ".thanju.com"):
+		return sourceThanju
+	case host == "3kor.com" || strings.HasSuffix(host, ".3kor.com"):
+		return source3kor
+	case host == "www.av01.media" || strings.HasSuffix(host, ".av01.media") || host == "cdn.av01.tv" || host == "files.iw01.xyz":
+		return sourceAv01
+	case host == "tktube.com" || strings.HasSuffix(host, ".tktube.com"):
+		return sourceTktube
+	case host == "www.yfsp.tv" || strings.HasSuffix(host, ".yfsp.tv"):
+		return sourceYfsp
+	case host == "www1.ikanbot.com" || strings.HasSuffix(host, ".ikanbot.com"):
+		return sourceIkanbot
 	case is18JavHost(host):
 		return source18JAV
 	case host == "chinaq.fun":
@@ -123,7 +199,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime || source == sourceMissav || source == sourceJable {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime || source == sourceMissav || source == sourceJable || source == source85xvideo || source == sourceHohoj || source == sourceJavninja || source == sourceNjavtv || source == sourceSupjav || source == sourceJavfilms || source == sourceGoodav17 || source == sourceHayav || source == sourceGetav || source == sourceGgjave || source == sourceBestjavporn || source == sourceJavdock || source == sourceNjav || source == sourceThanju || source == source3kor || source == sourceAv01 || source == sourceTktube || source == sourceYfsp || source == sourceIkanbot {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)
