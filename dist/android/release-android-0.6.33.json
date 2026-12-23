@@ -1,0 +1,26 @@
+{
+  "platform": "android",
+  "version": "0.6.33",
+  "buildNumber": 60033,
+  "allSources": true,
+  "sourceCommit": "572a654754782b63c0f964eeab36c38d9871ca69",
+  "baseCommit": "572a654754782b63c0f964eeab36c38d9871ca69",
+  "sourceDigest": "5f30de642494c346ccc05da122f7b61b62684a6ebcf5ddd87e9b52247117c741",
+  "packageMetadataVerified": true,
+  "artifacts": [
+    {
+      "package": "com.duanju.duanju_app",
+      "versionCode": 61033,
+      "abi": "armeabi-v7a",
+      "name": "watcher-0.6.33-armeabi-v7a.apk",
+      "sha256": "694dc9c2f6c046c32ccf7ad23c054dcbbcf3ceacce9cb886e7335a19368ed3d7"
+    },
+    {
+      "package": "com.duanju.duanju_app",
+      "versionCode": 62033,
+      "abi": "arm64-v8a",
+      "name": "watcher-0.6.33-arm64-v8a.apk",
+      "sha256": "44b74b9262a78df969963c188a4ffc53de5f4971d1639f0e485cbced35c0a5f9"
+    }
+  ]
+}
