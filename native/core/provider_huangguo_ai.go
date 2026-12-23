@@ -147,7 +147,7 @@ func (d *Downloader) huangguoJSONDetail(ctx context.Context, id string) (Drama, 
 			return Drama{}, nil, invalid
 		}
 		key := strconv.Itoa(n)
-		chapters[n-1] = Chapter{ID: providerChapterID(sourceHuangguoAI, id, key), Source: sourceHuangguoAI, Title: firstNonEmpty(mapString(row, "title"), "第"+key+"集"), CurrentEpisode: rawEpisode(n), PageURL: base + "/video/" + id + "/" + key + "/"}
+		chapters[n-1] = Chapter{ID: providerChapterID(sourceHuangguoAI, id, key), Source: sourceHuangguoAI, Title: firstNonEmpty(mapString(row, "title"), "第"+key+"集"), CurrentEpisode: rawEpisode(n), PageURL: base + "/video/" + id + "/ep-" + key + "/"}
 	}
 	return drama, chapters, nil
 }

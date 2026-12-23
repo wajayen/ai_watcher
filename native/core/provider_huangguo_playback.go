@@ -30,6 +30,14 @@ func (d *Downloader) resolveHuangguoAIPlayback(ctx context.Context, sourceID str
 		}
 		postErr = err
 	}
+	allEndpoint := fmt.Sprintf("%s/api/videos/%s/playback", baseURL, url.PathEscape(sourceID))
+	allBody, allErr := d.fetchHuangguoAIPlaybackResponse(ctx, allEndpoint, baseURL+"/")
+	if allErr == nil {
+		if media, err := parseHuangguoAIPlaybackResponse([]byte(allBody), baseURL); err == nil {
+			return media, nil
+		}
+		allErr = fmt.Errorf("全集播放接口無可用串流")
+	}
 	legacyEndpoint := fmt.Sprintf("%s/api/videos/%s/play?ep=%d&page_texts=0", baseURL, url.PathEscape(sourceID), episode)
 	legacyBody, legacyErr := d.fetchProviderText(ctx, legacyEndpoint, baseURL+"/")
 	if legacyErr == nil {
@@ -39,7 +47,7 @@ func (d *Downloader) resolveHuangguoAIPlayback(ctx context.Context, sourceID str
 		}
 		legacyErr = err
 	}
-	return providerMedia{}, fmt.Errorf("播放 API 新接口失敗：%v；舊接口回退失敗：%w", postErr, legacyErr)
+	return providerMedia{}, fmt.Errorf("播放 API 單集接口失敗：%v；全集接口失敗：%v；舊接口回退失敗：%w", postErr, allErr, legacyErr)
 }
 
 func (d *Downloader) fetchHuangguoAIPlaybackResponse(ctx context.Context, address, referer string) (string, error) {
