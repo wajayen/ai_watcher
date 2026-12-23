@@ -348,6 +348,49 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 			return "", err
 		}
 	}
+	if last == "" {
+		u.shutdown()
+		if err := u.ensureBrowser(ctx); err != nil {
+			return "", err
+		}
+		u.lastUse = time.Now()
+		if conn2, err2 := dialCDP(u.wsHost, u.wsPath); err2 == nil {
+			defer conn2.close()
+			if err := conn2.call(ctx, "Page.navigate", map[string]any{"url": targetURL}); err == nil {
+				deadline := time.Now().Add(edgePageMaxWait)
+				for time.Now().Before(deadline) {
+					select {
+					case <-ctx.Done():
+						return "", ctx.Err()
+					default:
+					}
+					time.Sleep(edgePagePollInterval)
+					raw, err := conn2.evaluate(ctx, `JSON.stringify({href: location.href, html: document.documentElement.outerHTML})`)
+					if err != nil {
+						continue
+					}
+					var page struct {
+						Href string `json:"href"`
+						HTML string `json:"html"`
+					}
+					if json.Unmarshal([]byte(raw), &page) != nil {
+						continue
+					}
+					if page.HTML != "" {
+						accept := u.accept
+						if accept == nil {
+							accept = edgePageAccepted
+						}
+						if accept(targetURL, page.Href, page.HTML) {
+							return page.HTML, nil
+						}
+						last = page.HTML
+					}
+
+				}
+			}
+		}
+	}
 	if last != "" {
 		return last, errors.New("頁面內容未在等待視窗內解析完成")
 	}
@@ -363,7 +406,7 @@ func edgePageAccepted(targetURL, href, html string) bool {
 	hrefPath := strings.TrimSuffix(strings.SplitN(href, "?", 2)[0], "/")
 	suffix := strings.TrimPrefix(targetPath, deriveOrigin(targetURL))
 	if suffix == "" {
-		return strings.Contains(html, "/videos/")
+		return true
 	}
 	if strings.HasSuffix(strings.ToLower(hrefPath), strings.ToLower(suffix)) {
 		return true

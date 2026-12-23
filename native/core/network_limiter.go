@@ -243,7 +243,7 @@ func (d *Downloader) doPreparedCatalogRequest(request *http.Request, timeout tim
 	if background, _ := request.Context().Value(backgroundCatalogKey{}).(bool); background && (timeout <= 0 || timeout > 8*time.Second) {
 		timeout = 8 * time.Second
 	}
-	if providerSourceForURL(request.URL.String()) == source18JAV && timeout < 110*time.Second {
+	if source := providerSourceForURL(request.URL.String()); (source == source18JAV || source == sourceMissav || source == sourceJable) && timeout < 110*time.Second {
 		timeout = 110 * time.Second
 	}
 	release, err := d.limiter.acquire(request.Context(), request)

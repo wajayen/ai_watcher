@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"crypto/tls"
 	"fmt"
 	"io"
@@ -223,22 +224,28 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		}
 		return nil, publicError(err)
 	}
-	if response.StatusCode == http.StatusForbidden || strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") {
-		if transport.edge != nil && (isHuangguoVideoHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname())) {
-			edgeHTML, edgeErr := transport.edge.fetchPage(request.Context(), request.URL.String())
-			response.Body.Close()
-			if edgeErr == nil {
-				if transport.record != nil {
-					transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: providerSourceForURL(request.URL.String()),
-						Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
-						ResponseType: "text/html", Message: "成人站源 Edge browser unlock page fetched"})
-				}
-				return &http.Response{
-					Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
-					Header: http.Header{"Content-Type": {"text/html; charset=UTF-8"}},
-					Body:   io.NopCloser(strings.NewReader(edgeHTML)), Request: request,
-				}, nil
+	cfBody, cfReadErr := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	response.Body.Close()
+	cfHit := response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusServiceUnavailable || response.StatusCode == http.StatusTooManyRequests ||
+		strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") ||
+		bytes.Contains(cfBody, []byte("Just a moment")) || bytes.Contains(cfBody, []byte("chl_page")) || bytes.Contains(cfBody, []byte("cf-mitigated")) || bytes.Contains(cfBody, []byte("正在執行安全驗證"))
+	if cfHit && transport.edge != nil && (isHuangguoVideoHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname())) {
+		edgeHTML, edgeErr := transport.edge.fetchPage(request.Context(), request.URL.String())
+		if edgeErr == nil {
+			if transport.record != nil {
+				transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: providerSourceForURL(request.URL.String()),
+					Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
+					ResponseType: "text/html", Message: "成人站源 Edge browser unlock page fetched"})
 			}
+			return &http.Response{
+				Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
+				Header: http.Header{"Content-Type": {"text/html; charset=UTF-8"}},
+				Body:   io.NopCloser(strings.NewReader(edgeHTML)), Request: request,
+			}, nil
+		}
+		if cfReadErr == nil && len(cfBody) > 0 {
+			response.Body = io.NopCloser(bytes.NewReader(cfBody))
+			response.ContentLength = int64(len(cfBody))
 		}
 	}
 	result := &http.Response{
