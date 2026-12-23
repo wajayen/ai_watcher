@@ -180,7 +180,7 @@ var (
 
 		videoPath: regexp.MustCompile(`^/videos/([[:alnum:]_-]{1,180})/?$`),
 
-		mediaURL: regexp.MustCompile(`(?i)(?:https:)?//(?:[a-z0-9-]+\.)*(?:hshdkshd|cdnlab)\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
+		mediaURL: regexp.MustCompile(`(?i)(?:https:)?//(?:[a-z0-9-]+\.)*(?:hshdkshd|cdnlab)\.(?:com|live)/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
 
 		fallbackMediaURL: regexp.MustCompile(`(?i)(?:https:)?//cdn\.18jav\.tv/storage/[A-Za-z0-9_-]{1,80}/preview\.mp4(?:\?[^"'\s<>\\]*)?`),
 	}

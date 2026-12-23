@@ -78,8 +78,15 @@ func isAdultEdgeHost(hostname string) bool {
 	return false
 }
 
+func isJav18CDNHost(hostname string) bool {
+	lower := strings.ToLower(strings.TrimPrefix(hostname, "www."))
+	return lower == "hshdkshd.com" || strings.HasSuffix(lower, ".hshdkshd.com") ||
+		lower == "cdnlab.live" || strings.HasSuffix(lower, ".cdnlab.live") ||
+		lower == "cdn.18jav.tv" || strings.HasSuffix(lower, ".cdn.18jav.tv")
+}
+
 func isAdultBrowserHost(hostname string) bool {
-	return isMissavHost(hostname) || isJableHost(hostname) || isAdultEdgeHost(hostname)
+	return isMissavHost(hostname) || isJableHost(hostname) || isAdultEdgeHost(hostname) || isJav18CDNHost(hostname)
 }
 
 func (u *edgeUnlocker) locateEdge() error {

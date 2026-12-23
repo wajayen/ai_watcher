@@ -230,7 +230,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 	cfHit := response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusServiceUnavailable || response.StatusCode == http.StatusTooManyRequests ||
 		strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") ||
 		bytes.Contains(cfBody, []byte("Just a moment")) || bytes.Contains(cfBody, []byte("chl_page")) || bytes.Contains(cfBody, []byte("cf-mitigated")) || bytes.Contains(cfBody, []byte("正在執行安全驗證"))
-	if cfHit && transport.edge != nil && (isHuangguoVideoHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname())) {
+	if cfHit && transport.edge != nil && (isHuangguoVideoHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname()) || isAdultEdgeHost(request.URL.Hostname()) || isJav18CDNHost(request.URL.Hostname())) {
 		edgeHTML, edgeErr := transport.edge.fetchPage(request.Context(), request.URL.String())
 		if edgeErr == nil {
 			if transport.record != nil {
