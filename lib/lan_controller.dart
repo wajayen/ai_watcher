@@ -467,8 +467,15 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     if (deferForegroundServiceStart) {
       _foregroundStartPending = true;
     } else {
-      await LanBackground.setActive(true);
-      _foregroundStartPending = false;
+      try {
+        await LanBackground.setActive(true);
+        _foregroundStartPending = false;
+      } catch (failure) {
+        if (failure.toString().contains('mAllowStartForeground')) {
+          _foregroundStartPending = true;
+        }
+        rethrow;
+      }
     }
     if (_disposed || run != _run || !enabled) {
       await LanBackground.setActive(false);

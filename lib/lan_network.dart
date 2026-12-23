@@ -53,7 +53,11 @@ extension LanNetworkMaintenance on LanController {
       _resourceSnapshot = await LanBackground.snapshot();
       if (_disposed || run != _run) return;
       if (_resourceSnapshot['active'] == false) {
-        await LanBackground.setActive(true);
+        if (deferForegroundServiceStart) {
+          _foregroundStartPending = true;
+        } else {
+          await LanBackground.setActive(true);
+        }
       }
       final change = _networkObservation.observe(
         (info['addresses'] as List? ?? []).whereType<String>(),
