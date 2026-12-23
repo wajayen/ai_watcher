@@ -51,6 +51,16 @@ func is18JavHost(hostname string) bool {
 	return host == "18jav.tv" || host == "www.18jav.tv"
 }
 
+func isMissavHost(hostname string) bool {
+	host := strings.ToLower(strings.TrimPrefix(hostname, "www."))
+	return host == "missav.ws" || strings.HasSuffix(host, ".missav.ws")
+}
+
+func isJableHost(hostname string) bool {
+	host := strings.ToLower(strings.TrimPrefix(hostname, "www."))
+	return host == "jable.tv" || strings.HasSuffix(host, ".jable.tv")
+}
+
 func (u *edgeUnlocker) locateEdge() error {
 	if u.edgePath != "" {
 		return nil
@@ -229,7 +239,7 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if !u.available() {
-		return "", errors.New("18JAV source requires Windows Edge browser unlock")
+		return "", errors.New("該站源需要 Windows Edge 瀏覽器解封")
 	}
 	if err := u.ensureBrowser(ctx); err != nil {
 		return "", err
@@ -318,9 +328,9 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 		}
 	}
 	if last != "" {
-		return last, errors.New("18JAV page content not resolved within wait window")
+		return last, errors.New("頁面內容未在等待視窗內解析完成")
 	}
-	return "", errors.New("18JAV page content not resolved within wait window")
+	return "", errors.New("頁面內容未在等待視窗內解析完成")
 }
 
 func edgePageAccepted(targetURL, href, html string) bool {
@@ -330,7 +340,7 @@ func edgePageAccepted(targetURL, href, html string) bool {
 	}
 	targetPath := strings.TrimSuffix(targetURL, "/")
 	hrefPath := strings.TrimSuffix(strings.SplitN(href, "?", 2)[0], "/")
-	suffix := strings.TrimPrefix(targetPath, "https://18jav.tv")
+	suffix := strings.TrimPrefix(targetPath, deriveOrigin(targetURL))
 	if suffix == "" {
 		return strings.Contains(html, "/videos/")
 	}

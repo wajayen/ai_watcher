@@ -1,6 +1,6 @@
 package core
 
-const nativeSourceRegistryFingerprint = "2826f56d3ea32be07604171b566a8fc9e905dd4cdc515243cb7ba5a54e9857af"
+const nativeSourceRegistryFingerprint = "24bb5d0b60015ab458b32e3883a93de3dc403a5edda5af24a09b74c4845fb1c2"
 
 var nativeSourceRegistryStatus = map[string]string{
 	"hongguo":        "active",
@@ -21,7 +21,8 @@ var nativeSourceRegistryStatus = map[string]string{
 	"tinyavideo":     "active",
 	"avjoy":          "retired",
 	"xiaoyakankan":   "active",
-	"missav":         "retired",
+	"missav":         "active",
+	"jable":          "active",
 	"agedm":          "retired",
 }
 var nativeSourceRegistryAliases = map[string]string{
@@ -73,5 +74,10 @@ var nativeSourceRegistryAliases = map[string]string{
 	"xiaoyakankan.com":    "xiaoyakankan",
 	"tw.xiaoyakankan.com": "xiaoyakankan",
 	"missav":              "missav",
+	"missav.ws":           "missav",
+	"www.missav.ws":       "missav",
+	"jable":               "jable",
+	"jable.tv":            "jable",
+	"www.jable.tv":        "jable",
 	"agedm":               "agedm",
 }

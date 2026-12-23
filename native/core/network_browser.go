@@ -54,7 +54,7 @@ func (transport *huangguoBrowserTransport) matches(request *http.Request) bool {
 	if strings.EqualFold(request.URL.Host, transport.host) || strings.EqualFold(request.URL.Hostname(), "huangguo.video") {
 		return true
 	}
-	return is18JavHost(request.URL.Hostname())
+	return is18JavHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname())
 }
 
 func (transport *huangguoBrowserTransport) createClient(proxy string) (browserHTTPClient, error) {
@@ -145,6 +145,37 @@ func huangguoBrowserHeaders(request *http.Request) fhttp.Header {
 	return headers
 }
 
+func browserHeadersFor(request *http.Request) fhttp.Header {
+	if isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname()) {
+		return missavChrome120Headers(request)
+	}
+	return huangguoBrowserHeaders(request)
+}
+
+func missavChrome120Headers(request *http.Request) fhttp.Header {
+	headers := fhttp.Header{
+		"sec-ch-ua":                 {`"Google Chrome";v="120", "Not?A_Brand";v="8", "Chromium";v="120"`},
+		"sec-ch-ua-mobile":          {"?0"},
+		"sec-ch-ua-platform":        {`"Windows"`},
+		"upgrade-insecure-requests": {"1"},
+		"user-agent":                {"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"},
+		"accept":                    {"text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8"},
+		"accept-language":           {"zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7"},
+		fhttp.HeaderOrderKey:        {"sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "upgrade-insecure-requests", "user-agent", "accept", "accept-language", "referer", "cookie"},
+	}
+	if isJableHost(request.URL.Hostname()) && request.Header.Get("Referer") == "" {
+		headers["referer"] = []string{jableBaseURL + "/"}
+	}
+	for key, values := range request.Header {
+		lower := strings.ToLower(key)
+		if _, fixed := headers[lower]; fixed || lower == "host" || lower == "connection" {
+			continue
+		}
+		headers[lower] = append([]string(nil), values...)
+	}
+	return headers
+}
+
 func standardBrowserHeaders(headers fhttp.Header) http.Header {
 	result := make(http.Header, len(headers))
 	for key, values := range headers {
@@ -181,7 +212,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 	if err != nil {
 		return nil, err
 	}
-	upstream.Header = huangguoBrowserHeaders(request)
+	upstream.Header = browserHeadersFor(request)
 	upstream.Host = request.Host
 	upstream.ContentLength = request.ContentLength
 	upstream.GetBody = request.GetBody
@@ -193,14 +224,14 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		return nil, publicError(err)
 	}
 	if response.StatusCode == http.StatusForbidden || strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") {
-		if transport.edge != nil && isHuangguoVideoHost(request.URL.Hostname()) {
+		if transport.edge != nil && (isHuangguoVideoHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname())) {
 			edgeHTML, edgeErr := transport.edge.fetchPage(request.Context(), request.URL.String())
 			response.Body.Close()
 			if edgeErr == nil {
 				if transport.record != nil {
-					transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: sourceHuangguoVideo,
+					transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: providerSourceForURL(request.URL.String()),
 						Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
-						ResponseType: "text/html", Message: "黃果影片 Edge browser unlock page fetched"})
+						ResponseType: "text/html", Message: "成人站源 Edge browser unlock page fetched"})
 				}
 				return &http.Response{
 					Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,

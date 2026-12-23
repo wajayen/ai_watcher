@@ -77,6 +77,10 @@ func fixtureCatalog(t *testing.T, f versionedProviderFixture) []Drama {
 		return jav18Site.parseCatalog(f.Catalog)
 	case sourceTinyAVideo:
 		return tinyAVideoSite.parseCatalog(f.Catalog)
+	case sourceMissav:
+		return missavSite.parseCatalog(f.Catalog)
+	case sourceJable:
+		return jableSite.parseCatalog(f.Catalog)
 	case sourceAVJoy:
 		return avJoySite.parseCatalog(f.Catalog)
 	case sourceXiaoyakankan:

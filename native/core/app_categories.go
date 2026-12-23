@@ -77,7 +77,7 @@ func validNativeCategory(source, category string) bool {
 		return validJanimeCategory(category)
 	case sourceXiaoyakankan:
 		return validXiaoyaCategory(category)
-	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy:
+	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy, sourceMissav, sourceJable:
 		_, valid := directVideoCategoryPath(source, category)
 		return valid
 	}

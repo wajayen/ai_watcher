@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 )
@@ -75,13 +74,4 @@ func countOf(s, sub string) int {
 		}
 	}
 	return count
-}
-
-func mustTempDir(t *testing.T) string {
-	dir, err := os.MkdirTemp("", "aiwatcher18jav")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
 }

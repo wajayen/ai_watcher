@@ -114,7 +114,7 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 		return nativeNormalize(fresh).Cover, err
 	}
 	switch source {
-	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy, sourceXiaoyakankan, sourceGimyAnime:
+	case sourceAVBebe, source18JAV, sourceTinyAVideo, sourceAVJoy, sourceXiaoyakankan, sourceGimyAnime, sourceMissav, sourceJable:
 		adapter, _ := nativeProviderForSource(source)
 		_, fresh, _, err := adapter.detailDrama(ctx, d, id)
 		return nativeNormalize(fresh).Cover, err

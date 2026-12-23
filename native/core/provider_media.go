@@ -59,6 +59,10 @@ func (d *Downloader) providerBaseURL(source string) string {
 		fallback = xiaoyakankanBaseURL
 	case sourceAVJoy:
 		fallback = avJoyBaseURL
+	case sourceMissav:
+		fallback = missavBaseURL
+	case sourceJable:
+		fallback = jableBaseURL
 	default:
 		fallback = "https://d2pypzndaqisk.cloudfront.net"
 	}
@@ -104,6 +108,10 @@ func providerSourceForURL(raw string) string {
 		return sourceJanime
 	case host == "tw.xiaoyakankan.com" || host == "xiaoyakankan.com":
 		return sourceXiaoyakankan
+	case host == "missav.ws" || strings.HasSuffix(host, ".missav.ws"):
+		return sourceMissav
+	case host == "jable.tv" || strings.HasSuffix(host, ".jable.tv"):
+		return sourceJable
 	case is18JavHost(host):
 		return source18JAV
 	case host == "chinaq.fun":
@@ -115,7 +123,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime || source == sourceMissav || source == sourceJable {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)
@@ -175,7 +183,7 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 	if chapter.Source == "" {
 		chapter.Source = sourceFromDramaID(task.DramaID)
 	}
-	if chapter.Source == "missav" || strings.HasPrefix(task.DramaID, "missav:") || chapter.Source == "agedm" || strings.HasPrefix(task.DramaID, "agedm:") {
+	if chapter.Source == "agedm" || strings.HasPrefix(task.DramaID, "agedm:") {
 		return providerMedia{}, fmt.Errorf("該站源已移除")
 	}
 	adapter, hasAdapter := nativeProviderForSource(chapter.Source)

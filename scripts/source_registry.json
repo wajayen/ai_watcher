@@ -244,12 +244,27 @@
     {
       "id": "missav",
       "name": "missav",
-      "description": "",
-      "group": "missav",
+      "description": "成人站源 missav.ws：jspacker 解碼 c.surrit.com m3u8 直鏈，詳情頁取流已實測 HTTP 200。",
+      "group": "adult",
       "entryName": "missav",
-      "status": "retired",
+      "status": "active",
       "aliases": [
-        "missav"
+        "missav",
+        "missav.ws",
+        "www.missav.ws"
+      ]
+    },
+    {
+      "id": "jable",
+      "name": "jable",
+      "description": "成人站源 jable.tv：hlsUrl mushroomtrack m3u8 直鏈，需 Chrome 120 標頭組與站內 Referer，詳情頁取流已實測 HTTP 200。",
+      "group": "adult",
+      "entryName": "jable",
+      "status": "active",
+      "aliases": [
+        "jable",
+        "jable.tv",
+        "www.jable.tv"
       ]
     },
     {

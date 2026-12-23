@@ -40,6 +40,15 @@ func (site directVideoSite) searchAddress(query string, page int) string {
 	case sourceAVJoy:
 		target.Path = "/search/videos/" + query
 		target.RawPath = "/search/videos/" + url.PathEscape(query)
+	case sourceMissav:
+		target.Path = "/search/" + query
+		target.RawPath = "/search/" + url.PathEscape(query)
+		if page > 1 {
+			values.Set("page", strconv.Itoa(page))
+		}
+	case sourceJable:
+		target.Path = "/search/" + query + "/"
+		target.RawPath = "/search/" + url.PathEscape(query) + "/"
 	}
 	target.RawQuery = values.Encode()
 	return target.String()
@@ -73,6 +82,7 @@ func (site directVideoSite) searchPage(ctx context.Context, d *Downloader, query
 				if (site.id == sourceAVBebe && attr.Key == "class" && directVideoClass(attr.Val, "jeg_posts_wrap")) ||
 					(site.id == source18JAV && attr.Key == "id" && attr.Val == "list_videos_videos_list_search_result") ||
 					(site.id == sourceTinyAVideo && attr.Key == "class" && directVideoClass(attr.Val, "view-id-search")) ||
+					(site.id == sourceJable && attr.Key == "id" && attr.Val == "list_videos_videos_list_search_result") ||
 					(site.id == sourceAVJoy && attr.Key == "class" && directVideoClass(attr.Val, "content-left")) {
 					scope = node
 					return

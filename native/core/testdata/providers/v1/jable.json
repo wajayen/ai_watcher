@@ -1,0 +1,1 @@
+{"schema": 1, "revision": 1, "source": "jable", "base": "https://jable.tv", "sourceId": "mkmp-777", "title": "合成劇集", "catalog": "<a href=\"/videos/mkmp-777/\" title=\"MKMP-777\">合成劇集</a>", "expiredStatus": 403, "expiredBody": "<html>synthetic verification required</html>", "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"}

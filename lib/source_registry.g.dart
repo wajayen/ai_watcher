@@ -18,6 +18,8 @@ const sourceRegistryKnown = <SourceSite>[
   SourceSite("18jav", "18JAV", "adult video · Edge browser unlock"),
   SourceSite("tinyavideo", "TinyAVideo", "成人影片"),
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
+  SourceSite("missav", "missav", "成人站源 missav.ws：jspacker 解碼 c.surrit.com m3u8 直鏈，詳情頁取流已實測 HTTP 200。"),
+  SourceSite("jable", "jable", "成人站源 jable.tv：hlsUrl mushroomtrack m3u8 直鏈，需 Chrome 120 標頭組與站內 Referer，詳情頁取流已實測 HTTP 200。"),
 ];
 const sourceRegistryActive = <SourceSite>[
   SourceSite("hongguo", "紅果", "短劇 · 漫劇 · AI 劇"),
@@ -37,8 +39,10 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("18jav", "18JAV", "adult video · Edge browser unlock"),
   SourceSite("tinyavideo", "TinyAVideo", "成人影片"),
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
+  SourceSite("missav", "missav", "成人站源 missav.ws：jspacker 解碼 c.surrit.com m3u8 直鏈，詳情頁取流已實測 HTTP 200。"),
+  SourceSite("jable", "jable", "成人站源 jable.tv：hlsUrl mushroomtrack m3u8 直鏈，需 Chrome 120 標頭組與站內 Referer，詳情頁取流已實測 HTTP 200。"),
 ];
-const sourceRegistryFingerprint = "2826f56d3ea32be07604171b566a8fc9e905dd4cdc515243cb7ba5a54e9857af";
+const sourceRegistryFingerprint = "24bb5d0b60015ab458b32e3883a93de3dc403a5edda5af24a09b74c4845fb1c2";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",
@@ -58,7 +62,8 @@ const sourceRegistryGroups = <String, String>{
   "tinyavideo": "adult",
   "avjoy": "adult",
   "xiaoyakankan": "adult",
-  "missav": "missav",
+  "missav": "adult",
+  "jable": "adult",
   "agedm": "agedm",
 };
 const sourceRegistryEntries = <String, String>{
@@ -81,6 +86,7 @@ const sourceRegistryEntries = <String, String>{
   "avjoy": "AVJoy",
   "xiaoyakankan": "小鴨看看",
   "missav": "missav",
+  "jable": "jable",
   "agedm": "agedm",
 };
 const sourceRegistryStatus = <String, String>{
@@ -102,7 +108,8 @@ const sourceRegistryStatus = <String, String>{
   "tinyavideo": "active",
   "avjoy": "retired",
   "xiaoyakankan": "active",
-  "missav": "retired",
+  "missav": "active",
+  "jable": "active",
   "agedm": "retired",
 };
 const sourceRegistryCatalogPausedReasons = <String, String>{
@@ -114,5 +121,5 @@ const sourceRegistryGroupNames = <String, String>{
   "anime": "動漫",
   "adult": "成人",
 };
-const sourceRegistryRetired = <String>{"avjoy", "missav", "agedm"};
+const sourceRegistryRetired = <String>{"avjoy", "agedm"};
 const sourceRegistryOrder = <String>["movie", "series", "anime", "adult"];
