@@ -67,6 +67,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       _startingLocal = false;
   bool _foregroundStartPending = false;
   bool _foregroundStartDenied = false;
+  bool _foregroundActive = false;
   bool _announcementPending = false,
       _resourceWarning = false,
       _scanStopWarning = false,
@@ -439,16 +440,21 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     _streamingUntil = Duration.zero;
     try {
       await CleanupBatch().run({
-        '停止區網背景服務': () => LanBackground.setActive(false),
-        '停止下載分享': _closeDownloadShares,
+        '停止區網背景服務': () async {
+          if (_foregroundActive) {
+            _foregroundActive = false;
+            await LanBackground.setActive(false);
+          }
+        },
+        '停止下載分享': () async { await _closeDownloadShares(); },
         '停止區網服務': () async {
           final generation = _stoppingGeneration;
           if (generation.isEmpty) return;
           await repository.lan('stop', {'generation': generation});
           if (_stoppingGeneration == generation) _stoppingGeneration = '';
         },
-        '取消播放交接': _cancelIncomingPlayback,
-        '停止區網探索': _closeDiscovery,
+        '取消播放交接': () async { await _cancelIncomingPlayback(); },
+        '停止區網探索': () async { await _closeDiscovery(); },
         '撤銷區網公告': () async {
           if (registration == null) return;
           if (_disposed) {
@@ -490,6 +496,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await LanBackground.setActive(true);
         _foregroundStartPending = false;
+        _foregroundActive = true;
       } catch (failure) {
         if (failure.toString().contains('mAllowStartForeground')) {
           _foregroundStartPending = true;
@@ -499,14 +506,20 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     if (_disposed || run != _run || !enabled) {
-      await LanBackground.setActive(false);
+      if (_foregroundActive) {
+        _foregroundActive = false;
+        await LanBackground.setActive(false);
+      }
       return;
     }
     Map<String, dynamic> info;
     try {
       info = await repository.lan('start', {'config': _config()});
     } catch (_) {
-      await LanBackground.setActive(false);
+      if (_foregroundActive) {
+        _foregroundActive = false;
+        await LanBackground.setActive(false);
+      }
       rethrow;
     }
     if (_disposed || run != _run) {
@@ -940,6 +953,9 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         if (data['event'] != null) {
           unawaited(_event(lanMap(data['event']), run, generation));
         }
+        else {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
       } catch (failure) {
         if (_disposed || run != _run) return;
         error = failure.toString();
@@ -1320,7 +1336,11 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         _foregroundStartPending = false;
         _foregroundStartDenied = false;
         unawaited(
-          LanBackground.setActive(true).catchError((Object error) {
+          LanBackground.setActive(true)
+          .then((_) {
+              _foregroundActive = true;
+            })
+          .catchError((Object error) {
             _foregroundStartPending = true;
             if (error.toString().contains('mAllowStartForeground')) {
               _foregroundStartDenied = true;

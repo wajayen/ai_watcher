@@ -80,7 +80,9 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
   void initState() {
     super.initState();
     _profileEpoch = widget.store.profileEpoch;
-    ShutdownCoordinator.current.suppressCurtain(true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ShutdownCoordinator.current.suppressCurtain(true);
+    });
     unawaited(_refresh());
     _startPolling();
   }
