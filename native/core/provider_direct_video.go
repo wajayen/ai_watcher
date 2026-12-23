@@ -23,7 +23,8 @@ const (
 
 type directVideoSite struct {
 	id, name, base      string
-	videoPath, mediaURL *regexp.Regexp
+	videoPath, mediaURL  *regexp.Regexp
+	fallbackMediaURL *regexp.Regexp
 	directMP4           bool
 }
 
@@ -38,7 +39,8 @@ var (
 	jav18Site = directVideoSite{
 		id: source18JAV, name: "18JAV", base: jav18BaseURL,
 		videoPath: regexp.MustCompile(`^/videos/([[:alnum:]_-]{1,180})/?$`),
-		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//s\d+\.hshdkshd\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
+		mediaURL:  regexp.MustCompile(`(?i)(?:https:)?//(?:[a-z0-9-]+\.)*hshdkshd\.com/[^"'\s<>\\]+?\.m3u8(?:\?[^"'\s<>\\]*)?`),
+		fallbackMediaURL: regexp.MustCompile(`(?i)(?:https:)?//cdn\.18jav\.tv/storage/[A-Za-z0-9_-]{1,80}/preview\.mp4(?:\?[^"'\s<>\\]*)?`),
 	}
 	tinyAVideoSite = directVideoSite{
 		id: sourceTinyAVideo, name: "TinyAVideo", base: tinyAVideoBaseURL,
@@ -194,6 +196,19 @@ func (site directVideoSite) mediaCandidates(body, page string) []providerMedia {
 			break
 		}
 	}
+			if site.fallbackMediaURL != nil {
+				for _, match := range site.fallbackMediaURL.FindAllString(body, -1) {
+					address := resolveProviderURL(page, match)
+					if !isProviderHTTPMediaURL(address) || seen[address] {
+						continue
+					}
+					seen[address] = true
+					candidates = append(candidates, providerMedia{URL: address, Referer: page})
+					if len(candidates) >= limit {
+						break
+					}
+				}
+			}
 	return candidates
 }
 
