@@ -95,7 +95,7 @@ const lanLegacySources = {
 
 Set<String> lanSources(Object? value, {bool advertised = false}) {
   if (value is! List ||
-      value.length > (advertised ? 32 : SourceSite.knownValues.length)) {
+      value.length > (advertised ? 128 : SourceSite.knownValues.length)) {
     throw const FormatException('裝置站源範圍無效');
   }
   final result = value.map((source) => lanText(source, 32)).toSet();
