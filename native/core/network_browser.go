@@ -44,6 +44,7 @@ func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader)
 	}
 	transport.newClient = transport.createClient
 	transport.edge = newEdgeUnlocker(downloader.cfg.dataDir)
+	transport.edge.SetAccept(edgePageAcceptedOrGeneric)
 	return transport
 }
 

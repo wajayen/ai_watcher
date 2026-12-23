@@ -235,6 +235,8 @@ type nativeEngine struct {
 	sourceRecords            map[string]nativeSourceRecord
 	sourceCatalogMu          sync.Mutex
 	sourceCatalogs           map[string]chan struct{}
+	sourceStatusMu           sync.Mutex
+	sourceStatusCache        map[string]nativeSourceStatus
 }
 
 var nativeState struct {

@@ -397,6 +397,13 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 	return "", errors.New("頁面內容未在等待視窗內解析完成")
 }
 
+func edgePageAcceptedOrGeneric(targetURL, href, html string) bool {
+	if edgePageAccepted(targetURL, href, html) {
+		return true
+	}
+	return AcceptGeneric(targetURL, href, html)
+}
+
 func edgePageAccepted(targetURL, href, html string) bool {
 	if strings.Contains(html, "Just a moment") || strings.Contains(html, "cf-mitigated") ||
 		strings.Contains(html, "chl_page") || strings.Contains(html, "正在執行安全驗證") {

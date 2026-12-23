@@ -129,9 +129,33 @@ func (engine *nativeEngine) saveSourceRecordsLocked() error {
 
 func (engine *nativeEngine) sourceStatus(source string) nativeSourceStatus {
 	source = canonicalProviderSource(source)
-	engine.mu.Lock()
-	defer engine.mu.Unlock()
-	return engine.sourceStatusLocked(source)
+	done := make(chan nativeSourceStatus, 1)
+	go func() {
+		engine.mu.Lock()
+		defer engine.mu.Unlock()
+		status := engine.sourceStatusLocked(source)
+		engine.cacheSourceStatusLocked(source, status)
+		done <- status
+	}()
+	select {
+	case status := <-done:
+		return status
+	case <-time.After(12 * time.Second):
+		engine.sourceStatusMu.Lock()
+		cached, ok := engine.sourceStatusCache[source]
+		engine.sourceStatusMu.Unlock()
+		if ok {
+			return cached
+		}
+		return nativeSourceStatus{Source: source}
+	}
+}
+
+func (engine *nativeEngine) cacheSourceStatusLocked(source string, status nativeSourceStatus) {
+	if engine.sourceStatusCache == nil {
+		engine.sourceStatusCache = map[string]nativeSourceStatus{}
+	}
+	engine.sourceStatusCache[source] = status
 }
 
 func (engine *nativeEngine) sourceStatusLocked(source string) nativeSourceStatus {
@@ -183,6 +207,7 @@ func (engine *nativeEngine) changeSourceRecord(source string, change func(*nativ
 	record := engine.sourceRecords[source]
 	change(&record)
 	engine.sourceRecords[source] = record
+	engine.cacheSourceStatusLocked(source, engine.sourceStatusLocked(source))
 	engine.saveSourceRecordsLocked()
 }
 
@@ -264,6 +289,7 @@ func (engine *nativeEngine) startSourceTask(source, operation string, drama nati
 	engine.sourceRecords[source] = previous
 	engine.saveSourceRecordsLocked()
 	status := engine.sourceStatusLocked(source)
+	engine.cacheSourceStatusLocked(source, status)
 	engine.mu.Unlock()
 	go engine.runSourceTask(ctx, source, operation, drama, task)
 	return status, nil
@@ -279,7 +305,9 @@ func (engine *nativeEngine) cancelSourceTask(source string) nativeSourceStatus {
 		record.Stage = "正在停止"
 		engine.sourceRecords[source] = record
 	}
-	return engine.sourceStatusLocked(source)
+	status := engine.sourceStatusLocked(source)
+	engine.cacheSourceStatusLocked(source, status)
+	return status
 }
 
 func (engine *nativeEngine) runSourceTask(ctx context.Context, source, operation string, drama nativeDrama, task *nativeSourceTask) {
@@ -317,6 +345,7 @@ func (engine *nativeEngine) runSourceTask(ctx context.Context, source, operation
 			}
 		}
 		engine.sourceRecords[source] = record
+		engine.cacheSourceStatusLocked(source, engine.sourceStatusLocked(source))
 		engine.saveSourceRecordsLocked()
 	}()
 	if operation == "check" || operation == "checkCatalog" || operation == "recheck" {

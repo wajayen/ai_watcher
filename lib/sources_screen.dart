@@ -145,7 +145,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
     super.dispose();
   }
 
-  static const _refreshConcurrency = 4;
+  static const _sourceStatusTimeout = Duration(seconds: 25);
 
   Future<void> _refresh({bool busyOnly = false}) async {
     if (_polling) return;
@@ -160,13 +160,14 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
         )
         .toList();
     try {
-      for (var offset = 0; offset < targets.length; offset += _refreshConcurrency) {
-        await Future.wait([
-          for (final source in targets.skip(offset).take(_refreshConcurrency))
-            (() async {
-            final revision = _revisions[source.id] ?? 0;
-            try {
-              final status = await widget.repository.sourceStatus(source.id);
+      await Future.wait([
+        for (final source in targets)
+          (() async {
+          final revision = _revisions[source.id] ?? 0;
+          try {
+            final status = await widget.repository
+                .sourceStatus(source.id)
+                .timeout(_sourceStatusTimeout);
               if (!mounted ||
                   epoch != widget.store.profileEpoch ||
                   revision != (_revisions[source.id] ?? 0)) {
@@ -185,7 +186,6 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
             }
             })(),
         ]);
-      }
     } finally {
       _polling = false;
     }
