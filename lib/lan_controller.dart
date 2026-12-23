@@ -66,6 +66,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       _recoveringLocal = false,
       _startingLocal = false;
   bool _foregroundStartPending = false;
+  bool _foregroundStartDenied = false;
   bool _announcementPending = false,
       _resourceWarning = false,
       _scanStopWarning = false,
@@ -169,34 +170,43 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   int skipped = 0;
 
   Map<String, dynamic> get _checkedSettings {
-    final value = store.lanSettings;
+    final raw = Map<String, dynamic>.from(store.lanSettings);
+    var repaired = false;
+    if (!raw.containsKey('enabled')) {
+      raw['enabled'] = true;
+      repaired = true;
+    }
     for (final key in ['enabled', 'autoSync']) {
-      if (value.containsKey(key) && value[key] is! bool) {
-        throw const FormatException('裝置互聯開關無效');
+      if (raw.containsKey(key) && raw[key] is! bool) {
+        raw[key] = true;
+        repaired = true;
       }
     }
-    if (value.containsKey('name')) lanText(value['name'], 60);
-    final pins = lanMap(value['pins'] ?? {});
-    if (pins.length > 64 ||
-        pins.entries.any(
-          (entry) =>
-              !RegExp(r'^[a-f0-9]{32}$').hasMatch(entry.key) ||
-              entry.value is! String ||
-              !RegExp(r'^[a-f0-9]{64}$').hasMatch(entry.value as String),
-        )) {
-      throw const FormatException('已配對裝置記錄無效');
-    }
-    if (value['preferred'] != null) {
-      final peer = LanPeer.fromJson(lanMap(value['preferred']));
-      if (pins[peer.id] != peer.pin ||
-          value['remoteAccount'] is! String ||
-          !RegExp(
-            r'^[a-f0-9]{32}$',
-          ).hasMatch(value['remoteAccount'] as String)) {
-        throw const FormatException('上次連線的裝置記錄無效');
+    if (raw.containsKey('name')) lanText(raw['name'], 60);
+    final pins = lanMap(raw['pins'] ?? {});
+    final validPins = <String, String>{};
+    for (final entry in pins.entries) {
+      if (RegExp(r'^[a-f0-9]{32}$').hasMatch(entry.key) &&
+          entry.value is String &&
+          RegExp(r'^[a-f0-9]{64}$').hasMatch(entry.value as String)) {
+        validPins[entry.key] = entry.value as String;
       }
     }
-    return value;
+    if (validPins.length != pins.length) repaired = true;
+    raw['pins'] = validPins.length > 64
+        ? Map.fromEntries(validPins.entries.take(64))
+        : validPins;
+    if (raw['preferred'] != null) {
+      final peer = LanPeer.fromJson(lanMap(raw['preferred']));
+      if (validPins[peer.id] != peer.pin ||
+          raw['remoteAccount'] is! String ||
+          !RegExp(r'^[a-f0-9]{32}$').hasMatch(raw['remoteAccount'] as String)) {
+        raw.remove('preferred');
+        repaired = true;
+      }
+    }
+    if (repaired) AppDiagnostics.record('lan_settings_repaired');
+    return raw;
   }
 
   Map<String, dynamic> get settings {
@@ -473,6 +483,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       } catch (failure) {
         if (failure.toString().contains('mAllowStartForeground')) {
           _foregroundStartPending = true;
+          _foregroundStartDenied = true;
         }
         rethrow;
       }
@@ -1297,9 +1308,13 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && enabled && !_disposed) {
       if (_foregroundStartPending && !store.locked) {
         _foregroundStartPending = false;
+        _foregroundStartDenied = false;
         unawaited(
           LanBackground.setActive(true).catchError((Object error) {
             _foregroundStartPending = true;
+            if (error.toString().contains('mAllowStartForeground')) {
+              _foregroundStartDenied = true;
+            }
             AppDiagnostics.record(
               'lan_foreground_start_failed',
               message: error,
