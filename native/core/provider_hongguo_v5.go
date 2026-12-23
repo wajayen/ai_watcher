@@ -698,6 +698,8 @@ type hongguoV5Route struct {
 	userAgent      string
 	queryOverrides map[string]string
 	noSign         bool
+	argusSign      bool
+	tabPairs       [][2]string
 }
 
 func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, videoID string) (providerMedia, error) {
@@ -737,6 +739,9 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 		"use_os_player": false, "video_platform": 1024, "source": 0, "from_video_id": "",
 	}
 	routes := []hongguoV5Route{
+		// kuoluoss/zhenguojian 0.7.19 實測：video_tab GET + 真實 551 Argus/Ladon 簽章；
+		// 時間戳佔位簽章會被上游回 HTTP 200 空 body；UA 版本號必須與 query 一致。
+		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/reading/bookapi/video_tab/multi_video_model/v1/", method: http.MethodGet, versionCode: "73932", versionName: "7.3.9.32", argusSign: true, tabPairs: hongguoVideoTabPairs(videoID), queryOverrides: map[string]string{"version_name": "7.3.9.32", "resolution": "1280*2772", "dpi": "520", "pv_player": "73932", "compliance_status": "0", "need_personal_recommend": "1", "player_so_load": "1", "is_android_pad_screen": "0", "dragon_device_type": "phone"}},
 		// miaoxiaohu/hongguoTV 2026-10-28 實測：站方播放取址改驗「註冊身份 + 無簽名」，
 		// 帶 V5 簽名頭反而 200 空 body；此路不帶簽名頭直接取址，device_level=3 回全集 1080p。
 		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "71332", versionName: "7.1.3.32", payload: hongguoNoSignModelPayload(videoID), userAgent: "com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)", noSign: true},
@@ -748,7 +753,7 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 		{base: "https://api5-normal-sinfonlinea.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
 		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
 		{base: "https://api5-normal-sinfonlinec.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},
-		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/reading/bookapi/video_tab/multi_video_model/v1/", method: http.MethodGet, versionCode: "74532", versionName: "7.4.5.32", query: hongguoVideoTabQuery(videoID)},
+
 		{base: "https://reading.snssdk.com", path: "/novel/player/video_model/v1/", method: http.MethodPost, versionCode: "74732", versionName: "7.4.7.32", payload: legacyPayload, gzipBody: true, userAgent: "okhttp/4.12.0"},
 		{base: "https://reading.snssdk.com", path: "/novel/player/multi_video_model/preload/v1", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: preloadPayload},
 	}
@@ -756,6 +761,25 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 	emptyStreak := 0
 	emptyHits := 0
 	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			// kuoluoss/zhenguojian 0.7.19：重用身份會被上游判重回空 body，每次重試換全新匿名身份。
+			client.mu.Lock()
+			client.state.DeviceID, client.state.InstallID = "", ""
+			client.mu.Unlock()
+			if reg, regErr := d.registerHongguoDevice(ctx); regErr == nil && reg != nil {
+				if reg.DeviceID != "" {
+					deviceID = reg.DeviceID
+				}
+				if reg.InstallID != "" {
+					installID = reg.InstallID
+				}
+				client.mu.Lock()
+				client.state.DeviceID = deviceID
+				client.state.InstallID = installID
+				client.mu.Unlock()
+			}
+			cdid = newHongguoDeviceID()
+		}
 		for _, route := range routes {
 			values := url.Values{
 				"aid": {"8662"}, "app_name": {hongguoV5AppName},
@@ -802,7 +826,21 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 			}
 			var signed hongguoV5Request
 			var lastSignErr error
-			if route.noSign {
+			if route.argusSign {
+				argusQuery, ts := hongguoArgusQueryParts(route, values, deviceID, installID, cdid)
+				signed.URL = route.base + route.path + "?" + argusQuery
+				argusHeaders, argusErr := hongguoArgusPlaybackHeaders(argusQuery, body, ts)
+				if argusErr != nil {
+					lastErr = argusErr
+					continue
+				}
+				if signed.Headers == nil {
+					signed.Headers = map[string]string{}
+				}
+				for key, value := range argusHeaders {
+					signed.Headers[key] = value
+				}
+			} else if route.noSign {
 				signed.URL = route.base + route.path + "?" + values.Encode() + "&_rticket=" + strconv.FormatUint(uint64(hongguoV5Random32()), 10)
 			} else {
 				for attempt := 0; attempt < 24; attempt++ {
@@ -837,11 +875,25 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 			} else {
 				request.Header.Set("User-Agent", hongguoV5PlayerUA)
 			}
+			if route.argusSign {
+				request.Header.Set("Accept", "application/json; charset=utf-8,application/x-protobuf")
+				request.Header.Set("sdk-version", "2")
+				request.Header.Set("x-xs-from-web", "0")
+				request.Header.Set("passport-sdk-version", "50561")
+				request.Header.Set("x-ss-dp", "8662")
+				request.Header.Set("x-tt-request-tag", "t=0;n=0")
+				request.Header.Set("x-tt-dt", "")
+				request.Header.Set("x-tt-store-region", "cn")
+				request.Header.Set("x-tt-store-region-src", "did")
+				request.Header.Set("User-Agent", strings.Replace(hongguoV5PlayerUA, "71532", route.versionCode, 1))
+			}
 			for key, value := range signed.Headers {
 				request.Header.Set(key, value)
 			}
+			routeStart := time.Now()
 			response, err := d.doPreparedCatalogRequest(request, 20*time.Second, func(*http.Request) {})
 			if err != nil {
+				fmt.Printf("[hongguoV5] route=%s err=%v elapsed=%s\n", route.path, err, time.Since(routeStart))
 				lastErr = err
 				continue
 			}
@@ -851,6 +903,7 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 				lastErr = readErr
 				continue
 			}
+			fmt.Printf("[hongguoV5] route=%s status=%d elapsed=%s\n", route.path, response.StatusCode, time.Since(routeStart))
 			if response.StatusCode != http.StatusOK {
 				lastErr = fmt.Errorf("红果 V5 接口 HTTP %d", response.StatusCode)
 				if route.method == http.MethodPost {
@@ -860,6 +913,7 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 				}
 				continue
 			}
+			fmt.Printf("[hongguoV5] route=%s contentLen=%d\n", route.path, len(content))
 			if len(content) == 0 {
 				lastErr = errors.New("红果 V5 接口未返回有效資料")
 				emptyStreak++
@@ -893,7 +947,32 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 			}
 			media, err := selectHongguoAppMedia(model)
 			if err == nil {
+				fmt.Printf("[hongguoV5] route=%s select ok quality=%d\n", route.path, media.Quality)
 				return media, nil
+			}
+			fmt.Printf("[hongguoV5] route=%s select err=%v\n", route.path, err)
+			if route.argusSign {
+				// kuoluoss/zhenguojian：短時間重用身份會被上游判重回傳無 video_list 的模型；
+				// select 失敗時立即換全新匿名身份重試同一條 argus 路由。
+				if retryMedia, retryErr := d.retryHongguoArgusRoute(ctx, route, values, body, videoID); retryErr == nil {
+					fmt.Printf("[hongguoV5] route=%s argus retry ok quality=%d\n", route.path, retryMedia.Quality)
+					return retryMedia, nil
+				} else {
+					fmt.Printf("[hongguoV5] route=%s argus retry err=%v\n", route.path, retryErr)
+				}
+			}
+			// 模型無可用 video_list 時改走官方 fallback_api（vas-lf-x.snssdk.com fplay）。
+			fallbackModel := model
+			if strings.TrimSpace(mapString(fallbackModel, "fallback_api")) == "" {
+				if address := findHongguoFallbackAddress(result); address != "" {
+					fallbackModel = map[string]any{"fallback_api": address}
+				}
+			}
+			if fallbackMedia, fbErr := d.resolveHongguoFallbackMedia(ctx, fallbackModel); fbErr == nil {
+				fmt.Printf("[hongguoV5] route=%s fallback_api ok quality=%d\n", route.path, fallbackMedia.Quality)
+				return fallbackMedia, nil
+			} else {
+				fmt.Printf("[hongguoV5] route=%s fallback_api err=%v\n", route.path, fbErr)
 			}
 			lastErr = err
 		}
@@ -1176,6 +1255,92 @@ func (d *Downloader) retryHongguoV5RouteAsGet(ctx context.Context, signed honggu
 	model, ok := findHongguoVideoModel(result, videoID)
 	if !ok {
 		return providerMedia{}, errors.New("红果 V5 GET 備援未返回播放資訊")
+	}
+	return selectHongguoAppMedia(model)
+}
+
+// hongguoArgusQueryParts 依 kuoluoss/zhenguojian 0.7.19 的欄位順序組出位元組級精確的
+// Argus 簽章 query，回傳組好字串與對應的 ts 秒數。
+func hongguoArgusQueryParts(route hongguoV5Route, values url.Values, deviceID, installID, cdid string) (string, int64) {
+	ps := make([]string, 0, len(values)+len(route.tabPairs)+3)
+	for _, key := range []string{"aid", "app_name", "version_code", "version_name", "manifest_version_code", "update_version_code", "channel", "device_platform", "os", "ssmix", "device_type", "device_brand", "language", "os_api", "os_version", "resolution", "dpi", "ac", "host_abi", "dragon_device_type", "pv_player", "compliance_status", "need_personal_recommend", "player_so_load", "is_android_pad_screen"} {
+		if raw := values.Get(key); raw != "" {
+			ps = append(ps, hongguoV5Encode(key)+"="+hongguoV5Encode(raw))
+		}
+	}
+	ps = append(ps, hongguoV5Encode("device_id")+"="+hongguoV5Encode(deviceID), hongguoV5Encode("iid")+"="+hongguoV5Encode(installID))
+	if cdid != "" {
+		ps = append(ps, hongguoV5Encode("cdid")+"="+hongguoV5Encode(cdid))
+	}
+	for _, pair := range route.tabPairs {
+		ps = append(ps, hongguoV5Encode(pair[0])+"="+hongguoV5Encode(pair[1]))
+	}
+	ts := time.Now().Unix()
+	ps = append(ps, hongguoV5Encode("ts")+"="+strconv.FormatInt(ts, 10), hongguoV5Encode("_rticket")+"="+strconv.FormatInt(time.Now().UnixMilli(), 10))
+	return strings.Join(ps, "&"), ts
+}
+
+// retryHongguoArgusRoute 用全新匿名身份重打一次 argus video_tab 路由；
+// 上游對短時間重複身份會回 HTTP 200 但 video_list 為空，換身份可取回完整模型。
+func (d *Downloader) retryHongguoArgusRoute(ctx context.Context, route hongguoV5Route, values url.Values, body []byte, videoID string) (providerMedia, error) {
+	client := d.hongguoClient()
+	deviceID, installID := "", ""
+	if reg, regErr := d.registerHongguoDevice(ctx); regErr == nil && reg != nil {
+		if reg.DeviceID != "" {
+			deviceID = reg.DeviceID
+		}
+		if reg.InstallID != "" {
+			installID = reg.InstallID
+		}
+		client.mu.Lock()
+		client.state.DeviceID = deviceID
+		client.state.InstallID = installID
+		client.mu.Unlock()
+	}
+	cdid := newHongguoDeviceID()
+	argusQuery, ts := hongguoArgusQueryParts(route, values, deviceID, installID, cdid)
+	argusHeaders, hErr := hongguoArgusPlaybackHeaders(argusQuery, body, ts)
+	if hErr != nil {
+		return providerMedia{}, hErr
+	}
+	request, err := http.NewRequestWithContext(ctx, route.method, route.base+route.path+"?"+argusQuery, bytes.NewReader(body))
+	if err != nil {
+		return providerMedia{}, err
+	}
+	for key, value := range argusHeaders {
+		request.Header.Set(key, value)
+	}
+	request.Header.Set("Accept", "application/json; charset=utf-8,application/x-protobuf")
+	request.Header.Set("sdk-version", "2")
+	request.Header.Set("x-xs-from-web", "0")
+	request.Header.Set("passport-sdk-version", "50561")
+	request.Header.Set("x-ss-dp", "8662")
+	request.Header.Set("x-tt-request-tag", "t=0;n=0")
+	request.Header.Set("x-tt-dt", "")
+	request.Header.Set("x-tt-store-region", "cn")
+	request.Header.Set("x-tt-store-region-src", "did")
+	request.Header.Set("User-Agent", strings.Replace(hongguoV5PlayerUA, "71532", route.versionCode, 1))
+	response, err := d.doPreparedCatalogRequest(request, 20*time.Second, func(*http.Request) {})
+	if err != nil {
+		return providerMedia{}, err
+	}
+	content, readErr := io.ReadAll(io.LimitReader(response.Body, providerMaxBodyBytes+1))
+	response.Body.Close()
+	if readErr != nil {
+		return providerMedia{}, readErr
+	}
+	if response.StatusCode != http.StatusOK || len(content) == 0 {
+		return providerMedia{}, fmt.Errorf("argus 重試 HTTP %d bytes=%d", response.StatusCode, len(content))
+	}
+	var result map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	decoder.UseNumber()
+	if err := decoder.Decode(&result); err != nil {
+		return providerMedia{}, err
+	}
+	model, ok := findHongguoVideoModel(result, videoID)
+	if !ok {
+		return providerMedia{}, errors.New("argus 重試未返回播放資訊")
 	}
 	return selectHongguoAppMedia(model)
 }

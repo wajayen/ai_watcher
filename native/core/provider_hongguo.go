@@ -399,7 +399,6 @@ func (d *Downloader) fetchHongguoWebPage(ctx context.Context, pageURL, referer s
 	return "", err
 }
 
-
 func parseHongguoJSONLDContent(body, seriesID, videoID string) (string, time.Duration, bool) {
 	marker := "/video/public/" + videoID + "/"
 	idx := strings.Index(body, marker)

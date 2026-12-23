@@ -92,4 +92,3 @@ func (tr *hongguoTraceTransport) RoundTrip(req *http.Request) (*http.Response, e
 	}
 	return resp, err
 }
-

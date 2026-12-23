@@ -1,6 +1,6 @@
 # 觀影者
 
-目前功能版本 `0.6.19`。提供站源瀏覽、搜尋、分集播放、下載及 MP4 後製；支援自訂下載目錄、區網下載影片優先播放與投影、單集及整季複製搬移。區網傳輸核對來源及成品，支援中斷續傳；整季恢復清單以 SQLite 逐筆交易保存並隔離損毀資料。Emby 匯出使用獨立穩定位置，投影可沿用選取音軌與文字字幕；同集重試保留外掛字幕，切集不沿用上一集字幕。Windows 桌面端視窗純失焦不中斷播放，MP4 摘要採唯讀驗證避免共用鎖衝突。下載索引提供唯讀救援，備份還原使用有界串流，損毀設定救援先驗證管理員密碼再暫停背景工作。
+目前功能版本 `0.6.20`。提供站源瀏覽、搜尋、分集播放、下載及 MP4 後製；支援自訂下載目錄、區網下載影片優先播放與投影、單集及整季複製搬移。區網傳輸核對來源及成品，支援中斷續傳；整季恢復清單以 SQLite 逐筆交易保存並隔離損毀資料。Emby 匯出使用獨立穩定位置，投影可沿用選取音軌與文字字幕；同集重試保留外掛字幕，切集不沿用上一集字幕。Windows 桌面端視窗純失焦不中斷播放，MP4 摘要採唯讀驗證避免共用鎖衝突。下載索引提供唯讀救援，備份還原使用有界串流，損毀設定救援先驗證管理員密碼再暫停背景工作。
 
 Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版提供 EXE 及完整 ZIP。實機播放、區網及投影的驗證狀態見平台表，合成測試不代表全部設備均已驗證。
 
@@ -19,6 +19,8 @@ Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版�
 觀影者是以 Flutter、Dart 與 Go 建置的多平台短劇、電影、劇集與動漫瀏覽播放應用。站源請求、播放解析、下載、媒體處理及本機媒體管理由應用程式執行；播放來源可用性依各站源當下提供的服務而定。
 
 ## 本輪修正
+- `0.6.20` 紅果取流修正：移植 kuoluoss/zhenguojian 0.7.19 的 Argus 取流路由（Simon128 分組密碼簽名 + AES-128-CBC Argus magic），select 失敗即換全新匿名身份重打同一路由；模型無可用 video_list 時改走官方 vas-lf-x.snssdk.com fallback_api（依序試 codec_type 1/3/4），模型漏掉欄位時全回應掃描 fallback_api 位址；video_list 兼容 JSON 字串與物件形態；收斂 [limiter]/[select] 高頻診斷日誌，保留紅果路由關鍵行。Live 實測《一纸休书后，我手握空间带娘家致富》：Argus video_tab 回 17172 字節但 select 無兼容媒體，最終經網頁公開頁取到 360p mp4，整條鏈路 45.5 秒通過；紅果快取 188 部與全部啟用站源未刪除。
+
 - `0.6.19` 紅果取流再修正：新增 miaoxiaohu/hongguoTV 實測路由——站方播放取坫改驗「註冊身分 + 無簽名」，新路由不帶 V5 簽名頱直接 POST `api5-normal-sinfonlineb.fqnovel.com/novel/player/multi_video_model/v1/`（device_level=3、need_all_video_definition=true、mixed_video_id_map 1004 通道）；實測本機出口 IP 被風控，四主機無簽名均回 200 空 body，djapi 明文超時、openhongguo DNS NXDOMAIN，網頁公開頁僅 360p 可用（540p/720p/1080p/4k 均 404），紅果儲取 188 部與 17 個啟用站源未刪溛。
 
 - `0.6.18` 紅果取流修正：裝置註冊改用 wayhomeGG recipe（log5-applog-lf.fqnovel.com）取得真實 device_id；新增 skydeadpeng 精確路由 api5-normal-sinfonlinea.fqnovel.com/novel/player/multi_video_model/player/v1（versionCode 74332、channel vivo_8662_64、device_type PGT-AN10、device_level=1 享 bytevc1 可播檔）；djapi 備缴 TLS 失敗改明文降級；簽章查詢恢復 N3 fixture 中 20 錨順序修復 TestSignHongguoPlaybackV5MatchesN3Fixture；webModelPayload device_level 4→1、source 4→0。live 全鏈探測取得 hongguoduanju.com/video/public/{vid}/360p.mp4（HTTP 206）；安利接口對匿名裝置仍回空 body，網頁僅 360p 可用，1080p 暫不可得。紅果快取 188 部與 17 個啟用站源未刪溛。

@@ -101,6 +101,38 @@ func hongguoAppPreloadPayload(videoID string) map[string]any {
 	}
 }
 
+// findHongguoFallbackAddress 在整個回應中搜尋可用的 fallback_api 位址（模型節點可能漏掉此欄位）。
+func findHongguoFallbackAddress(result map[string]any) string {
+	var found string
+	var walk func(value any, depth int) bool
+	walk = func(value any, depth int) bool {
+		if depth > 5 || found != "" {
+			return false
+		}
+		switch current := value.(type) {
+		case map[string]any:
+			if text := strings.TrimSpace(mapString(current, "fallback_api")); text != "" && isProviderHTTPMediaURL(text) {
+				found = text
+				return true
+			}
+			for _, child := range current {
+				if walk(child, depth+1) {
+					return true
+				}
+			}
+		case []any:
+			for _, child := range current {
+				if walk(child, depth+1) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	walk(result, 0)
+	return found
+}
+
 func findHongguoVideoModel(result map[string]any, videoID string) (map[string]any, bool) {
 	var found map[string]any
 	var walk func(value any, depth int) bool
@@ -159,9 +191,20 @@ func findHongguoVideoModel(result map[string]any, videoID string) (map[string]an
 	return found, walk(result, 0)
 }
 
-func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
-	variants := anyList(model["video_list"])
-	if rows, ok := model["video_list"].(map[string]any); ok && len(variants) == 0 {
+// hongguoVideoListVariants 兼容 video_list 為陣列、物件或 JSON 字串的三種回傳形態。
+func hongguoVideoListVariants(model map[string]any) []any {
+	raw := model["video_list"]
+	if text, ok := raw.(string); ok {
+		if decoded := decodeHongguoVideoListText(strings.TrimSpace(text)); len(decoded) > 0 {
+			return decoded
+		}
+	}
+	return flattenHongguoVideoList(raw)
+}
+
+func flattenHongguoVideoList(raw any) []any {
+	variants := anyList(raw)
+	if rows, ok := raw.(map[string]any); ok && len(variants) == 0 {
 		keys := make([]string, 0, len(rows))
 		for key := range rows {
 			keys = append(keys, key)
@@ -171,6 +214,27 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 			variants = append(variants, rows[key])
 		}
 	}
+	return variants
+}
+
+func decodeHongguoVideoListText(trimmed string) []any {
+	if trimmed == "" {
+		return nil
+	}
+	if decoded, err := decodeHongguoBase64(trimmed); err == nil {
+		trimmed = strings.TrimSpace(string(decoded))
+	}
+	var parsed map[string]any
+	decoder := json.NewDecoder(strings.NewReader(trimmed))
+	decoder.UseNumber()
+	if err := decoder.Decode(&parsed); err != nil {
+		return nil
+	}
+	return flattenHongguoVideoList(parsed["video_list"])
+}
+
+func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
+	variants := hongguoVideoListVariants(model)
 	duration, _ := strconv.ParseFloat(mapString(model, "video_duration", "duration"), 64)
 	var keyErr error
 	type scoredMedia struct {
@@ -307,37 +371,67 @@ func hongguoVideoTabQuery(videoID string) url.Values {
 	}
 }
 
+func hongguoVideoTabPairs(videoID string) [][2]string {
+	return [][2]string{
+		{"video_id", videoID},
+		{"video_id_type", "0"},
+		{"device_level", "1"},
+		{"need_all_video_definition", "1"},
+		{"need_mp4_align", "0"},
+		{"use_os_player", "0"},
+		{"video_platform", "1024"},
+		{"source", "0"},
+		{"from_video_id", ""},
+	}
+}
+
 func (downloader *Downloader) resolveHongguoFallbackMedia(ctx context.Context, model map[string]any) (providerMedia, error) {
-	fallback := nestedMap(model, "fallback_api")
-	endpoint := strings.TrimSpace(mapString(fallback, "fallback_api"))
+	endpoint := strings.TrimSpace(mapString(model, "fallback_api"))
+	if endpoint == "" {
+		if inner := nestedMap(model, "fallback_api"); len(inner) > 0 {
+			endpoint = strings.TrimSpace(mapString(inner, "fallback_api", "url", "play_url"))
+		}
+	}
 	if endpoint == "" || !isProviderHTTPMediaURL(endpoint) {
 		return providerMedia{}, errors.New("红果 fallback_api 端點無效")
 	}
 	var lastErr error
-	for _, codec := range []string{"1", "3"} {
+	targets := []string{endpoint}
+	for _, codec := range []string{"1", "3", "4"} {
 		target := endpoint
-		if strings.Contains(target, "?") {
-			target += "&codec_type=" + codec
-		} else {
-			target += "?codec_type=" + codec
+		if parsed, parseErr := url.Parse(endpoint); parseErr == nil {
+			query := parsed.Query()
+			query.Set("codec_type", codec)
+			parsed.RawQuery = query.Encode()
+			target = parsed.String()
 		}
+		targets = append(targets, target)
+	}
+	for _, target := range targets {
 		result, err := downloader.hongguoAppRequest(ctx, http.MethodGet, target, nil, nil)
 		if err != nil {
 			lastErr = err
 			continue
 		}
-		info := nestedMap(result, "video_info")
-		data := nestedMap(info, "data")
-		if len(data) == 0 {
-			lastErr = errors.New("红果 fallback_api 無 video_info.data")
-			continue
-		}
-		decryptHongguoFallbackVariants(data)
-		if media, selectErr := selectHongguoAppMedia(data); selectErr == nil {
-			return media, nil
-		} else {
+		for _, candidate := range []map[string]any{
+			nestedMap(result, "data", "video_info"),
+			nestedMap(result, "video_info"),
+			nestedMap(result, "data"),
+		} {
+			if len(candidate) == 0 {
+				continue
+			}
+			decryptHongguoFallbackVariants(candidate)
+			media, selectErr := selectHongguoAppMedia(candidate)
+			if selectErr == nil {
+				fmt.Printf("[hongguoV5] fallback_api ok target=%s quality=%d\n", target, media.Quality)
+				return media, nil
+			}
 			lastErr = selectErr
 		}
+	}
+	if lastErr == nil {
+		lastErr = errors.New("红果 fallback_api 無可用媒體")
 	}
 	return providerMedia{}, lastErr
 }
