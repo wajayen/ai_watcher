@@ -210,23 +210,49 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 	if !hongguoNumericID.MatchString(videoID) || !hongguoNumericID.MatchString(seriesID) {
 		return providerMedia{}, fmt.Errorf("红果章节 ID 无效，请重新获取章节")
 	}
-	media, openHGErr := d.resolveHongguoOpenHGMedia(ctx, videoID)
-	if openHGErr == nil {
-		return media, nil
+	raceCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	routes := []struct {
+		name string
+		run  func(context.Context) (providerMedia, error)
+	}{
+		{"OpenHG", func(c context.Context) (providerMedia, error) { return d.resolveHongguoOpenHGMedia(c, videoID) }},
+		{"V5", func(c context.Context) (providerMedia, error) { return d.resolveHongguoV5Playback(c, seriesID, videoID) }},
+		{"App", func(c context.Context) (providerMedia, error) { return d.resolveHongguoAppMedia(c, videoID) }},
 	}
-	if err := ctx.Err(); err != nil {
-		return providerMedia{}, err
+	type raceResult struct {
+		name  string
+		media providerMedia
+		err   error
 	}
-	media, v5Err := d.resolveHongguoV5Playback(ctx, seriesID, videoID)
-	if v5Err == nil {
-		return media, nil
+	results := make(chan raceResult, len(routes))
+	for _, route := range routes {
+		route := route
+		go func() {
+			media, err := route.run(raceCtx)
+			results <- raceResult{name: route.name, media: media, err: err}
+		}()
 	}
-	if err := ctx.Err(); err != nil {
-		return providerMedia{}, err
+	var openHGErr, v5Err, nativeErr error
+	var raced providerMedia
+	var racedOK bool
+	for range routes {
+		result := <-results
+		switch result.name {
+		case "OpenHG":
+			openHGErr = result.err
+		case "V5":
+			v5Err = result.err
+		case "App":
+			nativeErr = result.err
+		}
+		if result.err == nil && !racedOK {
+			racedOK, raced = true, result.media
+			cancel()
+		}
 	}
-	media, nativeErr := d.resolveHongguoAppMedia(ctx, videoID)
-	if nativeErr == nil {
-		return media, nil
+	if racedOK {
+		return raced, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return providerMedia{}, err

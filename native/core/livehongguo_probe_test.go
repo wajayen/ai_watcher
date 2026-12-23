@@ -93,10 +93,11 @@ func TestLiveHongguoPlaybackChain(t *testing.T) {
 		t.Logf("v5 FAIL: %v", err)
 	}
 	task := Task{DramaID: sourceHongguo + ":" + seriesID, Chapter: chapter, Index: index, Total: len(chapters)}
+	raceStart := time.Now()
 	if media, err := d.resolveHongguoMedia(ctx, task); err == nil {
-		t.Logf("full chain OK url=%s quality=%d", media.URL, media.Quality)
+		t.Logf("full chain OK elapsed=%s url=%s quality=%d variants=%d", time.Since(raceStart), media.URL, media.Quality, len(media.Variants))
 	} else {
-		t.Logf("full chain FAIL: %v", err)
+		t.Logf("full chain FAIL elapsed=%s err=%v", time.Since(raceStart), err)
 	}
 }
 
