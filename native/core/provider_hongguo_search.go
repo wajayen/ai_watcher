@@ -192,7 +192,7 @@ func (downloader *Downloader) fetchHongguoSearch(ctx context.Context, keyword st
 		return false
 	})
 	if pageErr != nil {
-		entry.Warning = "红果综合搜索暂不可用，已保留名称匹配结果，可重试"
+		entry.Warning = appendHongguoSearchWarning(entry.Warning, hongguoSearchPageWarning(pageErr))
 	} else if namesErr != nil {
 		entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果名称检索暂不可用，结果可能缺少部分剧集，可重试")
 	}
@@ -207,6 +207,65 @@ func (downloader *Downloader) fetchHongguoSearch(ctx context.Context, keyword st
 		entry.Total = len(entry.Dramas)
 	}
 	return entry, nil
+}
+
+func hongguoSearchPageWarning(err error) string {
+	if err == nil {
+		return ""
+	}
+	if strings.Contains(err.Error(), "HTTP 444") {
+		return "红果综合搜索接口被风控 HTTP 444，已保留名称匹配结果，可重试"
+	}
+	return "红果综合搜索暂不可用，已保留名称匹配结果，可重试"
+}
+
+func hongguoSearchCatalogMatches(catalog []Drama, keyword string) []Drama {
+	matched := make([]Drama, 0, len(catalog))
+	for _, drama := range catalog {
+		title := drama.DisplayTitle()
+		if title == "" || hongguoTitleSearchRank(title, keyword) > 3 {
+			continue
+		}
+		matched = append(matched, drama)
+	}
+	sort.SliceStable(matched, func(left, right int) bool {
+		return hongguoTitleSearchRank(matched[left].DisplayTitle(), keyword) < hongguoTitleSearchRank(matched[right].DisplayTitle(), keyword)
+	})
+	return matched
+}
+
+func nativeDramaToSearchDrama(item nativeDrama) Drama {
+	episodes := ""
+	if item.Episodes > 0 {
+		episodes = strconv.Itoa(item.Episodes)
+	}
+	return Drama{
+		ID: item.ID, Source: item.Source, SourceID: item.SourceID,
+		Title: item.Title, Name: item.Title,
+		Desc: item.Description, Intro: item.Description,
+		Cover: item.Cover, CoverURL: item.Cover,
+		TotalEpisode: episodes, EpisodeCount: episodes,
+		CategoryName: item.Category, ChannelName: "红果",
+	}
+}
+
+func (engine *nativeEngine) hongguoCatalogSearchMatches(keyword string) []Drama {
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	keys := make([]string, 0, len(engine.catalogs))
+	for key := range engine.catalogs {
+		if base, _, categorized := strings.Cut(key, "|"); categorized && base == sourceHongguo || key == sourceHongguo {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	merged := make([]Drama, 0)
+	for _, key := range keys {
+		for _, item := range engine.catalogs[key] {
+			merged = append(merged, nativeDramaToSearchDrama(item))
+		}
+	}
+	return hongguoSearchCatalogMatches(merged, keyword)
 }
 
 func appendHongguoSearchWarning(current, next string) string {

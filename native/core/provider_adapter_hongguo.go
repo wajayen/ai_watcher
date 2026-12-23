@@ -42,6 +42,13 @@ func newHongguoProviderAdapter() nativeProviderAdapter {
 		searchSuggestions: true,
 		search: func(ctx context.Context, engine *nativeEngine, query string, _ int) (nativeProviderSearchPage, error) {
 			entry, err := engine.downloader.searchHongguoDramas(ctx, query)
+			if len(entry.Dramas) == 0 {
+				if cached := engine.hongguoCatalogSearchMatches(query); len(cached) > 0 {
+					entry.Dramas = cached
+					entry.Limited = true
+					entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果综合搜索接口不可用，已改用本地剧库缓存名称匹配")
+				}
+			}
 			return nativeProviderSearchPage{Items: entry.Dramas, Warning: entry.Warning, Limited: entry.Limited}, err
 		},
 		playback: func(ctx context.Context, downloader *Downloader, task Task) (providerMedia, error) {
