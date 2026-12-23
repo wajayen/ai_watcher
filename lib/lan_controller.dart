@@ -282,12 +282,22 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, dynamic> data = const {},
   ]) => repository.lan(command, {'generation': _generation, ...data});
 
+  List<String> _lanSourceIds() {
+    final seen = <String>{};
+    final ids = <String>[];
+    for (final source in store.sources) {
+      if (ids.length >= 128) break;
+      if (seen.add(source.id)) ids.add(source.id);
+    }
+    return ids;
+  }
+
   Map<String, dynamic> _config() => {
     'name': deviceName,
     'kind': kind,
     'account': store.lanDocument.replica,
     'user': store.profile.name,
-    'sources': store.sources.map((source) => source.id).toList(),
+    'sources': _lanSourceIds(),
     'autoSync': autoSync,
   };
 

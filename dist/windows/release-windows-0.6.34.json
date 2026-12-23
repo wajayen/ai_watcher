@@ -1,0 +1,24 @@
+{
+  "platform": "windows",
+  "version": "0.6.34",
+  "buildNumber": 60034,
+  "allSources": true,
+  "sourceCommit": null,
+  "baseCommit": "1f7c673fe8d99a4046f5161fdf1acb8bdcf1c784",
+  "sourceDigest": "78b7bb67536422e17d2f639b780d84af6189f1711a1d68e82f1282d8ac0b7d7e",
+  "packageMetadataVerified": true,
+  "artifacts": [
+    {
+      "abi": "x64",
+      "productVersion": "0.6.34+60034",
+      "name": "watcher-0.6.34-windows-x64.exe",
+      "sha256": "c75b9d4d79aef042915b718f51d333d6e76e5f7a6ea85726b4c373c849b87337"
+    },
+    {
+      "abi": "x64",
+      "productVersion": "0.6.34+60034",
+      "name": "watcher-0.6.34-windows-x64.zip",
+      "sha256": "5a2e13017f5e69d0e573f8386438503ed7353f5e9185652c2cfe820ee84a3127"
+    }
+  ]
+}
