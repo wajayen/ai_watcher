@@ -114,6 +114,7 @@ class ShutdownCoordinator {
   final active = ValueNotifier(false);
   final stage = ValueNotifier('正在準備關閉');
   bool requested = false;
+  final curtainSuppressed = ValueNotifier(false);
   final _participants = <Object, (int, String, Future<void> Function())>{};
   late final _steps = ShutdownSteps(onStage: (label) => stage.value = label);
   Future<void>? _closing;
@@ -132,6 +133,11 @@ class ShutdownCoordinator {
   void unregister(Object owner) {
     _participants.remove(owner);
   }
+
+  Listenable get curtainState =>
+      Listenable.merge([active, curtainSuppressed]);
+  void suppressCurtain(bool value) =>
+      curtainSuppressed.value = value;
 
   Future<void> close() =>
       _closing ??= _close().catchError((Object error, StackTrace stack) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_shutdown.dart';
 import 'app_routes.dart';
 import 'core_bridge.dart';
 import 'local_store.dart';
@@ -79,6 +80,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
   void initState() {
     super.initState();
     _profileEpoch = widget.store.profileEpoch;
+    ShutdownCoordinator.current.suppressCurtain(true);
     unawaited(_refresh());
     _startPolling();
   }
@@ -92,10 +94,12 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
       if (_statuses.values.any((status) => status.retryAt != null)) {
         setState(() {});
       }
-      if (_ticks % 2 == 0 &&
-          (_statuses.values.any((status) => status.running) ||
-              _ticks % 10 == 0)) {
-        unawaited(_refresh());
+      if (_ticks % 2 == 0) {
+        if (_statuses.values.any((status) => status.running)) {
+          unawaited(_refresh(busyOnly: true));
+        } else if (_ticks % 10 == 0) {
+          unawaited(_refresh());
+        }
       }
     });
   }
@@ -137,17 +141,29 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
   void dispose() {
     appRouteObserver.unsubscribe(this);
     _timer?.cancel();
+    ShutdownCoordinator.current.suppressCurtain(false);
     super.dispose();
   }
 
-  Future<void> _refresh() async {
+  static const _refreshConcurrency = 4;
+
+  Future<void> _refresh({bool busyOnly = false}) async {
     if (_polling) return;
     _polling = true;
     final epoch = widget.store.profileEpoch;
+    final targets = widget.store.sources
+        .where(
+          (source) =>
+              !busyOnly ||
+              _statuses[source.id]?.running == true ||
+              _pending.contains(source.id),
+        )
+        .toList();
     try {
-      await Future.wait([
-        for (final source in widget.store.sources)
-          (() async {
+      for (var offset = 0; offset < targets.length; offset += _refreshConcurrency) {
+        await Future.wait([
+          for (final source in targets.skip(offset).take(_refreshConcurrency))
+            (() async {
             final revision = _revisions[source.id] ?? 0;
             try {
               final status = await widget.repository.sourceStatus(source.id);
@@ -167,8 +183,9 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
                 setState(() => _errors[source.id] = error.toString());
               }
             }
-          })(),
-      ]);
+            })(),
+        ]);
+      }
     } finally {
       _polling = false;
     }

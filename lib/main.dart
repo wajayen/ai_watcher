@@ -440,34 +440,39 @@ class DuanjuApp extends StatelessWidget {
                   ): ActivateIntent(),
                   SingleActivator(LogicalKeyboardKey.goBack): DismissIntent(),
                 },
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: ShutdownCoordinator.current.active,
-                  builder: (_, closing, _) => Stack(
-                    children: [
-                      AbsorbPointer(
-                        absorbing: closing,
-                        child: FocusTraversalGroup(child: child!),
-                      ),
-                      if (closing)
-                        Positioned.fill(
-                          child: ColoredBox(
-                            color: Color(0x99000000),
-                            child: Center(
-                              child: Card(
-                                child: Padding(
-                                  padding: EdgeInsets.all(24),
-                                  child: ValueListenableBuilder<String>(
-                                    valueListenable:
-                                        ShutdownCoordinator.current.stage,
-                                    builder: (_, stage, _) => Text('$stage…'),
+                child: AnimatedBuilder(
+                  animation: ShutdownCoordinator.current.curtainState,
+                  builder: (_, _) {
+                    final closing =
+                        ShutdownCoordinator.current.active.value &&
+                        !ShutdownCoordinator.current.curtainSuppressed.value;
+                    return Stack(
+                      children: [
+                        AbsorbPointer(
+                          absorbing: closing,
+                          child: FocusTraversalGroup(child: child!),
+                        ),
+                        if (closing)
+                          Positioned.fill(
+                            child: ColoredBox(
+                              color: Color(0x99000000),
+                              child: Center(
+                                child: Card(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(24),
+                                    child: ValueListenableBuilder<String>(
+                                      valueListenable:
+                                          ShutdownCoordinator.current.stage,
+                                      builder: (_, stage, _) => Text('$stage…'),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
