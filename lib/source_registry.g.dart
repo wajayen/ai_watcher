@@ -17,6 +17,7 @@ const sourceRegistryKnown = <SourceSite>[
   SourceSite("avbebe", "AVBebe", "成人影片"),
   SourceSite("18jav", "18JAV", "adult video · Edge browser unlock"),
   SourceSite("tinyavideo", "TinyAVideo", "成人影片"),
+  SourceSite("avjoy", "AVJoy", "成人影片"),
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
   SourceSite("missav", "missav", "成人站源 missav.ws：jspacker 解碼 c.surrit.com m3u8 直鏈，詳情頁取流已實測 HTTP 200。"),
   SourceSite("jable", "jable", "成人站源 jable.tv：hlsUrl mushroomtrack m3u8 直鏈，需 Chrome 120 標頭組與站內 Referer，詳情頁取流已實測 HTTP 200。"),
@@ -56,6 +57,7 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("avbebe", "AVBebe", "成人影片"),
   SourceSite("18jav", "18JAV", "adult video · Edge browser unlock"),
   SourceSite("tinyavideo", "TinyAVideo", "成人影片"),
+  SourceSite("avjoy", "AVJoy", "成人影片"),
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
   SourceSite("missav", "missav", "成人站源 missav.ws：jspacker 解碼 c.surrit.com m3u8 直鏈，詳情頁取流已實測 HTTP 200。"),
   SourceSite("jable", "jable", "成人站源 jable.tv：hlsUrl mushroomtrack m3u8 直鏈，需 Chrome 120 標頭組與站內 Referer，詳情頁取流已實測 HTTP 200。"),
@@ -78,7 +80,7 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("tktube", "tktube", "成人站源 tktube.com：/zh/search/ 與 /zh/video/ID/ 詳情頁 get_file 直鏈，按畫質排序。"),
   SourceSite("ikanbot", "ikanbot", "成人站源 ikanbot.com：/vodsearch/-------------.html?wd= 搜尋與 /voddetail/ID.html 詳情頁 current_id＋e_token 取流。"),
 ];
-const sourceRegistryFingerprint = "6896955763302cc93d1781a386d254c1b7192f34ebb1514660b36be2f13f3778";
+const sourceRegistryFingerprint = "0102209f961068f1364ba9bacdabc3c1eec4907fcc6d952d63869ccf2b363dd0";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",
@@ -180,7 +182,7 @@ const sourceRegistryStatus = <String, String>{
   "avbebe": "active",
   "18jav": "active",
   "tinyavideo": "active",
-  "avjoy": "retired",
+  "avjoy": "active",
   "xiaoyakankan": "active",
   "missav": "active",
   "jable": "active",
@@ -206,6 +208,8 @@ const sourceRegistryStatus = <String, String>{
   "agedm": "retired",
 };
 const sourceRegistryCatalogPausedReasons = <String, String>{
+  "18jav": "18JAV 站內回傳 HTTP 403，需 Edge 瀏覽器解鎖後才能取流，暫停自動瀏覽。",
+  "avjoy": "AVJoy 詳情頁回傳 HTTP 403，線路尚未穩定，暫停自動瀏覽。",
 };
 const sourceRegistryGroupNames = <String, String>{
   "huangguo": "黃果",
@@ -214,5 +218,5 @@ const sourceRegistryGroupNames = <String, String>{
   "anime": "動漫",
   "adult": "成人",
 };
-const sourceRegistryRetired = <String>{"avjoy", "yfsp", "agedm"};
+const sourceRegistryRetired = <String>{"yfsp", "agedm"};
 const sourceRegistryOrder = <String>["movie", "series", "anime", "adult"];

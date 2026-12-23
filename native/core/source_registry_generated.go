@@ -1,6 +1,6 @@
 package core
 
-const nativeSourceRegistryFingerprint = "6896955763302cc93d1781a386d254c1b7192f34ebb1514660b36be2f13f3778"
+const nativeSourceRegistryFingerprint = "0102209f961068f1364ba9bacdabc3c1eec4907fcc6d952d63869ccf2b363dd0"
 
 var nativeSourceRegistryStatus = map[string]string{
 	"hongguo":        "active",
@@ -19,7 +19,7 @@ var nativeSourceRegistryStatus = map[string]string{
 	"avbebe":         "active",
 	"18jav":          "active",
 	"tinyavideo":     "active",
-	"avjoy":          "retired",
+	"avjoy":          "active",
 	"xiaoyakankan":   "active",
 	"missav":         "active",
 	"jable":          "active",

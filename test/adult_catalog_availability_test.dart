@@ -33,9 +33,10 @@ void main() {
             store.visibleSources,
           ).singleWhere((g) => g.id == 'adult');
           expect(adult.sources.map((s) => s.id), [
-            'avbebe',
-            'tinyavideo',
-            'xiaoyakankan',
+            'avbebe', 'tinyavideo', 'xiaoyakankan', 'missav', 'jable',
+            '85xvideo', 'hohoj', 'javninja', 'njavtv', 'supjav', 'javfilms',
+            'goodav17', 'hayav', 'getav', 'ggjav', 'bestjavporn', 'javdock',
+            'njav', 'thanju', '3kor', 'av01', 'tktube', 'ikanbot',
           ]);
           expect(
             store.sources.map((s) => s.id),

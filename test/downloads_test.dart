@@ -366,15 +366,20 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         await tick(tester);
-        expect(find.text('重試本機播放'), findsOneWidget);
-        await tester.pump(const Duration(seconds: 25));
-        expect(repository.onlineCalls, 0);
-        expect(repository.alternateCalls, 0);
-        expect(repository.localCalls, 1);
-        await tester.ensureVisible(find.text('改為線上播放'));
-        await tester.tap(find.text('改為線上播放'));
-        await tick(tester);
-        expect(repository.onlineCalls, 1);
+        if (localOnly) {
+          expect(find.text('重試本機播放'), findsOneWidget);
+          await tester.pump(const Duration(seconds: 25));
+          expect(repository.onlineCalls, 0);
+          expect(repository.alternateCalls, 0);
+          expect(repository.localCalls, 1);
+          await tester.ensureVisible(find.text('改為線上播放'));
+          await tester.tap(find.text('改為線上播放'));
+          await tick(tester);
+        } else {
+          expect(repository.onlineCalls, 1);
+          expect(repository.alternateCalls, 0);
+          expect(repository.localCalls, 1);
+        }
         expect(player.opened.last.uri, contains('online.mp4'));
         expect(player.opened.last.start, const Duration(seconds: 28));
         await tester.tap(find.byTooltip('下一集').last);
@@ -414,6 +419,7 @@ void main() {
       expect(repository.onlineCalls, 0);
       await tester.pumpWidget(const SizedBox.shrink());
       await tick(tester);
+      await tester.pump(const Duration(seconds: 31));
     },
   );
 

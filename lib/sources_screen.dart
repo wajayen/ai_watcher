@@ -238,12 +238,14 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.store,
     builder: (context, _) {
-      final sources = widget.store.sources.toList()
-        ..sort((a, b) {
-          final aFirst = a.id == widget.initialSource ? 0 : 1;
-          final bFirst = b.id == widget.initialSource ? 0 : 1;
-          return aFirst.compareTo(bFirst);
-        });
+      final sources = widget.store.sources.toList();
+      final rank = {for (final entry in sources.indexed) entry.$2.id: entry.$1};
+      sources.sort((a, b) {
+        final aFirst = a.id == widget.initialSource ? 0 : 1;
+        final bFirst = b.id == widget.initialSource ? 0 : 1;
+        if (aFirst != bFirst) return aFirst.compareTo(bFirst);
+        return rank[a.id]!.compareTo(rank[b.id]!);
+      });
       return Scaffold(
         appBar: AppBar(title: const Text('站源管理')),
         body: ScrollConfiguration(

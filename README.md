@@ -2,7 +2,7 @@
 
 
 
-目前功能版本 `0.6.28`。提供站源管理（`scripts/source_registry.json` 全部 37 個啟用站源，含紅果、黃果、Janime、missav、jable 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
+目前功能版本 `0.6.29`。提供站源管理（`scripts/source_registry.json` 全部 37 個啟用站源，含紅果、黃果、Janime、missav、jable 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
 
 
 
@@ -39,6 +39,8 @@ Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版�
 
 
 ## 本輪修正
+
+- `0.6.29` 本機已下載劇集自動續播與 yfsp 啟動修復：完成策略新增近收尾帶（剩不足 15 秒且收到完成事件即直接切下一集，避免紅果 MP4 拼接 Padding 令容器時長偏長而誤判 recover）；本機播放失敗且非末集且允許線上備援時自動改線上重播同集；移除 yfsp 核心介接器，修復「站源 yfsp 的核心與登錄不一致」導致無法啟動。
 
 - `0.6.28` 成人站源新增 19 站（85xvideo／hohoj／javninja／njavtv／supjav／javfilms／goodav17／hayav／getav／ggjav／bestjavporn／javdock／njav／thanju／3kor／av01／tktube／yfsp／ikanbot）：清單頁解析、詳情頁取流（m3u8／mp4 直鏈與嵌入頁解碼）、鏡像域名回退與線上搜尋。live 探測（2026-12-23）：hayav 清單回 24 筆；yfsp DNS 解析失效已退役；85xvideo／supjav／javfilms／bestjavporn／javdock／njav／thanju／av01 清單頁結構與解析器不符待修；hohoj／javninja／njavtv／goodav17／getav／ggjav／3kor／tktube／ikanbot 主站連線超時，hayav 詳情頁超時。
 

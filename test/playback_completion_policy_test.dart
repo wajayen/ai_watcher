@@ -46,6 +46,27 @@ void main() {
     );
   });
 
+  test('advances local playback within the near-end margin', () {
+    expect(
+      policy.local(
+        completed: true,
+        loading: false,
+        closed: false,
+        acceptsErrors: true,
+        hasError: false,
+        autoAdvance: true,
+        foreground: true,
+        panelOpen: false,
+        episodeIndex: 0,
+        episodeCount: 2,
+        position: const Duration(seconds: 45),
+        savedPosition: const Duration(seconds: 44),
+        duration: const Duration(seconds: 60),
+      ),
+      PlaybackCompletionAction.advance,
+    );
+  });
+
   test('advances local playback when completion is at the end', () {
     expect(
       policy.local(

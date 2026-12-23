@@ -4,6 +4,7 @@ class PlaybackCompletionPolicy {
   const PlaybackCompletionPolicy();
 
   static const tolerance = Duration(seconds: 2);
+  static const nearEndMargin = Duration(seconds: 15);
 
   PlaybackCompletionAction local({
     required bool completed,
@@ -27,7 +28,8 @@ class PlaybackCompletionPolicy {
         ? position
         : savedPosition;
     if (duration > Duration.zero && effectivePosition < duration - tolerance) {
-      return PlaybackCompletionAction.recover;
+      final nearEnd = completed && effectivePosition >= duration - nearEndMargin;
+      if (!nearEnd) return PlaybackCompletionAction.recover;
     }
     if (autoAdvance &&
         foreground &&

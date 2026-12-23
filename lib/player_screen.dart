@@ -132,6 +132,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   Orientation? _lastOrientation;
   bool get _closed => _playback.closed;
   bool _acceptErrors = false;
+  bool _reachedReady = false;
   bool _foreground = true;
   bool _playIntent = true;
   bool _pendingError = false;
@@ -794,6 +795,15 @@ class _PlayerScreenState extends State<PlayerScreen>
     _pendingError = false;
     final action = _playback.recoveryAction();
     if (action == PlaybackRecoveryAction.stop) {
+      if (current.local &&
+          !widget.localOnly &&
+          widget.allowOnlineFallback &&
+          _reachedReady &&
+          _index + 1 < widget.detail.episodes.length) {
+        _forceOnline = true;
+        await _retry();
+        return;
+      }
       _resumePosition = position;
       final ticket = _playback.generation;
       try {
@@ -916,6 +926,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     _acceptErrors =
         _playback.state.phase == PlaybackPhase.opening ||
         _playback.state.phase == PlaybackPhase.ready;
+    if (_playback.state.phase == PlaybackPhase.ready) {
+      _reachedReady = true;
+    }
     if (mounted && !_closed) setState(() {});
   }
 

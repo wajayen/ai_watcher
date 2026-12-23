@@ -53,6 +53,20 @@ void main() {
   }
 
   testWidgets(
+    'completion near the end advances to the next episode',
+    (tester) async {
+      final repository = RouteRepository();
+      final player = ScriptedPlayer();
+      await mount(tester, repository, player);
+      player.finishEpisode();
+      await tester.pump();
+      await settleOperations(tester);
+      expect(repository.requestedEpisodes.last, 2);
+      expect(player.opened.last.uri.toString(), contains('working-route-2'));
+    },
+  );
+
+  testWidgets(
     'failed final progress save still disposes and retries captured position',
     (tester) async {
       final preferences = FailingPreferences({});
