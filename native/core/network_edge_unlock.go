@@ -65,7 +65,7 @@ var adultEdgeDomains = []string{
 	"85xvideo.com", "hohoj.tv", "jav.ninja", "njavtv.com", "supjav.com", "javfilms.com", "goodav17.com",
 	"hayav.com", "getav.net", "ggjav.com", "www.bestjavporn.com", "www.javdock.com", "www.njav.com",
 	"www.thanju.com", "3kor.com", "www.av01.media", "tktube.com", "www.yfsp.tv", "www1.ikanbot.com",
-	"missav.ws", "jable.tv",
+	"missav.ws", "jable.tv", "18jav.tv",
 }
 
 func isAdultEdgeHost(hostname string) bool {
