@@ -52,6 +52,16 @@ class LanConnectionService : Service() {
                 }, 10000)
             } catch (error: Exception) {
                 synchronized(waiting) { waiting.remove(complete) }
+                if (error.message?.contains("mAllowStartForeground") == true) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        runCatching {
+                            androidx.core.content.ContextCompat.startForegroundService(
+                                context, Intent(context, LanConnectionService::class.java))
+                        }
+                    }, 2500)
+                    synchronized(waiting) { waiting.add(complete) }
+                    return
+                }
                 complete(error)
             }
         }

@@ -65,6 +65,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   bool _networkChecking = false,
       _recoveringLocal = false,
       _startingLocal = false;
+  bool _foregroundStartPending = false;
   bool _announcementPending = false,
       _resourceWarning = false,
       _scanStopWarning = false,
@@ -208,6 +209,11 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool get enabled => !store.locked && settings['enabled'] == true;
+
+  /// Android 12+ 禁止從背景啟動前景服務，改由恢復前景時補啟動。
+  bool get deferForegroundServiceStart =>
+      Platform.isAndroid &&
+      WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
   bool get autoSync => !store.locked && settings['autoSync'] != false;
   bool get receiving =>
       _generation.isNotEmpty &&
@@ -458,7 +464,12 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     await store.ensureLanRecords();
     if (_disposed || run != _run) return;
     _sessionEpoch = store.profileEpoch;
-    await LanBackground.setActive(true);
+    if (deferForegroundServiceStart) {
+      _foregroundStartPending = true;
+    } else {
+      await LanBackground.setActive(true);
+      _foregroundStartPending = false;
+    }
     if (_disposed || run != _run || !enabled) {
       await LanBackground.setActive(false);
       return;
@@ -1277,6 +1288,18 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && enabled && !_disposed) {
+      if (_foregroundStartPending && !store.locked) {
+        _foregroundStartPending = false;
+        unawaited(
+          LanBackground.setActive(true).catchError((Object error) {
+            _foregroundStartPending = true;
+            AppDiagnostics.record(
+              'lan_foreground_start_failed',
+              message: error,
+            );
+          }),
+        );
+      }
       unawaited(
         refreshConnection().catchError((Object error) {
           AppDiagnostics.record('lan_resume_failed', message: error);
