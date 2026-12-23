@@ -1,6 +1,6 @@
 # 觀影者
 
-目前功能版本 `0.6.24`。提供站源管理（`scripts/source_registry.json` 全部 17 個啟用站源，含紅果、黃果、Janime 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
+目前功能版本 `0.6.25`。提供站源管理（`scripts/source_registry.json` 全部 17 個啟用站源，含紅果、黃果、Janime 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
 
 Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版提供 EXE 及完整 ZIP。實機播放、區網及投影的驗證狀態見平台表，合成測試不代表全部設備均已驗證。
 
@@ -19,6 +19,7 @@ Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版�
 觀影者是以 Flutter、Dart 與 Go 建置的多平台短劇、電影、劇集與動漫瀏覽播放應用。站源請求、播放解析、下載、媒體處理及本機媒體管理由應用程式執行；播放來源可用性依各站源當下提供的服務而定。
 
 ## 本輪修正
+- `0.6.25` 紅果搜尋 444 備援：`/api/search/result` 回 HTTP 444（風控）時，改用純 HTTP 明文＋網頁 UA 重打同一接口，補回「紅果綜合搜索暫不可用」的缺結果；搜尋分頁每頁皆有備援，核心 357 項測試全數通過。
 - `0.6.24` 紅果取流延遲優化：OpenHG／V5／App 三路由改為並發競速（任一成功即取消其餘路由），實測《一紙休書后》第2集全鏈路解析從 12～16 秒降到 257 ms（V5 命中 1080p）；Web 與第三方備援接口維持失敗後依序降級。
 - `0.6.23` 18jav 直接播放補丁：主 m3u8 正則放寬為任意子網域（不再只配 s1～s9.hshdkshd.com），並新增 `cdn.18jav.tv/storage/{id}/preview.mp4` 備援候選；實測 dasd-541 詳情頁同時取得 hshdkshd m3u8（HTTP 200）與 cdn preview.mp4（HTTP 206 真 MP4，含 moov），m3u8 失效時不再全線失敗。
 - `0.6.22` 黃果直接播放站源打通：實測 `huangguoai.com` 的 `POST /api/videos/{id}/episodes/{n}/playback` 回 200 並給出 `streams.main` m3u8 直鏈（`yd-lphu-hls.bustvg.cn`，帶 `auth_key` 簽名，Range 可播）；新增 `POST /api/videos/{id}/playback` 全集備援（舊 `GET /api/videos/{id}/play?ep=` 實測 `video_url` 恒空已無效），播放頁路徑改站方 canonical `/video/{id}/ep-{n}/`。黃果相關 Go 測試全數通過，紅果快取 237 部與 17 個啟用站源未刪除。

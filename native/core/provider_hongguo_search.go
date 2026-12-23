@@ -355,11 +355,26 @@ func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keywor
 	return entry, nil
 }
 
+func (downloader *Downloader) fetchHongguoSearchPlainFallback(ctx context.Context, pageURL string) (string, error) {
+	plainURL := pageURL
+	if strings.HasPrefix(plainURL, "https://") {
+		plainURL = "http://" + strings.TrimPrefix(plainURL, "https://")
+	}
+	plainCtx, cancel := context.WithTimeout(ctx, hongguoSearchPageTimeout)
+	defer cancel()
+	return downloader.fetchPlainBrowserText(plainCtx, plainURL, hongguoBaseURL+"/", hongguoWebPlainUA, hongguoSearchPageTimeout)
+}
+
 func (downloader *Downloader) fetchHongguoSearchAPIPage(ctx context.Context, keyword string, pageNumber int) (map[string]any, []any, error) {
 	params := url.Values{"query": {keyword}, "page": {strconv.Itoa(pageNumber)}}
 	pageURL := hongguoBaseURL + "/api/search/result?" + params.Encode()
 	body, err := downloader.fetchProviderText(ctx, pageURL, hongguoBaseURL+"/")
 	if err != nil {
+		if fallbackBody, fallbackErr := downloader.fetchHongguoSearchPlainFallback(ctx, pageURL); fallbackErr == nil && strings.TrimSpace(fallbackBody) != "" {
+			body = fallbackBody
+		}
+	}
+	if err != nil && strings.TrimSpace(body) == "" {
 		return nil, nil, err
 	}
 	var response map[string]any
