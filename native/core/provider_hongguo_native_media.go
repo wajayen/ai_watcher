@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -134,61 +133,94 @@ func findHongguoFallbackAddress(result map[string]any) string {
 }
 
 func findHongguoVideoModel(result map[string]any, videoID string) (map[string]any, bool) {
-	var found map[string]any
-	var walk func(value any, depth int) bool
-	walk = func(value any, depth int) bool {
-		if depth > 6 || found != nil {
-			return false
+	var candidates []map[string]any
+	seen := map[string]bool{}
+	var walk func(value any, depth int)
+	walk = func(value any, depth int) {
+		if depth > 8 {
+			return
 		}
 		switch current := value.(type) {
 		case map[string]any:
-			if nested, ok := current["video_model"].(map[string]any); ok && len(nested) > 0 {
-				found = nested
-				return true
-			}
-			if encoded, ok := current["video_model"].(string); ok && strings.TrimSpace(encoded) != "" {
-				decoder := json.NewDecoder(strings.NewReader(encoded))
-				decoder.UseNumber()
-				if err := decoder.Decode(&found); err == nil && found != nil {
-					return true
-				}
-				if decoded, decodeErr := decodeHongguoBase64(strings.TrimSpace(encoded)); decodeErr == nil {
-					decoder := json.NewDecoder(bytes.NewReader(decoded))
-					decoder.UseNumber()
-					if err := decoder.Decode(&found); err == nil && found != nil {
-						return true
+			for _, key := range []string{"video_model", "video_model_data", "video_info", "play_info"} {
+				for _, decoded := range decodeHongguoJSONValue(current[key]) {
+					marker := fmt.Sprintf("%p", decoded)
+					if seen[marker] {
+						continue
 					}
+					seen[marker] = true
+					candidates = append(candidates, decoded)
+					walk(decoded, depth+1)
 				}
 			}
 			if data, ok := current["data"].(map[string]any); ok {
 				if modelData, ok := data["video_model_data"].(map[string]any); ok && len(modelData) > 0 {
 					if entry, ok := modelData[videoID].(map[string]any); ok && len(entry) > 0 {
-						found = entry
-						return true
+						candidates = append(candidates, entry)
 					}
 					for _, child := range modelData {
 						if entry, ok := child.(map[string]any); ok && len(entry) > 0 {
-							found = entry
-							return true
+							candidates = append(candidates, entry)
 						}
 					}
 				}
 			}
 			for _, child := range current {
-				if walk(child, depth+1) {
-					return true
-				}
+				walk(child, depth+1)
 			}
 		case []any:
 			for _, child := range current {
-				if walk(child, depth+1) {
-					return true
-				}
+				walk(child, depth+1)
 			}
 		}
-		return false
 	}
-	return found, walk(result, 0)
+	walk(result, 0)
+	for _, candidate := range candidates {
+		if len(hongguoVideoListVariants(candidate)) > 0 {
+			return candidate, true
+		}
+	}
+	if len(candidates) > 0 {
+		return candidates[0], true
+	}
+	return nil, false
+}
+
+// decodeHongguoJSONValue 把可能為物件、JSON 字串或 base64 JSON 字串的值展開為模型列表，
+// 避免真正含 video_list 的模型藏在巢狀 JSON 字串時被漏掉。
+func decodeHongguoJSONValue(value any) []map[string]any {
+	switch current := value.(type) {
+	case map[string]any:
+		if len(current) > 0 {
+			return []map[string]any{current}
+		}
+	case string:
+		trimmed := strings.TrimSpace(current)
+		if trimmed == "" {
+			return nil
+		}
+		var out []map[string]any
+		if decoded := decodeHongguoJSONText(trimmed); decoded != nil {
+			out = append(out, decoded)
+		}
+		if raw, err := decodeHongguoBase64(trimmed); err == nil {
+			if decoded := decodeHongguoJSONText(string(raw)); decoded != nil {
+				out = append(out, decoded)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func decodeHongguoJSONText(trimmed string) map[string]any {
+	var decoded map[string]any
+	decoder := json.NewDecoder(strings.NewReader(trimmed))
+	decoder.UseNumber()
+	if err := decoder.Decode(&decoded); err == nil && len(decoded) > 0 {
+		return decoded
+	}
+	return nil
 }
 
 // hongguoVideoListVariants 兼容 video_list 為陣列、物件或 JSON 字串的三種回傳形態。
@@ -295,11 +327,11 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 	if len(choices) > 0 {
 		sort.SliceStable(choices, func(i, j int) bool {
 			a, b := choices[i], choices[j]
-			if a.qualityType != b.qualityType {
-				return a.qualityType < b.qualityType
-			}
 			if a.span != b.span {
 				return a.span > b.span
+			}
+			if a.qualityType != b.qualityType {
+				return a.qualityType < b.qualityType
 			}
 			if a.bitrate != b.bitrate {
 				return a.bitrate > b.bitrate
@@ -452,6 +484,29 @@ func decryptHongguoFallbackVariants(data map[string]any) {
 			}
 		}
 	}
+	var walk func(value any, depth int)
+	walk = func(value any, depth int) {
+		if depth > 6 {
+			return
+		}
+		switch current := value.(type) {
+		case map[string]any:
+			if encoded, ok := current["video_model"].(string); ok && strings.TrimSpace(encoded) != "" {
+				if nested := decodeHongguoJSONText(strings.TrimSpace(encoded)); nested != nil {
+					decrypt(nested)
+					walk(nested, depth+1)
+				}
+			}
+			for _, child := range current {
+				walk(child, depth+1)
+			}
+		case []any:
+			for _, child := range current {
+				walk(child, depth+1)
+			}
+		}
+	}
+	walk(data, 0)
 	if list, ok := data["video_list"].([]any); ok {
 		for _, item := range list {
 			if row, ok := item.(map[string]any); ok {

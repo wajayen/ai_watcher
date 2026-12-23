@@ -5,8 +5,11 @@ package core
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +20,7 @@ func TestLiveHongguoPlaybackChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 	defer cancel()
 	d := engine.downloader
 	orig := d.client.Transport
@@ -37,35 +40,61 @@ func TestLiveHongguoPlaybackChain(t *testing.T) {
 	if seriesID == "" {
 		t.Fatalf("no numeric series id among %d dramas", len(dramas))
 	}
+	if target := strings.TrimSpace(os.Getenv("HONGGUO_TITLE")); target != "" {
+		for _, drama := range dramas {
+			if strings.Contains(drama.Title, target) {
+				if id := strings.TrimSpace(drama.SourceID); id != "" {
+					seriesID = id
+					t.Logf("target series %s title=%s", seriesID, drama.Title)
+					break
+				}
+			}
+		}
+	}
 	_, chapters, err := d.fetchHongguoChapters(ctx, seriesID)
 	if err != nil || len(chapters) == 0 {
 		t.Fatalf("chapters: err=%v count=%d", err, len(chapters))
 	}
-	videoID := strings.TrimPrefix(chapters[0].VideoURL, "hongguo-cenc://")
-	t.Logf("videoID=%s chapter=%s", videoID, chapters[0].Title)
+	index := 0
+	if raw := strings.TrimSpace(os.Getenv("HONGGUO_CHAPTER_INDEX")); raw != "" {
+		if n, parseErr := strconv.Atoi(raw); parseErr == nil && n >= 0 && n < len(chapters) {
+			index = n
+		}
+	}
+	chapter := chapters[index]
+	videoID := strings.TrimPrefix(chapter.VideoURL, "hongguo-cenc://")
+	t.Logf("videoID=%s chapter=%s index=%d/%d", videoID, chapter.Title, index, len(chapters))
 	if media, err := d.resolveHongguoOpenHGMedia(ctx, videoID); err == nil {
-		t.Logf("openhg OK url=%s", media.URL)
+		t.Logf("openhg OK url=%s quality=%d", media.URL, media.Quality)
 	} else {
 		t.Logf("openhg FAIL: %v", err)
 	}
 	if media, err := d.resolveHongguoAppMedia(ctx, videoID); err == nil {
-		t.Logf("app OK url=%s quality=%d", media.URL, media.Quality)
+		t.Logf("app OK url=%s quality=%d variants=%d", media.URL, media.Quality, len(media.Variants))
+		for _, variant := range media.Variants {
+			t.Logf("  variant quality=%d url=%s", variant.Quality, variant.URL)
+		}
 	} else {
 		t.Logf("app FAIL: %v", err)
 	}
 	if media, err := d.resolveHongguoWebMedia(ctx, seriesID, videoID); err == nil {
-		t.Logf("web OK url=%s", media.URL)
+		t.Logf("web OK url=%s quality=%d", media.URL, media.Quality)
 	} else {
 		t.Logf("web FAIL: %v", err)
 	}
 	if media, err := d.resolveHongguoPlaybackAPI(ctx, seriesID, videoID); err == nil {
-		t.Logf("playbackapi OK url=%s", media.URL)
+		t.Logf("playbackapi OK url=%s quality=%d", media.URL, media.Quality)
 	} else {
 		t.Logf("playbackapi FAIL: %v", err)
 	}
-	task := Task{DramaID: sourceHongguo + ":" + seriesID, Chapter: chapters[0], Index: 0, Total: len(chapters)}
+	if media, err := d.resolveHongguoV5Playback(ctx, seriesID, videoID); err == nil {
+		t.Logf("v5 OK url=%s quality=%d variants=%d", media.URL, media.Quality, len(media.Variants))
+	} else {
+		t.Logf("v5 FAIL: %v", err)
+	}
+	task := Task{DramaID: sourceHongguo + ":" + seriesID, Chapter: chapter, Index: index, Total: len(chapters)}
 	if media, err := d.resolveHongguoMedia(ctx, task); err == nil {
-		t.Logf("full chain OK url=%s", media.URL)
+		t.Logf("full chain OK url=%s quality=%d", media.URL, media.Quality)
 	} else {
 		t.Logf("full chain FAIL: %v", err)
 	}
@@ -84,11 +113,27 @@ func (tr *hongguoTraceTransport) RoundTrip(req *http.Request) (*http.Response, e
 		status = resp.Status
 	}
 	tr.t.Logf("roundtrip %s %s elapsed=%s status=%s err=%v", req.Method, req.URL.String(), time.Since(start), status, err)
-	if resp != nil && strings.Contains(req.URL.Host, "fqnovel") || strings.Contains(req.URL.Host, "snssdk") {
+	if resp != nil && (strings.Contains(req.URL.Host, "fqnovel") || strings.Contains(req.URL.Host, "snssdk") || strings.Contains(req.URL.Host, "douyinvod") || strings.Contains(req.URL.Host, "999888456")) {
 		buf := &bytes.Buffer{}
 		tee := io.TeeReader(resp.Body, buf)
 		resp.Body = io.NopCloser(tee)
-		tr.t.Logf("body[%s]: %s", req.URL.Path, truncate(buf.String(), 6000))
+		text := truncate(buf.String(), 24000)
+		if pretty, prettyErr := prettyJSONText(text); prettyErr == nil {
+			text = pretty
+		}
+		tr.t.Logf("body[%s]: %s", req.URL.Path, text)
 	}
 	return resp, err
+}
+
+func prettyJSONText(raw string) (string, error) {
+	var value any
+	if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		return "", err
+	}
+	out, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
 }

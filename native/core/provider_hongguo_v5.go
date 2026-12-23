@@ -945,6 +945,9 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 				lastErr = errors.New("红果 V5 接口未返回播放資訊")
 				continue
 			}
+			if modelDump, dumpErr := json.Marshal(model); dumpErr == nil {
+				fmt.Printf("[hongguoV5] route=%s model=%s\n", route.path, truncate(string(modelDump), 6000))
+			}
 			media, err := selectHongguoAppMedia(model)
 			if err == nil {
 				fmt.Printf("[hongguoV5] route=%s select ok quality=%d\n", route.path, media.Quality)
@@ -963,7 +966,7 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 			}
 			// 模型無可用 video_list 時改走官方 fallback_api（vas-lf-x.snssdk.com fplay）。
 			fallbackModel := model
-			if strings.TrimSpace(mapString(fallbackModel, "fallback_api")) == "" {
+			if strings.TrimSpace(mapString(fallbackModel, "fallback_api")) == "" && strings.TrimSpace(mapString(nestedMap(fallbackModel, "fallback_api"), "fallback_api", "url", "play_url")) == "" {
 				if address := findHongguoFallbackAddress(result); address != "" {
 					fallbackModel = map[string]any{"fallback_api": address}
 				}
