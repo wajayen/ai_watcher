@@ -55,6 +55,45 @@ func nativeDownloadRetry(err error) (string, bool, time.Duration) {
 	return "permanent", false, 0
 }
 
+type nativeDownloadChunk struct {
+	at    time.Time
+	bytes int64
+}
+
+const (
+	nativeSlowSpeedThreshold = 24 * 1024
+	nativeSlowWindowChunks   = 10
+)
+
+func nativeSlowSpeedDetected(chunks []nativeDownloadChunk) bool {
+	if len(chunks) < nativeSlowWindowChunks {
+		return false
+	}
+	span := chunks[len(chunks)-1].at.Sub(chunks[0].at)
+	if span <= 0 {
+		return false
+	}
+	var total int64
+	for _, chunk := range chunks {
+		total += chunk.bytes
+	}
+	return total*int64(time.Second)/int64(span) < nativeSlowSpeedThreshold
+}
+
+func nativeSleepContext(ctx context.Context, delay time.Duration) error {
+	if delay <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func nativeDownloadRetryDelay(header string) time.Duration {
 	if seconds, err := strconv.Atoi(header); err == nil && seconds > 0 {
 		return min(time.Duration(seconds)*time.Second, 5*time.Minute)
@@ -72,6 +111,8 @@ func downloadWaitingLabel(reason string) string {
 		return "等待接上電源"
 	case "storage":
 		return "等待釋出儲存空間"
+	case "slow":
+		return "等待高速連線"
 	case "retry":
 		return "等待自動重試"
 	default:

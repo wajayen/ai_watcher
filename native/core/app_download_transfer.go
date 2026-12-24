@@ -145,12 +145,23 @@ func (manager *nativeDownloads) downloadFile(ctx context.Context, address, refer
 			offset = info.Size()
 		}
 	}
-	for attempt := 0; attempt < 2; attempt++ {
+	backoff := []time.Duration{0, 3 * time.Second, 8 * time.Second, 20 * time.Second}
+	for attempt := 0; attempt < len(backoff); attempt++ {
 		size, restart, err := manager.downloadFileAttempt(ctx, address, referer, target, key, offset, metadata, progress)
 		if !restart {
+			if err != nil && attempt+1 < len(backoff) {
+				if waitErr := nativeSleepContext(ctx, backoff[attempt+1]); waitErr != nil {
+					return size, waitErr
+				}
+			}
 			return size, err
 		}
 		offset, metadata = 0, nativeDownloadFileState{}
+		if attempt+1 < len(backoff) {
+			if waitErr := nativeSleepContext(ctx, backoff[attempt+1]); waitErr != nil {
+				return 0, waitErr
+			}
+		}
 	}
 	return 0, errors.New("服务器无法恢复下载，请重试")
 }
@@ -233,6 +244,7 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 	}
 	received := offset
 	buffer := make([]byte, 64<<10)
+	var chunks []nativeDownloadChunk
 	for {
 		n, readErr := response.Body.Read(buffer)
 		if n > 0 {
@@ -252,6 +264,16 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 			}
 			inactivity.Reset(30 * time.Second)
 			progress(received, total)
+			if !key && total > 0 && received < total {
+				chunks = append(chunks, nativeDownloadChunk{at: time.Now(), bytes: int64(n)})
+				if len(chunks) > nativeSlowWindowChunks {
+					chunks = chunks[len(chunks)-nativeSlowWindowChunks:]
+				}
+				if nativeSlowSpeedDetected(chunks) {
+					err = &nativeDownloadFailure{code: "slow", retryable: true, message: "下載速度過慢，已改由分區段續傳重試"}
+					break
+				}
+			}
 		}
 		if readErr != nil {
 			if readErr != io.EOF {

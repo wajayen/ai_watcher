@@ -468,6 +468,7 @@ class DownloadJob {
       'charging' => '等待接上電源',
       'storage' => '等待釋出空間',
       'retry' => '等待自動重試（$retryCount/3）',
+      'slow' => '等待高速連線（分區段續傳中）',
       _ => '等待下載條件資訊',
     },
     'queued' => '等待下載',
