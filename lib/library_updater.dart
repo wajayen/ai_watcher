@@ -27,6 +27,8 @@ class LibraryUpdater extends ChangeNotifier {
   bool _polling = false;
   bool _disposed = false;
   int _ticks = 0;
+  bool _autoRunning = false;
+  static const _autoRefreshKey = 'autoRefreshLastRun';
 
   bool get _valid =>
       !_disposed && !store.locked && _epoch == store.profileEpoch;
@@ -40,6 +42,9 @@ class LibraryUpdater extends ChangeNotifier {
       return;
     }
     unawaited(refresh());
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 20), _maybeAutoDailyRefresh),
+    );
     _timer = Timer.periodic(const Duration(seconds: 2), (_) {
       _ticks++;
       if (_statuses.values.any((status) => status.running) || _ticks % 5 == 0) {
@@ -100,6 +105,48 @@ class LibraryUpdater extends ChangeNotifier {
     } finally {
       _polling = false;
       _notify();
+    }
+  }
+
+  Future<void> _maybeAutoDailyRefresh() async {
+    if (_autoRunning || !_valid || !repository.supportsSourceManagement) {
+      return;
+    }
+    final last = DateTime.tryParse(
+      store.preferences.getString(_autoRefreshKey) ?? '',
+    );
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(hours: 24)) {
+      return;
+    }
+    _autoRunning = true;
+    try {
+      final failedFirst = store.sources
+          .where(
+            (source) =>
+                source.catalogEnabled &&
+                store.allowsSource(source.id) &&
+                !busy(source.id) &&
+                ((_errors[source.id] ?? '').isNotEmpty ||
+                    (_statuses[source.id]?.error.isNotEmpty ?? false) ||
+                    _statuses[source.id]?.health?.state == 'failed'),
+          )
+          .toList();
+      if (failedFirst.isNotEmpty) await update(failedFirst);
+      await update(
+        store.sources
+            .where(
+              (source) =>
+                  source.catalogEnabled && store.allowsSource(source.id),
+            )
+            .toList(),
+      );
+      await store.preferences.setString(
+        _autoRefreshKey,
+        DateTime.now().toIso8601String(),
+      );
+    } finally {
+      _autoRunning = false;
     }
   }
 
