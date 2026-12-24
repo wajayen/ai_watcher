@@ -13,7 +13,6 @@ abstract final class NativeAction {
   static const downloadDirectory = 'downloadDirectory';
   static const downloads = 'downloads';
   static const enqueueDownloads = 'enqueueDownloads';
-  static const batchSearchDownload = 'batchSearchDownload';
   static const fallback = 'fallback';
   static const initialize = 'initialize';
   static const lan = 'lan';
@@ -41,6 +40,7 @@ abstract final class NativeAction {
   static const prepareExit = 'prepareExit';
   static const downloadMP4 = 'downloadMP4';
   static const downloadTransfer = 'downloadTransfer';
+  static const batchSearchDownload = 'batchSearchDownload';
   static const values = <String>{
     cached,
     cachedRecommendations,
@@ -56,7 +56,6 @@ abstract final class NativeAction {
     downloadDirectory,
     downloads,
     enqueueDownloads,
-    batchSearchDownload,
     fallback,
     initialize,
     lan,
@@ -84,6 +83,7 @@ abstract final class NativeAction {
     prepareExit,
     downloadMP4,
     downloadTransfer,
+    batchSearchDownload,
   };
   static const unrestrictedActions = <String>{
     cancelPlayback,
@@ -122,7 +122,6 @@ abstract final class NativeAction {
   static const downloadsActions = <String>{
     controlDownloadBatch,
     controlDownloads,
-    batchSearchDownload,
     downloadDirectory,
     downloads,
     moveDownloads,
@@ -130,6 +129,7 @@ abstract final class NativeAction {
     workLease,
     downloadMP4,
     downloadTransfer,
+    batchSearchDownload,
   };
   static const downloadDramaActions = <String>{enqueueDownloads, localPlayback};
   static const unrestrictedCommands = <String, Set<String>>{
@@ -138,6 +138,3 @@ abstract final class NativeAction {
     downloadTransfer: {'describeCancel'},
   };
 }
-
-
-
