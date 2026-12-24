@@ -196,14 +196,24 @@ func (d *Downloader) resolveHongguoOpenHGMedia(ctx context.Context, videoID stri
 	media := providerMedia{Referer: "https://novel.snssdk.com/", Duration: time.Duration(pb.DurationSeconds) * time.Second}
 	if pb.Protected {
 		key, kerr := sdk.ContentKey(pb)
-		if kerr != nil {
+		var decoded []byte
+		if kerr == nil {
+			raw, herr := hex.DecodeString(key.Hex)
+			if herr == nil && len(raw) == 16 {
+				decoded = raw
+			}
+		}
+		if len(decoded) == 0 {
+			fallback, ferr := hongguoContentKey(pb.KeyMaterial)
+			if ferr == nil && len(fallback) == 16 {
+				decoded = fallback
+			}
+		}
+		if len(decoded) == 16 {
+			media.CENCKey = decoded
+		} else if kerr != nil {
 			return providerMedia{}, fmt.Errorf("红果 V5 密钥还原失败: %w", kerr)
 		}
-		decoded, herr := hex.DecodeString(key.Hex)
-		if herr != nil || len(decoded) != 16 {
-			return providerMedia{}, errors.New("红果 V5 密钥格式异常")
-		}
-		media.CENCKey = decoded
 	}
 	best, serr := pb.Select("best")
 	if serr != nil {
