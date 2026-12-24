@@ -17,8 +17,8 @@
 | # | 項目 | 狀態 |
 |---|---|---|
 | 6 | 18jav 完整 Cloudflare 指紋繞過（JS Challenge 與 TLS 指紋一致性） | done（0.6.61） |
-| 7 | missav 列表與詳情解析補強：分頁、地區鏡像站備援 | pending |
-| 8 | jable 取流簽名與 m3u8 解析修正 | done（0.6.54 附近已修） |
+| 7 | missav 列表與詳情解析補強：分頁、地區鏡像站備援 | done（0.6.62） |
+| 8 | jable 取流簽名與 m3u8 解析修正 | done（0.6.54；0.6.63 實測清單 40 項與 m3u8 取流通過） |
 | 9 | hanime1.me 403 繞過：補齊完整請求標頭與 Cookie 暖機 | pending |
 | 10 | hayav／avbee 等站源統一走 Cloudflare 解封器，避免逐站重複處理 | pending |
 | 11 | 站源更新失敗時不再整片灰色：逐站顯示錯誤並提供單站重試 | pending |
