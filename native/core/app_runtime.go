@@ -98,6 +98,8 @@ type Downloader struct {
 	hongguo               *hongguoAppClient
 	openhgMu              sync.Mutex
 	openhg                openhgPlaybackClient
+	hongguoCookieMu       sync.Mutex
+	hongguoCookie         string
 	huangjuOnce           sync.Once
 	huangju               *huangjuAPIClient
 	diagnostics           *diagnosticLog

@@ -203,7 +203,11 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 		}
 		request.Header.Set("User-Agent", hongguoAppUserAgent)
 		request.Header.Set("Accept", "application/json")
-		request.Header.Set("Cookie", hongguoGuestCookie(deviceID, installID))
+		if loginCookie := downloader.hongguoLoginCookie(); loginCookie != "" {
+			request.Header.Set("Cookie", loginCookie)
+		} else {
+			request.Header.Set("Cookie", hongguoGuestCookie(deviceID, installID))
+		}
 		request.Header.Set("X-TT-Trace-Host", hongguoTraceHost())
 		request.Header.Set("X-XS-From-Web", "0")
 		request.Header.Set("Sdk-Version", "2")

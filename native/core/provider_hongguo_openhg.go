@@ -24,6 +24,7 @@ type openhgPlaybackClient struct {
 }
 
 type openhgHTTPTransport struct {
+	cookie string
 	client *http.Client
 }
 
@@ -37,16 +38,33 @@ func guestCookieAllowed(value string) bool {
 		strings.Contains(value, "ttreq=")
 }
 
+func (d *Downloader) hongguoLoginCookie() string {
+	d.hongguoCookieMu.Lock()
+	defer d.hongguoCookieMu.Unlock()
+	return d.hongguoCookie
+}
+
 func (t openhgHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, error) {
 	if req == nil {
 		return nil, errors.New("请求为空")
 	}
 	for k, v := range req.Headers {
-		if strings.EqualFold(k, "Authorization") || (strings.EqualFold(k, "Cookie") && !guestCookieAllowed(v)) {
+		if t.cookie == "" && (strings.EqualFold(k, "Authorization") || (strings.EqualFold(k, "Cookie") && !guestCookieAllowed(v))) {
 			return nil, fmt.Errorf("%w: credential header refused", sdk.ErrAuthenticationRequired)
 		}
 	}
 	var body io.Reader
+	if t.cookie != "" {
+		hasCookie := false
+		for k := range req.Headers {
+			if strings.EqualFold(k, "Cookie") {
+				hasCookie = true
+			}
+		}
+		if !hasCookie {
+			req.Headers["Cookie"] = t.cookie
+		}
+	}
 	if len(req.Body) > 0 {
 		body = bytes.NewReader(req.Body)
 	}
@@ -102,7 +120,7 @@ func (d *Downloader) openhgLazy() (*sdk.Client, error) {
 	profile := filepath.Join(d.cfg.dataDir, "openhg-profile.json")
 	opts := sdk.Options{}
 	if d.client != nil {
-		opts.Transport = openhgHTTPTransport{client: d.client}
+		opts.Transport = openhgHTTPTransport{client: d.client, cookie: d.hongguoLoginCookie()}
 	}
 	client, err := adapters.NewClient(profile, opts)
 	if err != nil {

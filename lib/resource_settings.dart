@@ -18,12 +18,14 @@ class ResourceSettings {
     this.downloadOnlyCharging = false,
     this.downloadMinFreeMiB = 256,
     this.allowHongguoFallback = true,
+    this.hongguoCookie = '',
     this.warning = '',
     this.systemProxyStatus = '',
   });
   final String proxyMode, proxyUrl, warning, systemProxyStatus;
   final int catalogConcurrency, catalogIntervalMs, downloadConcurrency;
   final bool downloadBySource, allowHongguoFallback;
+  final String hongguoCookie;
   final bool downloadOnlyUnmetered, downloadOnlyCharging;
   final int downloadMinFreeMiB;
 
@@ -39,6 +41,7 @@ class ResourceSettings {
         downloadOnlyCharging: data['downloadOnlyCharging'] == true,
         downloadMinFreeMiB: intValue(data['downloadMinFreeMiB']),
         allowHongguoFallback: data['allowHongguoFallback'] as bool? ?? true,
+        hongguoCookie: data['hongguoCookie'] as String? ?? '',
         warning: data['warning'] as String? ?? '',
         systemProxyStatus: data['systemProxyStatus'] as String? ?? '',
       );
@@ -54,6 +57,7 @@ class ResourceSettings {
     'downloadOnlyCharging': downloadOnlyCharging,
     'downloadMinFreeMiB': downloadMinFreeMiB,
     'allowHongguoFallback': allowHongguoFallback,
+    'hongguoCookie': hongguoCookie,
   };
 }
 

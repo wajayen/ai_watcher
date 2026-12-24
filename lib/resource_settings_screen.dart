@@ -91,6 +91,7 @@ class ResourceSettingsScreen extends StatefulWidget {
 
 class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   final _proxy = TextEditingController();
+  final _hongguoCookie = TextEditingController();
   late final int _epoch = widget.store.profileEpoch;
   ResourceSettings? _settings;
   String _mode = 'auto';
@@ -100,7 +101,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   bool _folders = false,
       _hongguoFallback = true,
       _busy = false,
-      _showProxy = false;
+      _showProxy = false,
+      _showHongguoCookie = false;
   String? _error;
   bool get _allowed =>
       widget.store.profileEpoch == _epoch &&
@@ -116,6 +118,7 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   @override
   void dispose() {
     _proxy.dispose();
+    _hongguoCookie.dispose();
     super.dispose();
   }
 
@@ -127,6 +130,7 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
         _settings = settings;
         _mode = settings.proxyMode;
         _proxy.text = settings.proxyUrl;
+        _hongguoCookie.text = settings.hongguoCookie;
         _catalog = settings.catalogConcurrency;
         _interval = settings.catalogIntervalMs;
         _downloads = settings.downloadConcurrency;
@@ -153,6 +157,7 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
         ResourceSettings(
           proxyMode: _mode,
           proxyUrl: _proxy.text.trim(),
+          hongguoCookie: _hongguoCookie.text.trim(),
           catalogConcurrency: _catalog,
           catalogIntervalMs: _interval,
           downloadConcurrency: _downloads,
@@ -267,7 +272,29 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                       ),
                     ),
                   const SizedBox(height: 28),
-                  _count('目錄請求並行數', _catalog, (value) => _catalog = value),
+                                    const SizedBox(height: 20),
+                  TextField(
+                    controller: _hongguoCookie,
+                    obscureText: !_showHongguoCookie,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: '紅果登入 Cookie',
+                      hintText: 'passport_csrf_token=...; sessionid=...; odin_tt=...',
+                      helperText: '貼上紅果登入後複製的 Cookie，取流與搜尋改走登入態接口，可避開匿名裝置限流與 444 風控；僅儲存在本機，不會加入設定備份。',
+                      helperMaxLines: 3,
+                      suffixIcon: IconButton(
+                        tooltip: _showHongguoCookie ? '隱藏紅果 Cookie' : '顯示紅果 Cookie',
+                        onPressed: () =>
+                            setState(() => _showHongguoCookie = !_showHongguoCookie),
+                        icon: Icon(
+                          _showHongguoCookie
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ),
+                  ),_count('目錄請求並行數', _catalog, (value) => _catalog = value),
                   const SizedBox(height: 16),
                   Text('目錄請求間隔 · $_interval 毫秒'),
                   Slider(

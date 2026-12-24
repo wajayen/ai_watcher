@@ -24,6 +24,7 @@ type nativeResourceSettings struct {
 	DownloadConcurrency   int    `json:"downloadConcurrency"`
 	DownloadBySource      bool   `json:"downloadBySource"`
 	AllowHongguoFallback  bool   `json:"allowHongguoFallback"`
+	HongguoCookie         string `json:"hongguoCookie"`
 	Warning               string `json:"warning,omitempty"`
 	SystemProxyStatus     string `json:"systemProxyStatus,omitempty"`
 }
@@ -36,6 +37,9 @@ func defaultResourceSettings() nativeResourceSettings {
 }
 
 func (settings nativeResourceSettings) validate() error {
+	if len(settings.HongguoCookie) > 4096 || strings.ContainsAny(settings.HongguoCookie, "\r\n\t") {
+		return errors.New("紅果登入 Cookie 無效：長度超過 4096 或含換行與定位字元")
+	}
 	if settings.CatalogConcurrency < 1 || settings.CatalogConcurrency > 6 ||
 		settings.CatalogIntervalMS < 0 || settings.CatalogIntervalMS > 5000 ||
 		settings.DownloadConcurrency < 1 || settings.DownloadConcurrency > 6 || settings.DownloadMinFreeMiB < 0 || settings.DownloadMinFreeMiB > 4096 {
@@ -151,6 +155,12 @@ func (engine *nativeEngine) applyResourceSettings(settings nativeResourceSetting
 	}
 	if engine.downloader.allowHongguoFallback != nil {
 		engine.downloader.allowHongguoFallback.Store(settings.AllowHongguoFallback)
+		engine.downloader.hongguoCookieMu.Lock()
+		engine.downloader.hongguoCookie = strings.TrimSpace(settings.HongguoCookie)
+		engine.downloader.hongguoCookieMu.Unlock()
+		engine.downloader.openhgMu.Lock()
+		engine.downloader.openhg.client = nil
+		engine.downloader.openhgMu.Unlock()
 	}
 }
 
