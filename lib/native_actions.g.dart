@@ -13,6 +13,7 @@ abstract final class NativeAction {
   static const downloadDirectory = 'downloadDirectory';
   static const downloads = 'downloads';
   static const enqueueDownloads = 'enqueueDownloads';
+  static const batchSearchDownload = 'batchSearchDownload';
   static const fallback = 'fallback';
   static const initialize = 'initialize';
   static const lan = 'lan';
@@ -55,6 +56,7 @@ abstract final class NativeAction {
     downloadDirectory,
     downloads,
     enqueueDownloads,
+    batchSearchDownload,
     fallback,
     initialize,
     lan,
@@ -120,6 +122,7 @@ abstract final class NativeAction {
   static const downloadsActions = <String>{
     controlDownloadBatch,
     controlDownloads,
+    batchSearchDownload,
     downloadDirectory,
     downloads,
     moveDownloads,
@@ -135,3 +138,6 @@ abstract final class NativeAction {
     downloadTransfer: {'describeCancel'},
   };
 }
+
+
+

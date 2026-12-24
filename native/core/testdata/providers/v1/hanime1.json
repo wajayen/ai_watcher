@@ -1,0 +1,1 @@
+{"schema": 1, "revision": 1, "source": "hanime1", "base": "https://hanime1.me", "sourceId": "hb-9012", "title": "合成漢化劇集", "catalog": "<a href=\"https://hanime1.me/download?v=hb-9012\">合成漢化劇集</a>", "expiredStatus": 403, "expiredBody": "<html>synthetic verification required</html>", "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"}

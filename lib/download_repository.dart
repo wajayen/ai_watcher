@@ -2,7 +2,19 @@ import 'app_failure.dart';
 import 'download_collections.dart';
 import 'models.dart';
 
-mixin DownloadRepository {
+class BatchSearchDownloadSummary {
+  const BatchSearchDownloadSummary({
+    required this.added,
+    required this.dramas,
+    this.failed = const <String>[],
+    this.warnings = const <String>[],
+  });
+  final int added;
+  final int dramas;
+  final List<String> failed;
+  final List<String> warnings;
+}
+mixin DownloadRepository {
   Future<Map<String, dynamic>> downloadTransfer(
     String command, {
     String id = '',
@@ -59,6 +71,12 @@ mixin DownloadRepository {
     List<Episode> episodes, {
     int quality = 0,
   }) async => throw AppFailure('目前環境不支援下載');
+  Future<BatchSearchDownloadSummary> batchSearchDownload(
+    String source,
+    String query, {
+    int quality = 0,
+    bool force = false,
+  }) async => throw AppFailure('目前環境不支援批量搜索下載');
   Future<void> controlDownloads(String command, {String id = ''}) async {}
   Future<DownloadBatchResult> controlDownloadBatch(
     String command,
@@ -86,3 +104,5 @@ mixin DownloadRepository {
     int quality = 0,
   }) => enqueueDownloads(detail, episodes, quality: quality);
 }
+
+

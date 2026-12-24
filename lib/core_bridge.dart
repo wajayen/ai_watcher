@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 export 'app_repository.dart';
 import 'app_repository.dart';
 import 'models.dart';
+import 'download_repository.dart';
 import 'background_downloads.dart';
 import 'local_store.dart';
 import 'lan_controller.dart';
@@ -1005,6 +1006,41 @@ class NativeRepository extends AppRepository {
   }
 
   @override
+  Future<BatchSearchDownloadSummary> batchSearchDownload(
+    String source,
+    String query, {
+    int quality = 0,
+    bool force = false,
+  }) async {
+    _authorize(source, download: true);
+    final capabilities = sourceCapabilities(source);
+    if (!capabilities.downloads) {
+      throw AppFailure('此站源不支援下載');
+    }
+    if (!capabilities.search.online) {
+      throw AppFailure('此站源不支援在線搜索');
+    }
+    final epoch = access?.profileEpoch;
+    await _ensureDownloadAccess();
+    await refreshDownloadEnvironment();
+    await BackgroundDownloads.ensureStarted();
+    if (epoch != access?.profileEpoch) throw AppFailure('使用者已切換，請重新操作');
+    final result = await _call({
+      'action': NativeAction.batchSearchDownload,
+      'source': source,
+      'query': query,
+      'quality': quality,
+      'force': force,
+    });
+    return BatchSearchDownloadSummary(
+      added: intValue(result['added']),
+      dramas: intValue(result['dramas']),
+      failed: (result['failed'] as List?)?.map((item) => '').toList() ?? const <String>[],
+      warnings: (result['warnings'] as List?)?.map((item) => '').toList() ?? const <String>[],
+    );
+  }
+
+  @override
   Future<DownloadBatchResult> controlDownloadBatch(
     String command,
     List<String> ids, {
@@ -1110,3 +1146,4 @@ class NativeRepository extends AppRepository {
     } catch (_) {}
   }
 }
+

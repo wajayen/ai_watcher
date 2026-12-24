@@ -23,6 +23,20 @@ extension _HomeCatalogView on _HomeScreenState {
             ),
           ),
         if (_searchVisible &&
+            !television &&
+            _search.text.trim().isNotEmpty &&
+            widget.repository.supportsDownloads &&
+            widget.repository.sourceCapabilities(_group.id).search.online &&
+            widget.repository.sourceCapabilities(_group.id).downloads)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: FilledButton.tonalIcon(
+              onPressed: _batchDownloading ? null : _batchDownloadSearch,
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: Text(_batchDownloading ? '批量下載中…' : '批量下載搜索結果'),
+            ),
+          ),
+        if (_searchVisible &&
             _search.text.trim().isEmpty &&
             widget.store.recentSearches.isNotEmpty)
           Padding(
@@ -461,3 +475,4 @@ extension _HomeCatalogView on _HomeScreenState {
     );
   }
 }
+

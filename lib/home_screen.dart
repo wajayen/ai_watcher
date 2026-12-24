@@ -46,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _hideUpdateNotice() => setState(() => _updateNotice = false);
   static const _recommendationCategory = 'app:recommendations';
   final _search = TextEditingController();
+  bool _batchDownloading = false;
   final _scroll = ScrollController();
   Timer? _debounce;
   late SourceSite _source;
@@ -603,6 +604,27 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _batchDownloadSearch() async {
+    final query = _search.text.trim();
+    if (query.isEmpty || _batchDownloading) return;
+    setState(() => _batchDownloading = true);
+    try {
+      final summary = await widget.repository.batchSearchDownload(_group.id, query);
+      if (!mounted) return;
+      final failedText = summary.failed.isEmpty
+          ? ''
+          : '；${summary.failed.length} 部未取得分集';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('批量下載已加入 ${summary.added} 集（共 ${summary.dramas} 部）$failedText')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('批量下載失敗：$error')));
+    } finally {
+      if (mounted) setState(() => _batchDownloading = false);
+    }
+  }
+
   Future<void> _chooseCatalogView() async {
     final selected = await chooseCatalogView(context, widget.store.catalogView);
     if (selected != null && mounted) {
@@ -1110,3 +1132,8 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 }
+
+
+
+
+
