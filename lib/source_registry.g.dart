@@ -44,7 +44,7 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("hanime1", "hanime1", "成人動畫站源 hanime1.me：/download?v= 頁直連 vdownload.hembed.com 1080p mp4，搜尋與分類走 /search。"),
   SourceSite("hayav", "hayav", "成人站源 hayav.com：data-secret 解碼取流，hglink.to／masukestin.com／dhcplay.com 鏡像回退。"),
 ];
-const sourceRegistryFingerprint = "69a58119276fa4601894269fa901615ecc760e6827dec137f8f64bb4b191c1ea";
+const sourceRegistryFingerprint = "44ca824ae8f35f3f119d5f546a6be466603e408fe79692fdd42eba00a28888a2";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",
@@ -59,7 +59,7 @@ const sourceRegistryGroups = <String, String>{
   "chinaq": "series",
   "gimy-anime": "anime",
   "janime": "anime",
-  "avbebe": "adult",
+  "avbebe": "hanime-anime",
   "18jav": "adult",
   "xiaoyakankan": "adult",
   "missav": "adult",

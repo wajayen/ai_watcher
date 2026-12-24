@@ -1,6 +1,6 @@
 package core
 
-const nativeSourceRegistryFingerprint = "69a58119276fa4601894269fa901615ecc760e6827dec137f8f64bb4b191c1ea"
+const nativeSourceRegistryFingerprint = "44ca824ae8f35f3f119d5f546a6be466603e408fe79692fdd42eba00a28888a2"
 
 var nativeSourceRegistryStatus = map[string]string{
 	"hongguo":        "active",
