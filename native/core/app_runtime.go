@@ -451,9 +451,10 @@ func nativeDispatch(input nativeInput) (any, error) {
 	nativeState.Lock()
 	if input.Action == "initialize" {
 		nativeProviderAdapterOnce.Do(func() { nativeProviderAdapters = buildNativeProviderAdapters() })
-		if err := validateNativeProviderRegistry(nativeSourceRegistryStatus, nativeProviderAdapters); err != nil {
+		registryRepaired, registryErr := validateNativeProviderRegistry(nativeSourceRegistryStatus, nativeProviderAdapters)
+		if registryErr != nil {
 			nativeState.Unlock()
-			return nil, err
+			return nil, registryErr
 		}
 		if nativeState.engine == nil {
 			engine, err := newNativeEngine(input.Directory)
@@ -466,6 +467,7 @@ func nativeDispatch(input nativeInput) (any, error) {
 		nativeState.Unlock()
 		return map[string]any{
 			"version": buildVersion, "buildIdentity": buildIdentity, "sourceRegistry": nativeSourceRegistryFingerprint, "standalone": true, "allSources": buildAllSources == "true",
+			"registryRepaired":  registryRepaired,
 			"sourceCapabilities": nativeSourceCapabilitiesMap(),
 			"sourceSearch":       nativeSourceSearchCapabilities(),
 			"sourceCategories":   nativeSourceCategoryCapabilities(),

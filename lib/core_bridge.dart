@@ -12,6 +12,7 @@ import 'lan_controller.dart';
 import 'app_build.dart';
 import 'app_layout.dart' show appVersion;
 import 'core_build_contract.dart';
+import 'source_registry_repair.dart';
 import 'source_status.dart';
 import 'shared_source_reads.dart';
 import 'ranking_models.dart';
@@ -618,6 +619,10 @@ class NativeRepository extends AppRepository {
       registry: sourceRegistryFingerprint,
       allSources: allSourcesEnabled,
     ).validate(build);
+    final repaired = build['registryRepaired'];
+    SourceRegistryRepair.publish(repaired is List
+        ? [for (final item in repaired) if (item is String) item]
+        : const []);
     final sourceCapabilities = build['sourceCapabilities'];
     if (sourceCapabilities is Map) {
       _sourceCapabilities = {

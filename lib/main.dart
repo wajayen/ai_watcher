@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core_bridge.dart';
+import 'source_registry_repair.dart';
 import 'app_layout.dart';
 import 'app_theme.dart';
 import 'cast_controller.dart';
@@ -470,6 +471,7 @@ class DuanjuApp extends StatelessWidget {
                               ),
                             ),
                           ),
+                      _RegistryRepairBanner(),
                       ],
                     );
                   },
@@ -533,4 +535,29 @@ class _NoOverscrollScrollBehavior extends ScrollBehavior {
     Widget child,
     ScrollableDetails details,
   ) => child;
+}
+
+class _RegistryRepairBanner extends StatefulWidget {
+  const _RegistryRepairBanner();
+
+  @override
+  State<_RegistryRepairBanner> createState() => _RegistryRepairBannerState();
+}
+
+class _RegistryRepairBannerState extends State<_RegistryRepairBanner> {
+  bool _shown = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final values = SourceRegistryRepair.sources.value;
+    if (values.isEmpty || _shown) return const SizedBox.shrink();
+    _shown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('站源 ${values.join('、')} 的登錄階段已自動修復，請重新登入該站源')),
+      );
+    });
+    return const SizedBox.shrink();
+  }
 }

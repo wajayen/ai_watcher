@@ -4,7 +4,7 @@ import "testing"
 
 func TestSourceCapabilitiesConsistent(t *testing.T) {
 	capabilities := nativeSourceCapabilitiesMap()
-	if err := validateNativeProviderRegistry(nativeSourceRegistryStatus, nativeProviderAdapters); err != nil {
+	if _, err := validateNativeProviderRegistry(nativeSourceRegistryStatus, nativeProviderAdapters); err != nil {
 		t.Fatal(err)
 	}
 	for id, stage := range nativeSourceRegistryStatus {
