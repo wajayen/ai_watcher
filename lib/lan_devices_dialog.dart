@@ -46,6 +46,22 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
     }
   }
 
+  String _subtitle(LanController link, LanPeer peer) {
+    final preview = link.peerCatalog(peer);
+    if (preview != null && preview.ok) {
+      return '目錄預譓：${preview.total} 部';
+    }
+    if (preview != null && !preview.ok) {
+      return '目錄預譓失敗：${preview.message}';
+    }
+    return link.connection?.peer.id == peer.id
+        ? '已蹿連'
+        : link.peers.any((found) => found.id == peer.id)
+        ? '可蹿連'
+        : '上次蹿連的裝置';
+  }
+
+
   void _changed() {
     if (!mounted) return;
     if (link.store.profileEpoch != _epoch || link.store.locked) {
@@ -197,11 +213,7 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        link.connection?.peer.id == peer.id
-                            ? '已連線'
-                            : link.peers.any((found) => found.id == peer.id)
-                            ? '可連線'
-                            : '上次連線的裝置',
+                        _subtitle(link, peer),
                       ),
                       trailing: PopupMenuButton<String>(
                         tooltip: '裝置操作',
@@ -231,6 +243,25 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
                     padding: const EdgeInsets.all(12),
                     child: Text(link.discoveryMessage),
                   ),
+                if (link.catalogPeerIds.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: FilledButton.tonalIcon(
+                      onPressed: _busy || link.connecting
+                          ? null
+                          : () async {
+                              setState(() => _busy = true);
+                              try {
+                                await link.refreshPeerCatalogs();
+                              } finally {
+                                if (mounted) setState(() => _busy = false);
+                              }
+                            },
+                      icon: const Icon(Icons.list_alt_rounded),
+                      label: const Text('預譓所選裝置目錄'),
+                    ),
+                  ),
+
                 TextButton.icon(
                   onPressed: () => setState(() => _manual = !_manual),
                   icon: const Icon(Icons.keyboard_rounded),

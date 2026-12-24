@@ -157,6 +157,8 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   _LanIncomingSync? _incomingSync;
   _LanPreparedPlayback? _preparedPlayback;
   final Map<String, Map<String, dynamic>> _playReceipts = {};
+  final Set<String> _catalogPeers = {};
+  final Map<String, LanPeerCatalogPreview> _peerCatalogs = {};
   LanPeer? local;
   LanConnection? connection;
   LanPlaybackHost? playbackHost;
@@ -250,6 +252,94 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             .where((record) => store.allowsSource(record.drama.source))
             .fold(0, (count, record) => count + record.conflicts);
   List<LanPeer> get peers => List.unmodifiable(_peers);
+  Set<String> get catalogPeerIds => Set.unmodifiable(_catalogPeers);
+  LanPeerCatalogPreview? peerCatalog(LanPeer peer) => _peerCatalogs[peer.id];
+
+  void toggleCatalogPeer(LanPeer peer) {
+    if (_catalogPeers.contains(peer.id)) {
+      _catalogPeers.remove(peer.id);
+    } else if (_catalogPeers.length >= 4) {
+      throw StateError('同時預譓上限 4 個裝置，請先取消其中一個');
+    } else {
+      _catalogPeers.add(peer.id);
+    }
+    _notify();
+  }
+
+  Future<void> refreshPeerCatalogs() async {
+    if (_disposed || !receiving || _catalogPeers.isEmpty) return;
+    final targets = _peers.where((peer) => _catalogPeers.contains(peer.id)).toList();
+    if (targets.isEmpty) return;
+    await Future.wait(
+      targets.map((peer) async {
+        try {
+          _peerCatalogs[peer.id] = await _peerCatalog(peer);
+        } catch (error) {
+          _peerCatalogs[peer.id] = LanPeerCatalogPreview.failed(error.toString());
+        }
+      },
+    ));
+    _notify();
+  }
+
+  Future<LanPeerCatalogPreview> _peerCatalog(LanPeer peer) async {
+    final current = connection;
+    final shared =
+        current != null && current.peer.id == peer.id && current.peer.pin == peer.pin;
+    final token = shared
+        ? current.token
+        : lanText(
+            (await _native('allow', {'deviceId': peer.id, 'pin': peer.pin}))['token'],
+            64,
+          );
+    final addresses = retryPolicy.candidates(peer.id, peer.addresses, automatic: true);
+    final candidates = addresses.isEmpty ? [''] : addresses;
+    Object? lastError;
+    for (final address in candidates) {
+      try {
+        if (!shared) {
+          final grant = await _native('allow', {'deviceId': peer.id, 'pin': peer.pin});
+          await _native('request', {
+            'deviceId': peer.id,
+            'pin': peer.pin,
+            'address': address,
+            'path': 'pair',
+            'timeoutMs': 8000,
+            'requestId': lanID(),
+            'payload': {
+              ...local!.toJson(),
+              ..._peerConfig(),
+              'returnToken': grant['token'],
+            },
+          });
+        }
+        final data = await _native('request', {
+          'deviceId': peer.id,
+          'pin': peer.pin,
+          'address': address,
+          'token': token,
+          'path': 'media/catalog',
+          'timeoutMs': 8000,
+          'requestId': lanID(),
+          'payload': {'after': ''},
+        });
+        final rows = data['items'];
+        if (rows is! List || rows.length > 60) {
+          throw const FormatException('裝置目錄列表無效');
+        }
+        final titles = rows
+            .take(6)
+            .map((row) => lanMap(row)['title'])
+            .whereType<String>()
+            .where((title) => title.isNotEmpty)
+            .toList();
+        return LanPeerCatalogPreview(ok: true, total: rows.length, titles: titles);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError ?? StateError('無法取得裝置目錄');
+  }
   String get connectionLabel => connection != null
       ? '已連線 · ${connection!.peer.name}'
       : _connecting
@@ -1394,4 +1484,22 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     await _lifecycle.catchError((Object _) {});
     await _stop();
   }
+}
+
+class LanPeerCatalogPreview {
+  const LanPeerCatalogPreview({
+    required this.ok,
+    required this.total,
+    required this.titles,
+  }) : message = '';
+
+  const LanPeerCatalogPreview.failed(this.message)
+    : ok = false,
+      total = 0,
+      titles = const [];
+
+  final bool ok;
+  final int total;
+  final List<String> titles;
+  final String message;
 }
