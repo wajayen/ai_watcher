@@ -25,6 +25,8 @@ type nativeResourceSettings struct {
 	DownloadBySource      bool   `json:"downloadBySource"`
 	AllowHongguoFallback  bool   `json:"allowHongguoFallback"`
 	HongguoCookie         string `json:"hongguoCookie"`
+	OpenhgSignerURL       string `json:"openhgSignerURL"`
+	OpenhgSignerToken     string `json:"openhgSignerToken"`
 	Warning               string `json:"warning,omitempty"`
 	SystemProxyStatus     string `json:"systemProxyStatus,omitempty"`
 }
@@ -39,6 +41,15 @@ func defaultResourceSettings() nativeResourceSettings {
 func (settings nativeResourceSettings) validate() error {
 	if len(settings.HongguoCookie) > 4096 || strings.ContainsAny(settings.HongguoCookie, "\r\n\t") {
 		return errors.New("紅果登入 Cookie 無效：長度超過 4096 或含換行與定位字元")
+	}
+	if len(settings.OpenhgSignerURL) > 512 || len(settings.OpenhgSignerToken) > 256 ||
+		strings.ContainsAny(settings.OpenhgSignerURL+settings.OpenhgSignerToken, "\r\n\t") {
+		return errors.New("簽名服務位址或 Token 無效：長度過長或含換行字元")
+	}
+	if parsed, err := url.Parse(settings.OpenhgSignerURL); settings.OpenhgSignerURL != "" {
+		if err != nil || parsed.Hostname() == "" || parsed.Scheme != "http" && parsed.Scheme != "https" {
+			return errors.New("簽名服務位址必須是 HTTP 或 HTTPS 主機位址")
+		}
 	}
 	if settings.CatalogConcurrency < 1 || settings.CatalogConcurrency > 6 ||
 		settings.CatalogIntervalMS < 0 || settings.CatalogIntervalMS > 5000 ||
@@ -158,6 +169,13 @@ func (engine *nativeEngine) applyResourceSettings(settings nativeResourceSetting
 		engine.downloader.hongguoCookieMu.Lock()
 		engine.downloader.hongguoCookie = strings.TrimSpace(settings.HongguoCookie)
 		engine.downloader.hongguoCookieMu.Unlock()
+		engine.downloader.openhgMu.Lock()
+		engine.downloader.openhg.client = nil
+		engine.downloader.openhgMu.Unlock()
+		engine.downloader.openhgSignerMu.Lock()
+		engine.downloader.openhgSignerURL = strings.TrimSpace(settings.OpenhgSignerURL)
+		engine.downloader.openhgSignerToken = strings.TrimSpace(settings.OpenhgSignerToken)
+		engine.downloader.openhgSignerMu.Unlock()
 		engine.downloader.openhgMu.Lock()
 		engine.downloader.openhg.client = nil
 		engine.downloader.openhgMu.Unlock()

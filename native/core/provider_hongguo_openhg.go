@@ -44,6 +44,12 @@ func (d *Downloader) hongguoLoginCookie() string {
 	return d.hongguoCookie
 }
 
+func (d *Downloader) openhgSignerConfig() (string, string) {
+	d.openhgSignerMu.Lock()
+	defer d.openhgSignerMu.Unlock()
+	return d.openhgSignerURL, d.openhgSignerToken
+}
+
 func (t openhgHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, error) {
 	if req == nil {
 		return nil, errors.New("请求为空")
@@ -121,6 +127,10 @@ func (d *Downloader) openhgLazy() (*sdk.Client, error) {
 	opts := sdk.Options{}
 	if d.client != nil {
 		opts.Transport = openhgHTTPTransport{client: d.client, cookie: d.hongguoLoginCookie()}
+	}
+	if signerURL, signerToken := d.openhgSignerConfig(); signerURL != "" {
+		opts.SignerURL = signerURL
+		opts.SignerToken = signerToken
 	}
 	client, err := adapters.NewClient(profile, opts)
 	if err != nil {

@@ -92,6 +92,8 @@ class ResourceSettingsScreen extends StatefulWidget {
 class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   final _proxy = TextEditingController();
   final _hongguoCookie = TextEditingController();
+  final _signerUrl = TextEditingController();
+  final _signerToken = TextEditingController();
   late final int _epoch = widget.store.profileEpoch;
   ResourceSettings? _settings;
   String _mode = 'auto';
@@ -102,7 +104,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
       _hongguoFallback = true,
       _busy = false,
       _showProxy = false,
-      _showHongguoCookie = false;
+      _showHongguoCookie = false,
+      _showSignerToken = false;
   String? _error;
   bool get _allowed =>
       widget.store.profileEpoch == _epoch &&
@@ -119,6 +122,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   void dispose() {
     _proxy.dispose();
     _hongguoCookie.dispose();
+    _signerUrl.dispose();
+    _signerToken.dispose();
     super.dispose();
   }
 
@@ -131,6 +136,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
         _mode = settings.proxyMode;
         _proxy.text = settings.proxyUrl;
         _hongguoCookie.text = settings.hongguoCookie;
+        _signerUrl.text = settings.openhgSignerUrl;
+        _signerToken.text = settings.openhgSignerToken;
         _catalog = settings.catalogConcurrency;
         _interval = settings.catalogIntervalMs;
         _downloads = settings.downloadConcurrency;
@@ -158,6 +165,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
           proxyMode: _mode,
           proxyUrl: _proxy.text.trim(),
           hongguoCookie: _hongguoCookie.text.trim(),
+          openhgSignerUrl: _signerUrl.text.trim(),
+          openhgSignerToken: _signerToken.text.trim(),
           catalogConcurrency: _catalog,
           catalogIntervalMs: _interval,
           downloadConcurrency: _downloads,
@@ -273,6 +282,34 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                     ),
                   const SizedBox(height: 28),
                                     const SizedBox(height: 20),
+                  TextField(
+                    controller: _signerUrl,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: '紅果簽名服務位址',
+                      hintText: 'https://signer.example.com',
+                      helperText: '填openhongguo-signer 服務位址時，帶簽名的請求改由該服務簽章，可避開本機簽名演算法失效；留空則用 SDK 內建簽名。',
+                      helperMaxLines: 3,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _signerToken,
+                    obscureText: !_showSignerToken,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: '紅果簽名服務 Token',
+                      hintText: '服務端設定 SIGNER_TOKEN 時才需要',
+                      suffixIcon: IconButton(
+                        tooltip: _showSignerToken ? '隱藏 Token' : '顯示 Token',
+                        onPressed: () => setState(() => _showSignerToken = !_showSignerToken),
+                        icon: Icon(_showSignerToken ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   TextField(
                     controller: _hongguoCookie,
                     obscureText: !_showHongguoCookie,

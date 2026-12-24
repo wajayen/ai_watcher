@@ -19,6 +19,8 @@ class ResourceSettings {
     this.downloadMinFreeMiB = 256,
     this.allowHongguoFallback = true,
     this.hongguoCookie = '',
+    this.openhgSignerUrl = '',
+    this.openhgSignerToken = '',
     this.warning = '',
     this.systemProxyStatus = '',
   });
@@ -26,6 +28,7 @@ class ResourceSettings {
   final int catalogConcurrency, catalogIntervalMs, downloadConcurrency;
   final bool downloadBySource, allowHongguoFallback;
   final String hongguoCookie;
+  final String openhgSignerUrl, openhgSignerToken;
   final bool downloadOnlyUnmetered, downloadOnlyCharging;
   final int downloadMinFreeMiB;
 
@@ -42,6 +45,8 @@ class ResourceSettings {
         downloadMinFreeMiB: intValue(data['downloadMinFreeMiB']),
         allowHongguoFallback: data['allowHongguoFallback'] as bool? ?? true,
         hongguoCookie: data['hongguoCookie'] as String? ?? '',
+        openhgSignerUrl: data['openhgSignerURL'] as String? ?? '',
+        openhgSignerToken: data['openhgSignerToken'] as String? ?? '',
         warning: data['warning'] as String? ?? '',
         systemProxyStatus: data['systemProxyStatus'] as String? ?? '',
       );
@@ -58,6 +63,8 @@ class ResourceSettings {
     'downloadMinFreeMiB': downloadMinFreeMiB,
     'allowHongguoFallback': allowHongguoFallback,
     'hongguoCookie': hongguoCookie,
+    'openhgSignerURL': openhgSignerUrl,
+    'openhgSignerToken': openhgSignerToken,
   };
 }
 
