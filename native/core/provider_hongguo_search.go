@@ -368,6 +368,15 @@ func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keywor
 	seen := make(map[string]bool)
 	var pageSize, received int
 	var totalPages int
+	if appDramas, appErr := downloader.fetchHongguoSearchAppPage(ctx, keyword); appErr == nil && len(appDramas) > 0 {
+		entry.Dramas = appDramas
+		entry.Limited = true
+		entry.Warning = appendHongguoSearchWarning(entry.Warning, "紅果網頁搜索接口常態被風控，已改用紅果 App 搜索接口（含游標分頁）")
+		if entry.Total < len(entry.Dramas) {
+			entry.Total = len(entry.Dramas)
+		}
+		return entry, nil
+	}
 	for pageNumber := 1; pageNumber <= hongguoSearchPageLimit; pageNumber++ {
 		pageCtx, cancel := context.WithTimeout(ctx, hongguoSearchPageTimeout)
 		page, rows, err := downloader.fetchHongguoSearchAPIPage(pageCtx, keyword, pageNumber)
@@ -442,6 +451,22 @@ func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keywor
 	return entry, nil
 }
 
+func hongguoSearchTabCursor(payload map[string]any) string {
+	for _, tabRaw := range anyList(payload["search_tabs"]) {
+		tab, ok := tabRaw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if atoiDefault(mapString(tab, "tab_type"), -1) != 11 {
+			continue
+		}
+		if next := firstNonEmpty(mapString(tab, "next_offset"), mapString(tab, "offset")); next != "" {
+			return next
+		}
+	}
+	return ""
+}
+
 func (downloader *Downloader) fetchHongguoSearchPlainFallback(ctx context.Context, pageURL string) (string, error) {
 	plainURL := pageURL
 	if strings.HasPrefix(plainURL, "https://") {
@@ -499,8 +524,45 @@ func (downloader *Downloader) fetchHongguoSearchAppPage(ctx context.Context, key
 		"tab_name":      {"feed"},
 		"search_source": {"1"},
 	}, nil)
+	dramas := make([]Drama, 0, 20)
+	seen := make(map[string]bool)
 	if pageErr == nil {
-		if dramas := hongguoDramasFromSearchRows(pagePayload["data"]); len(dramas) > 0 {
+		for _, drama := range hongguoDramasFromSearchRows(pagePayload["data"]) {
+			if drama.ID == "" || seen[drama.ID] {
+				continue
+			}
+			seen[drama.ID] = true
+			dramas = append(dramas, drama)
+		}
+		if nextOffset := hongguoSearchTabCursor(pagePayload); nextOffset != "" {
+			for pageNo := 1; pageNo <= 5; pageNo++ {
+				nextCtx, nextCancel := context.WithTimeout(ctx, hongguoSearchPageTimeout)
+				nextPayload, nextErr := downloader.hongguoAppRequest(nextCtx, http.MethodGet, "/reading/bookapi/search/page/v", url.Values{
+					"query":         {keyword},
+					"page":          {strconv.Itoa(pageNo)},
+					"offset":        {nextOffset},
+					"count":         {"10"},
+					"tab_name":      {"feed"},
+					"search_source": {"1"},
+				}, nil)
+				nextCancel()
+				if nextErr != nil {
+					break
+				}
+				for _, drama := range hongguoDramasFromSearchRows(nextPayload["data"]) {
+					if drama.ID == "" || seen[drama.ID] {
+						continue
+					}
+					seen[drama.ID] = true
+					dramas = append(dramas, drama)
+				}
+				nextOffset = hongguoSearchTabCursor(nextPayload)
+				if nextOffset == "" {
+					break
+				}
+			}
+		}
+		if len(dramas) > 0 {
 			return dramas, nil
 		}
 	}
@@ -517,8 +579,6 @@ func (downloader *Downloader) fetchHongguoSearchAppPage(ctx context.Context, key
 		return nil, err
 	}
 	tabs := anyList(payload["search_tabs"])
-	dramas := make([]Drama, 0, 10)
-	seen := make(map[string]bool)
 	for _, tabRaw := range tabs {
 		tab, ok := tabRaw.(map[string]any)
 		if !ok {
@@ -554,6 +614,25 @@ func hongguoDramasFromSearchRows(rows any) []Drama {
 		}
 		cell := hongguoSearchCellToMap(row)
 		if cell == nil {
+			if lynxText, ok := row["lynx_data"].(string); ok && strings.TrimSpace(lynxText) != "" {
+				var lynx map[string]any
+				if json.Unmarshal([]byte(lynxText), &lynx) == nil {
+					for _, cellRaw := range anyList(lynx["cell_data"]) {
+						cellMap, ok := cellRaw.(map[string]any)
+						if !ok {
+							continue
+						}
+						if c := hongguoSearchCellToMap(cellMap); c != nil {
+							drama := hongguoDramaFromAny(c, "紅果搜索")
+							if drama.ID == "" || seen[drama.ID] {
+								continue
+							}
+							seen[drama.ID] = true
+							dramas = append(dramas, drama)
+						}
+					}
+				}
+			}
 			continue
 		}
 		drama := hongguoDramaFromAny(cell, "紅果搜索")
