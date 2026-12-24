@@ -30,11 +30,11 @@ List<String> subtitleKeywords(
   }
   final trimmed = title.trim();
   add(subtitleCodePattern.firstMatch(trimmed)?.group(0) ?? '');
-  add(sourceId ?? '');
+  add(trimmed);
   for (final fragment in fragments) {
     add(fragment);
   }
-  add(trimmed);
+  add(sourceId ?? '');
   return keywords;
 }
 
@@ -84,14 +84,33 @@ Future<SubtitleSearchOutcome> searchSubtitles(List<String> queries) async {
       continue;
     }
     usedQuery = query;
-    attempt.sort((a, b) => _rank(a, query) - _rank(b, query));
-    candidates.addAll(attempt);
+    final relevant = attempt.where((item) => _isRelevant(item, queries)).toList();
+    if (relevant.isEmpty) {
+      notes.add('關鍵字「$query」在所有站源都找不到標題相符的字幕');
+      continue;
+    }
+    final selected = relevant;
+    selected.sort((a, b) => _rank(a, query) - _rank(b, query));
+    candidates.addAll(selected);
     break;
   }
   if (candidates.isEmpty && notes.isEmpty) {
     notes.add('番號、站內編號與片名都找不到相符字幕');
   }
-  return SubtitleSearchOutcome(candidates: candidates, notes: notes, query: usedQuery);
+  return SubtitleSearchOutcome(
+      candidates: candidates,
+      notes: notes.toSet().toList(),
+      query: usedQuery);
+}
+
+/// 與任一關鍵字相符（忽略大小寫與空白）視為相關。
+bool _isRelevant(SubtitleCandidate candidate, List<String> keywords) {
+  final normalized = candidate.title.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+  if (normalized.isEmpty) return false;
+  return keywords.any((keyword) {
+    final value = keyword.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    return value.isNotEmpty && normalized.contains(value);
+  });
 }
 
 /// 排序：標題含關鍵字最優先，其次依副檔名與語言好壞。
