@@ -135,7 +135,17 @@ class ShutdownCoordinator {
   }
 
   Listenable get curtainState => Listenable.merge([active, curtainSuppressed]);
-  void suppressCurtain(bool value) => curtainSuppressed.value = value;
+  static const Object _defaultCurtainOwner = _DefaultCurtainOwner();
+
+  final _suppressedBy = <Object>{};
+  void suppressCurtain(bool value, {Object owner = _defaultCurtainOwner}) {
+    if (value) {
+      _suppressedBy.add(owner);
+    } else {
+      _suppressedBy.remove(owner);
+    }
+    curtainSuppressed.value = _suppressedBy.isNotEmpty;
+  }
 
   Future<void> close() =>
       _closing ??= _close().catchError((Object error, StackTrace stack) {
@@ -170,4 +180,8 @@ class ShutdownCoordinator {
       });
     }
   }
+}
+
+class _DefaultCurtainOwner {
+  const _DefaultCurtainOwner();
 }

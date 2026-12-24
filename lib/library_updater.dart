@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_shutdown.dart';
 import 'core_bridge.dart';
 import 'local_store.dart';
 import 'models.dart';
@@ -22,6 +23,7 @@ class LibraryUpdater extends ChangeNotifier {
   final _revisions = <String, int>{};
   final _delivered = <String, String>{};
   Timer? _timer;
+  final Object _curtainOwner = Object();
   bool _polling = false;
   bool _disposed = false;
   int _ticks = 0;
@@ -47,7 +49,13 @@ class LibraryUpdater extends ChangeNotifier {
   }
 
   void _notify() {
-    if (_valid) notifyListeners();
+    if (!_valid) return;
+    ShutdownCoordinator.current.suppressCurtain(
+      _pending.isNotEmpty ||
+          _statuses.values.any((status) => status.running),
+      owner: _curtainOwner,
+    );
+    notifyListeners();
   }
 
   void _accept(SourceStatus status, {bool submitted = false}) {
@@ -165,6 +173,7 @@ class LibraryUpdater extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    ShutdownCoordinator.current.suppressCurtain(false, owner: _curtainOwner);
     super.dispose();
   }
 }

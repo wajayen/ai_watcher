@@ -81,7 +81,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
     super.initState();
     _profileEpoch = widget.store.profileEpoch;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ShutdownCoordinator.current.suppressCurtain(true);
+      ShutdownCoordinator.current.suppressCurtain(true, owner: this);
     });
     unawaited(_refresh());
     _startPolling();
@@ -143,7 +143,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
   void dispose() {
     appRouteObserver.unsubscribe(this);
     _timer?.cancel();
-    ShutdownCoordinator.current.suppressCurtain(false);
+    ShutdownCoordinator.current.suppressCurtain(false, owner: this);
     super.dispose();
   }
 
@@ -475,9 +475,21 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
             if (error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: SelectableText(
-                  error,
-                  style: TextStyle(color: colors.error),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SelectableText(
+                      error,
+                      style: TextStyle(color: colors.error),
+                    ),
+                    if (!busy && seconds == 0 && widget.repository.supportsSourceManagement)
+                      TextButton.icon(
+                        key: ValueKey('retry-update-${source.id}'),
+                        onPressed: () => _run(source, 'update'),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: Text('重試 ${source.name} 更新'),
+                      ),
+                  ],
                 ),
               ),
             if (status != null && status.storageError.isNotEmpty)
