@@ -492,6 +492,18 @@ func (downloader *Downloader) fetchHongguoSearchAPIPage(ctx context.Context, key
 }
 
 func (downloader *Downloader) fetchHongguoSearchAppPage(ctx context.Context, keyword string) ([]Drama, error) {
+	pagePayload, pageErr := downloader.hongguoAppRequest(ctx, http.MethodGet, "/reading/bookapi/search/page/v", url.Values{
+		"query":         {keyword},
+		"page":          {"0"},
+		"count":         {"10"},
+		"tab_name":      {"feed"},
+		"search_source": {"1"},
+	}, nil)
+	if pageErr == nil {
+		if dramas := hongguoDramasFromSearchRows(pagePayload["data"]); len(dramas) > 0 {
+			return dramas, nil
+		}
+	}
 	extra := url.Values{
 		"query":         {keyword},
 		"tab_name":      {"feed"},
@@ -530,6 +542,28 @@ func (downloader *Downloader) fetchHongguoSearchAppPage(ctx context.Context, key
 		}
 	}
 	return dramas, nil
+}
+
+func hongguoDramasFromSearchRows(rows any) []Drama {
+	dramas := make([]Drama, 0, 10)
+	seen := make(map[string]bool)
+	for _, rowRaw := range anyList(rows) {
+		row, ok := rowRaw.(map[string]any)
+		if !ok {
+			continue
+		}
+		cell := hongguoSearchCellToMap(row)
+		if cell == nil {
+			continue
+		}
+		drama := hongguoDramaFromAny(cell, "紅果搜索")
+		if drama.ID == "" || seen[drama.ID] {
+			continue
+		}
+		seen[drama.ID] = true
+		dramas = append(dramas, drama)
+	}
+	return dramas
 }
 
 func (downloader *Downloader) fetchHongguoSearchSuggestPage(ctx context.Context, keyword string) ([]Drama, error) {
