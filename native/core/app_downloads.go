@@ -598,6 +598,11 @@ func (manager *nativeDownloads) transfer(ctx context.Context, job nativeDownload
 	if len(choices) == 0 {
 		return nativeDownloadResult{}, errors.New("该集没有可用的下载地址")
 	}
+	if job.RetryCount > 0 {
+		sort.SliceStable(choices, func(i, j int) bool {
+			return choices[i].Quality < choices[j].Quality
+		})
+	}
 	var result nativeDownloadResult
 	for _, option := range choices[:min(3, len(choices))] {
 		if err = ctx.Err(); err != nil {
