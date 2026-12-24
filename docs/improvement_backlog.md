@@ -20,7 +20,7 @@
 | 7 | missav 列表與詳情解析補強：分頁、地區鏡像站備援 | done（0.6.62） |
 | 8 | jable 取流簽名與 m3u8 解析修正 | done（0.6.54；0.6.63 實測清單 40 項與 m3u8 取流通過） |
 | 9 | hanime1.me 403 繞過：補齊完整請求標頭與 Cookie 暖機 | done（0.6.64） |
-| 10 | hayav／avbee 等站源統一走 Cloudflare 解封器，避免逐站重複處理 | pending |
+| 10 | hayav／avbee 等站源統一走 Cloudflare 解封器，避免逐站重複處理 | done（0.6.65：avbebe.com 加入 Edge 解封域名，hayav.com 已覆蓋） |
 | 11 | 站源更新失敗時不再整片灰色：逐站顯示錯誤並提供單站重試 | pending |
 | 12 | 「站源核心與登錄不一致」自我修復：自動重註冊核心並提示重新登入 | pending |
 
