@@ -98,6 +98,7 @@ class CastController extends ChangeNotifier {
     'session=${_session?.state.name ?? "-"}',
     'positionMs=${position.inMilliseconds}',
     'durationMs=${duration.inMilliseconds}',
+    'audioClockMs=${_timeline.audioClockOffset.inMilliseconds}',
     if (_disconnectDetail != null)
       'disconnect=${CastReceiverDiagnostics.redact(_disconnectDetail!)}',
     if (_mediaEndDetail != null)

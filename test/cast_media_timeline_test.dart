@@ -91,5 +91,57 @@ void main() {
         const Duration(seconds: 40),
       );
     });
+
+    test('compensates receiver audio clock drift', () {
+      final timeline = CastMediaTimeline()
+        ..beginMedia(
+          position: Duration.zero,
+          duration: const Duration(minutes: 2),
+          transformed: false,
+        );
+      final start = DateTime.utc(2026, 12, 5);
+
+      timeline.observe(
+        position: const Duration(seconds: 1),
+        duration: const Duration(minutes: 2),
+        playing: true,
+        now: start,
+      );
+      timeline.observe(
+        position: const Duration(seconds: 2),
+        duration: const Duration(minutes: 2),
+        playing: true,
+        now: start.add(const Duration(seconds: 1)),
+      );
+
+      expect(timeline.audioClockOffset, const Duration(microseconds: 187500));
+      expect(
+        timeline.position(
+          Duration.zero,
+          now: start.add(const Duration(seconds: 3)),
+        ),
+        const Duration(microseconds: 4187500),
+      );
+    });
+
+    test('clears audio clock offset after a seek', () {
+      final timeline = CastMediaTimeline()
+        ..beginMedia(
+          position: Duration.zero,
+          duration: const Duration(minutes: 2),
+          transformed: false,
+        );
+      final start = DateTime.utc(2026, 12, 5);
+      timeline.observe(
+        position: const Duration(seconds: 1),
+        duration: const Duration(minutes: 2),
+        playing: true,
+        now: start,
+      );
+      expect(timeline.audioClockOffset, greaterThan(Duration.zero));
+
+      timeline.seek(const Duration(seconds: 60), playing: true, now: start);
+      expect(timeline.audioClockOffset, Duration.zero);
+    });
   });
 }

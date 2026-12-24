@@ -10,13 +10,21 @@ class CastMediaTimeline {
   Duration? _pendingSeekPosition;
   DateTime? _pendingSeekDeadline;
 
+  Duration _audioClockOffset = Duration.zero;
+
+  static const Duration _maxAudioClockDrift = Duration(seconds: 2);
+  static const double _audioClockOffsetGain = 0.25;
+
+  Duration get audioClockOffset => _audioClockOffset;
+
   Duration get startPosition => _startPosition;
 
   Duration position(Duration receiverPosition, {DateTime? now}) {
     final currentTime = now ?? DateTime.now();
-    final estimated = _playingSince == null
-        ? _estimatedPosition
-        : _estimatedPosition + currentTime.difference(_playingSince!);
+    final elapsed = _playingSince == null
+        ? Duration.zero
+        : currentTime.difference(_playingSince!);
+    final estimated = _estimatedPosition + elapsed + _audioClockOffset;
     if (receiverPositionIsStale(receiverPosition, now: currentTime)) {
       return estimated;
     }
@@ -37,6 +45,7 @@ class CastMediaTimeline {
     _lastDuration = Duration.zero;
     _startPosition = transformed ? Duration.zero : position;
     _estimatedPosition = _startPosition;
+    _audioClockOffset = Duration.zero;
     _playingSince = null;
     _pendingSeekPosition = null;
     _pendingSeekDeadline = null;
@@ -49,6 +58,7 @@ class CastMediaTimeline {
     _lastPosition = Duration.zero;
     _lastDuration = Duration.zero;
     _estimatedPosition = _startPosition;
+    _audioClockOffset = Duration.zero;
     _playingSince = null;
   }
 
@@ -73,6 +83,7 @@ class CastMediaTimeline {
     _lastPosition = position;
     _estimatedPosition = position;
     _startPosition = position;
+    _audioClockOffset = Duration.zero;
     _playingSince = playing ? currentTime : null;
   }
 
@@ -136,6 +147,23 @@ class CastMediaTimeline {
     final started = _playingSince;
     var estimated = _estimatedPosition;
     if (started != null) estimated += now.difference(started);
+    final drift = receiverPosition - (estimated + _audioClockOffset);
+    if (playing &&
+        !receiverPositionIsStale(receiverPosition, now: now) &&
+        drift.abs() <= _maxAudioClockDrift) {
+      _audioClockOffset += Duration(
+        microseconds: (drift.inMicroseconds * _audioClockOffsetGain).round(),
+      );
+      final micros = _audioClockOffset.inMicroseconds.clamp(
+        -_maxAudioClockDrift.inMicroseconds,
+        _maxAudioClockDrift.inMicroseconds,
+      );
+      if (micros != _audioClockOffset.inMicroseconds) {
+        _audioClockOffset = Duration(microseconds: micros);
+      }
+    } else {
+      _audioClockOffset = Duration.zero;
+    }
     if (!receiverPositionIsStale(receiverPosition, now: now) &&
         receiverPosition > estimated) {
       estimated = receiverPosition;
