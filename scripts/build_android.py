@@ -45,6 +45,7 @@ with china_mirror_environment(environment, options.cn_mirrors) as env, mirrored_
         print('本次构建启用国内依赖镜像，保留官方 Maven 仓库备用。', flush=True)
     run_build([sys.executable, str(root / 'scripts' / 'build_native.py'), '--platform', 'android', *abi_args, *variant.arguments], root=root, environment=env, platform='android-native', timeout_seconds=options.build_timeout)
     run_build([flutter, 'pub', 'get', '--enforce-lockfile'], root=root, environment=env, platform='android-pub', timeout_seconds=options.build_timeout)
+    run_build([sys.executable, str(root / 'scripts' / 'patch_rar_plugin.py')], root=root, environment=env, platform='android-pub', timeout_seconds=options.build_timeout)
     build_args = [flutter, 'build', 'apk', '--release', '--split-per-abi', '--no-pub', *variant.flutter_arguments]
     targets = {'armeabi-v7a': 'android-arm', 'arm64-v8a': 'android-arm64'}
     build_args += ['--target-platform', ','.join(targets[abi] for abi in abis)]

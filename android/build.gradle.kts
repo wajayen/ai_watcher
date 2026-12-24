@@ -18,7 +18,19 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+allprojects {
+    pluginManager.withPlugin("com.android.library") {
+        val androidExtension = extensions.findByName("android") ?: return@withPlugin
+        val targetMethod = androidExtension.javaClass.methods.firstOrNull {
+            (it.name == "compileSdkVersion" || it.name == "compileSdk") &&
+                it.parameterCount == 1 && it.parameterTypes[0] == Int::class.javaPrimitiveType
+        } ?: return@withPlugin
+        targetMethod.invoke(androidExtension, 35)
+    }
+}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+

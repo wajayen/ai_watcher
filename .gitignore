@@ -40,3 +40,4 @@ ios/DuanjuCore/*.xcframework/
 **/xcuserdata/
 
 android/.kotlin/
+.chrome-agent/

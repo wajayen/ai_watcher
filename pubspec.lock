@@ -49,6 +49,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  charset:
+    dependency: "direct main"
+    description:
+      name: charset
+      sha256: "27802032a581e01ac565904ece8c8962564b1070690794f0072f6865958ce8b9"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.1"
   clock:
     dependency: transitive
     description:
@@ -690,6 +698,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
+  rar:
+    dependency: "direct main"
+    description:
+      name: rar
+      sha256: "670d3b42bcf85fe2d1d63b24e8ca3352dc1aac9414d25903a8b6bb77c8d3b7df"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.0"
   record_use:
     dependency: transitive
     description:

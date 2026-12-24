@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:charset/charset.dart';
 import 'dart:typed_data';
 
 const subtitleImportLimit = 4 * 1024 * 1024;
@@ -35,7 +36,7 @@ String decodeSubtitle(Uint8List bytes) {
       for (var i = 2; i < bytes.length; i += 2) data.getUint16(i, endian),
     ]);
   } else {
-    text = utf8.decode(bytes);
+    text = _decodeSubtitleBytes(bytes);
   }
   text = text.replaceFirst(RegExp(r'^\uFEFF'), '');
   if (text.contains('\u0000') ||
@@ -47,6 +48,16 @@ String decodeSubtitle(Uint8List bytes) {
   return text;
 }
 
+
+String _decodeSubtitleBytes(Uint8List bytes) {
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    // 射手網等舊站字幕多為 GBK/CP950，UTF-8 解碼失敗時改用 GBK。
+    return gbk.decode(bytes, allowMalformed: true);
+  }
+}
+
 class SubtitleImportBudget {
   int _used = 0;
   bool get available => _used < 16;
@@ -55,3 +66,4 @@ class SubtitleImportBudget {
     _used++;
   }
 }
+

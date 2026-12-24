@@ -15,7 +15,7 @@ class PlayerTracksDialog extends StatefulWidget {
     required this.player,
     required this.isCurrent,
     required this.importBudget,
-    this.searchTitle,
+    this.searchQueries,
     this.television = false,
     this.onAudioSelected,
     this.onSubtitleSelected,
@@ -28,7 +28,7 @@ class PlayerTracksDialog extends StatefulWidget {
   final Player player;
   final bool Function() isCurrent;
   final SubtitleImportBudget importBudget;
-  final String? searchTitle;
+  final List<String>? searchQueries;
   final bool television;
   final void Function(AudioTrack)? onAudioSelected;
   final void Function(SubtitleTrack)? onSubtitleSelected;
@@ -114,11 +114,11 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
 
   Future<void> _autoSearch() => _run(() async {
     if (!widget.importBudget.available) return;
-    final query = (widget.searchTitle ?? '').trim();
-    if (query.isEmpty) {
-      throw const FormatException('無法取得劇名，無法自動搜尋字幕');
+    final queries = (widget.searchQueries ?? const <String>[]).where((q) => q.trim().isNotEmpty).toList();
+    if (queries.isEmpty) {
+      throw const FormatException('無法取得番號或片名，無法自動搜尋字幕');
     }
-    final outcome = await searchSubtitles(query);
+    final outcome = await searchSubtitles(queries);
     final candidates = outcome.candidates;
     if (candidates.isEmpty) {
       final detail = outcome.notes.isEmpty ? '無' : outcome.notes.join('；');
@@ -140,6 +140,7 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                     title: Text(candidate.title),
                     subtitle: Text(
                       [
+                        if (outcome.query.isNotEmpty) '關鍵字：${outcome.query}',
                         candidate.site,
                         candidate.format,
                         candidate.languages,

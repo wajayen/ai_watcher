@@ -33,6 +33,7 @@ import 'player_lifecycle.dart';
 import 'playback_track_preferences.dart';
 import 'subtitle_appearance.dart';
 import 'subtitle_timing.dart';
+import 'subtitle_search.dart';
 import 'player_video_viewport.dart';
 import 'television_controls.dart';
 import 'sources_screen.dart';
@@ -1204,7 +1205,11 @@ class _PlayerScreenState extends State<PlayerScreen>
           player: _player,
           television: _television,
           importBudget: _trackPreferences.importBudget,
-          searchTitle: widget.detail.drama.title,
+          searchQueries: subtitleKeywords(
+            widget.detail.drama.title,
+            sourceId: widget.detail.drama.sourceId,
+            fragments: [widget.detail.episodes[_index].title],
+          ),
           onAudioSelected: (track) => _trackPreferences.capture(
             _player,
             _plan!,
