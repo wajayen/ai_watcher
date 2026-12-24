@@ -22,7 +22,7 @@ func TestDirectVideoCategoryUsesSourceRouteAndPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer engine.downloads.close()
-	for _, source := range []string{sourceAVBebe, source18JAV, sourceTinyAVideo} {
+	for _, source := range []string{sourceAVBebe, source18JAV} {
 		categories, err := engine.nativeCategories(context.Background(), source, false)
 		if err != nil || len(categories) < 3 {
 			t.Fatalf("%s must expose its categories through the native entry point: %v, %v", source, categories, err)

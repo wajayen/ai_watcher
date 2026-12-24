@@ -249,10 +249,10 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 				Body:   io.NopCloser(strings.NewReader(edgeHTML)), Request: request,
 			}, nil
 		}
-		if cfReadErr == nil && len(cfBody) > 0 {
-			response.Body = io.NopCloser(bytes.NewReader(cfBody))
-			response.ContentLength = int64(len(cfBody))
-		}
+	}
+	if cfReadErr == nil && len(cfBody) > 0 {
+		response.Body = io.NopCloser(bytes.NewReader(cfBody))
+		response.ContentLength = int64(len(cfBody))
 	}
 	result := &http.Response{
 		Status: response.Status, StatusCode: response.StatusCode,

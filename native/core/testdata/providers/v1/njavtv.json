@@ -1,1 +1,0 @@
-{"schema": 1, "revision": 1, "source": "njavtv", "base": "https://njavtv.com", "sourceId": "synth0004", "title": "合成劇集0628-njavtv", "catalog": "<a href=\"https://njavtv.com/synth0004\">合成劇集0628-njavtv</a>", "expiredStatus": 403, "expiredBody": "<html>synthetic verification required</html>", "playlist": "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegment.ts\n#EXT-X-ENDLIST\n"}

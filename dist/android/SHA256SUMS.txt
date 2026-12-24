@@ -1,2 +1,2 @@
-bf3d04760da28ad2e80752a684c14a4d1b5a6f1ad2edc46e5f06ea1910500202  watcher-0.6.41-arm64-v8a.apk
-12ebe7eb2ecb88c433d85cb55a131588fd39baba3e5ba67cfc38dc32bbff5a1b  watcher-0.6.41-armeabi-v7a.apk
+e7985bc3c0f9f068a75dab2ca4f13c90b9e4a3c434d83b342d50351b7309dfc9  watcher-0.6.42-arm64-v8a.apk
+b4aaf45187e79485d2b8d0d2ebc2b73e4f0243d922bb85abb1bc1349de331040  watcher-0.6.42-armeabi-v7a.apk
