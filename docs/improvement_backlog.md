@@ -39,5 +39,5 @@
 | # | 項目 | 狀態 |
 |---|---|---|
 | 18 | 區網裝置互連：顯示本機 IP、LAN 前景服務重啟與站源範圍解析修正 | done（0.6.30 附近） |
-| 19 | 版本同步自動化：尾數 0／5／10 自動建 GitHub Release，上傳 APK 與 Windows 完整 zip | pending |
+| 19 | 版本同步自動化：尾數 0／5 自動建 GitHub Release，上傳 APK 與 Windows 完整 zip | done（0.6.72） |
 | 20 | 每 10 版自動更新 README 功能說明 | pending |
