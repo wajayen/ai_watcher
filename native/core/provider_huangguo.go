@@ -313,6 +313,28 @@ func (d *Downloader) fetchProviderText(ctx context.Context, rawURL, referer stri
 					req.Header.Set("Upgrade-Insecure-Requests", "1")
 				}
 			}
+			if providerSourceForURL(rawURL) == sourceHanime1 {
+				req.Header.Set("Accept", "*/*")
+				req.Header.Set("Cache-Control", "no-cache")
+				req.Header.Set("Pragma", "no-cache")
+				req.Header.Set("Priority", "u=1, i")
+				req.Header.Set("Sec-CH-UA", `"Chromium";v="142", "Not(A:Brand";v="8", "Google Chrome";v="142"`)
+				req.Header.Set("Sec-CH-UA-Mobile", "?0")
+				req.Header.Set("Sec-Fetch-Mode", "navigate")
+				req.Header.Set("Sec-Fetch-Site", "none")
+				req.Header.Set("Upgrade-Insecure-Requests", "1")
+			}
+			if providerSourceForURL(rawURL) == sourceHanime1 {
+				req.Header.Set("Accept", "*/*")
+				req.Header.Set("Cache-Control", "no-cache")
+				req.Header.Set("Pragma", "no-cache")
+				req.Header.Set("Priority", "u=1, i")
+				req.Header.Set("Sec-CH-UA", `"Chromium";v="142", "Not(A:Brand";v="8", "Google Chrome";v="142"`)
+				req.Header.Set("Sec-CH-UA-Mobile", "?0")
+				req.Header.Set("Sec-Fetch-Mode", "navigate")
+				req.Header.Set("Sec-Fetch-Site", "none")
+				req.Header.Set("Upgrade-Insecure-Requests", "1")
+			}
 			if providerSourceForURL(rawURL) != "" {
 				req.Header.Set("Referer", providerRefererForURL(candidate, referer))
 			} else {

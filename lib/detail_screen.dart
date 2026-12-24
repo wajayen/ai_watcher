@@ -287,6 +287,28 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
+  Future<void> _previewOnline() async {
+    final detail =
+        _detail ?? await widget.repository.detailFor(_reader, widget.drama);
+    if (!mounted ||
+        _profileEpoch != widget.store.profileEpoch ||
+        detail.episodes.isEmpty) {
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerScreen(
+          detail: detail,
+          initialIndex: 0,
+          forceOnline: true,
+          repository: widget.repository,
+          store: widget.store,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _play(int index, {bool resume = false}) async {
     final detail = _detail;
     if (detail == null ||
@@ -376,6 +398,12 @@ class _DetailScreenState extends State<DetailScreen> {
               tooltip: '更新劇集資訊',
               onPressed: allowed ? _load : null,
             ),
+            if (allowed && widget.repository.sourceSearch(drama.source).online)
+              IconButton(
+                tooltip: '線上預覽播放',
+                icon: const Icon(Icons.play_circle_outline),
+                onPressed: _previewOnline,
+              ),
           ],
         ),
         body: SafeArea(

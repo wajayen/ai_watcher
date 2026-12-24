@@ -74,6 +74,7 @@ class PlayerScreen extends StatefulWidget {
     this.initialPosition = 0,
     this.localOnly = false,
     this.allowOnlineFallback = true,
+    this.forceOnline = false,
     this.mediaId,
     this.playerFactory,
     this.videoBuilder,
@@ -84,6 +85,7 @@ class PlayerScreen extends StatefulWidget {
   final double initialPosition;
   final bool localOnly;
   final bool allowOnlineFallback;
+  final bool forceOnline;
   final String? mediaId;
   final AppRepository repository;
   final LocalStore store;
@@ -182,6 +184,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   void initState() {
     super.initState();
+    _forceOnline = widget.forceOnline;
     ShutdownCoordinator.current.register(
       this,
       10,
