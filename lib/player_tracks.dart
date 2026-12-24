@@ -74,8 +74,8 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
     });
     try {
       await action();
-    } catch (_) {
-      if (mounted) setState(() => _error = '無法切換或讀取字幕，請確認檔案格式後重試。');
+    } catch (error) {
+      if (mounted) setState(() => _error = '字幕操作失敗：$error');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -118,15 +118,17 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
     if (query.isEmpty) {
       throw const FormatException('無法取得劇名，無法自動搜尋字幕');
     }
-    final candidates = await searchSubtitles(query);
+    final outcome = await searchSubtitles(query);
+    final candidates = outcome.candidates;
     if (candidates.isEmpty) {
-      throw const FormatException('射手網找不到相符的字幕');
+      final detail = outcome.notes.isEmpty ? '無' : outcome.notes.join('；');
+      throw FormatException('自動搜尋沒有可用字幕（$detail）');
     }
     if (!mounted || !widget.isCurrent()) return;
     final chosen = await showDialog<SubtitleCandidate>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('選擇字幕（射手網）'),
+        title: const Text('選擇字幕'),
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(
@@ -138,6 +140,7 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                     title: Text(candidate.title),
                     subtitle: Text(
                       [
+                        candidate.site,
                         candidate.format,
                         candidate.languages,
                       ].where((part) => part.isNotEmpty).join(' · '),
@@ -308,7 +311,7 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                 false,
                 _import,
               ),
-              _option('subtitle-search', '自動搜尋字幕（射手網）', false, _autoSearch),
+              _option('subtitle-search', '自動搜尋字幕', false, _autoSearch),
               const Text('外掛字幕僅套用目前影片；支援 UTF-8、UTF-16，最多 4 MB。'),
               const SizedBox(height: 12),
               const Text('字幕校時'),
