@@ -2,7 +2,7 @@
 
 
 
-目前功能版本 `0.6.46`。提供站源管理（`scripts/source_registry.json` 全部 37 個啟用站源，含紅果、黃果、Janime、missav、jable 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
+目前功能版本 `0.6.60`。提供站源管理（`scripts/source_registry.json` 全部 37 個啟用站源，含紅果、黃果、Janime、missav、jable 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
 
 
 
@@ -39,6 +39,12 @@ Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版�
 
 
 ## 本輪修正
+
+- `0.6.60` 紅果多 CDN 延遲自選：播放解析成功後，對 sinfonlinea／sinfonlineb、qznovelvod 版本前綴與既有備援位址並發做 Range 前導探測，改取最快節點，降低卡慢與 444 風險；同步每十版 README 功能說明。
+- `0.6.59` 紅果 V5 CENC 解密備援：openhongguo SDK ContentKey 還原失敗或金鑰非 16 位元組時，改解 `spade_a` 密鑰物料，播放與下載不再因 V5 金鑰缺漏而失敗，並補攔截 Transport 測試。
+- `0.6.58` 紅果取流升級：openhongguo SDK v0.4.1 升至 v0.4.2，網路與資源頁新增紅果簽名服務位址與 Token，取流時由簽名服務產生簽名參數。
+- `0.6.57` 紅果登入態取流：網路與資源頁可貼紅果登入 Cookie，OpenHG 與紅果 App 接口改帶登入 Cookie 並放行登入標頭，避開匿名限流與 444 風控；新增 docs 改善清單 20 項。
+- `0.6.56` 外掛字幕自動搜尋：優先以番號與完整片名查詢射手網與 SubHD 四域備援，只保留標題相符的字幕並去重複備註；自動搜尋無結果時逐站顯示錯誤並提供單站重試，不再整片灰色。
 
 - `0.6.46` 紅果搜索補正：紅果網頁搜索接口 `/api/search/result/` 常態被風控（HTTP 444），改為先走 App `/reading/bookapi/search/page/v`，並依 `search_tabs` (tab_type==11) `next_offset` 遊標分頁合併`lynx_data` `cell_data` `video_data` `series_id_str` `series_title` `search_high_light` `episode_cnt` `series_cover`；失敗再退 `search/tab/v`、`search/suggest/v` 耇名備援。參考 skydeadpeng/hongguo-android-cast `search.mjs` `search-fallback.mjs` 與 sunnysky123/hongguo-web `client.js`;同書`livehg_search_fallback_test.go` `livehg_search_page_probe_test.go` `go test ./core` `flutter analyze` `scripts/build_android.py` `scripts/build_windows.py` `git tag v0.6.46` `gh release` `watcher-0.6.46-arm64-v8a.apk` `watcher-0.6.46-armeabi-v7a.apk` `watcher-0.6.46-windows-x64.zip`。 本機已下載劇集自動續播與 yfsp 啟動修復：完成策略新增近收尾帶（剩不足 15 秒且收到完成事件即直接切下一集，避免紅果 MP4 拼接 Padding 令容器時長偏長而誤判 recover）；本機播放失敗且非末集且允許線上備援時自動改線上重播同集；移除 yfsp 核心介接器，修復「站源 yfsp 的核心與登錄不一致」導致無法啟動。
 

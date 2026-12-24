@@ -10,7 +10,7 @@
 | 2 | 升級 openhongguo SDK v0.4.1→v0.4.2，並接 openhongguo-signer 簽名服務位址與 Token | done（0.6.58） |
 | 3 | 紅果 V5 CENC 碼流解密：播放與下載都走解密路徑，避免只有部分碼流可播 | done（0.6.59） |
 | 4 | 紅果搜尋備援強化：主搜索 444 時改用聯想搜索接口，並保留名稱匹配結果重試 | done（0.6.55／0.6.56 已部分完成） |
-| 5 | 紅果多 CDN 路由備援：qznovelvod、bdcgslb、fqnovel 依延遲自選最快節點 | pending |
+| 5 | 紅果多 CDN 路由備援：qznovelvod、bdcgslb、fqnovel 依延遲自選最快節點 | done（0.6.60） |
 
 ## B 成人站源
 

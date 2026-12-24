@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -254,14 +256,14 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 		}
 	}
 	if racedOK {
-		return raced, nil
+		return d.pickHongguoFastMedia(ctx, raced), nil
 	}
 	if err := ctx.Err(); err != nil {
 		return providerMedia{}, err
 	}
 	media, pageErr := d.resolveHongguoWebMedia(ctx, seriesID, videoID)
 	if pageErr == nil {
-		return media, nil
+		return d.pickHongguoFastMedia(ctx, media), nil
 	}
 	if err := ctx.Err(); err != nil {
 		return providerMedia{}, err
@@ -277,7 +279,7 @@ func (d *Downloader) resolveHongguoMedia(ctx context.Context, task Task) (provid
 	}
 	media, apiErr := d.resolveHongguoPlaybackAPI(ctx, seriesID, videoID)
 	if apiErr == nil {
-		return media, nil
+		return d.pickHongguoFastMedia(ctx, media), nil
 	}
 	return providerMedia{}, fmt.Errorf("红果 V5 取流失败：%v；OpenHG 取流失败：%v；App 取流失败：%v；网页取流失败：%v；备用取流失败：%w", publicError(v5Err), publicError(openHGErr), publicError(nativeErr), publicError(pageErr), apiErr)
 }
@@ -475,4 +477,96 @@ func parseISO8601Duration(body string, near int) time.Duration {
 		}
 	}
 	return total
+}
+
+func hongguoCDNFamilyAlternates(rawURL string) []string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return nil
+	}
+	host := parsed.Hostname()
+	switch {
+	case strings.Contains(host, "sinfonlinea"):
+		return []string{strings.Replace(host, "sinfonlinea", "sinfonlineb", 1)}
+	case strings.Contains(host, "sinfonlineb"):
+		return []string{strings.Replace(host, "sinfonlineb", "sinfonlinea", 1)}
+	case strings.Contains(host, "reading-videocdn"):
+		var out []string
+		for _, prefix := range []string{"v11-", "v18-", "v26-", "v31-"} {
+			if strings.HasPrefix(host, prefix) {
+				continue
+			}
+			out = append(out, prefix+strings.TrimPrefix(host, hongguoCDNVersionPrefix.FindString(host)))
+		}
+		return out
+	}
+	return nil
+}
+
+var hongguoCDNVersionPrefix = regexp.MustCompile(`^v\d+-`)
+
+func (d *Downloader) probeHongguoCDN(ctx context.Context, rawURL string) (time.Duration, bool) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return 0, false
+	}
+	req.Header.Set("Range", "bytes=0-65535")
+	req.Header.Set("Referer", "https://novel.snssdk.com/")
+	resp, err := d.client.Do(req)
+	if err != nil {
+		return 0, false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		return 0, false
+	}
+	start := time.Now()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 65536))
+	return time.Since(start), true
+}
+
+func (d *Downloader) pickHongguoFastMedia(ctx context.Context, media providerMedia) providerMedia {
+	seen := map[string]bool{media.URL: true}
+	candidates := []string{media.URL}
+	add := func(rawURL string) {
+		if rawURL != "" && !seen[rawURL] {
+			seen[rawURL] = true
+			candidates = append(candidates, rawURL)
+		}
+	}
+	for _, variant := range media.Variants {
+		add(variant.URL)
+	}
+	for _, alternate := range hongguoCDNFamilyAlternates(media.URL) {
+		add(alternate)
+	}
+	if len(candidates) == 1 {
+		return media
+	}
+	type probe struct {
+		url string
+		lat time.Duration
+		ok  bool
+	}
+	probes := make(chan probe, len(candidates))
+	probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	for _, rawURL := range candidates {
+		rawURL := rawURL
+		go func() {
+			lat, ok := d.probeHongguoCDN(probeCtx, rawURL)
+			probes <- probe{url: rawURL, lat: lat, ok: ok}
+		}()
+	}
+	bestURL := media.URL
+	bestLat := time.Duration(1) << 62
+	for range candidates {
+		result := <-probes
+		if result.ok && result.lat < bestLat {
+			bestLat, bestURL = result.lat, result.url
+		}
+	}
+	out := media
+	out.URL = bestURL
+	return out
 }
