@@ -2,7 +2,9 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,7 +34,28 @@ type huangguoBrowserTransport struct {
 	mu        sync.Mutex
 	clients   map[string]browserHTTPClient
 	newClient func(string) (browserHTTPClient, error)
-	edge      *edgeUnlocker
+	edge      edgePageFetcher
+	cfMu      sync.Mutex
+	cfCache   map[string]cfUnlockEntry
+	cfFlights map[string]*cfUnlockFlight
+}
+
+type edgePageFetcher interface {
+	fetchPage(ctx context.Context, targetURL string) (string, error)
+	clearanceCookies(ctx context.Context, targetURL string) ([]string, error)
+}
+
+type cfUnlockEntry struct {
+	html    string
+	cookies []string
+	expires time.Time
+}
+
+type cfUnlockFlight struct {
+	done    chan struct{}
+	html    string
+	cookies []string
+	err     error
 }
 
 func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader) *huangguoBrowserTransport {
@@ -43,8 +66,11 @@ func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader)
 		clients: make(map[string]browserHTTPClient),
 	}
 	transport.newClient = transport.createClient
-	transport.edge = newEdgeUnlocker(downloader.cfg.dataDir)
-	transport.edge.SetAccept(edgePageAcceptedOrGeneric)
+	edge := newEdgeUnlocker(downloader.cfg.dataDir)
+	edge.SetAccept(edgePageAcceptedOrGeneric)
+	transport.edge = edge
+	transport.cfCache = make(map[string]cfUnlockEntry)
+	transport.cfFlights = make(map[string]*cfUnlockFlight)
 	return transport
 }
 
@@ -194,7 +220,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		return transport.base.RoundTrip(request)
 	}
 	if isAdultEdgeHost(request.URL.Hostname()) && transport.edge != nil {
-		html, err := transport.edge.fetchPage(request.Context(), request.URL.String())
+		html, _, err := transport.unlockOrigin(request.Context(), request.URL.String())
 		if err != nil {
 			if transport.record != nil {
 				transport.record(diagnosticEvent{Event: "network.edge_fallback", Level: "warn", Source: providerSourceForURL(request.URL.String()),
@@ -242,15 +268,32 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		(response.StatusCode == http.StatusOK && isBrowserMediaSegmentRequest(request) &&
 			(strings.Contains(strings.ToLower(response.Header.Get("Content-Type")), "text/html") || bytes.Contains(cfBody, []byte("<html"))))
 	if cfHit && transport.edge != nil && (isHuangguoVideoHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname()) || isAdultEdgeHost(request.URL.Hostname()) || isJav18CDNHost(request.URL.Hostname())) {
-		edgeHTML, edgeErr := transport.edge.fetchPage(request.Context(), request.URL.String())
-		if edgeErr == nil {
-			if transport.record != nil {
-				transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: providerSourceForURL(request.URL.String()),
-					Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
-					ResponseType: "text/html", Message: "成人站源 Edge browser unlock page fetched"})
+		ctx := request.Context()
+		target := request.URL.String()
+		var edgeHTML string
+		var cookies []string
+		if cachedHTML, cachedCookies, cacheErr := transport.cachedUnlock(ctx, target); cacheErr == nil && cachedHTML != "" {
+			edgeHTML, cookies = cachedHTML, cachedCookies
+		} else {
+			unlockHTML, unlockCookies, unlockErr := transport.unlockOrigin(ctx, target)
+			if unlockErr != nil {
+				if transport.record != nil {
+					transport.record(diagnosticEvent{Event: "network.edge_fallback", Level: "warn", Source: providerSourceForURL(target),
+						Host: request.URL.Hostname(), Client: "edge-cdp",
+						Message: "Edge browser page failed, falling back to TLS HTTP: " + unlockErr.Error()})
+				}
+			} else {
+				edgeHTML, cookies = unlockHTML, unlockCookies
+				if transport.record != nil {
+					transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: providerSourceForURL(target),
+						Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
+						ResponseType: "text/html", Message: "成人站源 Edge browser unlock page fetched"})
+				}
 			}
-			if cookies, cookieErr := transport.edge.clearanceCookies(request.Context(), request.URL.String()); cookieErr == nil && len(cookies) > 0 {
-				retry, retryErr := fhttp.NewRequestWithContext(request.Context(), request.Method, request.URL.String(), request.Body)
+		}
+		if edgeHTML != "" {
+			if len(cookies) > 0 {
+				retry, retryErr := fhttp.NewRequestWithContext(ctx, request.Method, target, request.Body)
 				if retryErr == nil {
 					retry.Header = browserHeadersFor(request)
 					retry.Header.Set("cookie", strings.Join(cookies, "; "))
@@ -276,6 +319,58 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		response.ContentLength = int64(len(cfBody))
 	}
 	return transport.finishBrowserResponse(request, response)
+}
+
+func (transport *huangguoBrowserTransport) cachedUnlock(ctx context.Context, targetURL string) (string, []string, error) {
+	origin := deriveOrigin(targetURL)
+	transport.cfMu.Lock()
+	defer transport.cfMu.Unlock()
+	entry, ok := transport.cfCache[origin]
+	if !ok || time.Now().After(entry.expires) || entry.html == "" {
+		return "", nil, errors.New("尚無共享的 CF 解封快取")
+	}
+	return entry.html, entry.cookies, nil
+}
+
+func (transport *huangguoBrowserTransport) unlockOrigin(ctx context.Context, targetURL string) (string, []string, error) {
+	origin := deriveOrigin(targetURL)
+	transport.cfMu.Lock()
+	if entry, ok := transport.cfCache[origin]; ok && time.Now().Before(entry.expires) && entry.html != "" {
+		defer transport.cfMu.Unlock()
+		return entry.html, entry.cookies, nil
+	}
+	if flight, ok := transport.cfFlights[origin]; ok {
+		transport.cfMu.Unlock()
+		select {
+		case <-flight.done:
+			return flight.html, flight.cookies, flight.err
+		case <-ctx.Done():
+			return "", nil, ctx.Err()
+		}
+	}
+	flight := &cfUnlockFlight{done: make(chan struct{})}
+	transport.cfFlights[origin] = flight
+	transport.cfMu.Unlock()
+	defer func() {
+		transport.cfMu.Lock()
+		delete(transport.cfFlights, origin)
+		transport.cfMu.Unlock()
+	}()
+	html, err := transport.edge.fetchPage(ctx, targetURL)
+	var cookies []string
+	if err == nil {
+		if got, cookieErr := transport.edge.clearanceCookies(ctx, targetURL); cookieErr == nil && len(got) > 0 {
+			cookies = got
+		}
+	}
+	flight.html, flight.cookies, flight.err = html, cookies, err
+	close(flight.done)
+	if err == nil && html != "" {
+		transport.cfMu.Lock()
+		transport.cfCache[origin] = cfUnlockEntry{html: html, cookies: cookies, expires: time.Now().Add(10 * time.Minute)}
+		transport.cfMu.Unlock()
+	}
+	return html, cookies, err
 }
 
 func (transport *huangguoBrowserTransport) finishBrowserResponse(request *http.Request, response *fhttp.Response) (*http.Response, error) {
