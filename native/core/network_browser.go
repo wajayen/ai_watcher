@@ -168,6 +168,9 @@ func missavChrome120Headers(request *http.Request) fhttp.Header {
 	if isJableHost(request.URL.Hostname()) && request.Header.Get("Referer") == "" {
 		headers["referer"] = []string{jableBaseURL + "/"}
 	}
+	if isHanimeHost(request.URL.Hostname()) && request.Header.Get("Referer") == "" {
+		headers["referer"] = []string{baseHanime1 + "/"}
+	}
 	for key, values := range request.Header {
 		lower := strings.ToLower(key)
 		if _, fixed := headers[lower]; fixed || lower == "host" || lower == "connection" {

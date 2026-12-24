@@ -56,6 +56,11 @@ func isMissavHost(hostname string) bool {
 	return host == "missav.ws" || strings.HasSuffix(host, ".missav.ws")
 }
 
+func isHanimeHost(hostname string) bool {
+	host := strings.ToLower(strings.TrimPrefix(hostname, "www."))
+	return host == "hanime1.me" || strings.HasSuffix(host, ".hanime1.me")
+}
+
 func isJableHost(hostname string) bool {
 	host := strings.ToLower(strings.TrimPrefix(hostname, "www."))
 	return host == "jable.tv" || strings.HasSuffix(host, ".jable.tv")
@@ -65,7 +70,7 @@ var adultEdgeDomains = []string{
 	"85xvideo.com", "hohoj.tv", "jav.ninja", "njavtv.com", "supjav.com", "javfilms.com", "goodav17.com",
 	"hayav.com", "getav.net", "ggjav.com", "www.bestjavporn.com", "www.javdock.com", "www.njav.com",
 	"www.thanju.com", "3kor.com", "www.av01.media", "tktube.com", "www.yfsp.tv", "www1.ikanbot.com",
-	"missav.ws", "jable.tv", "18jav.tv",
+	"missav.ws", "jable.tv", "18jav.tv", "hanime1.me",
 }
 
 func isAdultEdgeHost(hostname string) bool {
@@ -463,7 +468,7 @@ func edgePageAccepted(targetURL, href, html string) bool {
 		return true
 	}
 	return strings.Contains(html, ".m3u8") || strings.Contains(html, "hlsUrl") ||
-		strings.Contains(html, "videos_list_search_result")
+		strings.Contains(html, "videos_list_search_result") || strings.Contains(html, "vdownload.hembed.com")
 }
 func hasCFClearance(cookies []string) bool {
 	for _, name := range cookies {
