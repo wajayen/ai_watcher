@@ -21,9 +21,6 @@ class ResourceSettings {
     this.hongguoCookie = '',
     this.openhgSignerUrl = '',
     this.openhgSignerToken = '',
-    this.asrApiUrl = 'https://api.openai.com/v1/audio/transcriptions',
-    this.asrApiKey = '',
-    this.asrModel = 'whisper-1',
     this.warning = '',
     this.systemProxyStatus = '',
   });
@@ -32,7 +29,6 @@ class ResourceSettings {
   final bool downloadBySource, allowHongguoFallback;
   final String hongguoCookie;
   final String openhgSignerUrl, openhgSignerToken;
-  final String asrApiUrl, asrApiKey, asrModel;
   final bool downloadOnlyUnmetered, downloadOnlyCharging;
   final int downloadMinFreeMiB;
 
@@ -51,9 +47,6 @@ class ResourceSettings {
         hongguoCookie: data['hongguoCookie'] as String? ?? '',
         openhgSignerUrl: data['openhgSignerURL'] as String? ?? '',
         openhgSignerToken: data['openhgSignerToken'] as String? ?? '',
-        asrApiUrl: data['asrApiURL'] as String? ?? 'https://api.openai.com/v1/audio/transcriptions',
-        asrApiKey: data['asrApiKey'] as String? ?? '',
-        asrModel: data['asrModel'] as String? ?? 'whisper-1',
         warning: data['warning'] as String? ?? '',
         systemProxyStatus: data['systemProxyStatus'] as String? ?? '',
       );
@@ -72,9 +65,6 @@ class ResourceSettings {
     'hongguoCookie': hongguoCookie,
     'openhgSignerURL': openhgSignerUrl,
     'openhgSignerToken': openhgSignerToken,
-    'asrApiURL': asrApiUrl,
-    'asrApiKey': asrApiKey,
-    'asrModel': asrModel,
   };
 }
 

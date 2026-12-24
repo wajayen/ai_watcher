@@ -27,9 +27,6 @@ type nativeResourceSettings struct {
 	HongguoCookie         string `json:"hongguoCookie"`
 	OpenhgSignerURL       string `json:"openhgSignerURL"`
 	OpenhgSignerToken     string `json:"openhgSignerToken"`
-	AsrAPIURL             string `json:"asrApiURL"`
-	AsrAPIKey              string `json:"asrApiKey"`
-	AsrModel               string `json:"asrModel"`
 	Warning               string `json:"warning,omitempty"`
 	SystemProxyStatus     string `json:"systemProxyStatus,omitempty"`
 }
@@ -38,7 +35,6 @@ func defaultResourceSettings() nativeResourceSettings {
 	return nativeResourceSettings{
 		DownloadMinFreeMiB: 256, ProxyMode: "auto", CatalogConcurrency: 3, CatalogIntervalMS: 250,
 		DownloadConcurrency: 2, AllowHongguoFallback: true,
-		AsrAPIURL: "https://api.openai.com/v1/audio/transcriptions", AsrModel: "whisper-1",
 	}
 }
 
@@ -53,16 +49,6 @@ func (settings nativeResourceSettings) validate() error {
 	if parsed, err := url.Parse(settings.OpenhgSignerURL); settings.OpenhgSignerURL != "" {
 		if err != nil || parsed.Hostname() == "" || parsed.Scheme != "http" && parsed.Scheme != "https" {
 			return errors.New("簽名服務位址必須是 HTTP 或 HTTPS 主機位址")
-		}
-	}
-	if len(settings.AsrAPIURL) > 512 || len(settings.AsrAPIKey) > 512 || len(settings.AsrModel) > 128 ||
-		strings.ContainsAny(settings.AsrAPIURL+settings.AsrAPIKey+settings.AsrModel, "\r\n\t") {
-		return errors.New("AI 音軌辨識設定無效：長度過長或含換行字元")
-	}
-	if settings.AsrAPIURL != "" {
-		if parsed, err := url.Parse(settings.AsrAPIURL); err != nil || parsed.Hostname() == "" ||
-			(parsed.Scheme != "http" && parsed.Scheme != "https") {
-			return errors.New("AI 音軌辨識服務位址必須是 HTTP 或 HTTPS 主機位址")
 		}
 	}
 	if settings.CatalogConcurrency < 1 || settings.CatalogConcurrency > 6 ||
