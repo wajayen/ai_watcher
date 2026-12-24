@@ -296,6 +296,23 @@ func (d *Downloader) fetchProviderText(ctx context.Context, rawURL, referer stri
 				req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 				req.Header.Set("Accept", "application/json")
 			}
+			if providerSourceForURL(rawURL) == sourceReelShort {
+				req.Header.Set("Accept", "*/*")
+				req.Header.Set("Cache-Control", "no-cache")
+				req.Header.Set("Pragma", "no-cache")
+				req.Header.Set("Priority", "u=1, i")
+				req.Header.Set("Sec-CH-UA", `"Chromium";v="142", "Not(A:Brand";v="8", "Google Chrome";v="142"`)
+				req.Header.Set("Sec-CH-UA-Mobile", "?0")
+				if strings.Contains(strings.ToLower(req.URL.Path), "/_next/data/") {
+					req.Header.Set("x-nextjs-data", "1")
+					req.Header.Set("Sec-Fetch-Mode", "cors")
+					req.Header.Set("Sec-Fetch-Site", "same-origin")
+				} else {
+					req.Header.Set("Sec-Fetch-Mode", "navigate")
+					req.Header.Set("Sec-Fetch-Site", "none")
+					req.Header.Set("Upgrade-Insecure-Requests", "1")
+				}
+			}
 			if providerSourceForURL(rawURL) != "" {
 				req.Header.Set("Referer", providerRefererForURL(candidate, referer))
 			} else {

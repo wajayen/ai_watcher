@@ -11,6 +11,7 @@ const sourceRegistryKnown = <SourceSite>[
   SourceSite("mvffm", "Movieffm", "線上電影"),
   SourceSite("dramasq", "DramasQ", "台劇 · 陸劇 · 韓劇 · 日劇 · 美劇"),
   SourceSite("dramaq", "DramaQ", "陸劇 · 台劇 · 韓劇 · 日劇 · 歐美劇"),
+  SourceSite("reelshort", "ReelShort", "海外豎屏短劇 · Next.js buildId 解析 · m3u8 直鏈"),
   SourceSite("chinaq", "ChinaQ", "陸劇 · 韓劇 · 台劇 · 日劇"),
   SourceSite("gimy-anime", "Gimy 動漫", "港台 · 日韓 · 大陸 · 歐美 · 海外動漫"),
   SourceSite("janime", "簡愛動漫", "新番 · 連載 · 劇場版 · OVA"),
@@ -33,6 +34,7 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("mvffm", "Movieffm", "線上電影"),
   SourceSite("dramasq", "DramasQ", "台劇 · 陸劇 · 韓劇 · 日劇 · 美劇"),
   SourceSite("dramaq", "DramaQ", "陸劇 · 台劇 · 韓劇 · 日劇 · 歐美劇"),
+  SourceSite("reelshort", "ReelShort", "海外豎屏短劇 · Next.js buildId 解析 · m3u8 直鏈"),
   SourceSite("chinaq", "ChinaQ", "陸劇 · 韓劇 · 台劇 · 日劇"),
   SourceSite("gimy-anime", "Gimy 動漫", "港台 · 日韓 · 大陸 · 歐美 · 海外動漫"),
   SourceSite("janime", "簡愛動漫", "新番 · 連載 · 劇場版 · OVA"),
@@ -44,7 +46,7 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("hanime1", "hanime1", "成人動畫站源 hanime1.me：/download?v= 頁直連 vdownload.hembed.com 1080p mp4，搜尋與分類走 /search。"),
   SourceSite("hayav", "hayav", "成人站源 hayav.com：data-secret 解碼取流，hglink.to／masukestin.com／dhcplay.com 鏡像回退。"),
 ];
-const sourceRegistryFingerprint = "44ca824ae8f35f3f119d5f546a6be466603e408fe79692fdd42eba00a28888a2";
+const sourceRegistryFingerprint = "900ede50a6d38f6d3c8f1aac617133f59ac472f56587f88d03326de62dc962ce";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",
@@ -56,6 +58,7 @@ const sourceRegistryGroups = <String, String>{
   "mvffm": "movie",
   "dramasq": "series",
   "dramaq": "series",
+  "reelshort": "series",
   "chinaq": "series",
   "gimy-anime": "anime",
   "janime": "anime",
@@ -80,6 +83,7 @@ const sourceRegistryEntries = <String, String>{
   "mvffm": "MVFFM",
   "dramasq": "DramasQ",
   "dramaq": "DramaQ",
+  "reelshort": "ReelShort",
   "chinaq": "ChinaQ",
   "gimy-anime": "Gimy 動漫",
   "janime": "簡愛動漫",
@@ -104,6 +108,7 @@ const sourceRegistryStatus = <String, String>{
   "mvffm": "active",
   "dramasq": "active",
   "dramaq": "active",
+  "reelshort": "active",
   "chinaq": "active",
   "gimy-anime": "active",
   "janime": "active",

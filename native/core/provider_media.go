@@ -45,6 +45,8 @@ func (d *Downloader) providerBaseURL(source string) string {
 		fallback = dramaqBaseURL
 	case sourceChinaQ:
 		fallback = "https://chinaq.fun"
+	case sourceReelShort:
+		fallback = reelshortBaseURL
 	case sourceAVBebe:
 		fallback = avbebeBaseURL
 	case source18JAV:
@@ -194,6 +196,8 @@ func providerSourceForURL(raw string) string {
 		return sourceIkanbot
 	case is18JavHost(host):
 		return source18JAV
+	case host == "www.reelshort.com" || host == "reelshort.com":
+		return sourceReelShort
 	case host == "chinaq.fun":
 		return sourceChinaQ
 	default:
@@ -203,7 +207,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime || source == sourceMissav || source == sourceJable || source == sourceHanime1 || source == source85xvideo || source == sourceHohoj || source == sourceJavninja || source == sourceNjavtv || source == sourceSupjav || source == sourceJavfilms || source == sourceGoodav17 || source == sourceHayav || source == sourceGetav || source == sourceGgjave || source == sourceBestjavporn || source == sourceJavdock || source == sourceNjav || source == sourceThanju || source == source3kor || source == sourceAv01 || source == sourceTktube || source == sourceYfsp || source == sourceIkanbot {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime || source == sourceMissav || source == sourceJable || source == sourceHanime1 || source == source85xvideo || source == sourceHohoj || source == sourceJavninja || source == sourceNjavtv || source == sourceSupjav || source == sourceJavfilms || source == sourceGoodav17 || source == sourceHayav || source == sourceGetav || source == sourceGgjave || source == sourceBestjavporn || source == sourceJavdock || source == sourceNjav || source == sourceThanju || source == source3kor || source == sourceAv01 || source == sourceTktube || source == sourceYfsp || source == sourceIkanbot || source == sourceReelShort {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)

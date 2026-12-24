@@ -142,6 +142,19 @@
       ]
     },
     {
+      "id": "reelshort",
+      "name": "ReelShort",
+      "description": "海外豎屏短劇 · Next.js buildId 解析 · m3u8 直鏈",
+      "group": "series",
+      "entryName": "ReelShort",
+      "status": "active",
+      "aliases": [
+        "reelshort",
+        "www.reelshort.com",
+        "reelshort.com"
+      ]
+    },
+    {
       "id": "chinaq",
       "name": "ChinaQ",
       "description": "陸劇 · 韓劇 · 台劇 · 日劇",

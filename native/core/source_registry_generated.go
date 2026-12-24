@@ -1,6 +1,6 @@
 package core
 
-const nativeSourceRegistryFingerprint = "44ca824ae8f35f3f119d5f546a6be466603e408fe79692fdd42eba00a28888a2"
+const nativeSourceRegistryFingerprint = "900ede50a6d38f6d3c8f1aac617133f59ac472f56587f88d03326de62dc962ce"
 
 var nativeSourceRegistryStatus = map[string]string{
 	"hongguo":        "active",
@@ -13,6 +13,7 @@ var nativeSourceRegistryStatus = map[string]string{
 	"mvffm":          "active",
 	"dramasq":        "active",
 	"dramaq":         "active",
+	"reelshort":      "active",
 	"chinaq":         "active",
 	"gimy-anime":     "active",
 	"janime":         "active",
@@ -52,6 +53,9 @@ var nativeSourceRegistryAliases = map[string]string{
 	"dramaq":              "dramaq",
 	"dramaq.io":           "dramaq",
 	"tw.dramaq.io":        "dramaq",
+	"reelshort":           "reelshort",
+	"www.reelshort.com":   "reelshort",
+	"reelshort.com":       "reelshort",
 	"chinaq":              "chinaq",
 	"chinaq.fun":          "chinaq",
 	"gimy-anime":          "gimy-anime",

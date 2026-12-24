@@ -121,6 +121,8 @@ func fixtureCatalog(t *testing.T, f versionedProviderFixture) []Drama {
 		return SiteYfsp.parseCatalog(f.Catalog)
 	case sourceIkanbot:
 		return SiteIkanbot.parseCatalog(f.Catalog)
+	case sourceReelShort:
+		return parseReelShortCatalog(f.Catalog, f.Base)
 	case sourceAVJoy:
 		return avJoySite.parseCatalog(f.Catalog)
 	case sourceXiaoyakankan:
