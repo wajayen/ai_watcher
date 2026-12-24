@@ -12,6 +12,8 @@ import 'download_collections.dart';
 import 'lan_downloads_panel.dart';
 import 'local_store.dart';
 import 'local_media_screen.dart';
+import 'merge_queue_screen.dart';
+import 'media_library.dart';
 import 'models.dart';
 import 'player_screen.dart';
 import 'settings_screen.dart';
@@ -203,6 +205,83 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     } catch (error) {
       _message(error.toString());
     } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _oneClickCleanup() async {
+    if (_busy || !_allowed) return;
+    final targets = _jobs
+        .where((job) => job.completed && !job.archived)
+        .toList();
+    if (targets.isEmpty) {
+      _message('沒有已完成且未清理的下載工作');
+      return;
+    }
+    final keepVideos = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('一鍵清理快取？'),
+        content: Text(
+          '共 ${targets.length} 部已完成下載。\n'
+          '「保留影片」只清理工作記錄；「連影片刪除」會一併刪除影片檔案。',
+        ),
+        actions: [
+          TextButton(
+            autofocus: AppLayout.isTelevision(context),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('連影片刪除'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('保留影片'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !_allowed || _busy || keepVideos == null) return;
+    await _batch(keepVideos ? 'archive' : 'remove', targets);
+  }
+
+  Future<void> _mergeCompletedDramas() async {
+    if (_busy || !_allowed) return;
+    final groups = <String, List<DownloadJob>>{};
+    for (final job in _jobs.where((job) => job.completed)) {
+      groups.putIfAbsent(job.drama.id, () => []).add(job);
+    }
+    final multi = groups.values.where((group) => group.length >= 2).toList();
+    if (multi.isEmpty) {
+      _message('沒有可合併的同劇下載（每部劇至少需 2 集已完成）');
+      return;
+    }
+    if (multi.length > 50) {
+      _message('一次最多合併 50 部劇，目前符合 ${multi.length} 部');
+      return;
+    }
+    setState(() => _busy = true);
+    final library =
+        MediaLibrary.current ?? MediaLibrary(widget.repository, widget.store);
+    final created = library != MediaLibrary.current;
+    try {
+      final count = await library.merges.enqueue(multi, cleanup: true);
+      if (!mounted || !_allowed) return;
+      _message('已將 $count 部劇加入合併佇列');
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => MergeQueueScreen(
+            library: library,
+            repository: widget.repository,
+            store: widget.store,
+            addOnOpen: false,
+          ),
+        ),
+      );
+      await _refresh();
+    } catch (error) {
+      if (mounted) _message(error.toString());
+    } finally {
+      if (created) library.dispose();
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -511,17 +590,24 @@ class _DownloadsScreenState extends State<DownloadsScreen>
         key: const ValueKey('download-queue-actions'),
         tooltip: '佇列操作',
         enabled: !_busy,
-        onSelected: (value) {
-          if (value == 'refresh') {
-            _refresh();
-          } else {
-            _batch(value, _jobs);
+        onSelected: (value) async {
+          switch (value) {
+            case 'refresh':
+              await _refresh();
+            case 'cleanup':
+              await _oneClickCleanup();
+            case 'merge':
+              await _mergeCompletedDramas();
+            default:
+              await _batch(value, _jobs);
           }
         },
         itemBuilder: (_) => const [
           PopupMenuItem(value: 'pause', child: Text('全部暫停')),
           PopupMenuItem(value: 'resume', child: Text('全部繼續')),
           PopupMenuItem(value: 'archive', child: Text('清理已完成工作，保留影片')),
+          PopupMenuItem(value: 'cleanup', child: Text('一鍵清理快取')),
+          PopupMenuItem(value: 'merge', child: Text('同劇集合併')),
           PopupMenuItem(value: 'refresh', child: Text('重新整理記錄')),
         ],
       ),
