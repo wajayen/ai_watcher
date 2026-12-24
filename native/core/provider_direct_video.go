@@ -54,7 +54,7 @@ const (
 	sourceJable = "jable"
 
 	sourceHanime1 = "hanime1"
-	baseHanime1 = "https://hanime1.me"
+	baseHanime1   = "https://hanime1.me"
 
 	source85xvideo = "85xvideo"
 
@@ -155,6 +155,8 @@ type directVideoSite struct {
 	directMP4 bool
 
 	pageURL func(base, id string) string
+	// mirrors 是同一站源的備援網域；主站被 CDN 擋或回空內容時依序改走鏡像。
+	mirrors []string
 
 	detailPath func(id string) string
 
@@ -213,6 +215,7 @@ var (
 	missavSite = directVideoSite{
 
 		id: sourceMissav, name: "Missav", base: missavBaseURL,
+		mirrors: []string{"https://missav88.cc", "https://missav.com", "https://missav123.cc"},
 
 		videoPath: regexp.MustCompile(`^/(?:([a-z0-9]{2,10}-\d{1,6})|dm\d+/[a-z0-9-]{1,180})/?$`),
 
@@ -235,7 +238,7 @@ var (
 		catalogID:  "v",
 		detailPath: func(id string) string { return "/download?v=" + id },
 		mediaURL:   regexp.MustCompile(`(?i)https://vdownload\\.hembed\\.com/\d+-\d+p\.mp4\?secure=[^"\s<>\\]+`),
-		directMP4: true,
+		directMP4:  true,
 	}
 
 	Site85xvideo = directVideoSite{
@@ -380,6 +383,24 @@ var (
 		playback:   ikanbotPlayback,
 	}
 )
+
+// fetchWithMirrors 依序常試主站與鏡像網域，回傳第一個成功且非空的頁面內容。
+func (site directVideoSite) fetchWithMirrors(ctx context.Context, d *Downloader, address string) (string, error) {
+	var lastErr error
+	for _, candidate := range append([]string{site.base}, site.mirrors...) {
+		body, err := d.fetchProviderText(ctx, address, candidate+"/")
+		if err == nil && strings.TrimSpace(body) != "" {
+			return body, nil
+		}
+		if err != nil {
+			lastErr = err
+		}
+	}
+	if lastErr != nil {
+		return "", lastErr
+	}
+	return "", fmt.Errorf("%s 主站與鏡像網域都回傳空內容", site.name)
+}
 
 func (site directVideoSite) adapter() nativeProviderAdapter {
 
@@ -619,7 +640,7 @@ func (site directVideoSite) fetchPage(ctx context.Context, d *Downloader, source
 
 	if site.detailPath != nil {
 		page := site.base + site.detailPath(sourceID)
-		body, err := d.fetchProviderText(ctx, page, site.base+"/")
+		body, err := site.fetchWithMirrors(ctx, d, page)
 		return page, body, err
 	}
 
@@ -657,7 +678,7 @@ func (site directVideoSite) fetchPage(ctx context.Context, d *Downloader, source
 
 	page := site.base + (&url.URL{Path: path}).EscapedPath()
 
-	body, err := d.fetchProviderText(ctx, page, site.base+"/")
+	body, err := site.fetchWithMirrors(ctx, d, page)
 
 	return page, body, err
 
@@ -1170,7 +1191,7 @@ func unpackJSPacker(body string) string {
 		if token == "" || keys[index] == "" {
 			continue
 		}
-		out = regexp.MustCompile(`\b` + regexp.QuoteMeta(token) + `\b`).ReplaceAllString(out, keys[index])
+		out = regexp.MustCompile(`\b`+regexp.QuoteMeta(token)+`\b`).ReplaceAllString(out, keys[index])
 	}
 	out = strings.ReplaceAll(out, `\'`, "'")
 	out = html.UnescapeString(strings.ReplaceAll(out, `\/`, "/"))

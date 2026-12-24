@@ -81,7 +81,7 @@ func (site directVideoSite) catalogPage(ctx context.Context, d *Downloader, page
 	if site.id == sourceTinyAVideo {
 		pageOffset = 1
 	}
-	paged := route != "/" && (site.id == sourceTinyAVideo || site.id == sourceAVJoy || site.id == sourceHanime1)
+	paged := site.id == sourceMissav || (route != "/" && (site.id == sourceTinyAVideo || site.id == sourceAVJoy || site.id == sourceHanime1))
 	if page > 1 && !paged {
 		return nativeProviderCatalogPage{Items: []Drama{}}, nil
 	}
@@ -100,7 +100,7 @@ func (site directVideoSite) catalogPage(ctx context.Context, d *Downloader, page
 			address += "?page=" + strconv.Itoa(page-pageOffset)
 		}
 	}
-	body, err := d.fetchProviderText(ctx, address, site.base+"/")
+	body, err := site.fetchWithMirrors(ctx, d, address)
 	if err != nil {
 		return nativeProviderCatalogPage{}, err
 	}

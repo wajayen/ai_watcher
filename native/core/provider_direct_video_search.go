@@ -107,7 +107,7 @@ func (site directVideoSite) searchPage(ctx context.Context, d *Downloader, query
 		return nativeProviderSearchPage{Items: []Drama{}}, nil
 	}
 	address := site.searchAddress(query, page)
-	body, err := d.fetchProviderText(ctx, address, site.base+"/")
+	body, err := site.fetchWithMirrors(ctx, d, address)
 	if err != nil {
 		return nativeProviderSearchPage{}, err
 	}
