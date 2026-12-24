@@ -234,7 +234,10 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 	response.Body.Close()
 	cfHit := response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusServiceUnavailable || response.StatusCode == http.StatusTooManyRequests ||
 		strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") ||
-		bytes.Contains(cfBody, []byte("Just a moment")) || bytes.Contains(cfBody, []byte("chl_page")) || bytes.Contains(cfBody, []byte("cf-mitigated")) || bytes.Contains(cfBody, []byte("正在執行安全驗證"))
+		bytes.Contains(cfBody, []byte("Just a moment")) || bytes.Contains(cfBody, []byte("chl_page")) || bytes.Contains(cfBody, []byte("cf-mitigated")) || bytes.Contains(cfBody, []byte("正在執行安全驗證")) ||
+		bytes.Contains(cfBody, []byte("window._cf_chl_opt")) || bytes.Contains(cfBody, []byte("/cdn-cgi/challenge-platform")) || bytes.Contains(cfBody, []byte("請完成安全驗證")) ||
+		(response.StatusCode == http.StatusOK && isBrowserMediaSegmentRequest(request) &&
+			(strings.Contains(strings.ToLower(response.Header.Get("Content-Type")), "text/html") || bytes.Contains(cfBody, []byte("<html"))))
 	if cfHit && transport.edge != nil && (isHuangguoVideoHost(request.URL.Hostname()) || isMissavHost(request.URL.Hostname()) || isJableHost(request.URL.Hostname()) || isAdultEdgeHost(request.URL.Hostname()) || isJav18CDNHost(request.URL.Hostname())) {
 		edgeHTML, edgeErr := transport.edge.fetchPage(request.Context(), request.URL.String())
 		if edgeErr == nil {
@@ -242,6 +245,21 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 				transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: providerSourceForURL(request.URL.String()),
 					Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
 					ResponseType: "text/html", Message: "成人站源 Edge browser unlock page fetched"})
+			}
+			if cookies, cookieErr := transport.edge.clearanceCookies(request.Context(), request.URL.String()); cookieErr == nil && len(cookies) > 0 {
+				retry, retryErr := fhttp.NewRequestWithContext(request.Context(), request.Method, request.URL.String(), request.Body)
+				if retryErr == nil {
+					retry.Header = browserHeadersFor(request)
+					retry.Header.Set("cookie", strings.Join(cookies, "; "))
+					retry.Host = request.Host
+					retry.ContentLength = request.ContentLength
+					retry.GetBody = request.GetBody
+					if retryResponse, retryErr2 := client.Do(retry); retryErr2 == nil &&
+						(retryResponse.StatusCode == http.StatusOK || retryResponse.StatusCode == http.StatusPartialContent) &&
+						!strings.Contains(strings.ToLower(retryResponse.Header.Get("Content-Type")), "text/html") {
+						return transport.finishBrowserResponse(request, retryResponse)
+					}
+				}
 			}
 			return &http.Response{
 				Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
@@ -254,6 +272,10 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		response.Body = io.NopCloser(bytes.NewReader(cfBody))
 		response.ContentLength = int64(len(cfBody))
 	}
+	return transport.finishBrowserResponse(request, response)
+}
+
+func (transport *huangguoBrowserTransport) finishBrowserResponse(request *http.Request, response *fhttp.Response) (*http.Response, error) {
 	result := &http.Response{
 		Status: response.Status, StatusCode: response.StatusCode,
 		Proto: response.Proto, ProtoMajor: response.ProtoMajor, ProtoMinor: response.ProtoMinor,
@@ -290,6 +312,16 @@ func (transport *huangguoBrowserTransport) CloseIdleConnections() {
 	if closer, ok := transport.base.(interface{ CloseIdleConnections() }); ok {
 		closer.CloseIdleConnections()
 	}
+}
+
+func isBrowserMediaSegmentRequest(request *http.Request) bool {
+	path := strings.ToLower(request.URL.Path)
+	for _, suffix := range []string{".m3u8", ".ts", ".mp4", ".m4s", ".flv", ".mpd", ".mov"} {
+		if strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 func isHuangguoVideoHost(hostname string) bool {

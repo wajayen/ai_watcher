@@ -254,6 +254,41 @@ func (u *edgeUnlocker) discoverTarget() (string, string, error) {
 	return "", "", errors.New("no page target available")
 }
 
+func (u *edgeUnlocker) clearanceCookies(ctx context.Context, targetURL string) ([]string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if !u.available() {
+		return nil, errors.New("該站源需要 Windows Edge 瀏覽器解封")
+	}
+	if err := u.ensureBrowser(ctx); err != nil {
+		return nil, err
+	}
+	u.lastUse = time.Now()
+	conn, err := dialCDP(u.wsHost, u.wsPath)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.close()
+	origin := deriveOrigin(targetURL)
+	if err := conn.call(ctx, "Page.navigate", map[string]any{"url": origin}); err != nil {
+		return nil, err
+	}
+	deadline := time.Now().Add(edgeUnlockMaxWait)
+	for time.Now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		default:
+		}
+		time.Sleep(edgeUnlockPollInterval)
+		cookies, cookieErr := conn.cookies(ctx, origin)
+		if cookieErr == nil && hasCFClearance(cookies) {
+			return cookies, nil
+		}
+	}
+	return nil, errors.New("Edge 未取得 CF 通行 Cookie")
+}
+
 func (u *edgeUnlocker) shutdown() {
 	if u.cmd != nil && u.cmd.Process != nil {
 		_ = u.cmd.Process.Kill()
@@ -413,7 +448,9 @@ func edgePageAcceptedOrGeneric(targetURL, href, html string) bool {
 
 func edgePageAccepted(targetURL, href, html string) bool {
 	if strings.Contains(html, "Just a moment") || strings.Contains(html, "cf-mitigated") ||
-		strings.Contains(html, "chl_page") || strings.Contains(html, "正在執行安全驗證") {
+		strings.Contains(html, "chl_page") || strings.Contains(html, "正在執行安全驗證") ||
+		strings.Contains(html, "window._cf_chl_opt") || strings.Contains(html, "/cdn-cgi/challenge-platform") ||
+		strings.Contains(html, "請完成安全驗證") {
 		return false
 	}
 	targetPath := strings.TrimSuffix(targetURL, "/")

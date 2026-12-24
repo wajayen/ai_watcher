@@ -16,7 +16,7 @@
 
 | # | 項目 | 狀態 |
 |---|---|---|
-| 6 | 18jav 完整 Cloudflare 指紋繞過（JS Challenge 與 TLS 指紋一致性） | pending |
+| 6 | 18jav 完整 Cloudflare 指紋繞過（JS Challenge 與 TLS 指紋一致性） | done（0.6.61） |
 | 7 | missav 列表與詳情解析補強：分頁、地區鏡像站備援 | pending |
 | 8 | jable 取流簽名與 m3u8 解析修正 | done（0.6.54 附近已修） |
 | 9 | hanime1.me 403 繞過：補齊完整請求標頭與 Cookie 暖機 | pending |
