@@ -31,13 +31,10 @@ func TestLiveHayavStream(t *testing.T) {
 		t.Fatalf("detail: %v", err)
 	}
 	t.Logf("detail url=%s len=%d", detailPage, len(body))
-	candidates := SiteHayav.mediaCandidates(body, detailPage)
-	if len(candidates) == 0 {
-		t.Fatal("no media candidates")
-	}
-	media, err := d.resolvePlaylistCandidates(ctx, candidates)
+	t.Logf("detail body:\n%s", body)
+	media, err := SiteHayav.playback(ctx, d, SiteHayav, detailPage, body)
 	if err != nil {
-		t.Fatalf("resolve: %v", err)
+		t.Fatalf("playback: %v", err)
 	}
-	t.Logf("resolved=%q", media.URL)
+	t.Logf("resolved=%q variants=%d", media.URL, len(media.Variants))
 }

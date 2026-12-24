@@ -5,6 +5,8 @@ import (
 
 	"crypto/cipher"
 
+	"crypto/md5"
+
 	"crypto/rc4"
 
 	"crypto/sha256"
@@ -670,7 +672,7 @@ func (site directVideoSite) mediaCandidates(body, page string) []providerMedia {
 
 	seen := make(map[string]bool)
 
-	for _, match := range site.mediaURL.FindAllString(body, -1) {
+	for _, match := range siteMediaURLMatches(site, body) {
 
 		address := resolveProviderURL(page, match)
 
@@ -1122,24 +1124,276 @@ func supjavPlayback(ctx context.Context, d *Downloader, site directVideoSite, pa
 	return site.resolveMedia(ctx, d, []providerMedia{{URL: final, Referer: bridge}})
 }
 
+var reHayavPlayerToken = regexp.MustCompile(`data-hayav-player-token="([A-Za-z0-9+/=_.-]{8,})"`)
+var reHayavPackerEval = regexp.MustCompile(`return p}\('((?:\\.|[^'])*)',(\d+),\d+,'([A-Za-z0-9|._-]+)'\.split\('\|'\)\)`)
+var reStreamtapeGetVideo = regexp.MustCompile(`(?i)/get_video\?id=([^&"]+)&expires=(\d+)&ip=([^&"]+)&token=([^&"]+)`)
+var reVinovoMetaToken = regexp.MustCompile(`(?i)<meta\s+name="token"\s+content="([0-9a-f]{12,64})"`)
+var reVinovoFileCode = regexp.MustCompile(`(?i)<meta\s+name="file_code"\s+content="([A-Za-z0-9_-]{4,64})"`)
+var reVinovoDataBase = regexp.MustCompile(`(?i)data-base="(https?://[^"]+)"`)
+var reMixdropCSRF = regexp.MustCompile(`(?i)<meta\s+name="csrf"\s+content="([0-9a-f]{12,64})"`)
+var reMixdropRef = regexp.MustCompile(`MDCore\.ref\s*=\s*"([^"]+)"`)
+
+func packerToken(index int, radix int64) string {
+	if radix < 2 || radix > 36 {
+		return ""
+	}
+	if index < 10 {
+		return strconv.Itoa(index)
+	}
+	return string(rune('a' + index - 10))
+}
+
+func unpackJSPacker(body string) string {
+	match := reHayavPackerEval.FindStringSubmatch(body)
+	if len(match) != 4 {
+		return ""
+	}
+	radix, err := strconv.ParseInt(match[2], 10, 64)
+	if err != nil {
+		return ""
+	}
+	keys := strings.Split(match[3], "|")
+	out := match[1]
+	for index := len(keys) - 1; index >= 0; index-- {
+		token := packerToken(index, radix)
+		if token == "" || keys[index] == "" {
+			continue
+		}
+		out = regexp.MustCompile(`\b` + regexp.QuoteMeta(token) + `\b`).ReplaceAllString(out, keys[index])
+	}
+	out = strings.ReplaceAll(out, `\'`, "'")
+	out = html.UnescapeString(strings.ReplaceAll(out, `\/`, "/"))
+	return out
+}
+
 func hayavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	seenTokens := map[string]bool{}
+	for _, match := range reHayavPlayerToken.FindAllStringSubmatch(body, -1) {
+		if len(match) != 2 || seenTokens[match[1]] {
+			continue
+		}
+		seenTokens[match[1]] = true
+		embedURL, err := d.hayavPilotEmbedURL(ctx, site, page, match[1])
+		if err != nil || embedURL == "" {
+			continue
+		}
+		if media, err := d.hayavEmbedPlayback(ctx, site, page, embedURL); err == nil {
+			return media, nil
+		}
+	}
 	secret := reHayavSecret.FindStringSubmatch(body)
-	if len(secret) != 2 {
-		return hayavMirrorFallback(ctx, d, site, page, body)
+	if len(secret) == 2 {
+		key := []byte("MySuperSecretKey2026")
+		if decoded, ok := decodeBase64String(secret[1]); ok {
+			xored := make([]byte, len(decoded))
+			for index := range decoded {
+				xored[index] = decoded[index] ^ key[index%len(key)]
+			}
+			if urls := scanJSONMediaURLs(string(xored)); len(urls) > 0 {
+				return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+			}
+			return hayavMirrorFallback(ctx, d, site, page, string(xored))
+		}
 	}
-	key := []byte("MySuperSecretKey2026")
-	decoded, ok := decodeBase64String(secret[1])
-	if !ok {
-		return hayavMirrorFallback(ctx, d, site, page, body)
+	return hayavMirrorFallback(ctx, d, site, page, body)
+}
+
+func (d *Downloader) hayavPilotEmbedURL(ctx context.Context, site directVideoSite, page, token string) (string, error) {
+	form := url.Values{}
+	form.Set("action", "hayav_player_pilot_source")
+	form.Set("token", token)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, site.base+"/wp-admin/admin-ajax.php", strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", err
 	}
-	xored := make([]byte, len(decoded))
-	for index := range decoded {
-		xored[index] = decoded[index] ^ key[index%len(key)]
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+	request.Header.Set("User-Agent", userAgent)
+	request.Header.Set("Referer", page)
+	request.Header.Set("X-Requested-With", "XMLHttpRequest")
+	response, err := d.doCatalogRequestWithTimeout(request, providerTimeout)
+	if err != nil {
+		return "", err
 	}
-	if urls := scanJSONMediaURLs(string(xored)); len(urls) > 0 {
-		return site.resolveMedia(ctx, d, candidatesFromURLs(page, urls))
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, 512<<10))
+	if err != nil {
+		return "", err
 	}
-	return hayavMirrorFallback(ctx, d, site, page, string(xored))
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("hayav pilot source HTTP %d", response.StatusCode)
+	}
+	var payload struct {
+		Success bool `json:"success"`
+		Data    struct {
+			HTML string `json:"html"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil || payload.Data.HTML == "" {
+		return "", errors.New("hayav pilot source 無嵌入播放器")
+	}
+	match := reNjavIframeURL.FindStringSubmatch(payload.Data.HTML)
+	if len(match) != 2 {
+		return "", errors.New("hayav pilot source 無 iframe 播放位址")
+	}
+	return resolveProviderURL(page, match[1]), nil
+}
+
+func (d *Downloader) hayavEmbedPlayback(ctx context.Context, site directVideoSite, page, embedURL string) (providerMedia, error) {
+	parsed, err := url.Parse(embedURL)
+	host := ""
+	if err == nil {
+		host = strings.ToLower(parsed.Hostname())
+	}
+	switch {
+	case strings.Contains(host, "vinovo"):
+		return d.hayavVinovoPlayback(ctx, site, page, embedURL)
+	case strings.Contains(host, "streamtape"):
+		return d.hayavStreamtapePlayback(ctx, site, page, embedURL)
+	case strings.Contains(host, "luplaylu") || strings.Contains(host, "lplaygo") || strings.Contains(host, "lulu"):
+		return d.hayavLuplayluPlayback(ctx, site, page, embedURL)
+	case strings.Contains(host, "mixdrop") || strings.Contains(host, "mxdrop"):
+		return d.hayavMixdropPlayback(ctx, site, page, embedURL)
+	}
+	embedBody, err := d.fetchProviderText(ctx, embedURL, page)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	return genericPlayback(ctx, d, site, embedURL, embedBody)
+}
+
+func (d *Downloader) hayavVinovoPlayback(ctx context.Context, site directVideoSite, page, embedURL string) (providerMedia, error) {
+	embedBody, err := d.fetchProviderText(ctx, embedURL, page)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	tokenMatch := reVinovoMetaToken.FindStringSubmatch(embedBody)
+	codeMatch := reVinovoFileCode.FindStringSubmatch(embedBody)
+	baseMatch := reVinovoDataBase.FindStringSubmatch(embedBody)
+	if len(tokenMatch) != 2 || len(codeMatch) != 2 {
+		return genericPlayback(ctx, d, site, embedURL, embedBody)
+	}
+	streamToken := ""
+	for _, apiBase := range []string{embedURL, "https://vinovo.to"} {
+		form := url.Values{}
+		form.Set("token", tokenMatch[1])
+		form.Set("_t", strconv.FormatInt(time.Now().UnixMilli(), 10))
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, apiBase+"/api/file/url/"+codeMatch[1], strings.NewReader(form.Encode()))
+		if err != nil {
+			continue
+		}
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+		request.Header.Set("User-Agent", userAgent)
+		request.Header.Set("Referer", embedURL)
+		request.Header.Set("Origin", apiBase)
+		request.Header.Set("X-Requested-With", "XMLHttpRequest")
+		request.Header.Set("X-CSRF-Token", fmt.Sprintf("%x", md5.Sum([]byte(tokenMatch[1]))))
+		response, err := d.doCatalogRequestWithTimeout(request, providerTimeout)
+		if err != nil {
+			continue
+		}
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, 64<<10))
+		response.Body.Close()
+		if readErr != nil {
+			continue
+		}
+		var payload struct {
+			Status string `json:"status"`
+			Token  string `json:"token"`
+		}
+		if err := json.Unmarshal(body, &payload); err != nil || payload.Status != "ok" || payload.Token == "" {
+			continue
+		}
+		streamToken = payload.Token
+		break
+	}
+	if streamToken == "" {
+		return genericPlayback(ctx, d, site, embedURL, embedBody)
+	}
+	candidates := []providerMedia{{URL: "https://vinovo.to/stream/" + streamToken, Referer: embedURL}}
+	if len(baseMatch) == 2 && baseMatch[1] != "" {
+		candidates = append([]providerMedia{{URL: strings.TrimRight(baseMatch[1], "/") + "/stream/" + streamToken, Referer: embedURL}}, candidates...)
+	}
+	if parsed, parseErr := url.Parse(embedURL); parseErr == nil && parsed.Host != "" && !strings.Contains(strings.ToLower(parsed.Host), "vinovo.to") {
+		candidates = append(candidates, providerMedia{URL: "https://" + parsed.Host + "/stream/" + streamToken, Referer: embedURL})
+	}
+	return site.resolveMedia(ctx, d, candidates)
+}
+
+func (d *Downloader) hayavStreamtapePlayback(ctx context.Context, site directVideoSite, page, embedURL string) (providerMedia, error) {
+	embedBody, err := d.fetchProviderText(ctx, embedURL, page)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	for _, match := range reStreamtapeGetVideo.FindAllStringSubmatch(embedBody, -1) {
+		for _, domain := range []string{"https://streamtape.net", "https://streamtape.com"} {
+			candidateBody, err := d.fetchProviderText(ctx, domain+match[0], embedURL)
+			if err != nil {
+				continue
+			}
+			if urls := scanGenericMedia(embedURL, candidateBody); len(urls) > 0 {
+				return site.resolveMedia(ctx, d, urls)
+			}
+		}
+	}
+	return genericPlayback(ctx, d, site, embedURL, embedBody)
+}
+
+func (d *Downloader) hayavLuplayluPlayback(ctx context.Context, site directVideoSite, page, embedURL string) (providerMedia, error) {
+	embedBody, err := d.fetchProviderText(ctx, embedURL, page)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	if decoded := unpackJSPacker(embedBody); decoded != "" {
+		if urls := scanGenericMedia(embedURL, decoded); len(urls) > 0 {
+			return site.resolveMedia(ctx, d, urls)
+		}
+	}
+	return genericPlayback(ctx, d, site, embedURL, embedBody)
+}
+
+func (d *Downloader) hayavMixdropPlayback(ctx context.Context, site directVideoSite, page, embedURL string) (providerMedia, error) {
+	embedBody, err := d.fetchProviderText(ctx, embedURL, page)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	csrfMatch := reMixdropCSRF.FindStringSubmatch(embedBody)
+	refMatch := reMixdropRef.FindStringSubmatch(embedBody)
+	if len(csrfMatch) == 2 && len(refMatch) == 2 {
+		form := url.Values{}
+		form.Set("csrf", csrfMatch[1])
+		form.Set("ref", refMatch[1])
+		for _, mixBase := range []string{"https://mxdrop.st", "https://mixdrop.to", "https://mixdrop.co", "https://mixdrop.ag"} {
+			request, err := http.NewRequestWithContext(ctx, http.MethodPost, mixBase+"/ajax/embed-2/"+refMatch[1], strings.NewReader(form.Encode()))
+			if err != nil {
+				continue
+			}
+			request.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+			request.Header.Set("User-Agent", userAgent)
+			request.Header.Set("Referer", embedURL)
+			request.Header.Set("Origin", mixBase)
+			request.Header.Set("X-Requested-With", "XMLHttpRequest")
+			request.Header.Set("X-CSRF-Token", csrfMatch[1])
+			response, err := d.doCatalogRequestWithTimeout(request, providerTimeout)
+			if err != nil {
+				continue
+			}
+			body, readErr := io.ReadAll(io.LimitReader(response.Body, 512<<10))
+			response.Body.Close()
+			if readErr == nil {
+				if urls := scanGenericMedia(embedURL, string(body)); len(urls) > 0 {
+					return site.resolveMedia(ctx, d, urls)
+				}
+			}
+		}
+	}
+	return genericPlayback(ctx, d, site, embedURL, embedBody)
+}
+
+func siteMediaURLMatches(site directVideoSite, body string) []string {
+	if site.mediaURL == nil {
+		return nil
+	}
+	return site.mediaURL.FindAllString(body, -1)
 }
 
 func hayavMirrorFallback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
