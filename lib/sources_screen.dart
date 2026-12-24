@@ -357,12 +357,10 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
             CheckboxListTile(
               key: ValueKey('source-visible-${source.id}'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('顯示此站源'),
-              subtitle: Text(
-                source.catalogEnabled
-                    ? '未勾選時，瀏覽介面不會顯示此站源'
-                    : source.catalogPausedReason,
-              ),
+              title: const Text('顯示此站源 勾選框'),
+              subtitle: source.catalogPausedReason.isEmpty
+                  ? null
+                  : Text(source.catalogPausedReason),
               value: widget.store.isSourceVisible(source.id),
               onChanged: (value) => value == null
                   ? null
