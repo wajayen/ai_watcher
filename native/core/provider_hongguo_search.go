@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -160,7 +161,7 @@ func (downloader *Downloader) fetchHongguoSearch(ctx context.Context, keyword st
 	reportHongguoSearchProgress(ctx, hongguoSearchEntry{Dramas: mergeHongguoSearchDramas([]Drama{}, names), Limited: true})
 	pageCtx, cancel := context.WithTimeout(ctx, hongguoSearchPageTimeout)
 	defer cancel()
-	page, pageErr := downloader.fetchHongguoSearchPage(pageCtx, keyword)
+	page, pageErr := downloader.fetchHongguoSearchPage(pageCtx, keyword, names)
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return hongguoSearchEntry{}, ctx.Err()
 	}
@@ -362,7 +363,7 @@ func hongguoTitleSearchRank(title, query string) int {
 	}
 }
 
-func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keyword string) (hongguoSearchEntry, error) {
+func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keyword string, names []Drama) (hongguoSearchEntry, error) {
 	entry := hongguoSearchEntry{Dramas: make([]Drama, 0)}
 	seen := make(map[string]bool)
 	var pageSize, received int
@@ -373,6 +374,33 @@ func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keywor
 		cancel()
 		if err != nil {
 			if pageNumber == 1 {
+				if appDramas, appErr := downloader.fetchHongguoSearchAppPage(pageCtx, keyword); appErr == nil && len(appDramas) > 0 {
+					entry.Dramas = appDramas
+					entry.Limited = true
+					entry.Warning = appendHongguoSearchWarning(entry.Warning, "紅果網頁搜索接口被風控，已改用紅果 App 搜索接口取得結果")
+					if entry.Total < len(entry.Dramas) {
+						entry.Total = len(entry.Dramas)
+					}
+					return entry, nil
+				}
+				if suggestDramas, suggestErr := downloader.fetchHongguoSearchSuggestPage(pageCtx, keyword); suggestErr == nil && len(suggestDramas) > 0 {
+					entry.Dramas = suggestDramas
+					entry.Limited = true
+					entry.Warning = appendHongguoSearchWarning(entry.Warning, "紅果網頁搜索接口被風控，已改用紅果 App 聯想搜索接口取得結果")
+					if entry.Total < len(entry.Dramas) {
+						entry.Total = len(entry.Dramas)
+					}
+					return entry, nil
+				}
+				if len(names) > 0 {
+					entry.Dramas = names
+					entry.Limited = true
+					entry.Warning = appendHongguoSearchWarning(entry.Warning, "紅果網頁搜索接口被風控，已改用紅果聯想搜索接口取得結果")
+					if entry.Total < len(entry.Dramas) {
+						entry.Total = len(entry.Dramas)
+					}
+					return entry, nil
+				}
 				return hongguoSearchEntry{}, err
 			}
 			entry.Limited = true
@@ -426,7 +454,7 @@ func (downloader *Downloader) fetchHongguoSearchPlainFallback(ctx context.Contex
 
 func (downloader *Downloader) fetchHongguoSearchAPIPage(ctx context.Context, keyword string, pageNumber int) (map[string]any, []any, error) {
 	params := url.Values{"query": {keyword}, "page": {strconv.Itoa(pageNumber)}}
-	pageURL := hongguoBaseURL + "/api/search/result?" + params.Encode()
+	pageURL := hongguoBaseURL + "/api/search/result/?" + params.Encode()
 	body, err := downloader.fetchProviderText(ctx, pageURL, hongguoBaseURL+"/")
 	if err != nil {
 		if fallbackBody, fallbackErr := downloader.fetchHongguoSearchPlainFallback(ctx, pageURL); fallbackErr == nil && strings.TrimSpace(fallbackBody) != "" {
@@ -462,3 +490,120 @@ func (downloader *Downloader) fetchHongguoSearchAPIPage(ctx context.Context, key
 	}
 	return page, rows, nil
 }
+
+func (downloader *Downloader) fetchHongguoSearchAppPage(ctx context.Context, keyword string) ([]Drama, error) {
+	extra := url.Values{
+		"query":         {keyword},
+		"tab_name":      {"feed"},
+		"search_source": {"1"},
+		"offset":        {"0"},
+		"count":         {"10"},
+		"use_correct":   {"true"},
+	}
+	payload, err := downloader.hongguoAppRequest(ctx, http.MethodGet, "/reading/bookapi/search/tab/v", extra, nil)
+	if err != nil {
+		return nil, err
+	}
+	tabs := anyList(payload["search_tabs"])
+	dramas := make([]Drama, 0, 10)
+	seen := make(map[string]bool)
+	for _, tabRaw := range tabs {
+		tab, ok := tabRaw.(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, rowRaw := range anyList(tab["data"]) {
+			row, ok := rowRaw.(map[string]any)
+			if !ok {
+				continue
+			}
+			cell := hongguoSearchCellToMap(row)
+			if cell == nil {
+				continue
+			}
+			drama := hongguoDramaFromAny(cell, "紅果搜索")
+			if drama.ID == "" || seen[drama.ID] {
+				continue
+			}
+			seen[drama.ID] = true
+			dramas = append(dramas, drama)
+		}
+	}
+	return dramas, nil
+}
+
+func (downloader *Downloader) fetchHongguoSearchSuggestPage(ctx context.Context, keyword string) ([]Drama, error) {
+	payload, appErr := downloader.hongguoAppRequest(ctx, http.MethodGet, "/reading/bookapi/search/suggest/v", url.Values{"query": {keyword}}, nil)
+	if appErr == nil {
+		rows := anyList(nestedMap(payload, "data")["query_result_v2"])
+		dramas := make([]Drama, 0, len(rows))
+		seen := make(map[string]bool)
+		for _, rowRaw := range rows {
+			row, ok := rowRaw.(map[string]any)
+			if !ok {
+				continue
+			}
+			drama := hongguoDramaFromAny(row, "紅果聯想搜索")
+			if drama.ID == "" || seen[drama.ID] {
+				continue
+			}
+			seen[drama.ID] = true
+			dramas = append(dramas, drama)
+		}
+		if len(dramas) > 0 {
+			return dramas, nil
+		}
+	}
+	return downloader.fetchHongguoSearchNames(ctx, keyword)
+}
+
+func hongguoSearchCellToMap(row map[string]any) map[string]any {
+	seriesID := firstNonEmpty(mapString(row, "book_id", "search_result_id"))
+	if seriesID == "" {
+		if inner := nestedMap(row, "video_data"); len(inner) > 0 {
+			seriesID = firstNonEmpty(mapString(inner, "series_id_str", "series_id"))
+		}
+	}
+	if seriesID == "" || !hongguoNumericID.MatchString(seriesID) {
+		return nil
+	}
+	videoData := row["video_data"]
+	if list := anyList(videoData); len(list) > 0 {
+		if first, ok := list[0].(map[string]any); ok {
+			videoData = first
+		}
+	}
+	vd, _ := videoData.(map[string]any)
+	detail := nestedMap(row, "video_detail")
+	inner := nestedMap(vd, "video_detail")
+	album := nestedMap(vd, "album_info")
+	title := ""
+	if highlight := nestedMap(row, "search_high_light"); highlight != nil {
+		title = mapString(nestedMap(highlight, "title"), "text")
+	}
+	if title == "" {
+		title = firstNonEmpty(mapString(detail, "series_title"), mapString(vd, "series_title", "title"), mapString(inner, "series_title"), mapString(album, "title"))
+	}
+	title = strings.TrimSpace(strings.NewReplacer("<", "", ">", "").Replace(title))
+	if title == "" {
+		return nil
+	}
+	out := map[string]any{
+		"series_id_str": seriesID,
+		"series_title":  title,
+	}
+	count := firstNonEmpty(mapString(detail, "episode_cnt"), mapString(vd, "episode_cnt"), mapString(inner, "episode_cnt"), mapString(album, "episode_cnt"))
+	if count != "" {
+		out["episode_cnt"] = count
+	}
+	cover := firstNonEmpty(mapString(inner, "series_cover"), mapString(vd, "series_cover", "cover"), mapString(row, "series_cover", "cover"))
+	if cover != "" {
+		out["series_cover"] = cover
+	}
+	score := firstNonEmpty(mapString(vd, "score"), mapString(inner, "score"), mapString(album, "score"))
+	if score != "" {
+		out["score"] = score
+	}
+	return out
+}
+

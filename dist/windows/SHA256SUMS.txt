@@ -1,2 +1,2 @@
-436e16504a64913c4fd1ab369f8e9218e6332bf27f7f88ca0d378ca9baacda7b  watcher-0.6.43-windows-x64.exe
-e25db2e47bca7598f6a178837cdcd690ad01ef08f0925a7a25dc9ea6b222ab7c  watcher-0.6.43-windows-x64.zip
+4a8ebc51e8a4335e3b9452cb59ec28ae1516d8f2263d2b0df9eb2fabcaee6520  watcher-0.6.44-windows-x64.exe
+609a2db66517fd189b9073c7ecdb80ad5d497d808c9e5a78fd685190177a76f5  watcher-0.6.44-windows-x64.zip

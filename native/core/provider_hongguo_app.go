@@ -27,6 +27,14 @@ const hongguoAppBaseURL = "https://api5-normal-sinfonlineb.fqnovel.com"
 
 const hongguoAppFallbackBaseURL = "https://api5-normal-sinfonlinea.fqnovel.com"
 
+var hongguoAppSearchBases = []string{
+	"https://api5-normal-sinfonlinea.fqnovel.com",
+	"https://api5-normal-lf.fqnovel.com",
+	"https://api5-normal-lq.fqnovel.com",
+	"https://api5-normal-sinfonlineb.fqnovel.com",
+	"https://api5-normal-hl.fqnovel.com",
+}
+
 const hongguoAppUserAgent = "com.phoenix.read/74532 (Linux; U; Android 16; zh_TW; 25053RT47C; Build/BP2A.250605.031.A3)"
 
 type hongguoCatalogCursor struct {
@@ -172,6 +180,7 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 			return nil, err
 		}
 	}
+	searchPath := strings.Contains(path, "/reading/bookapi/search/")
 	attempts := downloader.cfg.Retries
 	if attempts < 1 {
 		attempts = 1
@@ -219,6 +228,18 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 				signHongguoCommentRequest(prepared, commentNonce, now)
 			} else {
 				signHongguoRequest(prepared, body, now)
+				if searchPath {
+					if argusHeaders, argusErr := hongguoArgusPlaybackHeaders(prepared.URL.RawQuery, body, now.Unix()); argusErr == nil {
+						for key, value := range argusHeaders {
+							prepared.Header.Set(key, value)
+						}
+					}
+					prepared.Header.Set("Accept", "application/json; charset=utf-8,application/x-protobuf")
+					prepared.Header.Set("passport-sdk-version", "50561")
+					prepared.Header.Set("x-ss-dp", "8662")
+					prepared.Header.Set("x-tt-store-region", "cn")
+					prepared.Header.Set("x-tt-store-region-src", "did")
+				}
 			}
 		})
 		if err != nil {
@@ -245,7 +266,9 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 		if len(content) == 0 || len(content) > providerMaxBodyBytes {
 			lastErr = errors.New("红果 App 接口未返回有效数据")
 			if attempt < attempts-1 {
-				if attempt == 0 {
+				if searchPath {
+					base = hongguoAppSearchBases[(attempt+1)%len(hongguoAppSearchBases)]
+				} else if attempt == 0 {
 					base = hongguoAppFallbackBaseURL
 				}
 				continue
