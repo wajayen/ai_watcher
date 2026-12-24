@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'remote_widgets.dart';
 import 'subtitle_appearance.dart';
 import 'subtitle_import.dart';
+import 'subtitle_search.dart';
 
 class PlayerTracksDialog extends StatefulWidget {
   const PlayerTracksDialog({
@@ -14,6 +15,7 @@ class PlayerTracksDialog extends StatefulWidget {
     required this.player,
     required this.isCurrent,
     required this.importBudget,
+    this.searchTitle,
     this.television = false,
     this.onAudioSelected,
     this.onSubtitleSelected,
@@ -26,6 +28,7 @@ class PlayerTracksDialog extends StatefulWidget {
   final Player player;
   final bool Function() isCurrent;
   final SubtitleImportBudget importBudget;
+  final String? searchTitle;
   final bool television;
   final void Function(AudioTrack)? onAudioSelected;
   final void Function(SubtitleTrack)? onSubtitleSelected;
@@ -105,6 +108,59 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
     if (text == null || !mounted || !widget.isCurrent()) return;
     widget.importBudget.consume();
     final track = SubtitleTrack.data(text, title: '外掛字幕');
+    await widget.player.setSubtitleTrack(track);
+    if (widget.isCurrent()) widget.onSubtitleSelected?.call(track);
+  });
+
+  Future<void> _autoSearch() => _run(() async {
+    if (!widget.importBudget.available) return;
+    final query = (widget.searchTitle ?? '').trim();
+    if (query.isEmpty) {
+      throw const FormatException('無法取得劇名，無法自動搜尋字幕');
+    }
+    final candidates = await searchSubtitles(query);
+    if (candidates.isEmpty) {
+      throw const FormatException('射手網找不到相符的字幕');
+    }
+    if (!mounted || !widget.isCurrent()) return;
+    final chosen = await showDialog<SubtitleCandidate>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('選擇字幕（射手網）'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final candidate in candidates)
+                  ListTile(
+                    title: Text(candidate.title),
+                    subtitle: Text(
+                      [
+                        candidate.format,
+                        candidate.languages,
+                      ].where((part) => part.isNotEmpty).join(' · '),
+                    ),
+                    onTap: () => Navigator.pop(context, candidate),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted || !widget.isCurrent()) return;
+    final text = await downloadSubtitle(chosen);
+    if (!mounted || !widget.isCurrent()) return;
+    widget.importBudget.consume();
+    final track = SubtitleTrack.data(text, title: '自動搜尋 · ${chosen.title}');
     await widget.player.setSubtitleTrack(track);
     if (widget.isCurrent()) widget.onSubtitleSelected?.call(track);
   });
@@ -252,6 +308,7 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
                 false,
                 _import,
               ),
+              _option('subtitle-search', '自動搜尋字幕（射手網）', false, _autoSearch),
               const Text('外掛字幕僅套用目前影片；支援 UTF-8、UTF-16，最多 4 MB。'),
               const SizedBox(height: 12),
               const Text('字幕校時'),

@@ -61,7 +61,6 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
         : '上次蹿連的裝置';
   }
 
-
   void _changed() {
     if (!mounted) return;
     if (link.store.profileEpoch != _epoch || link.store.locked) {
@@ -212,9 +211,7 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      subtitle: Text(
-                        _subtitle(link, peer),
-                      ),
+                      subtitle: Text(_subtitle(link, peer)),
                       trailing: PopupMenuButton<String>(
                         tooltip: '裝置操作',
                         enabled: !_busy && !link.connecting,

@@ -7,7 +7,6 @@ import 'package:watcher/lan_controller.dart';
 import 'package:watcher/local_store.dart';
 import 'fixtures.dart';
 
-
 class ForegroundRepository extends FixtureRepository {
   String generation = '';
   int starts = 0;
@@ -38,7 +37,8 @@ class ForegroundRepository extends FixtureRepository {
     }
     if (command == 'poll') return {};
     if (command == 'networkState' || command == 'networkChanged') {
-      if (generation.isEmpty || data['generation'] != generation) return {'alive': false};
+      if (generation.isEmpty || data['generation'] != generation)
+        return {'alive': false};
       return info();
     }
     return {};
@@ -46,7 +46,8 @@ class ForegroundRepository extends FixtureRepository {
 }
 
 class DeferredForegroundController extends LanController {
-  DeferredForegroundController(super.repository, super.store) : super(kind: 'computer');
+  DeferredForegroundController(super.repository, super.store)
+    : super(kind: 'computer');
   @override
   bool get deferForegroundServiceStart => true;
 }
@@ -60,16 +61,14 @@ void main() {
     final repository = ForegroundRepository();
     final calls = <String>[];
     const channel = MethodChannel('duanju/device');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      channel,
-      (MethodCall call) async {
-        if (call.method == 'lanBackground') {
-          calls.add(call.arguments['enabled'].toString());
-        }
-        if (call.method == 'lanStatus') return {'active': true};
-        return null;
-      },
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+          if (call.method == 'lanBackground') {
+            calls.add(call.arguments['enabled'].toString());
+          }
+          if (call.method == 'lanStatus') return {'active': true};
+          return null;
+        });
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final controller = DeferredForegroundController(repository, store);
     try {

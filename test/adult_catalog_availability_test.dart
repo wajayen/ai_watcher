@@ -33,12 +33,13 @@ void main() {
             store.visibleSources,
           ).singleWhere((g) => g.id == 'adult');
           expect(adult.sources.map((s) => s.id), [
-            'avbebe', 'xiaoyakankan', 'missav', 'jable', 'hayav',
+            'avbebe',
+            'xiaoyakankan',
+            'missav',
+            'jable',
+            'hayav',
           ]);
-          expect(
-            store.sources.map((s) => s.id),
-            containsAll(['18jav']),
-          );
+          expect(store.sources.map((s) => s.id), containsAll(['18jav']));
           final repository = SourceFixtureRepository();
           final updater = LibraryUpdater(repository, store);
           await updater.update(
@@ -46,15 +47,10 @@ void main() {
           );
           expect(
             repository.operations,
-            containsAll([
-              'avbebe:update',
-              'xiaoyakankan:update',
-            ]),
+            containsAll(['avbebe:update', 'xiaoyakankan:update']),
           );
           expect(
-            repository.operations.any(
-              (s) => s.startsWith('18jav:'),
-            ),
+            repository.operations.any((s) => s.startsWith('18jav:')),
             isFalse,
           );
           updater.dispose();

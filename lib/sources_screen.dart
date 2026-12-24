@@ -165,11 +165,11 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
       await Future.wait([
         for (final source in targets)
           (() async {
-          final revision = _revisions[source.id] ?? 0;
-          try {
-            final status = await widget.repository
-                .sourceStatus(source.id)
-                .timeout(_sourceStatusTimeout);
+            final revision = _revisions[source.id] ?? 0;
+            try {
+              final status = await widget.repository
+                  .sourceStatus(source.id)
+                  .timeout(_sourceStatusTimeout);
               if (!mounted ||
                   epoch != widget.store.profileEpoch ||
                   revision != (_revisions[source.id] ?? 0)) {
@@ -186,8 +186,8 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
                 setState(() => _errors[source.id] = error.toString());
               }
             }
-            })(),
-        ]);
+          })(),
+      ]);
     } finally {
       _polling = false;
     }

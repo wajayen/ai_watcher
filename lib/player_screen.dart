@@ -1204,6 +1204,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           player: _player,
           television: _television,
           importBudget: _trackPreferences.importBudget,
+          searchTitle: widget.detail.drama.title,
           onAudioSelected: (track) => _trackPreferences.capture(
             _player,
             _plan!,

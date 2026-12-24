@@ -50,3 +50,8 @@
 ## 修正範圍
 
 程式修改僅限使用者明確提出的錯誤與問題本身，不得任意擴大修正範圍；每次修正前確認影響檔案與呼叫鏈，避免修 A 壞 B。超出範圍的重構或清理需先徵得使用者同意。
+
+## 瀏覽器操作
+
+網頁操作一律在背景進行：優先使用 Codex in-app browser（createBrowserTab 帶 visible:false）；需要真實瀏覽器 DOM 時使用代理專屬 Chrome profile 視窗 `C:\ai\code\ai_watcher\.chrome-agent\profile`，啟動時帶 `--window-position=-32000,0` 移離桌面，必要時用 user32 SetWindowPos 移出畫面。不得關閉、Raise 或移動使用者日常的 Chrome profile「偉傑」視窗。
+

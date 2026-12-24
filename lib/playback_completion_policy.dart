@@ -28,7 +28,8 @@ class PlaybackCompletionPolicy {
         ? position
         : savedPosition;
     if (duration > Duration.zero && effectivePosition < duration - tolerance) {
-      final nearEnd = completed && effectivePosition >= duration - nearEndMargin;
+      final nearEnd =
+          completed && effectivePosition >= duration - nearEndMargin;
       if (!nearEnd) return PlaybackCompletionAction.recover;
     }
     if (autoAdvance &&

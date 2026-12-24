@@ -134,10 +134,8 @@ class ShutdownCoordinator {
     _participants.remove(owner);
   }
 
-  Listenable get curtainState =>
-      Listenable.merge([active, curtainSuppressed]);
-  void suppressCurtain(bool value) =>
-      curtainSuppressed.value = value;
+  Listenable get curtainState => Listenable.merge([active, curtainSuppressed]);
+  void suppressCurtain(bool value) => curtainSuppressed.value = value;
 
   Future<void> close() =>
       _closing ??= _close().catchError((Object error, StackTrace stack) {

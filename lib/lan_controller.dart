@@ -268,37 +268,53 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> refreshPeerCatalogs() async {
     if (_disposed || !receiving || _catalogPeers.isEmpty) return;
-    final targets = _peers.where((peer) => _catalogPeers.contains(peer.id)).toList();
+    final targets = _peers
+        .where((peer) => _catalogPeers.contains(peer.id))
+        .toList();
     if (targets.isEmpty) return;
     await Future.wait(
       targets.map((peer) async {
         try {
           _peerCatalogs[peer.id] = await _peerCatalog(peer);
         } catch (error) {
-          _peerCatalogs[peer.id] = LanPeerCatalogPreview.failed(error.toString());
+          _peerCatalogs[peer.id] = LanPeerCatalogPreview.failed(
+            error.toString(),
+          );
         }
-      },
-    ));
+      }),
+    );
     _notify();
   }
 
   Future<LanPeerCatalogPreview> _peerCatalog(LanPeer peer) async {
     final current = connection;
     final shared =
-        current != null && current.peer.id == peer.id && current.peer.pin == peer.pin;
+        current != null &&
+        current.peer.id == peer.id &&
+        current.peer.pin == peer.pin;
     final token = shared
         ? current.token
         : lanText(
-            (await _native('allow', {'deviceId': peer.id, 'pin': peer.pin}))['token'],
+            (await _native('allow', {
+              'deviceId': peer.id,
+              'pin': peer.pin,
+            }))['token'],
             64,
           );
-    final addresses = retryPolicy.candidates(peer.id, peer.addresses, automatic: true);
+    final addresses = retryPolicy.candidates(
+      peer.id,
+      peer.addresses,
+      automatic: true,
+    );
     final candidates = addresses.isEmpty ? [''] : addresses;
     Object? lastError;
     for (final address in candidates) {
       try {
         if (!shared) {
-          final grant = await _native('allow', {'deviceId': peer.id, 'pin': peer.pin});
+          final grant = await _native('allow', {
+            'deviceId': peer.id,
+            'pin': peer.pin,
+          });
           await _native('request', {
             'deviceId': peer.id,
             'pin': peer.pin,
@@ -333,13 +349,18 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             .whereType<String>()
             .where((title) => title.isNotEmpty)
             .toList();
-        return LanPeerCatalogPreview(ok: true, total: rows.length, titles: titles);
+        return LanPeerCatalogPreview(
+          ok: true,
+          total: rows.length,
+          titles: titles,
+        );
       } catch (error) {
         lastError = error;
       }
     }
     throw lastError ?? StateError('無法取得裝置目錄');
   }
+
   String get connectionLabel => connection != null
       ? '已連線 · ${connection!.peer.name}'
       : _connecting
@@ -536,15 +557,21 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             await LanBackground.setActive(false);
           }
         },
-        '停止下載分享': () async { await _closeDownloadShares(); },
+        '停止下載分享': () async {
+          await _closeDownloadShares();
+        },
         '停止區網服務': () async {
           final generation = _stoppingGeneration;
           if (generation.isEmpty) return;
           await repository.lan('stop', {'generation': generation});
           if (_stoppingGeneration == generation) _stoppingGeneration = '';
         },
-        '取消播放交接': () async { await _cancelIncomingPlayback(); },
-        '停止區網探索': () async { await _closeDiscovery(); },
+        '取消播放交接': () async {
+          await _cancelIncomingPlayback();
+        },
+        '停止區網探索': () async {
+          await _closeDiscovery();
+        },
         '撤銷區網公告': () async {
           if (registration == null) return;
           if (_disposed) {
@@ -1042,8 +1069,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         if (run != _run || _disposed) return;
         if (data['event'] != null) {
           unawaited(_event(lanMap(data['event']), run, generation));
-        }
-        else {
+        } else {
           await Future<void>.delayed(const Duration(milliseconds: 500));
         }
       } catch (failure) {
@@ -1427,19 +1453,19 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         _foregroundStartDenied = false;
         unawaited(
           LanBackground.setActive(true)
-          .then((_) {
-              _foregroundActive = true;
-            })
-          .catchError((Object error) {
-            _foregroundStartPending = true;
-            if (error.toString().contains('mAllowStartForeground')) {
-              _foregroundStartDenied = true;
-            }
-            AppDiagnostics.record(
-              'lan_foreground_start_failed',
-              message: error,
-            );
-          }),
+              .then((_) {
+                _foregroundActive = true;
+              })
+              .catchError((Object error) {
+                _foregroundStartPending = true;
+                if (error.toString().contains('mAllowStartForeground')) {
+                  _foregroundStartDenied = true;
+                }
+                AppDiagnostics.record(
+                  'lan_foreground_start_failed',
+                  message: error,
+                );
+              }),
         );
       }
       unawaited(
