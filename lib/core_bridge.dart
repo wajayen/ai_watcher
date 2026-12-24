@@ -298,31 +298,35 @@ class NativeRepository extends AppRepository {
         .toList();
     final groups = <AggregateSearchGroup>[];
     final failed = <String>[];
-    await Future.wait(candidates.map((site) async {
-      try {
-        final page = await catalogFor(
-          Object(),
-          site.id,
-          page: 1,
-          query: query,
-          category: '',
-          force: false,
-        );
-        var rate = 0.0;
+    await Future.wait(
+      candidates.map((site) async {
         try {
-          rate = (await sourceStatus(site.id)).routeSuccessRate;
-        } catch (_) {}
-        groups.add(AggregateSearchGroup(
-          source: site,
-          dramas: page.items,
-          successRate: rate,
-          warning: page.warning,
-          degraded: rate > 0 && rate < 30,
-        ));
-      } catch (_) {
-        failed.add(site.id);
-      }
-    }));
+          final page = await catalogFor(
+            Object(),
+            site.id,
+            page: 1,
+            query: query,
+            category: '',
+            force: false,
+          );
+          var rate = 0.0;
+          try {
+            rate = (await sourceStatus(site.id)).routeSuccessRate;
+          } catch (_) {}
+          groups.add(
+            AggregateSearchGroup(
+              source: site,
+              dramas: page.items,
+              successRate: rate,
+              warning: page.warning,
+              degraded: rate > 0 && rate < 30,
+            ),
+          );
+        } catch (_) {
+          failed.add(site.id);
+        }
+      }),
+    );
     groups.sort((a, b) {
       final aRank = a.degraded ? 1 : 0;
       final bRank = b.degraded ? 1 : 0;
@@ -1077,8 +1081,12 @@ class NativeRepository extends AppRepository {
     return BatchSearchDownloadSummary(
       added: intValue(result['added']),
       dramas: intValue(result['dramas']),
-      failed: (result['failed'] as List?)?.map((item) => '').toList() ?? const <String>[],
-      warnings: (result['warnings'] as List?)?.map((item) => '').toList() ?? const <String>[],
+      failed:
+          (result['failed'] as List?)?.map((item) => '').toList() ??
+          const <String>[],
+      warnings:
+          (result['warnings'] as List?)?.map((item) => '').toList() ??
+          const <String>[],
     );
   }
 
@@ -1188,4 +1196,3 @@ class NativeRepository extends AppRepository {
     } catch (_) {}
   }
 }
-

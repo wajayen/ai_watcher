@@ -36,9 +36,7 @@ extension _HomeCatalogView on _HomeScreenState {
               label: Text(_batchDownloading ? '批量下載中…' : '批量下載搜索結果'),
             ),
           ),
-        if (_searchVisible &&
-            !television &&
-            _search.text.trim().isNotEmpty)
+        if (_searchVisible && !television && _search.text.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: OutlinedButton.icon(
@@ -486,4 +484,3 @@ extension _HomeCatalogView on _HomeScreenState {
     );
   }
 }
-

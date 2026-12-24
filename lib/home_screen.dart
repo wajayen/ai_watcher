@@ -601,9 +601,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('聚合搜索失敗：$error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('聚合搜索失敗：$error')));
       }
     } finally {
       if (mounted) setState(() => _aggregateSearching = false);
@@ -639,17 +639,26 @@ class _HomeScreenState extends State<HomeScreen> {
     if (query.isEmpty || _batchDownloading) return;
     setState(() => _batchDownloading = true);
     try {
-      final summary = await widget.repository.batchSearchDownload(_group.id, query);
+      final summary = await widget.repository.batchSearchDownload(
+        _group.id,
+        query,
+      );
       if (!mounted) return;
       final failedText = summary.failed.isEmpty
           ? ''
           : '；${summary.failed.length} 部未取得分集';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('批量下載已加入 ${summary.added} 集（共 ${summary.dramas} 部）$failedText')),
+        SnackBar(
+          content: Text(
+            '批量下載已加入 ${summary.added} 集（共 ${summary.dramas} 部）$failedText',
+          ),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('批量下載失敗：$error')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('批量下載失敗：$error')));
     } finally {
       if (mounted) setState(() => _batchDownloading = false);
     }
@@ -1162,6 +1171,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 }
+
 class _AggregateSearchSheet extends StatelessWidget {
   const _AggregateSearchSheet({
     required this.summary,
@@ -1182,8 +1192,10 @@ class _AggregateSearchSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('跨站聚合搜索 · $query',
-                style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              '跨站聚合搜索 · $query',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             if (summary.failedSources.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -1207,30 +1219,34 @@ class _AggregateSearchSheet extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
                         child: Row(
                           children: [
-                            Text(group.source.entryName,
-                                style: Theme.of(context)
-                                    .textTheme.titleSmall),
+                            Text(
+                              group.source.entryName,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
                             const SizedBox(width: 8),
                             if (group.successRate > 0)
                               Chip(
                                 label: Text(
-                                    '成功率 ${group.successRate.toStringAsFixed(0)}%'),
+                                  '成功率 ${group.successRate.toStringAsFixed(0)}%',
+                                ),
                                 visualDensity: VisualDensity.compact,
                               ),
                             if (group.degraded)
                               Chip(
                                 label: const Text('低成功率 · 降權'),
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme.errorContainer,
+                                backgroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.errorContainer,
                                 visualDensity: VisualDensity.compact,
                               ),
                             if (group.warning.isNotEmpty)
                               Expanded(
-                                child: Text(group.warning,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme.bodySmall),
+                                child: Text(
+                                  group.warning,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                               ),
                           ],
                         ),
@@ -1238,16 +1254,19 @@ class _AggregateSearchSheet extends StatelessWidget {
                       if (group.dramas.isEmpty)
                         const Padding(
                           padding: EdgeInsets.only(left: 8, bottom: 4),
-                          child: Text('沒有符合的作品',
-                              style: TextStyle(fontSize: 13)),
+                          child: Text(
+                            '沒有符合的作品',
+                            style: TextStyle(fontSize: 13),
+                          ),
                         )
                       else
                         for (final drama in group.dramas.take(8))
                           ListTile(
                             dense: true,
                             title: Text(drama.title),
-                            subtitle: Text(drama.episodes > 0
-                                ? '${drama.episodes} 集' : ''),
+                            subtitle: Text(
+                              drama.episodes > 0 ? '${drama.episodes} 集' : '',
+                            ),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () {
                               Navigator.of(context).pop();

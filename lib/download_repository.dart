@@ -14,7 +14,8 @@ class BatchSearchDownloadSummary {
   final List<String> failed;
   final List<String> warnings;
 }
-mixin DownloadRepository {
+
+mixin DownloadRepository {
   Future<Map<String, dynamic>> downloadTransfer(
     String command, {
     String id = '',
@@ -104,5 +105,3 @@ class BatchSearchDownloadSummary {
     int quality = 0,
   }) => enqueueDownloads(detail, episodes, quality: quality);
 }
-
-
