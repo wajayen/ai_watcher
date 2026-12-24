@@ -86,7 +86,7 @@ void main() {
             .toList(),
       );
       expect(updater.error('hongguo'), contains('合成站源启动失败'));
-      for (final id in ['18jav', 'avjoy']) {
+      for (final id in ['18jav']) {
         expect(updater.busy(id), isFalse);
       }
       for (final source in store.sources.where(

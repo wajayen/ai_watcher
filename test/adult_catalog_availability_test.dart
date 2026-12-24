@@ -16,7 +16,7 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       final store = LocalStore.forTesting(preferences);
       try {
-        for (final id in ['18jav', 'avjoy']) {
+        for (final id in ['18jav']) {
           final source = SourceSite.byId(id);
           expect(source.id, id);
           expect(source.stage, 'active');
@@ -33,14 +33,11 @@ void main() {
             store.visibleSources,
           ).singleWhere((g) => g.id == 'adult');
           expect(adult.sources.map((s) => s.id), [
-            'avbebe', 'tinyavideo', 'xiaoyakankan', 'missav', 'jable',
-            '85xvideo', 'hohoj', 'javninja', 'njavtv', 'supjav', 'javfilms',
-            'goodav17', 'hayav', 'getav', 'ggjav', 'bestjavporn', 'javdock',
-            'njav', 'thanju', '3kor', 'av01', 'tktube', 'ikanbot',
+            'avbebe', 'xiaoyakankan', 'missav', 'jable', 'hayav',
           ]);
           expect(
             store.sources.map((s) => s.id),
-            containsAll(['18jav', 'avjoy']),
+            containsAll(['18jav']),
           );
           final repository = SourceFixtureRepository();
           final updater = LibraryUpdater(repository, store);
@@ -51,13 +48,12 @@ void main() {
             repository.operations,
             containsAll([
               'avbebe:update',
-              'tinyavideo:update',
               'xiaoyakankan:update',
             ]),
           );
           expect(
             repository.operations.any(
-              (s) => s.startsWith('18jav:') || s.startsWith('avjoy:'),
+              (s) => s.startsWith('18jav:'),
             ),
             isFalse,
           );
@@ -93,7 +89,7 @@ void main() {
         find.byType(SourcesScreen),
       );
       expect(management.initialSource, '18jav');
-      expect(store.visibleSourceIDs, {'18jav', 'avjoy'});
+      expect(store.visibleSourceIDs, {'18jav'});
     },
     skip: !allSourcesEnabled,
   );

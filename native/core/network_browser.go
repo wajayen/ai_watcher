@@ -193,18 +193,23 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 	if isAdultEdgeHost(request.URL.Hostname()) && transport.edge != nil {
 		html, err := transport.edge.fetchPage(request.Context(), request.URL.String())
 		if err != nil {
-			return nil, publicError(err)
+			if transport.record != nil {
+				transport.record(diagnosticEvent{Event: "network.edge_fallback", Level: "warn", Source: providerSourceForURL(request.URL.String()),
+					Host: request.URL.Hostname(), Client: "edge-cdp",
+					Message: "Edge browser page failed, falling back to TLS HTTP: " + err.Error()})
+			}
+		} else {
+			if transport.record != nil {
+				transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: providerSourceForURL(request.URL.String()),
+					Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
+					ResponseType: "text/html", Message: "Adult source Edge browser unlock page fetched"})
+			}
+			return &http.Response{
+				Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
+				Header: http.Header{"Content-Type": {"text/html; charset=UTF-8"}},
+				Body:   io.NopCloser(strings.NewReader(html)), Request: request,
+			}, nil
 		}
-		if transport.record != nil {
-			transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: source18JAV,
-				Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
-				ResponseType: "text/html", Message: "18JAV Edge browser unlock page fetched"})
-		}
-		return &http.Response{
-			Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
-			Header: http.Header{"Content-Type": {"text/html; charset=UTF-8"}},
-			Body:   io.NopCloser(strings.NewReader(html)), Request: request,
-		}, nil
 	}
 	client, err := transport.client(request)
 	if err != nil {
