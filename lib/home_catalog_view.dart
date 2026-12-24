@@ -37,6 +37,17 @@ extension _HomeCatalogView on _HomeScreenState {
             ),
           ),
         if (_searchVisible &&
+            !television &&
+            _search.text.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: OutlinedButton.icon(
+              onPressed: _aggregateSearching ? null : _aggregateSearch,
+              icon: const Icon(Icons.search_rounded, size: 18),
+              label: Text(_aggregateSearching ? '聚合搜索中…' : '跨站聚合搜索'),
+            ),
+          ),
+        if (_searchVisible &&
             _search.text.trim().isEmpty &&
             widget.store.recentSearches.isNotEmpty)
           Padding(

@@ -18,6 +18,7 @@ import 'detail_screen.dart';
 import 'downloads_screen.dart';
 import 'local_store.dart';
 import 'lan_screen.dart';
+import 'aggregate_search.dart';
 import 'models.dart';
 import 'remote_widgets.dart';
 import 'widgets.dart';
@@ -580,6 +581,35 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  bool _aggregateSearching = false;
+
+  Future<void> _aggregateSearch() async {
+    final query = _search.text.trim();
+    if (query.isEmpty) return;
+    setState(() => _aggregateSearching = true);
+    try {
+      final summary = await widget.repository.aggregateSearch(query);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => _AggregateSearchSheet(
+          summary: summary,
+          query: query,
+          onOpen: _openDrama,
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('聚合搜索失敗：$error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _aggregateSearching = false);
+    }
+  }
+
   void _submitSearch(String query) {
     if (_showRecommendations) {
       _showRecommendations = false;
@@ -1132,8 +1162,105 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 }
+class _AggregateSearchSheet extends StatelessWidget {
+  const _AggregateSearchSheet({
+    required this.summary,
+    required this.query,
+    required this.onOpen,
+  });
+  final AggregateSearchSummary summary;
+  final String query;
+  final void Function(Drama drama) onOpen;
 
-
-
-
-
+  @override
+  Widget build(BuildContext context) {
+    final groups = summary.groups;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('跨站聚合搜索 · $query',
+                style: Theme.of(context).textTheme.titleMedium),
+            if (summary.failedSources.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '以下站源搜索失敗：${summary.failedSources.join(', ')}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            if (groups.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text('沒有站源返回結果'),
+              )
+            else
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final group in groups) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
+                        child: Row(
+                          children: [
+                            Text(group.source.entryName,
+                                style: Theme.of(context)
+                                    .textTheme.titleSmall),
+                            const SizedBox(width: 8),
+                            if (group.successRate > 0)
+                              Chip(
+                                label: Text(
+                                    '成功率 ${group.successRate.toStringAsFixed(0)}%'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (group.degraded)
+                              Chip(
+                                label: const Text('低成功率 · 降權'),
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme.errorContainer,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (group.warning.isNotEmpty)
+                              Expanded(
+                                child: Text(group.warning,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme.bodySmall),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (group.dramas.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 8, bottom: 4),
+                          child: Text('沒有符合的作品',
+                              style: TextStyle(fontSize: 13)),
+                        )
+                      else
+                        for (final drama in group.dramas.take(8))
+                          ListTile(
+                            dense: true,
+                            title: Text(drama.title),
+                            subtitle: Text(drama.episodes > 0
+                                ? '${drama.episodes} 集' : ''),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              onOpen(drama);
+                            },
+                          ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

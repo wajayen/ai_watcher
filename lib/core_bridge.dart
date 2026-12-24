@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 export 'app_repository.dart';
 import 'app_repository.dart';
+import 'aggregate_search.dart';
 import 'models.dart';
 import 'download_repository.dart';
 import 'background_downloads.dart';
@@ -289,6 +290,47 @@ class NativeRepository extends AppRepository {
   Future<void> cancelSuggestions() => _cancelReads('suggestions');
   @override
   Future<void> cancelRecommendations() => _cancelReads('recommendations-');
+
+  @override
+  Future<AggregateSearchSummary> aggregateSearch(String query) async {
+    final candidates = SourceSite.values
+        .where((site) => site.catalogEnabled && sourceSearch(site.id).online)
+        .toList();
+    final groups = <AggregateSearchGroup>[];
+    final failed = <String>[];
+    await Future.wait(candidates.map((site) async {
+      try {
+        final page = await catalogFor(
+          Object(),
+          site.id,
+          page: 1,
+          query: query,
+          category: '',
+          force: false,
+        );
+        var rate = 0.0;
+        try {
+          rate = (await sourceStatus(site.id)).routeSuccessRate;
+        } catch (_) {}
+        groups.add(AggregateSearchGroup(
+          source: site,
+          dramas: page.items,
+          successRate: rate,
+          warning: page.warning,
+          degraded: rate > 0 && rate < 30,
+        ));
+      } catch (_) {
+        failed.add(site.id);
+      }
+    }));
+    groups.sort((a, b) {
+      final aRank = a.degraded ? 1 : 0;
+      final bRank = b.degraded ? 1 : 0;
+      if (aRank != bRank) return aRank - bRank;
+      return b.successRate.compareTo(a.successRate);
+    });
+    return AggregateSearchSummary(groups: groups, failedSources: failed);
+  }
 
   @override
   Future<CatalogPage> recommendations(

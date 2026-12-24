@@ -1,3 +1,4 @@
+import 'aggregate_search.dart';
 import 'catalog_updates.dart';
 import 'models.dart';
 import 'ranking_models.dart';
@@ -19,6 +20,9 @@ mixin CatalogRepository {
     'mvffm' => const SourceSearch(online: true),
     _ => const SourceSearch(),
   };
+
+  Future<AggregateSearchSummary> aggregateSearch(String query) async =>
+      const AggregateSearchSummary(groups: [], failedSources: []);
 
   Future<void> cancelCatalog() async {}
   Future<void> cancelCatalogFor(Object owner) => cancelCatalog();
