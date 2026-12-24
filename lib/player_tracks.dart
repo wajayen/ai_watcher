@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'remote_widgets.dart';
 import 'subtitle_appearance.dart';
+import 'subtitle_asr.dart';
 import 'subtitle_import.dart';
 import 'subtitle_search.dart';
 
@@ -16,6 +17,10 @@ class PlayerTracksDialog extends StatefulWidget {
     required this.isCurrent,
     required this.importBudget,
     this.searchQueries,
+    this.mediaPath = '',
+    this.asrApiUrl = '',
+    this.asrApiKey = '',
+    this.asrModel = 'whisper-1',
     this.television = false,
     this.onAudioSelected,
     this.onSubtitleSelected,
@@ -29,6 +34,10 @@ class PlayerTracksDialog extends StatefulWidget {
   final bool Function() isCurrent;
   final SubtitleImportBudget importBudget;
   final List<String>? searchQueries;
+  final String mediaPath;
+  final String asrApiUrl;
+  final String asrApiKey;
+  final String asrModel;
   final bool television;
   final void Function(AudioTrack)? onAudioSelected;
   final void Function(SubtitleTrack)? onSubtitleSelected;
@@ -122,7 +131,22 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
     final candidates = outcome.candidates;
     if (candidates.isEmpty) {
       final detail = outcome.notes.isEmpty ? '無' : outcome.notes.join('；');
-      throw FormatException('自動搜尋沒有可用字幕（$detail）');
+      final fallback = await _recognizeAudio();
+      if (fallback?.subtitle.text.isNotEmpty ?? false) {
+        if (!mounted || !widget.isCurrent()) return;
+        widget.importBudget.consume();
+        final track = SubtitleTrack.data(
+          fallback!.subtitle.text,
+          title: 'AI 音軌辨識 · ${fallback.subtitle.model}',
+        );
+        await widget.player.setSubtitleTrack(track);
+        if (widget.isCurrent()) widget.onSubtitleSelected?.call(track);
+        return;
+      }
+      final fallbackError = fallback?.error ?? '';
+      throw FormatException(
+        '自動搜尋沒有可用字幕（$detail）${fallbackError.isEmpty ? '' : '；AI 音軌辨識備援：$fallbackError'}',
+      );
     }
     if (!mounted || !widget.isCurrent()) return;
     final chosen = await showDialog<SubtitleCandidate>(
@@ -168,6 +192,22 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
     await widget.player.setSubtitleTrack(track);
     if (widget.isCurrent()) widget.onSubtitleSelected?.call(track);
   });
+
+  Future<({AsrSubtitle subtitle, String error})?> _recognizeAudio() async {
+    final path = widget.mediaPath.trim();
+    if (path.isEmpty || widget.asrApiKey.trim().isEmpty) return null;
+    try {
+      final subtitle = await generateAsrSubtitle(
+        path,
+        apiUrl: widget.asrApiUrl,
+        apiKey: widget.asrApiKey,
+        model: widget.asrModel,
+      );
+      return (subtitle: subtitle, error: '');
+    } catch (error) {
+      return (subtitle: AsrSubtitle(text: '', model: ''), error: '$error');
+    }
+  }
 
   Widget _timingButton(String key, String label, double? delta) {
     final enabled =

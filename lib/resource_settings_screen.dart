@@ -94,6 +94,9 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
   final _hongguoCookie = TextEditingController();
   final _signerUrl = TextEditingController();
   final _signerToken = TextEditingController();
+  final _asrUrl = TextEditingController();
+  final _asrKey = TextEditingController();
+  final _asrModel = TextEditingController();
   late final int _epoch = widget.store.profileEpoch;
   ResourceSettings? _settings;
   String _mode = 'auto';
@@ -105,7 +108,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
       _busy = false,
       _showProxy = false,
       _showHongguoCookie = false,
-      _showSignerToken = false;
+      _showSignerToken = false,
+      _showAsrKey = false;
   String? _error;
   bool get _allowed =>
       widget.store.profileEpoch == _epoch &&
@@ -124,6 +128,9 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
     _hongguoCookie.dispose();
     _signerUrl.dispose();
     _signerToken.dispose();
+    _asrUrl.dispose();
+    _asrKey.dispose();
+    _asrModel.dispose();
     super.dispose();
   }
 
@@ -138,6 +145,9 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
         _hongguoCookie.text = settings.hongguoCookie;
         _signerUrl.text = settings.openhgSignerUrl;
         _signerToken.text = settings.openhgSignerToken;
+        _asrUrl.text = settings.asrApiUrl;
+        _asrKey.text = settings.asrApiKey;
+        _asrModel.text = settings.asrModel;
         _catalog = settings.catalogConcurrency;
         _interval = settings.catalogIntervalMs;
         _downloads = settings.downloadConcurrency;
@@ -167,6 +177,9 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
           hongguoCookie: _hongguoCookie.text.trim(),
           openhgSignerUrl: _signerUrl.text.trim(),
           openhgSignerToken: _signerToken.text.trim(),
+          asrApiUrl: _asrUrl.text.trim(),
+          asrApiKey: _asrKey.text.trim(),
+          asrModel: _asrModel.text.trim(),
           catalogConcurrency: _catalog,
           catalogIntervalMs: _interval,
           downloadConcurrency: _downloads,
@@ -331,7 +344,47 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                         ),
                       ),
                     ),
-                  ),_count('目錄請求並行數', _catalog, (value) => _catalog = value),
+                                      ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _asrUrl,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        labelText: 'AI 音軌辨識服務位址',
+                        hintText: 'https://api.openai.com/v1/audio/transcriptions',
+                        helperText: '字幕線上搜尋為空時，改用本機音軌檔案往該介面轉字並生成 SRT；需填下方 API 金鑰。',
+                        helperMaxLines: 3,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _asrKey,
+                      obscureText: !_showAsrKey,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        labelText: 'AI 音軌辨識 API 金鑰',
+                        hintText: 'sk-...',
+                        suffixIcon: IconButton(
+                          tooltip: _showAsrKey ? '隱藏 API 金鑰' : '顯示 API 金鑰',
+                          onPressed: () => setState(() => _showAsrKey = !_showAsrKey),
+                          icon: Icon(_showAsrKey ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _asrModel,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        labelText: 'AI 音軌辨識模型',
+                        hintText: 'whisper-1',
+                        helperText: '留空或改用預設模型時不影響字幕產生。',
+                      ),
+                    ),
+                    _count('目錄請求並行數', _catalog, (value) => _catalog = value),
                   const SizedBox(height: 16),
                   Text('目錄請求間隔 · $_interval 毫秒'),
                   Slider(

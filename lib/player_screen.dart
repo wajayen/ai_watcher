@@ -34,6 +34,7 @@ import 'playback_track_preferences.dart';
 import 'subtitle_appearance.dart';
 import 'subtitle_timing.dart';
 import 'subtitle_search.dart';
+import 'resource_settings.dart';
 import 'player_video_viewport.dart';
 import 'television_controls.dart';
 import 'sources_screen.dart';
@@ -1190,6 +1191,11 @@ class _PlayerScreenState extends State<PlayerScreen>
       _notice('請在本機播放影片時選擇音軌與字幕');
       return;
     }
+    ResourceSettings? resources;
+    try {
+      resources = await widget.repository.resourceSettings();
+    } catch (_) {}
+    if (!mounted) return;
     final generation = _playback.generation;
     await showDialog<void>(
       context: context,
@@ -1210,6 +1216,10 @@ class _PlayerScreenState extends State<PlayerScreen>
             sourceId: widget.detail.drama.sourceId,
             fragments: [widget.detail.episodes[_index].title],
           ),
+          mediaPath: _plan!.local ? _plan!.url : '',
+          asrApiUrl: resources?.asrApiUrl ?? '',
+          asrApiKey: resources?.asrApiKey ?? '',
+          asrModel: resources?.asrModel ?? 'whisper-1',
           onAudioSelected: (track) => _trackPreferences.capture(
             _player,
             _plan!,
