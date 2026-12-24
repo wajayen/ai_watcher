@@ -105,6 +105,9 @@ func (d *Downloader) resolveHongguoPlaybackAPI(ctx context.Context, seriesID, vi
 	}
 	if selected.URL != "" {
 		selected.Variants = variants
+		if swapped, err := d.preferHongguoPlainVariant(ctx, &selected); err == nil && swapped {
+			return selected, nil
+		}
 		return selected, nil
 	}
 	if keyErr != nil {
