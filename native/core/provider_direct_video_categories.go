@@ -47,6 +47,17 @@ var directVideoCategories = map[string][]directVideoCategory{
 		{"uncensored", "無碼", "/videos/uncensored"},
 		{"jav", "JAV", "/videos/jav"},
 	},
+	sourceHanime1: {
+		{"lianfan", "裏番", "/search?genre=裏番"},
+		{"paomian", "泡麵番", "/search?genre=泡麵番"},
+		{"motion", "Motion Anime", "/search?genre=Motion%20Anime"},
+		{"3dcg", "3DCG", "/search?genre=3DCG"},
+		{"25d", "2.5D", "/search?genre=2.5D"},
+		{"2d", "2D動畫", "/search?genre=2D動畫"},
+		{"ai-gen", "AI生成", "/search?genre=AI生成"},
+		{"mmd", "MMD", "/search?genre=MMD"},
+		{"cosplay", "Cosplay", "/search?genre=Cosplay"},
+	},
 }
 
 func directVideoCategoryPath(source, id string) (string, bool) {
@@ -70,13 +81,24 @@ func (site directVideoSite) catalogPage(ctx context.Context, d *Downloader, page
 	if site.id == sourceTinyAVideo {
 		pageOffset = 1
 	}
-	paged := route != "/" && (site.id == sourceTinyAVideo || site.id == sourceAVJoy)
+	paged := route != "/" && (site.id == sourceTinyAVideo || site.id == sourceAVJoy || site.id == sourceHanime1)
 	if page > 1 && !paged {
 		return nativeProviderCatalogPage{Items: []Drama{}}, nil
 	}
-	address := site.base + (&url.URL{Path: route}).EscapedPath()
+	routeURL, err := url.Parse(route)
+	if err != nil {
+		return nativeProviderCatalogPage{}, errors.New("影片分類路由無效")
+	}
+	address := site.base + routeURL.EscapedPath()
+	if routeURL.RawQuery != "" {
+		address += "?" + routeURL.RawQuery
+	}
 	if page > 1 {
-		address += "?page=" + strconv.Itoa(page-pageOffset)
+		if strings.Contains(route, "?") {
+			address += "&page=" + strconv.Itoa(page-pageOffset)
+		} else {
+			address += "?page=" + strconv.Itoa(page-pageOffset)
+		}
 	}
 	body, err := d.fetchProviderText(ctx, address, site.base+"/")
 	if err != nil {
@@ -87,7 +109,7 @@ func (site directVideoSite) catalogPage(ctx context.Context, d *Downloader, page
 		return nativeProviderCatalogPage{}, errors.New("未回傳可辨識的影片目錄")
 	}
 	return nativeProviderCatalogPage{
-		Items: items, HasMore: paged && directVideoHasPage(body, address, route, page+1-pageOffset),
+		Items: items, HasMore: paged && directVideoHasPage(body, address, routeURL.Path, page+1-pageOffset),
 	}, nil
 }
 

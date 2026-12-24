@@ -53,6 +53,9 @@ const (
 
 	sourceJable = "jable"
 
+	sourceHanime1 = "hanime1"
+	baseHanime1 = "https://hanime1.me"
+
 	source85xvideo = "85xvideo"
 
 	sourceHohoj = "hohoj"
@@ -227,6 +230,14 @@ var (
 )
 
 var (
+	SiteHanime1 = directVideoSite{
+		id: sourceHanime1, name: "Hanime1", base: baseHanime1,
+		catalogID:  "v",
+		detailPath: func(id string) string { return "/download?v=" + id },
+		mediaURL:   regexp.MustCompile(`(?i)https://vdownload\\.hembed\\.com/\d+-\d+p\.mp4\?secure=[^"\s<>\\]+`),
+		directMP4: true,
+	}
+
 	Site85xvideo = directVideoSite{
 		id: source85xvideo, name: "85XVideo", base: base85xvideo,
 		videoPath:  regexp.MustCompile(`^/([[:alnum:]_-]{1,120})/?$`),
@@ -1722,7 +1733,7 @@ func validProviderCatalogID(id string) bool {
 
 func directVideoFallbackScope(source string) bool {
 	switch source {
-	case source85xvideo, sourceHohoj, sourceNjavtv, sourceSupjav, sourceJavfilms, sourceGoodav17, sourceHayav, sourceGetav, sourceGgjave, sourceBestjavporn, sourceJavdock, sourceNjav, sourceThanju, source3kor, sourceAv01, sourceTktube, sourceYfsp, sourceIkanbot, sourceMissav:
+	case source85xvideo, sourceHohoj, sourceNjavtv, sourceSupjav, sourceJavfilms, sourceGoodav17, sourceHayav, sourceGetav, sourceGgjave, sourceBestjavporn, sourceJavdock, sourceNjav, sourceThanju, source3kor, sourceAv01, sourceTktube, sourceYfsp, sourceIkanbot, sourceMissav, sourceHanime1:
 		return true
 	}
 	return false

@@ -49,6 +49,12 @@ func (site directVideoSite) searchAddress(query string, page int) string {
 	case sourceJable:
 		target.Path = "/search/" + query + "/"
 		target.RawPath = "/search/" + url.PathEscape(query) + "/"
+	case sourceHanime1:
+		target.Path = "/search"
+		values.Set("q", query)
+		if page > 1 {
+			values.Set("page", strconv.Itoa(page))
+		}
 	case source85xvideo, sourceNjavtv, sourceGoodav17:
 		target.Path = "/"
 		values.Set("s", query)
@@ -149,7 +155,7 @@ func (site directVideoSite) searchPage(ctx context.Context, d *Downloader, query
 	more := false
 	if len(items) > 0 {
 		switch site.id {
-		case sourceAVBebe, sourceTinyAVideo:
+		case sourceAVBebe, sourceTinyAVideo, sourceHanime1:
 			next, _ := url.Parse(site.searchAddress(query, page+1))
 			base, _ := url.Parse(address)
 			for _, link := range reDirectVideoLink.FindAllStringSubmatch(body, -1) {

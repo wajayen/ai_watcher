@@ -5,13 +5,15 @@
     "movie": "電影",
     "series": "劇集",
     "anime": "動漫",
-    "adult": "成人"
+    "adult": "成人",
+    "hanime-anime": "成人動畫"
   },
   "orderedGroups": [
     "movie",
     "series",
     "anime",
-    "adult"
+    "adult",
+    "hanime-anime"
   ],
   "sources": [
     {
@@ -240,6 +242,19 @@
         "jable",
         "jable.tv",
         "www.jable.tv"
+      ]
+    },
+    {
+      "id": "hanime1",
+      "name": "hanime1",
+      "description": "成人動畫站源 hanime1.me：/download?v= 頁直連 vdownload.hembed.com 1080p mp4，搜尋與分類走 /search。",
+      "group": "hanime-anime",
+      "entryName": "hanime1",
+      "status": "active",
+      "aliases": [
+        "hanime1",
+        "hanime1.me",
+        "www.hanime1.me"
       ]
     },
     {

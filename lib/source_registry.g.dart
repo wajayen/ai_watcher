@@ -19,6 +19,7 @@ const sourceRegistryKnown = <SourceSite>[
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
   SourceSite("missav", "missav", "成人站源 missav.ws：jspacker 解碼 c.surrit.com m3u8 直鏈，詳情頁取流已實測 HTTP 200。"),
   SourceSite("jable", "jable", "成人站源 jable.tv：hlsUrl mushroomtrack m3u8 直鏈，需 Chrome 120 標頭組與站內 Referer，詳情頁取流已實測 HTTP 200。"),
+  SourceSite("hanime1", "hanime1", "成人動畫站源 hanime1.me：/download?v= 頁直連 vdownload.hembed.com 1080p mp4，搜尋與分類走 /search。"),
   SourceSite("hayav", "hayav", "成人站源 hayav.com：data-secret 解碼取流，hglink.to／masukestin.com／dhcplay.com 鏡像回退。"),
 ];
 const sourceRegistryActive = <SourceSite>[
@@ -40,9 +41,10 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("xiaoyakankan", "小鴨看看", "福利影片 · 多線路"),
   SourceSite("missav", "missav", "成人站源 missav.ws：jspacker 解碼 c.surrit.com m3u8 直鏈，詳情頁取流已實測 HTTP 200。"),
   SourceSite("jable", "jable", "成人站源 jable.tv：hlsUrl mushroomtrack m3u8 直鏈，需 Chrome 120 標頭組與站內 Referer，詳情頁取流已實測 HTTP 200。"),
+  SourceSite("hanime1", "hanime1", "成人動畫站源 hanime1.me：/download?v= 頁直連 vdownload.hembed.com 1080p mp4，搜尋與分類走 /search。"),
   SourceSite("hayav", "hayav", "成人站源 hayav.com：data-secret 解碼取流，hglink.to／masukestin.com／dhcplay.com 鏡像回退。"),
 ];
-const sourceRegistryFingerprint = "875a9e7311337ecbde5deeb9bfc0dac7da76f7688a89c84a1d76148303bb289d";
+const sourceRegistryFingerprint = "69a58119276fa4601894269fa901615ecc760e6827dec137f8f64bb4b191c1ea";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",
@@ -62,6 +64,7 @@ const sourceRegistryGroups = <String, String>{
   "xiaoyakankan": "adult",
   "missav": "adult",
   "jable": "adult",
+  "hanime1": "hanime-anime",
   "hayav": "adult",
   "yfsp": "adult",
   "agedm": "agedm",
@@ -85,6 +88,7 @@ const sourceRegistryEntries = <String, String>{
   "xiaoyakankan": "小鴨看看",
   "missav": "missav",
   "jable": "jable",
+  "hanime1": "hanime1",
   "hayav": "hayav",
   "yfsp": "yfsp",
   "agedm": "agedm",
@@ -108,6 +112,7 @@ const sourceRegistryStatus = <String, String>{
   "xiaoyakankan": "active",
   "missav": "active",
   "jable": "active",
+  "hanime1": "active",
   "hayav": "active",
   "yfsp": "retired",
   "agedm": "retired",
@@ -121,6 +126,7 @@ const sourceRegistryGroupNames = <String, String>{
   "series": "劇集",
   "anime": "動漫",
   "adult": "成人",
+  "hanime-anime": "成人動畫",
 };
 const sourceRegistryRetired = <String>{"yfsp", "agedm"};
-const sourceRegistryOrder = <String>["movie", "series", "anime", "adult"];
+const sourceRegistryOrder = <String>["movie", "series", "anime", "adult", "hanime-anime"];

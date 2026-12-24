@@ -63,6 +63,8 @@ func (d *Downloader) providerBaseURL(source string) string {
 		fallback = missavBaseURL
 	case sourceJable:
 		fallback = jableBaseURL
+	case sourceHanime1:
+		fallback = baseHanime1
 	case source85xvideo:
 		fallback = base85xvideo
 	case sourceHohoj:
@@ -150,6 +152,8 @@ func providerSourceForURL(raw string) string {
 		return sourceMissav
 	case host == "jable.tv" || strings.HasSuffix(host, ".jable.tv"):
 		return sourceJable
+	case host == "hanime1.me" || strings.HasSuffix(host, ".hanime1.me") || strings.HasSuffix(host, ".hembed.com"):
+		return sourceHanime1
 	case host == "85xvideo.com" || strings.HasSuffix(host, ".85xvideo.com"):
 		return source85xvideo
 	case host == "hohoj.tv" || strings.HasSuffix(host, ".hohoj.tv"):
@@ -199,7 +203,7 @@ func providerSourceForURL(raw string) string {
 
 func (d *Downloader) providerURLCandidates(raw string) []string {
 	source := providerSourceForURL(raw)
-	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime || source == sourceMissav || source == sourceJable || source == source85xvideo || source == sourceHohoj || source == sourceJavninja || source == sourceNjavtv || source == sourceSupjav || source == sourceJavfilms || source == sourceGoodav17 || source == sourceHayav || source == sourceGetav || source == sourceGgjave || source == sourceBestjavporn || source == sourceJavdock || source == sourceNjav || source == sourceThanju || source == source3kor || source == sourceAv01 || source == sourceTktube || source == sourceYfsp || source == sourceIkanbot {
+	if source == "" || source == sourceHuangju || source == sourceGimyai || source == sourceMvffm || source == sourceDramasQ || source == sourceDramaq || source == sourceChinaQ || source == sourceXiaoyakankan || source == sourceGimyAnime || source == sourceJanime || source == sourceMissav || source == sourceJable || source == sourceHanime1 || source == source85xvideo || source == sourceHohoj || source == sourceJavninja || source == sourceNjavtv || source == sourceSupjav || source == sourceJavfilms || source == sourceGoodav17 || source == sourceHayav || source == sourceGetav || source == sourceGgjave || source == sourceBestjavporn || source == sourceJavdock || source == sourceNjav || source == sourceThanju || source == source3kor || source == sourceAv01 || source == sourceTktube || source == sourceYfsp || source == sourceIkanbot {
 		return []string{raw}
 	}
 	parsed, _ := url.Parse(raw)
