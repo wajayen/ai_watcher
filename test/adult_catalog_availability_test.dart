@@ -33,7 +33,6 @@ void main() {
             store.visibleSources,
           ).singleWhere((g) => g.id == 'adult');
           expect(adult.sources.map((s) => s.id), [
-            'avbebe',
             'xiaoyakankan',
             'missav',
             'jable',
@@ -47,7 +46,7 @@ void main() {
           );
           expect(
             repository.operations,
-            containsAll(['avbebe:update', 'xiaoyakankan:update']),
+            containsAll(['xiaoyakankan:update']),
           );
           expect(
             repository.operations.any((s) => s.startsWith('18jav:')),
