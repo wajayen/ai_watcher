@@ -44,10 +44,7 @@ void main() {
           await updater.update(
             store.sources.where((s) => s.groupId == 'adult'),
           );
-          expect(
-            repository.operations,
-            containsAll(['xiaoyakankan:update']),
-          );
+          expect(repository.operations, containsAll(['xiaoyakankan:update']));
           expect(
             repository.operations.any((s) => s.startsWith('18jav:')),
             isFalse,

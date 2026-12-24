@@ -114,7 +114,9 @@ class _PlayerTracksDialogState extends State<PlayerTracksDialog> {
 
   Future<void> _autoSearch() => _run(() async {
     if (!widget.importBudget.available) return;
-    final queries = (widget.searchQueries ?? const <String>[]).where((q) => q.trim().isNotEmpty).toList();
+    final queries = (widget.searchQueries ?? const <String>[])
+        .where((q) => q.trim().isNotEmpty)
+        .toList();
     if (queries.isEmpty) {
       throw const FormatException('無法取得番號或片名，無法自動搜尋字幕');
     }

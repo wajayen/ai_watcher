@@ -471,7 +471,7 @@ class DuanjuApp extends StatelessWidget {
                               ),
                             ),
                           ),
-                      _RegistryRepairBanner(),
+                        _RegistryRepairBanner(),
                       ],
                     );
                   },

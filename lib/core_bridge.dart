@@ -620,9 +620,14 @@ class NativeRepository extends AppRepository {
       allSources: allSourcesEnabled,
     ).validate(build);
     final repaired = build['registryRepaired'];
-    SourceRegistryRepair.publish(repaired is List
-        ? [for (final item in repaired) if (item is String) item]
-        : const []);
+    SourceRegistryRepair.publish(
+      repaired is List
+          ? [
+              for (final item in repaired)
+                if (item is String) item,
+            ]
+          : const [],
+    );
     final sourceCapabilities = build['sourceCapabilities'];
     if (sourceCapabilities is Map) {
       _sourceCapabilities = {

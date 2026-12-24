@@ -281,7 +281,7 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                       ),
                     ),
                   const SizedBox(height: 28),
-                                    const SizedBox(height: 20),
+                  const SizedBox(height: 20),
                   TextField(
                     controller: _signerUrl,
                     enableSuggestions: false,
@@ -289,7 +289,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                     decoration: InputDecoration(
                       labelText: '紅果簽名服務位址',
                       hintText: 'https://signer.example.com',
-                      helperText: '填openhongguo-signer 服務位址時，帶簽名的請求改由該服務簽章，可避開本機簽名演算法失效；留空則用 SDK 內建簽名。',
+                      helperText:
+                          '填openhongguo-signer 服務位址時，帶簽名的請求改由該服務簽章，可避開本機簽名演算法失效；留空則用 SDK 內建簽名。',
                       helperMaxLines: 3,
                     ),
                   ),
@@ -304,8 +305,14 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                       hintText: '服務端設定 SIGNER_TOKEN 時才需要',
                       suffixIcon: IconButton(
                         tooltip: _showSignerToken ? '隱藏 Token' : '顯示 Token',
-                        onPressed: () => setState(() => _showSignerToken = !_showSignerToken),
-                        icon: Icon(_showSignerToken ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                        onPressed: () => setState(
+                          () => _showSignerToken = !_showSignerToken,
+                        ),
+                        icon: Icon(
+                          _showSignerToken
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
                       ),
                     ),
                   ),
@@ -317,13 +324,18 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                     autocorrect: false,
                     decoration: InputDecoration(
                       labelText: '紅果登入 Cookie',
-                      hintText: 'passport_csrf_token=...; sessionid=...; odin_tt=...',
-                      helperText: '貼上紅果登入後複製的 Cookie，取流與搜尋改走登入態接口，可避開匿名裝置限流與 444 風控；僅儲存在本機，不會加入設定備份。',
+                      hintText:
+                          'passport_csrf_token=...; sessionid=...; odin_tt=...',
+                      helperText:
+                          '貼上紅果登入後複製的 Cookie，取流與搜尋改走登入態接口，可避開匿名裝置限流與 444 風控；僅儲存在本機，不會加入設定備份。',
                       helperMaxLines: 3,
                       suffixIcon: IconButton(
-                        tooltip: _showHongguoCookie ? '隱藏紅果 Cookie' : '顯示紅果 Cookie',
-                        onPressed: () =>
-                            setState(() => _showHongguoCookie = !_showHongguoCookie),
+                        tooltip: _showHongguoCookie
+                            ? '隱藏紅果 Cookie'
+                            : '顯示紅果 Cookie',
+                        onPressed: () => setState(
+                          () => _showHongguoCookie = !_showHongguoCookie,
+                        ),
                         icon: Icon(
                           _showHongguoCookie
                               ? Icons.visibility_off_outlined
@@ -331,7 +343,8 @@ class _ResourceSettingsScreenState extends State<ResourceSettingsScreen> {
                         ),
                       ),
                     ),
-                  ),_count('目錄請求並行數', _catalog, (value) => _catalog = value),
+                  ),
+                  _count('目錄請求並行數', _catalog, (value) => _catalog = value),
                   const SizedBox(height: 16),
                   Text('目錄請求間隔 · $_interval 毫秒'),
                   Slider(

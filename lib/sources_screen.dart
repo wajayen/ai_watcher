@@ -482,7 +482,9 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
                       error,
                       style: TextStyle(color: colors.error),
                     ),
-                    if (!busy && seconds == 0 && widget.repository.supportsSourceManagement)
+                    if (!busy &&
+                        seconds == 0 &&
+                        widget.repository.supportsSourceManagement)
                       TextButton.icon(
                         key: ValueKey('retry-update-${source.id}'),
                         onPressed: () => _run(source, 'update'),

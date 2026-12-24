@@ -11,7 +11,12 @@ import 'subtitle_import.dart';
 const subtitleSearchUserAgent =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const subtitleSearchArchiveLimit = 16 * 1024 * 1024;
-const subtitleSubhdDomains = <String>['subhd.tv', 'subhd.cc', 'subhd.one', 'subhd.me'];
+const subtitleSubhdDomains = <String>[
+  'subhd.tv',
+  'subhd.cc',
+  'subhd.one',
+  'subhd.me',
+];
 final subtitleCodePattern = RegExp(r'[A-Za-z]{2,6}-\d{2,5}');
 final subtitleArchivePattern = RegExp(r'\.(zip|rar|7z)$', caseSensitive: false);
 const subtitleRedirectLimit = 4;
@@ -28,6 +33,7 @@ List<String> subtitleKeywords(
     if (value.isEmpty || keywords.contains(value)) return;
     keywords.add(value);
   }
+
   final trimmed = title.trim();
   add(subtitleCodePattern.firstMatch(trimmed)?.group(0) ?? '');
   add(trimmed);
@@ -84,7 +90,9 @@ Future<SubtitleSearchOutcome> searchSubtitles(List<String> queries) async {
       continue;
     }
     usedQuery = query;
-    final relevant = attempt.where((item) => _isRelevant(item, queries)).toList();
+    final relevant = attempt
+        .where((item) => _isRelevant(item, queries))
+        .toList();
     if (relevant.isEmpty) {
       notes.add('關鍵字「$query」在所有站源都找不到標題相符的字幕');
       continue;
@@ -98,14 +106,18 @@ Future<SubtitleSearchOutcome> searchSubtitles(List<String> queries) async {
     notes.add('番號、站內編號與片名都找不到相符字幕');
   }
   return SubtitleSearchOutcome(
-      candidates: candidates,
-      notes: notes.toSet().toList(),
-      query: usedQuery);
+    candidates: candidates,
+    notes: notes.toSet().toList(),
+    query: usedQuery,
+  );
 }
 
 /// 與任一關鍵字相符（忽略大小寫與空白）視為相關。
 bool _isRelevant(SubtitleCandidate candidate, List<String> keywords) {
-  final normalized = candidate.title.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+  final normalized = candidate.title.toLowerCase().replaceAll(
+    RegExp(r'\s+'),
+    '',
+  );
   if (normalized.isEmpty) return false;
   return keywords.any((keyword) {
     final value = keyword.toLowerCase().replaceAll(RegExp(r'\s+'), '');
@@ -115,16 +127,24 @@ bool _isRelevant(SubtitleCandidate candidate, List<String> keywords) {
 
 /// 排序：標題含關鍵字最優先，其次依副檔名與語言好壞。
 int _rank(SubtitleCandidate candidate, String query) {
-  final matchBonus =
-      candidate.title.toLowerCase().contains(query.toLowerCase()) ? -20 : 0;
+  final matchBonus = candidate.title.toLowerCase().contains(query.toLowerCase())
+      ? -20
+      : 0;
   return matchBonus +
-      _subtitlePriority(candidate.title) - _subtitlePriority(candidate.languages);
+      _subtitlePriority(candidate.title) -
+      _subtitlePriority(candidate.languages);
 }
 
-Future<String> _fetchHtml(HttpClient client, String url, {String? referer}) async {
+Future<String> _fetchHtml(
+  HttpClient client,
+  String url, {
+  String? referer,
+}) async {
   var target = Uri.parse(url);
   for (var hop = 0; hop <= subtitleRedirectLimit; hop++) {
-    final request = await client.getUrl(target).timeout(const Duration(seconds: 20));
+    final request = await client
+        .getUrl(target)
+        .timeout(const Duration(seconds: 20));
     request.headers.set('User-Agent', subtitleSearchUserAgent);
     if (referer != null) request.headers.set('Referer', referer);
     final response = await request.close();
@@ -135,15 +155,24 @@ Future<String> _fetchHtml(HttpClient client, String url, {String? referer}) asyn
       continue;
     }
     if (response.statusCode != 200) return 'HTTP ${response.statusCode}';
-    return await response.transform(const Utf8Decoder(allowMalformed: true)).join();
+    return await response
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .join();
   }
   return 'HTTP 重導向超出上限';
 }
 
-Future<void> _searchAssrt(String query, List<SubtitleCandidate> candidates, List<String> notes) async {
+Future<void> _searchAssrt(
+  String query,
+  List<SubtitleCandidate> candidates,
+  List<String> notes,
+) async {
   final client = HttpClient();
   try {
-    final body = await _fetchHtml(client, 'https://assrt.net/sub/?searchword=${Uri.encodeComponent(query)}');
+    final body = await _fetchHtml(
+      client,
+      'https://assrt.net/sub/?searchword=${Uri.encodeComponent(query)}',
+    );
     if (body.startsWith('HTTP ')) {
       notes.add('射手網搜尋回傳 $body');
       return;
@@ -167,17 +196,25 @@ List<SubtitleCandidate> _parseAssrt(String html) {
       caseSensitive: false,
     ).firstMatch(block);
     if (download == null) continue;
-    final title = RegExp(r'class="introtitle"[^>]*title="([^"]*)"').firstMatch(block)?.group(1) ?? '';
-    final format = RegExp(r'格式：\s*([^<]*)').firstMatch(block)?.group(1)?.trim() ?? '';
-    final languages = RegExp(r'语言：\s*([^<]*)').firstMatch(block)?.group(1)?.trim() ?? '';
+    final title =
+        RegExp(
+          r'class="introtitle"[^>]*title="([^"]*)"',
+        ).firstMatch(block)?.group(1) ??
+        '';
+    final format =
+        RegExp(r'格式：\s*([^<]*)').firstMatch(block)?.group(1)?.trim() ?? '';
+    final languages =
+        RegExp(r'语言：\s*([^<]*)').firstMatch(block)?.group(1)?.trim() ?? '';
     if (title.isEmpty && format.isEmpty && languages.isEmpty) continue;
-    candidates.add(SubtitleCandidate(
-      site: '射手網',
-      title: _plainText(title),
-      format: _plainText(format),
-      languages: _plainText(languages),
-      downloadUrl: 'https://assrt.net${download.group(1)}',
-    ));
+    candidates.add(
+      SubtitleCandidate(
+        site: '射手網',
+        title: _plainText(title),
+        format: _plainText(format),
+        languages: _plainText(languages),
+        downloadUrl: 'https://assrt.net${download.group(1)}',
+      ),
+    );
   }
   return candidates;
 }
@@ -190,11 +227,18 @@ String _plainText(String raw) => raw
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
-Future<void> _searchSubhd(String query, List<SubtitleCandidate> candidates, List<String> notes) async {
+Future<void> _searchSubhd(
+  String query,
+  List<SubtitleCandidate> candidates,
+  List<String> notes,
+) async {
   final client = HttpClient();
   try {
     for (final domain in subtitleSubhdDomains) {
-      final body = await _fetchHtml(client, 'https://$domain/search/${Uri.encodeComponent(query)}');
+      final body = await _fetchHtml(
+        client,
+        'https://$domain/search/${Uri.encodeComponent(query)}',
+      );
       if (body.startsWith('HTTP ')) {
         notes.add('SubHD $domain 搜尋回傳 $body');
         continue;
@@ -238,32 +282,62 @@ class _SubhdBlock {
 
 List<_SubhdBlock> _parseSubhd(String html) {
   final blocks = <_SubhdBlock>[];
-  for (final section in html.split('<div class="bg-white shadow-sm rounded-3 mb-4">').skip(1)) {
+  for (final section
+      in html
+          .split('<div class="bg-white shadow-sm rounded-3 mb-4">')
+          .skip(1)) {
     final detail = RegExp(r"href='/a/([^']+)'").firstMatch(section);
     if (detail == null) continue;
-    final title = RegExp(r'class="link-dark align-middle"[^>]*>\s*([^<]*)').firstMatch(section)?.group(1)?.trim() ?? '';
-    final fileName = RegExp(r'class="view-text text-secondary">\s*<a[^>]*>\s*([^<]*)').firstMatch(section)?.group(1)?.trim() ?? '';
-    final languages = RegExp(r'class="p-1 fw-bold">\s*([^<]*)').firstMatch(section)?.group(1)?.trim() ?? '';
-    final format = RegExp(r'class="p-1 text-secondary">\s*([^<]*)').firstMatch(section)?.group(1)?.trim() ?? '';
+    final title =
+        RegExp(
+          r'class="link-dark align-middle"[^>]*>\s*([^<]*)',
+        ).firstMatch(section)?.group(1)?.trim() ??
+        '';
+    final fileName =
+        RegExp(
+          r'class="view-text text-secondary">\s*<a[^>]*>\s*([^<]*)',
+        ).firstMatch(section)?.group(1)?.trim() ??
+        '';
+    final languages =
+        RegExp(
+          r'class="p-1 fw-bold">\s*([^<]*)',
+        ).firstMatch(section)?.group(1)?.trim() ??
+        '';
+    final format =
+        RegExp(
+          r'class="p-1 text-secondary">\s*([^<]*)',
+        ).firstMatch(section)?.group(1)?.trim() ??
+        '';
     if (title.isEmpty && fileName.isEmpty) continue;
-    blocks.add(_SubhdBlock(
-      title: _plainText(title),
-      fileName: _plainText(fileName),
-      format: _plainText(format),
-      languages: _plainText(languages),
-      detailUrl: 'https://subhd.tv/a/${detail.group(1)}',
-    ));
+    blocks.add(
+      _SubhdBlock(
+        title: _plainText(title),
+        fileName: _plainText(fileName),
+        format: _plainText(format),
+        languages: _plainText(languages),
+        detailUrl: 'https://subhd.tv/a/${detail.group(1)}',
+      ),
+    );
   }
   return blocks;
 }
 
-Future<SubtitleCandidate> _subhdCandidate(HttpClient client, String domain, _SubhdBlock block) async {
+Future<SubtitleCandidate> _subhdCandidate(
+  HttpClient client,
+  String domain,
+  _SubhdBlock block,
+) async {
   final detailUrl = 'https://$domain${Uri.parse(block.detailUrl).path}';
-  final detailRequest = await client.getUrl(Uri.parse(detailUrl)).timeout(const Duration(seconds: 20));
+  final detailRequest = await client
+      .getUrl(Uri.parse(detailUrl))
+      .timeout(const Duration(seconds: 20));
   detailRequest.headers.set('User-Agent', subtitleSearchUserAgent);
   final detailResponse = await detailRequest.close();
-  if (detailResponse.statusCode != 200) throw FormatException('詳情頁 HTTP ${detailResponse.statusCode}');
-  final detailHtml = await detailResponse.transform(const Utf8Decoder(allowMalformed: true)).join();
+  if (detailResponse.statusCode != 200)
+    throw FormatException('詳情頁 HTTP ${detailResponse.statusCode}');
+  final detailHtml = await detailResponse
+      .transform(const Utf8Decoder(allowMalformed: true))
+      .join();
   final sid = RegExp(r'data-sid="([^"]+)"').firstMatch(detailHtml)?.group(1);
   if (sid == null || sid.isEmpty) throw const FormatException('找不到下載 ID');
   final prepare = await client
@@ -274,8 +348,11 @@ Future<SubtitleCandidate> _subhdCandidate(HttpClient client, String domain, _Sub
   prepare.headers.set('Referer', detailUrl);
   prepare.write('{"sid":"$sid"}');
   final prepareResponse = await prepare.close();
-  final body = await prepareResponse.transform(const Utf8Decoder(allowMalformed: true)).join();
-  if (prepareResponse.statusCode != 200) throw FormatException('下載準備 HTTP ${prepareResponse.statusCode}');
+  final body = await prepareResponse
+      .transform(const Utf8Decoder(allowMalformed: true))
+      .join();
+  if (prepareResponse.statusCode != 200)
+    throw FormatException('下載準備 HTTP ${prepareResponse.statusCode}');
   final url = RegExp(r'"url"\s*:\s*"(/down/[^"]+)"').firstMatch(body)?.group(1);
   if (url == null) throw const FormatException('下載準備未回傳連結');
   final fileRequest = await client
@@ -290,7 +367,8 @@ Future<SubtitleCandidate> _subhdCandidate(HttpClient client, String domain, _Sub
   if (fileResponse.statusCode == 403) {
     throw const FormatException('SubHD 下載被 Cloudflare 攔截（HTTP 403）');
   }
-  if (fileResponse.statusCode != 200) throw FormatException('下載回傳 HTTP ${fileResponse.statusCode}');
+  if (fileResponse.statusCode != 200)
+    throw FormatException('下載回傳 HTTP ${fileResponse.statusCode}');
   return SubtitleCandidate(
     site: 'SubHD',
     title: block.title.isEmpty ? block.fileName : block.title,
@@ -307,11 +385,16 @@ Future<String> downloadSubtitle(SubtitleCandidate candidate) async {
     var target = Uri.parse(candidate.downloadUrl);
     Uint8List? bytes;
     for (var hop = 0; hop <= subtitleRedirectLimit; hop++) {
-      final request = await client.getUrl(target).timeout(const Duration(seconds: 30));
+      final request = await client
+          .getUrl(target)
+          .timeout(const Duration(seconds: 30));
       request.headers.set('User-Agent', subtitleSearchUserAgent);
-      request.headers.set('Referer', candidate.site == 'SubHD'
-          ? 'https://${Uri.parse(candidate.downloadUrl).host}/'
-          : 'https://assrt.net/sub/');
+      request.headers.set(
+        'Referer',
+        candidate.site == 'SubHD'
+            ? 'https://${Uri.parse(candidate.downloadUrl).host}/'
+            : 'https://assrt.net/sub/',
+      );
       request.headers.set('Accept', '*/*');
       final response = await request.close();
       if (response.statusCode >= 301 && response.statusCode <= 308) {
@@ -320,7 +403,10 @@ Future<String> downloadSubtitle(SubtitleCandidate candidate) async {
         target = target.resolve(location);
         continue;
       }
-      if (response.statusCode != 200) throw FormatException('${candidate.site} 下載回傳 HTTP ${response.statusCode}');
+      if (response.statusCode != 200)
+        throw FormatException(
+          '${candidate.site} 下載回傳 HTTP ${response.statusCode}',
+        );
       final builder = BytesBuilder(copy: true);
       await for (final chunk in response) {
         if (builder.length > subtitleSearchArchiveLimit) {
@@ -335,12 +421,21 @@ Future<String> downloadSubtitle(SubtitleCandidate candidate) async {
     if (_isRar(bytes)) return await _decodeRar(bytes, candidate.downloadUrl);
     if (_isZip(bytes)) {
       final archive = ZipDecoder().decodeBytes(bytes);
-      final entries = archive.files.where((file) => !file.isDirectory && file.size <= subtitleImportLimit).toList();
+      final entries = archive.files
+          .where(
+            (file) => !file.isDirectory && file.size <= subtitleImportLimit,
+          )
+          .toList();
       if (entries.isEmpty) throw const FormatException('壓縮檔內沒有可解析的字幕檔');
-      entries.sort((a, b) => _subtitlePriority(a.name) - _subtitlePriority(b.name));
-      return decodeSubtitle(Uint8List.fromList(entries.first.content as List<int>));
+      entries.sort(
+        (a, b) => _subtitlePriority(a.name) - _subtitlePriority(b.name),
+      );
+      return decodeSubtitle(
+        Uint8List.fromList(entries.first.content as List<int>),
+      );
     }
-    if (bytes.length > subtitleImportLimit) throw const FormatException('字幕檔案超過 4 MB');
+    if (bytes.length > subtitleImportLimit)
+      throw const FormatException('字幕檔案超過 4 MB');
     return decodeSubtitle(bytes);
   } finally {
     client.close();
@@ -348,10 +443,18 @@ Future<String> downloadSubtitle(SubtitleCandidate candidate) async {
 }
 
 bool _isZip(Uint8List bytes) =>
-    bytes.length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4b && bytes[2] == 0x03 && bytes[3] == 0x04;
+    bytes.length >= 4 &&
+    bytes[0] == 0x50 &&
+    bytes[1] == 0x4b &&
+    bytes[2] == 0x03 &&
+    bytes[3] == 0x04;
 
 bool _isRar(Uint8List bytes) =>
-    bytes.length >= 4 && bytes[0] == 0x52 && bytes[1] == 0x61 && bytes[2] == 0x72 && bytes[3] == 0x21;
+    bytes.length >= 4 &&
+    bytes[0] == 0x52 &&
+    bytes[1] == 0x61 &&
+    bytes[2] == 0x72 &&
+    bytes[3] == 0x21;
 
 Future<String> _decodeRar(Uint8List bytes, String downloadUrl) async {
   final directory = await Directory.systemTemp.createTemp('watcher-subtitle');
@@ -360,10 +463,23 @@ Future<String> _decodeRar(Uint8List bytes, String downloadUrl) async {
     final archiveFile = File(p.join(directory.path, 'subtitle$suffix'));
     await archiveFile.writeAsBytes(bytes);
     await _extractRar(archiveFile.path, directory.path);
-    final entries = await Directory(directory.path).list(recursive: true).toList();
-    final files = entries.whereType<File>().where((file) => !subtitleArchivePattern.hasMatch(p.basename(file.path))).toList();
-    files.sort((a, b) => _subtitlePriority(p.basename(a.path)) - _subtitlePriority(p.basename(b.path)));
-    final usable = files.where((file) => file.lengthSync() <= subtitleImportLimit).toList();
+    final entries = await Directory(
+      directory.path,
+    ).list(recursive: true).toList();
+    final files = entries
+        .whereType<File>()
+        .where(
+          (file) => !subtitleArchivePattern.hasMatch(p.basename(file.path)),
+        )
+        .toList();
+    files.sort(
+      (a, b) =>
+          _subtitlePriority(p.basename(a.path)) -
+          _subtitlePriority(p.basename(b.path)),
+    );
+    final usable = files
+        .where((file) => file.lengthSync() <= subtitleImportLimit)
+        .toList();
     if (usable.isEmpty) throw const FormatException('RAR 內沒有可解析的字幕檔');
     return decodeSubtitle(await usable.first.readAsBytes());
   } finally {
@@ -373,7 +489,12 @@ Future<String> _decodeRar(Uint8List bytes, String downloadUrl) async {
 
 Future<void> _extractRar(String rarPath, String destination) async {
   if (Platform.isWindows) {
-    final result = await Process.run('tar', ['-xf', rarPath, '-C', destination]);
+    final result = await Process.run('tar', [
+      '-xf',
+      rarPath,
+      '-C',
+      destination,
+    ]);
     if (result.exitCode != 0) {
       throw FormatException('RAR 解壓失敗（tar 結束碼 ${result.exitCode}）');
     }
@@ -383,7 +504,10 @@ Future<void> _extractRar(String rarPath, String destination) async {
   if (listed['success'] != true) {
     throw FormatException('RAR 列表失敗：${listed['message']}');
   }
-  final extracted = await Rar.extractRarFile(rarFilePath: rarPath, destinationPath: destination);
+  final extracted = await Rar.extractRarFile(
+    rarFilePath: rarPath,
+    destinationPath: destination,
+  );
   if (extracted['success'] != true) {
     throw FormatException('RAR 解壓失敗：${extracted['message']}');
   }

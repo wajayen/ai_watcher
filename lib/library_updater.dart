@@ -51,8 +51,7 @@ class LibraryUpdater extends ChangeNotifier {
   void _notify() {
     if (!_valid) return;
     ShutdownCoordinator.current.suppressCurtain(
-      _pending.isNotEmpty ||
-          _statuses.values.any((status) => status.running),
+      _pending.isNotEmpty || _statuses.values.any((status) => status.running),
       owner: _curtainOwner,
     );
     notifyListeners();

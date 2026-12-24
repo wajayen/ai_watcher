@@ -260,9 +260,9 @@ class _DetailScreenState extends State<DetailScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(added == 0
-              ? '整季集數已在下載列表中'
-              : '整季已加入 $added 集（上限 500），已有工作會自動略過'),
+          content: Text(
+            added == 0 ? '整季集數已在下載列表中' : '整季已加入 $added 集（上限 500），已有工作會自動略過',
+          ),
           action: SnackBarAction(
             label: '查看',
             onPressed: () {
@@ -280,9 +280,9 @@ class _DetailScreenState extends State<DetailScreen> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
   }

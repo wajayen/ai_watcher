@@ -48,7 +48,6 @@ String decodeSubtitle(Uint8List bytes) {
   return text;
 }
 
-
 String _decodeSubtitleBytes(Uint8List bytes) {
   try {
     return utf8.decode(bytes);
@@ -66,4 +65,3 @@ class SubtitleImportBudget {
     _used++;
   }
 }
-
