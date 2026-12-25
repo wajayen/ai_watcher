@@ -37,7 +37,14 @@ type huangguoBrowserTransport struct {
 	edge      edgePageFetcher
 	cfMu      sync.Mutex
 	cfCache   map[string]cfUnlockEntry
-	cfFlights map[string]*cfUnlockFlight
+	cfFlights    map[string]*cfUnlockFlight
+	cfDomainMu   sync.Mutex
+	cfDomainCache map[string]domainClearanceEntry
+}
+
+type domainClearanceEntry struct {
+	cookies []string
+	expires time.Time
 }
 
 type edgePageFetcher interface {
@@ -71,6 +78,7 @@ func newHuangguoBrowserTransport(base http.RoundTripper, downloader *Downloader)
 	transport.edge = edge
 	transport.cfCache = make(map[string]cfUnlockEntry)
 	transport.cfFlights = make(map[string]*cfUnlockFlight)
+	transport.cfDomainCache = make(map[string]domainClearanceEntry)
 	return transport
 }
 
@@ -291,6 +299,9 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 				}
 			}
 		}
+		if len(cookies) == 0 {
+			cookies = transport.domainClearance(request.URL.Hostname())
+		}
 		if edgeHTML != "" {
 			if len(cookies) > 0 {
 				retry, retryErr := fhttp.NewRequestWithContext(ctx, request.Method, target, request.Body)
@@ -370,7 +381,48 @@ func (transport *huangguoBrowserTransport) unlockOrigin(ctx context.Context, tar
 		transport.cfCache[origin] = cfUnlockEntry{html: html, cookies: cookies, expires: time.Now().Add(10 * time.Minute)}
 		transport.cfMu.Unlock()
 	}
+	if len(cookies) > 0 {
+		if parsed, parseErr := url.Parse(targetURL); parseErr == nil {
+			transport.storeDomainClearance(parsed.Hostname(), cookies)
+		}
+	}
 	return html, cookies, err
+}
+
+func registrableDomainKey(hostname string) string {
+	host := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(hostname), "www."))
+	labels := strings.Split(host, ".")
+	if len(labels) < 2 {
+		return ""
+	}
+	return strings.Join(labels[len(labels)-2:], ".")
+}
+
+func (transport *huangguoBrowserTransport) domainClearance(hostname string) []string {
+	key := registrableDomainKey(hostname)
+	if key == "" {
+		return nil
+	}
+	transport.cfDomainMu.Lock()
+	defer transport.cfDomainMu.Unlock()
+	entry, ok := transport.cfDomainCache[key]
+	if !ok || time.Now().After(entry.expires) || len(entry.cookies) == 0 {
+		return nil
+	}
+	return entry.cookies
+}
+
+func (transport *huangguoBrowserTransport) storeDomainClearance(hostname string, cookies []string) {
+	key := registrableDomainKey(hostname)
+	if key == "" || len(cookies) == 0 {
+		return
+	}
+	transport.cfDomainMu.Lock()
+	defer transport.cfDomainMu.Unlock()
+	if transport.cfDomainCache == nil {
+		transport.cfDomainCache = make(map[string]domainClearanceEntry)
+	}
+	transport.cfDomainCache[key] = domainClearanceEntry{cookies: cookies, expires: time.Now().Add(10 * time.Minute)}
 }
 
 func (transport *huangguoBrowserTransport) finishBrowserResponse(request *http.Request, response *fhttp.Response) (*http.Response, error) {
