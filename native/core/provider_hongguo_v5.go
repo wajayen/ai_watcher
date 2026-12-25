@@ -747,7 +747,7 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 		{base: "https://api5-normal-sinfonlineb.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "71332", versionName: "7.1.3.32", payload: hongguoNoSignModelPayload(videoID), userAgent: "com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)", noSign: true},
 		// skydeadpeng/hongguo-android-cast 實測配方：/novel/player/multi_video_model/player/v1
 		// 三標頭 V5 簽章 + gzip 正文 + device_level=1（談成 bytevc1 可播檔），
-		// level 3/4 只回 bytevc2-only 模型，所有消費者會排除。
+		// level 3/4 只回 bytevc2-only 模型，0.6.88 起由 decryption_key 解密保留高畫質。
 		{base: "https://api5-normal-sinfonlinea.fqnovel.com", path: "/novel/player/multi_video_model/player/v1", method: http.MethodPost, versionCode: "74332", versionName: "7.4.3.32", payload: hongguoPlayerV1Payload(videoID), gzipBody: true, userAgent: "com.phoenix.read/73932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)", queryOverrides: map[string]string{"app_name": "novelread", "channel": "vivo_8662_64", "device_type": "PGT-AN10", "os_version": "12"}},
 		{base: "https://reading.snssdk.com", path: "/novel/player/video_model/v1/", method: http.MethodPost, versionCode: "74732", versionName: "7.4.7.32", payload: webModelPayload, gzipBody: true, userAgent: "okhttp/4.12.0"},
 		{base: "https://api5-normal-sinfonlinea.fqnovel.com", path: "/novel/player/multi_video_model/v1/", method: http.MethodPost, versionCode: "74532", versionName: "7.4.5.32", payload: modelPayload},

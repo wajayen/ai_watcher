@@ -281,9 +281,8 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 		variant, _ := row.(map[string]any)
 		meta := nestedMap(variant, "video_meta")
 		codec := strings.ToLower(mapString(meta, "codec_type"))
-		if codec == "bytevc2" || strings.Contains(strings.ToLower(mapString(variant, "gear_des_key")), "bytevc2") {
-			continue
-		}
+		// bytevc2 不再整組排除：有 spade_a 時帶 16 位元組 ContentKey 走 decryption_key 解密保留高畫質，
+		// 無金鑰時由 preferHongguoPlainVariant 降畫質回明文線路。
 		addresses := hongguoMediaAddresses(variant)
 		if len(addresses) == 0 {
 			continue

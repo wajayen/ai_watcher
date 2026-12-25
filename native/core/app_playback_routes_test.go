@@ -33,10 +33,11 @@ func TestHongguoBackupAddressesAndCodecAlternatives(t *testing.T) {
 		addresses = append(addresses, option.URL)
 	}
 	want := []string{
+		"https://media.test/unsupported.mp4", "https://backup.test/unsupported.mp4",
 		"https://media.test/main.mp4?token=a%2Fb", "https://backup.test/main.mp4?token=unchanged",
 		"https://third.test/main.mp4", "https://media.test/hevc.mp4", "https://media.test/low.mp4",
 	}
-	if !reflect.DeepEqual(addresses, want) || !reflect.DeepEqual(choices.qualities, []int{1080, 720}) {
+	if !reflect.DeepEqual(addresses, want) || !reflect.DeepEqual(choices.qualities, []int{2160, 1080, 720}) {
 		t.Fatalf("wrong fallback order: %+v; qualities=%v", addresses, choices.qualities)
 	}
 	if selected := nativePlaybackChoices(media, 1080, nil); len(selected.media) != len(want) || selected.media[0].Quality != 1080 || selected.media[4].Quality != 720 {

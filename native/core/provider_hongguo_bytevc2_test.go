@@ -40,10 +40,39 @@ func TestHongguoByteVC2FallbackVariant(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolveHongguoPlaybackAPI failed: %v", err)
 	}
-	if media.URL != "https://cdn.hongguo-test.test/ep2.mp4" {
-		t.Fatalf("expected plain fallback variant, got %q", media.URL)
+	if media.URL != "https://cdn.hongguo-test.test/ep1.mp4" {
+		t.Fatalf("expected bytevc2 1080p variant retained via decryption key, got %q", media.URL)
 	}
-	if media.Quality != 720 {
-		t.Fatalf("expected fallback quality 720, got %d", media.Quality)
+	if media.Quality != 1080 {
+		t.Fatalf("expected retained quality 1080, got %d", media.Quality)
+	}
+	if len(media.CENCKey) != 16 {
+		t.Fatalf("expected 16-byte decryption key, got %d bytes", len(media.CENCKey))
 	}
 }
+
+func TestHongguoSelectAppMediaByteVC2KeepsHighQuality(t *testing.T) {
+	model := map[string]any{
+		"video_duration": 240,
+		"video_list": []any{
+			map[string]any{
+				"video_meta":   map[string]any{"codec_type": "bytevc2", "definition": "1080", "vheight": "1080"},
+				"encrypt_info": map[string]any{"spade_a": hongguoByteVC2TestSpade},
+				"main_url":     []any{"https://cdn.hongguo-test.test/ep1.mp4"},
+			},
+			map[string]any{
+				"video_meta": map[string]any{"codec_type": "h264", "definition": "720", "vheight": "720"},
+				"main_url":   []any{"https://cdn.hongguo-test.test/ep2.mp4"},
+			},
+		},
+	}
+	media, err := selectHongguoAppMedia(model)
+	if err != nil {
+		t.Fatalf("selectHongguoAppMedia failed: %v", err)
+	}
+	if media.URL != "https://cdn.hongguo-test.test/ep1.mp4" || media.Quality != 1080 || len(media.CENCKey) != 16 {
+		t.Fatalf("expected bytevc2 1080p with decryption key, got url=%q quality=%d key=%d bytes", media.URL, media.Quality, len(media.CENCKey))
+	}
+}
+
+const hongguoByteVC2TestSpade = "kbQT81q6EfZfuxDraZIS7mySK9phkC3dYpMywki4NMVLuTrhYLs85mO4A9rLy+TNig=="

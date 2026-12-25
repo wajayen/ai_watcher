@@ -162,11 +162,11 @@ func TestHongguoDetailAndPlayableQuality(t *testing.T) {
 		t.Fatal("incomplete details accepted")
 	}
 	media, err := selectHongguoAppMedia(map[string]any{"video_list": []any{
-		map[string]any{"main_url": "https://media.example.test/new.mp4", "video_meta": map[string]any{"codec_type": "bytevc2", "definition": "2160p"}},
+		map[string]any{"main_url": "https://media.example.test/new.mp4", "video_meta": map[string]any{"codec_type": "bytevc2", "definition": "2160p"}, "encrypt_info": map[string]any{"spade_a": hongguoByteVC2TestSpade}},
 		map[string]any{"main_url": "https://media.example.test/low.mp4", "video_meta": map[string]any{"codec_type": "h264", "definition": "720p"}},
 		map[string]any{"main_url": "https://media.example.test/high.mp4", "video_meta": map[string]any{"codec_type": "hevc", "definition": "1080p"}},
 	}})
-	if err != nil || media.Quality != 1080 || !strings.HasSuffix(media.URL, "high.mp4") {
+	if err != nil || media.Quality != 2160 || !strings.HasSuffix(media.URL, "new.mp4") || len(media.CENCKey) != 16 {
 		t.Fatalf("wrong playable quality: %v", err)
 	}
 }

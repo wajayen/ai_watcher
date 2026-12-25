@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
 	"io"
 	"net/http"
 	"sort"
@@ -45,6 +46,10 @@ func probeByteVC2Container(ctx context.Context, d *Downloader, media providerMed
 // 依畫質由高至低改選第一個未加密的備援線路，避免播放器解碼失敗。
 func (d *Downloader) preferHongguoPlainVariant(ctx context.Context, selected *providerMedia) (bool, error) {
 	if len(selected.Variants) == 0 {
+		return false, nil
+	}
+	if len(selected.CENCKey) == aes.BlockSize {
+		// ByteVC2 容器已帶 16 位元組 ContentKey：改由播放層 decryption_key 解密，保留 1080p 原畫。
 		return false, nil
 	}
 	encrypted, err := probeByteVC2Container(ctx, d, *selected)
