@@ -286,6 +286,44 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     }
   }
 
+  Future<void> _zipSeason() async {
+    if (_busy || !_allowed) return;
+    final groups = <String, List<DownloadJob>>{};
+    for (final job in _jobs.where(
+      (job) => job.completed && job.file.isNotEmpty,
+    )) {
+      groups.putIfAbsent(job.drama.id, () => []).add(job);
+    }
+    final multi = groups.values.where((group) => group.length >= 2).toList();
+    if (multi.isEmpty) {
+      _message('沒有可打包全季的劇集（每部至少需兩集完成且有本機檔案）');
+      return;
+    }
+    if (multi.length > 50) {
+      _message('一次最多打包 50 部劇，目前符合條件 ${multi.length} 部');
+      return;
+    }
+    setState(() => _busy = true);
+    final library =
+        MediaLibrary.current ?? MediaLibrary(widget.repository, widget.store);
+    final created = library != MediaLibrary.current;
+    final paths = <String>[];
+    try {
+      for (final group in multi) {
+        final sorted = group
+          ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
+        paths.add(await library.packSeasonZip(sorted.first.drama, sorted));
+      }
+      if (!mounted || !_allowed) return;
+      _message('已打包 ${paths.length} 部全季 ZIP：${paths.take(3).join(' · ')}');
+    } catch (error) {
+      if (mounted) _message(error.toString());
+    } finally {
+      if (created) library.dispose();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _batch(String command, Iterable<DownloadJob> source) async {
     if (_busy || !_allowed) return;
     final jobs = source
@@ -598,6 +636,8 @@ class _DownloadsScreenState extends State<DownloadsScreen>
               await _oneClickCleanup();
             case 'merge':
               await _mergeCompletedDramas();
+            case 'zip':
+              await _zipSeason();
             default:
               await _batch(value, _jobs);
           }
@@ -608,6 +648,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
           PopupMenuItem(value: 'archive', child: Text('清理已完成工作，保留影片')),
           PopupMenuItem(value: 'cleanup', child: Text('一鍵清理快取')),
           PopupMenuItem(value: 'merge', child: Text('同劇集合併')),
+          PopupMenuItem(value: 'zip', child: Text('打包全季 ZIP')),
           PopupMenuItem(value: 'refresh', child: Text('重新整理記錄')),
         ],
       ),

@@ -42,6 +42,7 @@ type nativeDownloadJob struct {
 	State              string      `json:"state"`
 	Archived           bool        `json:"archived,omitempty"`
 	Folder             string      `json:"folder,omitempty"`
+	File               string      `json:"file,omitempty"`
 	Bytes              int64       `json:"bytes"`
 	Total              int64       `json:"total"`
 	Progress           float64     `json:"progress"`
@@ -245,6 +246,7 @@ func (manager *nativeDownloads) snapshot() ([]nativeDownloadJob, error) {
 		if nativeDownloadAvailable(record.nativeDownloadJob) {
 			job := record.nativeDownloadJob
 			job.LANPending = record.LANTransfer
+			job.File = record.File
 			if claim := manager.finalizing[record.ID]; claim != nil && record.State == "processing" {
 				job.ProcessingStage, job.ProcessingProgress = claim.phase, claim.progress
 			}

@@ -424,10 +424,12 @@ class DownloadJob {
     this.created = 0,
     this.revision = 0,
     this.archived = false,
+    this.file = '',
   });
   final int created;
   final int revision;
   final bool archived;
+  final String file;
   final String id;
   final Drama drama;
   final Episode episode;
@@ -504,6 +506,7 @@ class DownloadJob {
     created: created,
     revision: revision,
     archived: archived,
+    file: file,
   );
 
   factory DownloadJob.fromJson(Map<String, dynamic> value) => DownloadJob(
@@ -531,6 +534,7 @@ class DownloadJob {
     created: intValue(value['created']),
     revision: intValue(value['revision']),
     archived: value['archived'] == true,
+    file: value['file'] as String? ?? '',
   );
 }
 

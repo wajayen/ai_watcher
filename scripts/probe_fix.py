@@ -1,0 +1,7 @@
+s = open('lib/media_exports.dart', encoding='utf-8').read()
+print('const AppFailure:', s.count('const AppFailure('))
+print('AppFailure:', s.count('AppFailure('))
+print('archive import:', repr([l for l in s.split('\n') if 'archive' in l]))
+t = open('test/season_zip_export_test.dart', encoding='utf-8').read()
+print('test const:', t.count('const AppFailure('))
+print('test imports:', repr([l for l in t.split('\n') if 'import' in l]))

@@ -83,6 +83,39 @@ extension MediaExportOperations on MediaLibrary {
     return folder;
   }
 
+  Future<String> packSeasonZip(
+    Drama drama,
+    List<DownloadJob> jobs,
+  ) => _task('打包『${drama.title}』全季 ZIP', (temporary) async {
+    final sorted =
+        jobs.where((job) => job.completed && job.file.isNotEmpty).toList()
+          ..sort((a, b) => a.episode.number.compareTo(b.episode.number));
+    if (sorted.isEmpty) {
+      throw AppFailure('沒有可用的已完成集數檔案可供打包');
+    }
+    _check();
+    final show = await _showDirectory(drama);
+    final target = File(path.join(root!, show, '全季.zip'));
+    await target.parent.create(recursive: true);
+    final encoder = ZipFileEncoder();
+    encoder.create(target.path, level: ZipFileEncoder.store);
+    var packed = 0;
+    for (final job in sorted) {
+      _check();
+      final source = File(job.file);
+      if (!await source.exists()) continue;
+      final entry =
+          '第${job.episode.number.toString().padLeft(3, '0')}集${path.extension(source.path)}';
+      await encoder.addFile(source, entry);
+      packed++;
+      progress = packed / sorted.length;
+      notifyListeners();
+    }
+    await encoder.close();
+    if (packed == 0) throw AppFailure('所有集數檔案皆缺失，無法打包');
+    return path.join(show, '全季.zip');
+  });
+
   Future<String> _showMetadataContent(
     Drama drama,
     Directory showDirectory,
