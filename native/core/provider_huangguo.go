@@ -674,7 +674,16 @@ func providerRefererForURL(candidate, fallback string) string {
 
 func providerURLCandidates(rawURL string) []string {
 	u, err := url.Parse(rawURL)
-	if err != nil || u.Hostname() != "huangguoai.com" {
+	if err != nil {
+		return []string{rawURL}
+	}
+	if u.Hostname() == "www.reelshort.com" {
+		return []string{"https://reelshort.com" + u.RequestURI(), rawURL}
+	}
+	if u.Hostname() == "reelshort.com" {
+		return []string{"https://www.reelshort.com" + u.RequestURI(), rawURL}
+	}
+	if u.Hostname() != "huangguoai.com" {
 		return []string{rawURL}
 	}
 	out := make([]string, 0, len(huangguoAIBaseMirrors)+8)
