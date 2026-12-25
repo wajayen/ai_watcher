@@ -487,12 +487,12 @@ class _StorageScreenState extends State<StorageScreen> {
     if (_busy) return;
     final directory = (_info?['directory'] as String? ?? '').trim();
     if (directory.isEmpty) {
-      setState(() => _error = '尚未設定下輇目錄');
+      setState(() => _error = '尚未設定下載目錄');
       return;
     }
     final dir = Directory(directory);
     if (!await dir.exists()) {
-      setState(() => _error = '下輇目錄不存在：$directory');
+      setState(() => _error = '下載目錄不存在：$directory');
       return;
     }
     final files = <File>[];
@@ -500,7 +500,7 @@ class _StorageScreenState extends State<StorageScreen> {
       if (entity is File) files.add(entity);
     }
     if (files.isEmpty) {
-      setState(() => _error = '下輇目錄沒有可清理的檔案');
+      setState(() => _error = '下載目錄沒有可清理的檔案');
       return;
     }
     var bytes = 0;
@@ -512,9 +512,9 @@ class _StorageScreenState extends State<StorageScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('一錮清理下輇快取？'),
+        title: const Text('一鍵清理下載快取？'),
         content: Text(
-          '將刪除 $directory 底下的 ${files.length} 個檔案，選放 ${storageSize(bytes)}。下輇索引與本機劇庫紀錄保留，重新下輇即可取回。',
+          '將刪除 $directory 底下的 ${files.length} 個檔案，釋放 ${storageSize(bytes)}。下載索引與本機劇庫紀錄保留，重新下載即可取回。',
         ),
         actions: [
           TextButton(
@@ -547,8 +547,8 @@ class _StorageScreenState extends State<StorageScreen> {
         SnackBar(
           content: Text(
             failed == 0
-                ? '已清理 ${files.length} 個檔案，選放 ${storageSize(bytes)}'
-                : '清理完成，$failed 個檔案刪除失林',
+                ? '已清理 ${files.length} 個檔案，釋放 ${storageSize(bytes)}'
+                : '清理完成，$failed 個檔案刪除失敗',
           ),
         ),
       );
@@ -648,7 +648,7 @@ class _StorageScreenState extends State<StorageScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _cleanup,
                   icon: const Icon(Icons.cleaning_services_outlined),
-                  label: const Text('一錮清理下輇快取'),
+                  label: const Text('一鍵清理下載快取'),
                 ),
               if (widget.store.profile.admin)
                 FilledButton.icon(

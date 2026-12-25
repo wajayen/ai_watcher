@@ -260,6 +260,13 @@ func (d *Downloader) doPreparedCatalogRequest(request *http.Request, timeout tim
 		prepare(request)
 	}
 	response, err := d.client.Do(request)
+	if err != nil && isTLSResetFailure(err) && adultTLSFallbackSource(providerSourceForURL(request.URL.String())) {
+		if fallback := d.alpnFallbackClient(timeout, "http/1.1"); fallback != nil {
+			if retryResponse, retryErr := fallback.Do(request); retryErr == nil {
+				response, err = retryResponse, nil
+			}
+		}
+	}
 	if err != nil && isAlpnProtocolError(err) {
 		if fallback := d.alpnFallbackClient(timeout, "http/1.1"); fallback != nil {
 			if retryResponse, retryErr := fallback.Do(request); retryErr == nil {
@@ -285,6 +292,31 @@ func (d *Downloader) doPreparedCatalogRequest(request *http.Request, timeout tim
 }
 
 // isAlpnProtocolError  identifiable TLS alert where the server refuses HTTP/2 negotiation.
+// isTLSResetFailure identifies TLS and connection resets that a pinned HTTP/1.1
+// retry can recover, matching Windows error 10054 and its common aliases.
+func isTLSResetFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	text := strings.ToLower(err.Error())
+	for _, marker := range []string{"connection reset", "reset by peer", "10054", "broken pipe", "unexpected eof", "recv tcp: eof", "tls: "} {
+		if strings.Contains(text, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// adultTLSFallbackSource lists sources whose CDN resets are worth retrying over
+// HTTP/1.1 with the shared TLS profile instead of failing the segment outright.
+func adultTLSFallbackSource(source string) bool {
+	switch source {
+	case source18JAV, sourceMissav, sourceJable, sourceHanime1, sourceSupjav, sourceHayav, sourceAVBebe, sourceGetav, sourceJavdock, sourceTktube:
+		return true
+	}
+	return false
+}
+
 func isAlpnProtocolError(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "no application protocol")
 }
