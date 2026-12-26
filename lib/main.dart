@@ -29,7 +29,10 @@ Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   final previousFlutterError = FlutterError.onError;
   FlutterError.onError = (details) {
-    AppDiagnostics.record('flutter_error', message: details.exception);
+    AppDiagnostics.record(
+      'flutter_error',
+      message: '${details.exception}\n${details.stack.toString().split("\n").take(8).join("\n")}',
+    );
     previousFlutterError?.call(details);
   };
   final dispatcher = WidgetsBinding.instance.platformDispatcher;

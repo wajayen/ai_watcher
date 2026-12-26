@@ -89,6 +89,7 @@ class _BackgroundWorkTileState extends State<BackgroundWorkTile> {
 
   @override
   Widget build(BuildContext context) => ExpansionTile(
+    key: const PageStorageKey('background-work-tile'),
     leading: const Icon(Icons.work_history_outlined),
     title: const Text('背景工作狀態'),
     subtitle: Text(

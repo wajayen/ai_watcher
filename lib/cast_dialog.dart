@@ -306,6 +306,7 @@ class _CastDialogState extends State<_CastDialog> {
   };
 
   Widget _diagnosticsInfo(CastController controller) => ExpansionTile(
+    key: const PageStorageKey('cast-diagnostics-tile'),
     tilePadding: EdgeInsets.zero,
     title: const Text('投放診斷資訊'),
     children: [
