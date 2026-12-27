@@ -1,7 +1,0 @@
-import pathlib, re, sys
-sys.stdout.reconfigure(encoding='utf-8')
-p = pathlib.Path('pubspec.yaml')
-t = p.read_text(encoding='utf-8')
-new, n = re.subn(r'(?m)^version: .*$', 'version: 0.6.99+60099', t, count=1)
-print('替換次數:', n, [l for l in new.splitlines() if l.startswith('version:')])
-p.write_text(new, encoding='utf-8')
