@@ -56,7 +56,6 @@ const (
 	sourceHanime1 = "hanime1"
 	baseHanime1   = "https://hanime1.me"
 
-	source85xvideo = "85xvideo"
 
 	sourceHohoj = "hohoj"
 
@@ -84,7 +83,6 @@ const (
 
 	sourceThanju = "thanju"
 
-	source3kor = "3kor"
 
 	sourceAv01 = "av01"
 
@@ -106,7 +104,6 @@ const (
 
 	jableBaseURL = "https://jable.tv"
 
-	base85xvideo = "https://85xvideo.com"
 
 	baseHohoj = "https://hohoj.tv"
 
@@ -134,7 +131,6 @@ const (
 
 	baseThanju = "https://www.thanju.com"
 
-	base3kor = "https://3kor.com"
 
 	baseAv01 = "https://www.av01.media"
 
@@ -241,146 +237,11 @@ var (
 		directMP4:  true,
 	}
 
-	Site85xvideo = directVideoSite{
-		id: source85xvideo, name: "85XVideo", base: base85xvideo,
-		videoPath:  regexp.MustCompile(`^/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/" + id },
-		playback: func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
-			return genericPlayback(ctx, d, site, page, body, "filemoon.", "streamtape.", "vinovo.")
-		},
-	}
-
-	SiteHohoj = directVideoSite{
-		id: sourceHohoj, name: "HoHoJ", base: baseHohoj,
-		videoPath:  regexp.MustCompile(`^/[[:alnum:]_-]{1,120}/?$`),
-		detailPath: func(id string) string { return "/video?id=" + id },
-		catalogID:  "video",
-		playback:   hohojPlayback,
-	}
-
-	SiteJavninja = directVideoSite{
-		id: sourceJavninja, name: "JavNinja", base: baseJavninja,
-		videoPath: regexp.MustCompile(`^/video/([[:alnum:]_-]{1,120})/?$`),
-		playback: func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
-			return genericPlayback(ctx, d, site, page, body, "filemoon.", "streamtape.", "vinovo.")
-		},
-	}
-
-	SiteNjavtv = directVideoSite{
-		id: sourceNjavtv, name: "NjavTV", base: baseNjavtv,
-		videoPath:  regexp.MustCompile(`^/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/" + id },
-		mediaURL:   reSurritM3U8,
-	}
-
-	SiteSupjav = directVideoSite{
-		id: sourceSupjav, name: "SupJav", base: baseSupjav,
-		videoPath:  regexp.MustCompile(`^/zh/([[:alnum:]_-]{1,120})\.html/?$`),
-		detailPath: func(id string) string { return "/zh/" + id + ".html" },
-		playback:   supjavPlayback,
-	}
-
-	SiteJavfilms = directVideoSite{
-		id: sourceJavfilms, name: "JavFilms", base: baseJavfilms,
-		videoPath:  regexp.MustCompile(`^/zh/video/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/zh/video/" + id + "/" },
-		playback: func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
-			return genericPlayback(ctx, d, site, page, body)
-		},
-	}
-
-	SiteGoodav17 = directVideoSite{
-		id: sourceGoodav17, name: "GoodAV17", base: baseGoodav17,
-		videoPath:  regexp.MustCompile(`^/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/" + id },
-		playback:   goodav17Playback,
-	}
-
 	SiteHayav = directVideoSite{
 		id: sourceHayav, name: "HayAV", base: baseHayav,
 		videoPath:  regexp.MustCompile(`^/video/chinese-subtitles/([[:alnum:]_-]{1,120})c/?$`),
 		detailPath: func(id string) string { return "/video/chinese-subtitles/" + id + "c/" },
 		playback:   hayavPlayback,
-	}
-
-	SiteGetav = directVideoSite{
-		id: sourceGetav, name: "GetAV", base: baseGetav,
-		videoPath:  regexp.MustCompile(`^/zh/videos/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/zh/videos/" + id },
-		playback:   getavPlayback,
-	}
-
-	SiteGgjave = directVideoSite{
-		id: sourceGgjave, name: "GGJAV", base: baseGgjave,
-		videoPath:  regexp.MustCompile(`^/[[:alnum:]_-]{1,120}/?$`),
-		detailPath: func(id string) string { return "/main/video?id=" + id },
-		catalogID:  "video",
-		playback:   ggjavPlayback,
-	}
-
-	SiteBestjavporn = directVideoSite{
-		id: sourceBestjavporn, name: "BestJavPorn", base: baseBestjavporn,
-		videoPath:  regexp.MustCompile(`^/zh/video/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/zh/video/" + id + "/" },
-		playback:   bestjavPlayback,
-	}
-
-	SiteJavdock = directVideoSite{
-		id: sourceJavdock, name: "JavDock", base: baseJavdock,
-		videoPath:  regexp.MustCompile(`^/zh/video/([[:alnum:]_-]{1,120})c/?$`),
-		detailPath: func(id string) string { return "/zh/video/" + id + "c/" },
-		playback:   javdockPlayback,
-	}
-
-	SiteNjav = directVideoSite{
-		id: sourceNjav, name: "NJav", base: baseNjav,
-		videoPath:  regexp.MustCompile(`^/tw/xvideos/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/tw/xvideos/" + id },
-		playback:   njavPlayback,
-	}
-
-	SiteThanju = directVideoSite{
-		id: sourceThanju, name: "ThanJu", base: baseThanju,
-		videoPath:  regexp.MustCompile(`^/detail/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/detail/" + id },
-		playback:   thanjuPlayback,
-	}
-
-	Site3kor = directVideoSite{
-		id: source3kor, name: "3Kor", base: base3kor,
-		videoPath:  regexp.MustCompile(`^/detail/([[:alnum:]_-]{1,120})\.html/?$`),
-		detailPath: func(id string) string { return "/detail/" + id + ".html" },
-		playback:   korPlayback,
-	}
-
-	SiteAv01 = directVideoSite{
-		id: sourceAv01, name: "AV01", base: baseAv01,
-		videoPath:  regexp.MustCompile(`^/tw/video/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/tw/video/" + id + "/" },
-		playback:   av01Playback,
-	}
-
-	SiteTktube = directVideoSite{
-		id: sourceTktube, name: "TkTube", base: baseTktube,
-		videoPath:  regexp.MustCompile(`^/zh/video/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/zh/video/" + id + "/" },
-		playback:   tktubePlayback,
-	}
-
-	SiteYfsp = directVideoSite{
-		id: sourceYfsp, name: "YfspTV", base: baseYfsp,
-		videoPath:  regexp.MustCompile(`^/play/([[:alnum:]_-]{1,120})/?$`),
-		detailPath: func(id string) string { return "/play/" + id + "/" },
-		playback: func(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
-			return genericPlayback(ctx, d, site, page, body)
-		},
-	}
-
-	SiteIkanbot = directVideoSite{
-		id: sourceIkanbot, name: "Ikanbot", base: baseIkanbot,
-		videoPath:  regexp.MustCompile(`^/voddetail/([[:alnum:]_-]{1,120})\.html/?$`),
-		detailPath: func(id string) string { return "/voddetail/" + id + ".html" },
-		playback:   ikanbotPlayback,
 	}
 )
 
@@ -1754,7 +1615,7 @@ func validProviderCatalogID(id string) bool {
 
 func directVideoFallbackScope(source string) bool {
 	switch source {
-	case source85xvideo, sourceHohoj, sourceNjavtv, sourceSupjav, sourceJavfilms, sourceGoodav17, sourceHayav, sourceGetav, sourceGgjave, sourceBestjavporn, sourceJavdock, sourceNjav, sourceThanju, source3kor, sourceAv01, sourceTktube, sourceYfsp, sourceIkanbot, sourceMissav, sourceHanime1:
+	case sourceHayav, sourceMissav, sourceHanime1:
 		return true
 	}
 	return false

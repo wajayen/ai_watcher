@@ -37,8 +37,9 @@ class ForegroundRepository extends FixtureRepository {
     }
     if (command == 'poll') return {};
     if (command == 'networkState' || command == 'networkChanged') {
-      if (generation.isEmpty || data['generation'] != generation)
+      if (generation.isEmpty || data['generation'] != generation) {
         return {'alive': false};
+      }
       return info();
     }
     return {};

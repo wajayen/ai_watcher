@@ -97,9 +97,11 @@ def main():
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(str(error), file=sys.stderr)
         return 1
-    print('已保存恢复版本：' + result.tag)
-    print('提交：' + result.commit)
-    print('源码目錄：' + str(source.resolve()))
+    def _u(msg):
+        sys.stdout.buffer.write(msg.encode('utf-8', 'replace') + b'\n')
+    _u('已保存恢复版本：' + result.tag)
+    _u('提交：' + result.commit)
+    _u('源码目錄：' + str(source.resolve()))
     return 0
 
 

@@ -284,19 +284,6 @@
       ]
     },
     {
-      "id": "yfsp",
-      "name": "yfsp",
-      "description": "成人站源 yfsp.tv（已退役：DNS 解析失敗 no such host，2026-12-23 live 探測確認）。",
-      "group": "adult",
-      "entryName": "yfsp",
-      "status": "retired",
-      "aliases": [
-        "yfsp",
-        "yfsp.tv",
-        "www.yfsp.tv"
-      ]
-    },
-    {
       "id": "agedm",
       "name": "agedm",
       "description": "",

@@ -55,42 +55,42 @@ func (site directVideoSite) searchAddress(query string, page int) string {
 		if page > 1 {
 			values.Set("page", strconv.Itoa(page))
 		}
-	case source85xvideo, sourceNjavtv, sourceGoodav17:
+	
 		target.Path = "/"
 		values.Set("s", query)
 		if page > 1 {
 			values.Set("page", strconv.Itoa(page))
 		}
-	case sourceHohoj:
+	
 		target.Path = "/search"
 		values.Set("text", query)
-	case sourceHayav, sourceAv01, sourceJavninja, sourceGetav:
+	case sourceHayav:
 		target.Path = "/search"
 		values.Set("q", query)
-	case sourceNjav:
+	
 		target.Path = "/tw/search"
 		values.Set("q", query)
-	case sourceSupjav:
+	
 		target.Path = "/zh/"
 		values.Set("s", query)
-	case sourceJavfilms, sourceBestjavporn, sourceTktube:
+	
 		target.Path = "/zh/search/" + query
 		target.RawPath = "/zh/search/" + url.PathEscape(query) + "/"
-	case sourceGgjave:
+	
 		target.Path = "/main/search"
 		values.Set("string", query)
-	case sourceThanju:
+	
 		target.Path = "/index.php"
 		values.Set("s", "vod-search")
 		values.Set("wd", query)
-	case source3kor:
+	
 		target.Path = "/search/"
 		values.Set("show", "searchkey")
 		values.Set("keyboard", query)
-	case sourceYfsp:
+	
 		target.Path = "/search/-------------.html"
 		values.Set("wd", query)
-	case sourceIkanbot:
+	
 		target.Path = "/vodsearch/-------------.html"
 		values.Set("wd", query)
 	}
