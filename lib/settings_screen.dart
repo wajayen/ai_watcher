@@ -512,7 +512,7 @@ class _StorageScreenState extends State<StorageScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('一鍵清理下載快取？'),
+        title: const Text('清理下載快取？'),
         content: Text(
           '將刪除 $directory 底下的 ${files.length} 個檔案，釋放 ${storageSize(bytes)}。下載索引與本機劇庫紀錄保留，重新下載即可取回。',
         ),
@@ -648,7 +648,7 @@ class _StorageScreenState extends State<StorageScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _cleanup,
                   icon: const Icon(Icons.cleaning_services_outlined),
-                  label: const Text('一鍵清理下載快取'),
+                  label: const Text('清理下載快取'),
                 ),
               if (widget.store.profile.admin)
                 FilledButton.icon(

@@ -249,6 +249,11 @@ func (engine *nativeEngine) moveDownloads(ctx context.Context, parent string, ex
 		engine.mu.Lock()
 		manager.mu.Lock()
 		manager.moving = false
+		if manager.root != "" {
+			if regErr := manager.registerLocalVideosLocked(); regErr != nil {
+				engine.downloader.recordDiagnostic(diagnosticEvent{Level: "warning", Event: "local_discovery", Message: fmt.Sprintf("收錄本機影片失敗：%v", regErr)})
+			}
+		}
 		manager.requestPolicyRefresh()
 		delete(engine.work, "storage")
 		manager.mu.Unlock()
