@@ -189,7 +189,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 
 func nativeLANPath(path string) bool {
 	switch path {
-	case "media/transfer/prepare", "media/transfer/commit", "hello", "pair", "status", "media/catalog", "covers/fetch", "media/prepare", "media/release", "media/renew", "sync/summary", "sync/records", "sync/begin",
+	case "media/transfer/prepare", "media/transfer/status", "media/transfer/verify", "media/transfer/commit", "hello", "pair", "status", "media/catalog", "covers/fetch", "media/prepare", "media/release", "media/renew", "sync/summary", "sync/records", "sync/begin",
 		"sync/chunk", "sync/commit", "sync/cancel", "sync/receipt",
 		"play/prepare", "play/start", "play/status", "play/cancel":
 		return true
@@ -304,8 +304,10 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 	select {
 	case link.events <- nativeLANEvent{id, path, peerID, pin, host, data}:
 	case <-link.done:
+		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("设备接收已关闭"))
 		return
 	case <-request.Context().Done():
+		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("设备请求已中断"))
 		return
 	case <-timer.C:
 		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("对方应用未能及时处理请求"))
@@ -322,8 +324,10 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 			nativeLANWrite(w, http.StatusOK, result.Payload, nil)
 		}
 	case <-link.done:
+		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("设备接收已关闭"))
 		return
 	case <-request.Context().Done():
+		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("设备请求已中断"))
 		return
 	case <-timer.C:
 		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("对方应用响应超时，请保持前台并重试"))

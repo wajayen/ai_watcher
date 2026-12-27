@@ -1313,12 +1313,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _terminalHeartbeat(Object error) =>
       error is AppFailure &&
-      {
-        'lan_identity',
-        'lan_session',
-        'lan_protocol',
-        'lan_account',
-      }.contains(error.code);
+      {'lan_identity', 'lan_session', 'lan_account'}.contains(error.code);
 
   Future<Map<String, dynamic>> _heartbeat(LanConnection remote) async {
     final livePeer = _peers
@@ -1436,7 +1431,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         final terminal = {
           'lan_identity',
           'lan_session',
-          'lan_protocol',
           'lan_account',
         }.contains(code);
         final lost = terminal || !localBusy && _health.missed();

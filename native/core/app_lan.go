@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
@@ -61,6 +62,8 @@ type nativeLANInput struct {
 	RequestID  string          `json:"requestId"`
 	EventID    string          `json:"eventId"`
 	Payload    json.RawMessage `json:"payload"`
+	Drama      nativeDrama     `json:"drama"`
+	CoverData  string          `json:"coverData"`
 	Error      string          `json:"error"`
 }
 
@@ -210,7 +213,7 @@ func nativeLANValidateConfig(config nativeLANConfig) error {
 	seen := map[string]bool{}
 	for _, source := range config.Sources {
 		if !nativeSourceAvailable(source) {
-			continue;
+			continue
 		}
 		if seen[source] {
 			return errNativeBuildSource
@@ -354,6 +357,16 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		return nil, errors.New("设备连接已失效，请重新连接")
 	}
 	switch command {
+	case "coverSyncFetch":
+		got, err := engine.covers.coverSyncFetch(ctx, input.Drama)
+		return got, err
+	case "coverSyncInstall":
+		data, decodeErr := base64.StdEncoding.DecodeString(input.CoverData)
+		if decodeErr != nil {
+			return nil, errors.New("海报资料解析失败")
+		}
+		got, err := engine.covers.coverSyncInstall(input.Drama, data)
+		return got, err
 	case "networkState", "networkChanged":
 		return link.networkInfo(command == "networkChanged"), nil
 	case "mediaPublish", "mediaUnpublish", "mediaOpen", "mediaClose":

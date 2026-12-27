@@ -21,12 +21,8 @@ class LanRetryPolicy {
   final Duration Function() _elapsed;
   final double Function() _random;
   final _peers = <String, _RetryPeer>{};
-  static bool terminal(String code) => {
-    'lan_identity',
-    'lan_session',
-    'lan_protocol',
-    'lan_account',
-  }.contains(code);
+  static bool terminal(String code) =>
+      {'lan_identity', 'lan_session', 'lan_account'}.contains(code);
   static bool busy(String code) => {
     'native_busy',
     'queue_timeout',
