@@ -30,6 +30,12 @@
     "cover": [
       "drama"
     ],
+    "coverSyncFetch": [
+      "drama"
+    ],
+    "coverSyncInstall": [
+      "drama"
+    ],
     "detail": [
       "drama"
     ],

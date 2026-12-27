@@ -378,6 +378,22 @@ extension LanSynchronization on LanController {
           'hash': finalHash,
         }).catchError((Object _) => <String, dynamic>{}),
       );
+      if (automatic &&
+          autoSync &&
+          remote.autoSync &&
+          !_disposed &&
+          connection == remote &&
+          !_librarySyncing) {
+        _librarySyncing = true;
+        try {
+          await _syncPeerLibrary(remote);
+        } catch (failure) {
+          syncMessage = '記錄已同步 · 函式庫同步失敗：$failure';
+          error = failure.toString();
+        } finally {
+          _librarySyncing = false;
+        }
+      }
     } catch (failure) {
       if (began && connection == remote) {
         await _request('sync/cancel', {
@@ -396,6 +412,76 @@ extension LanSynchronization on LanController {
       rethrow;
     }
     _notify();
+  }
+
+  Future<void> _syncPeerLibrary(LanConnection remote) async {
+    final epoch = store.profileEpoch;
+    if (remote.mediaCatalog < 2 ||
+        remote.fileTransfer < 1 ||
+        !store.canDownload ||
+        _fileTransferActive ||
+        _fileTransferBatchOwner != null ||
+        _disposed ||
+        connection != remote) {
+      return;
+    }
+    syncMessage = '正在同步對方函式庫（影片與封面）';
+    _notify();
+    var after = '';
+    var snapshot = '';
+    var pages = 0;
+    while (pages < 40) {
+      pages++;
+      final data = await readIndexedDownloads(snapshot: snapshot, after: after);
+      if (_disposed || connection != remote || store.profileEpoch != epoch)
+        return;
+      for (final raw in data['items'] as List? ?? const <Object?>[]) {
+        if (_disposed || connection != remote) break;
+        final row = lanMap(raw);
+        final drama = lanDrama(row['drama']);
+        if (!store.allowsSource(drama.source) ||
+            !remote.sources.contains(drama.source))
+          continue;
+        try {
+          await _syncPeerCover(remote, drama);
+        } catch (_) {}
+        if (intValue(row['count']) > 0) {
+          try {
+            await receiveCompletedSeason(
+              drama,
+              move: false,
+              cancelled: () =>
+                  _disposed ||
+                  connection != remote ||
+                  store.profileEpoch != epoch,
+              onProgress: (_) {},
+            );
+          } catch (_) {}
+        }
+      }
+      final next = lanText(data['next'] ?? '', 512, empty: true);
+      snapshot = lanText(data['snapshot'] ?? '', 32, empty: true);
+      if (next.isEmpty) break;
+      after = next;
+    }
+    syncMessage = '雙方記錄已同步';
+    _notify();
+  }
+
+  Future<void> _syncPeerCover(LanConnection remote, Drama drama) async {
+    final result = await _request('covers/fetch', {
+      'drama': lanCompactDrama(drama).toJson(),
+    }, timeoutMs: 30000);
+    if (lanMap(result)['found'] != true) {
+      await repository.cover(drama).catchError((Object _) => '');
+      return;
+    }
+    final encoded = lanText(lanMap(result)['data'] ?? '', 760000, empty: true);
+    if (encoded.isEmpty) return;
+    await _native('coverSyncInstall', {
+      'drama': lanCompactDrama(drama).toJson(),
+      'coverData': encoded,
+    });
   }
 
   Set<String> _receiveScope(Map<String, dynamic> body, LanConnection remote) {

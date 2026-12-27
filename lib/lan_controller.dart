@@ -107,6 +107,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _manual = false;
   bool _syncing = false;
+  bool _librarySyncing = false;
   bool _pushing = false;
   DateTime _scanStarted = DateTime.now();
   DateTime _retryAt = DateTime(2000);
@@ -415,6 +416,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
 
   Map<String, dynamic> _peerConfig() => {
     ..._config(),
+    'visibleSources': store.visibleSourceIDs.toList(),
     'mediaCatalog': 3,
     'mediaTransport': 2,
     'fileTransfer': 2,
@@ -903,6 +905,13 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           }
           final remote = _connection(peer, address, data);
           await _remember(peer, remote.account);
+          try {
+            final visible = data['visibleSources'];
+            if (visible is List) {
+              store.applyLanVisibleSources(lanSources(visible).toList());
+            }
+            store.applyLanVisibleSources(lanSources(visible).toList());
+          } catch (_) {}
           if (_disposed || run != _run || _selected != peer.id) {
             throw StateError('連線已取消');
           }
@@ -1052,6 +1061,13 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     await _remember(resolved, reverse.account);
     if (run != _run || !receiving) throw StateError('目前使用者已變更，請重新連線');
     connection = reverse;
+    try {
+      final visible = body['visibleSources'];
+      if (visible is List) {
+        store.applyLanVisibleSources(lanSources(visible).toList());
+      }
+      store.applyLanVisibleSources(lanSources(visible).toList());
+    } catch (_) {}
     _healthy();
     _selected = peer.id;
     _lastAutomatic = DateTime(2000);
@@ -1155,6 +1171,10 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           result = await _commitFileMove(body, remote);
         } else if (path == 'media/catalog') {
           result = await _downloadCatalog(body, remote);
+        } else if (path == 'covers/fetch') {
+          result = await _native('coverSyncFetch', {
+            'drama': lanCompactDrama(lanDrama(body['drama'])).toJson(),
+          });
         } else if (path == 'media/prepare') {
           result = await _shareDownload(
             body,

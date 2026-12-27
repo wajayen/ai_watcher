@@ -6,6 +6,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -118,8 +119,7 @@ func (cache *nativeCoverCache) loadAddress(ctx context.Context, drama nativeDram
 		source = sourceFromDramaID(drama.ID)
 	}
 	referer := nativeCoverReferer(cache.downloader, source, drama.Cover)
-	digest := sha256.Sum256([]byte(source + "\x00" + drama.Cover + "\x00" + referer))
-	key := hex.EncodeToString(digest[:])
+	key := nativeCoverKey(source, drama.Cover, referer)
 	path := filepath.Join(cache.directory, key+".img")
 	cache.mu.Lock()
 	fallback := ""
@@ -293,6 +293,76 @@ func nativeIsCoverImage(data []byte) bool {
 		}
 	}
 	return false
+}
+
+func nativeCoverKey(source, cover, referer string) string {
+	digest := sha256.Sum256([]byte(source + "\x00" + cover + "\x00" + referer))
+	return hex.EncodeToString(digest[:])
+}
+
+func (cache *nativeCoverCache) coverSyncFetch(ctx context.Context, drama nativeDrama) (map[string]any, error) {
+	drama.Cover = repairLegacyCoverURL(drama)
+	address, err := url.Parse(drama.Cover)
+	if err != nil || !validNativeCoverURL(address) {
+		return map[string]any{"found": false}, nil
+	}
+	source := canonicalProviderSource(drama.Source)
+	if source == "" {
+		source = sourceFromDramaID(drama.ID)
+	}
+	referer := nativeCoverReferer(cache.downloader, source, drama.Cover)
+	key := nativeCoverKey(source, drama.Cover, referer)
+	path := filepath.Join(cache.directory, key+".img")
+	cache.mu.Lock()
+	if entry, found := cache.entries[key]; found {
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Size() == entry.size {
+			entry.usedAt = time.Now()
+			cache.entries[key] = entry
+			cache.mu.Unlock()
+			data, readErr := os.ReadFile(path)
+			if readErr != nil || len(data) > 560<<10 {
+				return map[string]any{"found": false}, nil
+			}
+			return map[string]any{"found": true, "size": len(data), "data": base64.StdEncoding.EncodeToString(data)}, nil
+		}
+		cache.size -= cache.entries[key].size
+		delete(cache.entries, key)
+	}
+	cache.mu.Unlock()
+	loaded, loadErr := cache.load(ctx, drama, false)
+	if loadErr != nil {
+		return map[string]any{"found": false}, nil
+	}
+	data, readErr := os.ReadFile(loaded)
+	if readErr != nil || len(data) > 560<<10 {
+		return map[string]any{"found": false}, nil
+	}
+	return map[string]any{"found": true, "size": len(data), "data": base64.StdEncoding.EncodeToString(data)}, nil
+}
+
+func (cache *nativeCoverCache) coverSyncInstall(drama nativeDrama, data []byte) (map[string]any, error) {
+	if !nativeIsCoverImage(data) || len(data) > nativeCoverMaxBytes {
+		return nil, errors.New("海報資料無效")
+	}
+	drama.Cover = repairLegacyCoverURL(drama)
+	source := canonicalProviderSource(drama.Source)
+	if source == "" {
+		source = sourceFromDramaID(drama.ID)
+	}
+	referer := nativeCoverReferer(cache.downloader, source, drama.Cover)
+	key := nativeCoverKey(source, drama.Cover, referer)
+	path := filepath.Join(cache.directory, key+".img")
+	if err := writeNativeCacheFile(path, data); err != nil {
+		return nil, err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	cache.size -= cache.entries[key].size
+	now := time.Now()
+	cache.entries[key] = nativeCoverEntry{size: int64(len(data)), updatedAt: now, usedAt: now}
+	cache.size += int64(len(data))
+	cache.prune(key)
+	return map[string]any{"key": key, "size": len(data)}, nil
 }
 
 func (cache *nativeCoverCache) prune(keep string) {
