@@ -9,6 +9,8 @@ abstract final class NativeAction {
   static const controlDownloadBatch = 'controlDownloadBatch';
   static const controlDownloads = 'controlDownloads';
   static const cover = 'cover';
+  static const coverSyncFetch = 'coverSyncFetch';
+  static const coverSyncInstall = 'coverSyncInstall';
   static const detail = 'detail';
   static const downloadDirectory = 'downloadDirectory';
   static const downloads = 'downloads';
@@ -52,6 +54,8 @@ abstract final class NativeAction {
     controlDownloadBatch,
     controlDownloads,
     cover,
+    coverSyncFetch,
+    coverSyncInstall,
     detail,
     downloadDirectory,
     downloads,
@@ -110,6 +114,8 @@ abstract final class NativeAction {
   };
   static const dramaActions = <String>{
     cover,
+    coverSyncFetch,
+    coverSyncInstall,
     detail,
     enqueueDownloads,
     localPlayback,

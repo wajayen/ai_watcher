@@ -1,6 +1,10 @@
 package core
 
-import "context"
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+)
 
 func (engine *nativeEngine) nativeMediaAction(ctx context.Context, input nativeInput) (any, bool, error) {
 	switch input.Action {
@@ -12,6 +16,16 @@ func (engine *nativeEngine) nativeMediaAction(ctx context.Context, input nativeI
 		return value, true, err
 	case "cover":
 		value, err := engine.loadCover(ctx, input.Drama, input.Force)
+		return value, true, err
+	case "coverSyncFetch":
+		value, err := engine.covers.coverSyncFetch(ctx, input.Drama)
+		return value, true, err
+	case "coverSyncInstall":
+		data, decodeErr := base64.StdEncoding.DecodeString(input.CoverData)
+		if decodeErr != nil {
+			return nil, true, errors.New("海報資料解析失敗")
+		}
+		value, err := engine.covers.coverSyncInstall(input.Drama, data)
 		return value, true, err
 	case "prepareCover":
 		value, err := engine.prepareCover(ctx, input.Drama)

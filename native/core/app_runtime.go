@@ -169,6 +169,7 @@ type nativeInput struct {
 	Session             string                    `json:"session"`
 	Sequence            int64                     `json:"sequence"`
 	Force               bool                      `json:"force"`
+	CoverData           string                    `json:"coverData"`
 }
 
 const nativeProtocolVersion = 1
@@ -467,7 +468,7 @@ func nativeDispatch(input nativeInput) (any, error) {
 		nativeState.Unlock()
 		return map[string]any{
 			"version": buildVersion, "buildIdentity": buildIdentity, "sourceRegistry": nativeSourceRegistryFingerprint, "standalone": true, "allSources": buildAllSources == "true",
-			"registryRepaired":  registryRepaired,
+			"registryRepaired":   registryRepaired,
 			"sourceCapabilities": nativeSourceCapabilitiesMap(),
 			"sourceSearch":       nativeSourceSearchCapabilities(),
 			"sourceCategories":   nativeSourceCategoryCapabilities(),

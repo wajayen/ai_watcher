@@ -531,6 +531,23 @@ class LocalStore extends ChangeNotifier {
     });
   }
 
+  Future<void> applyLanVisibleSources(List<String> ids) {
+    final epoch = _epoch;
+    final filtered = ids.where(allowsSource).toList();
+    if (filtered.isEmpty) return Future.value();
+    return _queue(() async {
+      if (locked || epoch != _epoch) throw StateError('目前使用者已變更，請重試');
+      final changes = <String, Object>{
+        _key('visibleSources'): jsonEncode(filtered),
+      };
+      if (!visibleSourceIDs.contains(_string(_key('source')) ?? '')) {
+        changes[_key('source')] = filtered.firstOrNull ?? '';
+      }
+      await _commit(changes);
+      _notify();
+    });
+  }
+
   Future<void> setDisplayMode(String value) =>
       {'auto', 'television', 'standard'}.contains(value)
       ? _setting('displayMode', value)
