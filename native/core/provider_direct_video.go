@@ -29,6 +29,7 @@ import (
 
 	"net/url"
 
+
 	"regexp"
 
 	"sort"
@@ -655,6 +656,10 @@ func (d *Downloader) resolvePlaylistCandidates(ctx context.Context, candidates [
 
 		}
 
+		if strings.HasSuffix(strings.ToLower(candidate.URL), ".m3u8") && candidate.Playlist != "" {
+			candidate.Duration = m3u8Duration(candidate.Playlist)
+			return candidate, nil
+		}
 		address, _ := url.Parse(candidate.URL)
 
 		if !strings.HasSuffix(strings.ToLower(address.Path), ".m3u8") {
@@ -1025,15 +1030,27 @@ var reVinovoFileCode = regexp.MustCompile(`(?i)<meta\s+name="file_code"\s+conten
 var reVinovoDataBase = regexp.MustCompile(`(?i)data-base="(https?://[^"]+)"`)
 var reMixdropCSRF = regexp.MustCompile(`(?i)<meta\s+name="csrf"\s+content="([0-9a-f]{12,64})"`)
 var reMixdropRef = regexp.MustCompile(`MDCore\.ref\s*=\s*"([^"]+)"`)
+var reVidorevListingPost = regexp.MustCompile(`data-post-id="(\d+)"`)
+var reVidorevQueryP = regexp.MustCompile(`"p"\s*:\s*"(\d+)"`)
 
 func packerToken(index int, radix int64) string {
 	if radix < 2 || radix > 36 {
 		return ""
 	}
-	if index < 10 {
-		return strconv.Itoa(index)
+	return strconv.FormatInt(int64(index), int(radix))
+}
+
+
+func decodeDecimalByteStream(body string) string {
+	var out strings.Builder
+	for _, token := range strings.Fields(body) {
+		value, err := strconv.Atoi(token)
+		if err != nil || value < 0 || value > 255 {
+			return body
+		}
+		out.WriteByte(byte(value))
 	}
-	return string(rune('a' + index - 10))
+	return out.String()
 }
 
 func unpackJSPacker(body string) string {
@@ -1060,6 +1077,9 @@ func unpackJSPacker(body string) string {
 }
 
 func hayavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {
+	if media, err := d.hayavVidorevAjaxPlayback(ctx, site, page, body); err == nil {
+		return media, nil
+	}
 	seenTokens := map[string]bool{}
 	for _, match := range reHayavPlayerToken.FindAllStringSubmatch(body, -1) {
 		if len(match) != 2 || seenTokens[match[1]] {
@@ -1103,17 +1123,30 @@ func (d *Downloader) hayavPilotEmbedURL(ctx context.Context, site directVideoSit
 	request.Header.Set("User-Agent", userAgent)
 	request.Header.Set("Referer", page)
 	request.Header.Set("X-Requested-With", "XMLHttpRequest")
-	response, err := d.doCatalogRequestWithTimeout(request, providerTimeout)
-	if err != nil {
-		return "", err
+	var body []byte
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		response, reqErr := d.doCatalogRequestWithTimeout(request, 15*time.Second)
+		if reqErr != nil {
+			lastErr = reqErr
+			continue
+		}
+		readBody, readErr := io.ReadAll(io.LimitReader(response.Body, 512<<10))
+		response.Body.Close()
+		if readErr != nil {
+			lastErr = readErr
+			continue
+		}
+		if response.StatusCode != http.StatusOK {
+			lastErr = fmt.Errorf("hayav pilot source HTTP %d", response.StatusCode)
+			continue
+		}
+		body = readBody
+		lastErr = nil
+		break
 	}
-	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, 512<<10))
-	if err != nil {
-		return "", err
-	}
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("hayav pilot source HTTP %d", response.StatusCode)
+	if lastErr != nil {
+		return "", lastErr
 	}
 	var payload struct {
 		Success bool `json:"success"`
@@ -1131,6 +1164,184 @@ func (d *Downloader) hayavPilotEmbedURL(ctx context.Context, site directVideoSit
 	return resolveProviderURL(page, match[1]), nil
 }
 
+func (d *Downloader) hayavVidorevAjaxPlayback(ctx context.Context, site directVideoSite, page, body string) (providerMedia, error) {
+	postID := reVidorevListingPost.FindStringSubmatch(body)
+	if len(postID) != 2 {
+		return providerMedia{}, errors.New("vidorev listing 無 data-post-id")
+	}
+	form := url.Values{}
+	form.Set("action", "get_player_params")
+	form.Set("post_id", postID[1])
+	if p := reVidorevQueryP.FindStringSubmatch(body); len(p) == 2 && p[1] != "" {
+		form.Set("p", p[1])
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, site.base+"/wp-admin/admin-ajax.php", strings.NewReader(form.Encode()))
+	if err != nil {
+		return providerMedia{}, err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+	request.Header.Set("User-Agent", userAgent)
+	request.Header.Set("Referer", page)
+	request.Header.Set("X-Requested-With", "XMLHttpRequest")
+	var payloadBody []byte
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		response, reqErr := d.doCatalogRequestWithTimeout(request, 15*time.Second)
+		if reqErr != nil {
+			lastErr = reqErr
+			continue
+		}
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, 512<<10))
+		response.Body.Close()
+		if readErr != nil {
+			lastErr = readErr
+			continue
+		}
+		if response.StatusCode != http.StatusOK {
+			lastErr = fmt.Errorf("vidorev get_player_params HTTP %d", response.StatusCode)
+			continue
+		}
+		payloadBody = body
+		lastErr = nil
+		break
+	}
+	if lastErr != nil {
+		return providerMedia{}, lastErr
+	}
+	var payload struct {
+		SingleVideoURL string `json:"single_video_url"`
+	}
+	if err := json.Unmarshal(payloadBody, &payload); err != nil || payload.SingleVideoURL == "" {
+		return providerMedia{}, errors.New("vidorev get_player_params 無播放參數")
+	}
+	embedMatch := reNjavIframeURL.FindStringSubmatch(payload.SingleVideoURL)
+	if len(embedMatch) != 2 {
+		return providerMedia{}, errors.New("vidorev 嵌入頁無 iframe")
+	}
+	embedURL := resolveProviderURL(page, embedMatch[1])
+	return d.hayavEmbedPlayback(ctx, site, page, embedURL)
+}
+
+func (d *Downloader) hayavEdgeJWPlayback(ctx context.Context, site directVideoSite, page, embedURL string) (providerMedia, error) {
+	u := newEdgeUnlocker(d.cfg.dataDir)
+	if !u.available() {
+		return providerMedia{}, errors.New("Edge 解鎖僅限 Windows")
+	}
+	if err := u.ensureBrowser(ctx); err != nil {
+		return providerMedia{}, err
+	}
+	defer u.shutdown()
+	conn, err := dialCDP(u.wsHost, u.wsPath)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	defer conn.close()
+	if err := conn.call(ctx, "Page.enable", nil); err != nil {
+		return providerMedia{}, err
+	}
+	if err := conn.call(ctx, "Network.enable", nil); err != nil {
+		return providerMedia{}, err
+	}
+	origin := deriveOrigin(embedURL)
+	if err := conn.call(ctx, "Network.setExtraHeaders", map[string]any{"headers": "Referer: " + origin + "\r\nOrigin: " + origin + "\r\n"}); err != nil {
+		return providerMedia{}, err
+	}
+	if err := conn.call(ctx, "Page.navigate", map[string]any{"url": embedURL}); err != nil {
+		return providerMedia{}, err
+	}
+	time.Sleep(12 * time.Second)
+	playlistExpr := `(()=>{try{const el=document.querySelector("[id*=player],[id*=vplayer]")||document.getElementById("vplayer");const p=jwplayer(el&&el.id?el.id:"vplayer");p.play();const pl=p.getPlaylist()[0];return JSON.stringify({file:pl.file,levels:(pl.levels||[]).map(l=>l.url||l.file)});}catch(e){return "err:"+e.message;}})()`
+	var lastErr error
+	var lastFileURL string
+	for attempt := 0; attempt < 3; attempt++ {
+		res, evalErr := conn.evaluate(ctx, playlistExpr)
+		if evalErr != nil {
+			lastErr = evalErr
+			continue
+		}
+		var payload struct {
+			File   string   `json:"file"`
+			Levels []string `json:"levels"`
+		}
+		if err := json.Unmarshal([]byte(res), &payload); err != nil {
+			lastErr = fmt.Errorf("jwplayer playlist 解析失敗：%s", res)
+			continue
+		}
+		for _, cand := range append([]string{payload.File}, payload.Levels...) {
+			if !strings.HasPrefix(cand, "http") {
+				continue
+			}
+			lastFileURL = cand
+			playlist, err := d.hayavEdgeResponseBody(ctx, conn, cand)
+			if err != nil {
+				lastErr = err
+				continue
+			}
+			return providerMedia{URL: cand, Referer: embedURL, Playlist: decodeDecimalByteStream(playlist)}, nil
+		}
+		if attempt < 2 {
+			if navErr := conn.call(ctx, "Page.navigate", map[string]any{"url": embedURL}); navErr == nil {
+				time.Sleep(8 * time.Second)
+			}
+		}
+	}
+	if lastFileURL != "" {
+		request, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, lastFileURL, nil)
+		if reqErr == nil {
+			request.Header.Set("User-Agent", userAgent)
+			request.Header.Set("Referer", embedURL)
+			response, httpErr := d.doCatalogRequestWithTimeout(request, 15*time.Second)
+			if httpErr == nil {
+				body, readErr := io.ReadAll(io.LimitReader(response.Body, 512<<10))
+				response.Body.Close()
+				if readErr == nil && response.StatusCode == http.StatusOK && strings.Contains(string(body), "#EXTM3U") {
+					return providerMedia{URL: lastFileURL, Referer: embedURL, Playlist: decodeDecimalByteStream(string(body))}, nil
+				}
+				lastErr = fmt.Errorf("lplaygo m3u8 直抓 HTTP %d", response.StatusCode)
+			} else {
+				lastErr = httpErr
+			}
+		}
+	}
+	if lastErr != nil {
+		return providerMedia{}, lastErr
+	}
+	return providerMedia{}, errors.New("lplaygo jwplayer 播放清單為空")
+}
+
+func (d *Downloader) hayavEdgeResponseBody(ctx context.Context, conn *cdpConn, fileURL string) (string, error) {
+	target := strings.ReplaceAll(fileURL, `"`, `\"`)
+	expression := `(async()=>{try{const response=await fetch("` + target + `");if(!response.ok)return "http "+response.status;return await response.text();}catch(e){return "err:"+e.message;}})()`
+	fetchCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	body, fetchErr := conn.evaluate(fetchCtx, expression)
+	if fetchErr == nil && !strings.HasPrefix(body, "http ") && !strings.HasPrefix(body, "err:") && strings.Contains(body, "#EXTM3U") {
+		return body, nil
+	}
+	fetchDetail := "無回應"
+	if fetchErr != nil {
+		fetchDetail = fetchErr.Error()
+	} else {
+		fetchDetail = body
+	}
+	if err := conn.call(ctx, "Page.navigate", map[string]any{"url": fileURL}); err != nil {
+		return "", fmt.Errorf("lplaygo m3u8 取流失敗：頁內 fetch %s；導航 %v", fetchDetail, err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		text, textErr := conn.evaluate(ctx, `(()=>{try{return document.body?document.body.innerText:"";}catch(e){return "";}})()`)
+		if textErr == nil && strings.Contains(text, "#EXTM3U") {
+			return text, nil
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
+	return "", fmt.Errorf("lplaygo m3u8 取流失敗：頁內 fetch %s；導航後無播放清單", fetchDetail)
+}
+
 func (d *Downloader) hayavEmbedPlayback(ctx context.Context, site directVideoSite, page, embedURL string) (providerMedia, error) {
 	parsed, err := url.Parse(embedURL)
 	host := ""
@@ -1142,7 +1353,8 @@ func (d *Downloader) hayavEmbedPlayback(ctx context.Context, site directVideoSit
 		return d.hayavVinovoPlayback(ctx, site, page, embedURL)
 	case strings.Contains(host, "streamtape"):
 		return d.hayavStreamtapePlayback(ctx, site, page, embedURL)
-	case strings.Contains(host, "luplaylu") || strings.Contains(host, "lplaygo") || strings.Contains(host, "lulu"):
+	case strings.Contains(host, "luplaylu") || strings.Contains(host, "lplaygo") || strings.Contains(host, "lulu") ||
+		strings.Contains(host, "hglink") || strings.Contains(host, "tnmr"):
 		return d.hayavLuplayluPlayback(ctx, site, page, embedURL)
 	case strings.Contains(host, "mixdrop") || strings.Contains(host, "mxdrop"):
 		return d.hayavMixdropPlayback(ctx, site, page, embedURL)
@@ -1232,7 +1444,12 @@ func (d *Downloader) hayavStreamtapePlayback(ctx context.Context, site directVid
 }
 
 func (d *Downloader) hayavLuplayluPlayback(ctx context.Context, site directVideoSite, page, embedURL string) (providerMedia, error) {
-	embedBody, err := d.fetchProviderText(ctx, embedURL, page)
+	if media, err := d.hayavEdgeJWPlayback(ctx, site, page, embedURL); err == nil {
+		return media, nil
+	}
+	fetchCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	embedBody, err := d.fetchProviderText(fetchCtx, embedURL, page)
 	if err != nil {
 		return providerMedia{}, err
 	}

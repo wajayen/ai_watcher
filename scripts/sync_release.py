@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -92,7 +93,11 @@ def sync(version_text, dry_run=False):
             raise FileNotFoundError(path)
         name = path.name
         if name in assets:
-            api_call(f'/releases/{rid}/assets/{assets[name]}', 'DELETE', token=token)
+            try:
+                api_call(f'/releases/{rid}/assets/{assets[name]}', 'DELETE', token=token)
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    raise
         uploaded = upload_asset(UPLOAD, rid, name, path.read_bytes(), token)
         print('uploaded', uploaded['name'], uploaded['size'])
     print(f'Release {tag} 同步完成：id={rid}')

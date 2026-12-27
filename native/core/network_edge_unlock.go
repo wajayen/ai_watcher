@@ -490,6 +490,10 @@ func dialCDP(host, path string) (*cdpConn, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := conn.SetReadDeadline(time.Now().Add(20 * time.Second)); err != nil {
+		conn.Close()
+		return nil, err
+	}
 	key := make([]byte, 16)
 	if _, err := rand.Read(key); err != nil {
 		conn.Close()
@@ -533,6 +537,15 @@ func indexBytes(buf, marker []byte) int {
 
 func (c *cdpConn) close() { _ = c.conn.Close() }
 
+func isCDPTimeoutErr(err error) bool {
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+
 func (c *cdpConn) writeText(payload []byte) error {
 	mask := make([]byte, 4)
 	if _, err := rand.Read(mask); err != nil {
@@ -556,6 +569,9 @@ func (c *cdpConn) writeText(payload []byte) error {
 }
 
 func (c *cdpConn) fill(dst []byte) error {
+	if err := c.conn.SetReadDeadline(time.Now().Add(6 * time.Second)); err != nil {
+		return err
+	}
 	for len(c.buf) < len(dst) {
 		chunk := make([]byte, 32768)
 		n, err := c.conn.Read(chunk)
@@ -617,6 +633,9 @@ func (c *cdpConn) awaitID(ctx context.Context, id int) (map[string]any, error) {
 		}
 		text, err := c.readText()
 		if err != nil {
+			if isCDPTimeoutErr(err) {
+				continue
+			}
 			return nil, err
 		}
 		var msg map[string]any
@@ -648,7 +667,7 @@ func (c *cdpConn) call(ctx context.Context, method string, params map[string]any
 func (c *cdpConn) evaluate(ctx context.Context, expression string) (string, error) {
 	c.nextID++
 	payload, err := json.Marshal(map[string]any{"id": c.nextID, "method": "Runtime.evaluate",
-		"params": map[string]any{"expression": expression, "returnByValue": true}})
+		"params": map[string]any{"expression": expression, "returnByValue": true, "awaitPromise": true}})
 	if err != nil {
 		return "", err
 	}
@@ -714,3 +733,5 @@ func deriveOrigin(targetURL string) string {
 	}
 	return parsed.Scheme + "://" + parsed.Host + "/"
 }
+
+
