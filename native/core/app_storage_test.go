@@ -259,3 +259,46 @@ func TestStorageAccessRetryRecoversAfterUnavailableDirectory(t *testing.T) {
 		t.Fatal("repeat retry failed", err)
 	}
 }
+
+func TestMigrationRegistersExistingVideos(t *testing.T) {
+	engine, id := storageFixture(t)
+	target := t.TempDir()
+	if err := engine.moveDownloads(context.Background(), target); err != nil {
+		t.Fatal(err)
+	}
+	extra := filepath.Join(engine.downloads.root, "舊劇庫", "02.mp4")
+	if err := os.MkdirAll(filepath.Dir(extra), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(extra, []byte("legacy-video"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	manager := engine.downloads
+	manager.mu.Lock()
+	err := manager.registerLocalVideosLocked()
+	manager.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := manager.snapshot()
+	if err != nil || len(jobs) != 2 {
+		t.Fatalf("snapshot jobs: %+v %v", jobs, err)
+	}
+	var found bool
+	for _, job := range jobs {
+		if job.ID == id || job.State != "completed" {
+			continue
+		}
+		found = true
+		if job.Folder != "舊劇庫" || job.File != "02.mp4" || job.Bytes != 12 || job.Index != 2 {
+			t.Fatalf("discovered job: %+v", job)
+		}
+		plan, ok, err := manager.localPlan(job.Drama.ID, job.Index)
+		if err != nil || !ok || !plan.Local || plan.URL == "" {
+			t.Fatalf("local playback plan: %+v %v %v", plan, ok, err)
+		}
+	}
+	if !found {
+		t.Fatal("existing video was not registered")
+	}
+}
