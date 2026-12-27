@@ -189,11 +189,15 @@ func (d *Downloader) fetchGimyaiDetail(ctx context.Context, sourceID string) (Dr
 			}
 			seen[playKey] = true
 			epTitle := cleanText(ep[3])
-			if epTitle == "" {
-				epTitle = fmt.Sprintf("第%d集", len(chapters)+1)
-			}
-			if multiRoute && routeName != "" {
-				epTitle = routeName + " · " + epTitle
+			if isMovieCategory(drama.CategoryName) {
+				epTitle = movieStreamTitle(len(chapters)+1, routeName)
+			} else {
+				if epTitle == "" {
+					epTitle = fmt.Sprintf("第%d集", len(chapters)+1)
+				}
+				if multiRoute && routeName != "" {
+					epTitle = routeName + " · " + epTitle
+				}
 			}
 			idx := len(chapters) + 1
 			chapters = append(chapters, Chapter{
@@ -216,7 +220,9 @@ func (d *Downloader) fetchGimyaiDetail(ctx context.Context, sourceID string) (Dr
 			}
 			seen[playKey] = true
 			epTitle := cleanText(ep[3])
-			if epTitle == "" {
+			if isMovieCategory(drama.CategoryName) {
+				epTitle = movieStreamTitle(len(chapters)+1, "")
+			} else if epTitle == "" {
 				epTitle = fmt.Sprintf("第%d集", len(chapters)+1)
 			}
 			idx := len(chapters) + 1
