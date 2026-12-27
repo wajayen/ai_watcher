@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 
@@ -231,7 +232,9 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
     final watch = widget.store.mediaWatched(item.id);
     final episode = Episode({
       'id': item.id,
-      'title': item.merged ? '合併影片' : '第 ${item.episodes.first} 集',
+      'title': item.merged
+          ? '合併影片'
+          : episodeStreamLabel(item.drama.category, item.episodes.first),
       'currentEpisode': item.episodes.first,
     }, 1);
     await Navigator.push(
@@ -446,8 +449,8 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                                   '${item.merged
                                       ? '已合併 ${item.episodes.length} 集'
                                       : item.special
-                                      ? '特别篇 ${item.specialNumber} · 第 ${item.episodes.first}–${item.episodes.last} 集'
-                                      : '第 ${item.episodes.first} 集'} · ${storageSize(item.bytes)}',
+                                      ? '特别篇 ${item.specialNumber} · ${episodeStreamRange(item.drama.category, item.episodes.first, item.episodes.last)}'
+                                      : episodeStreamLabel(item.drama.category, item.episodes.first)} · ${storageSize(item.bytes)}',
                                 ),
                                 if (item.merged)
                                   Text(

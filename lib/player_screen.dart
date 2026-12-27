@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
@@ -243,10 +244,17 @@ class _PlayerScreenState extends State<PlayerScreen>
       onFullscreen: _rotate,
       onEpisode: (direction) {
         final next = _index + direction;
-        if (next < 0) return '已是第一集';
+        if (next < 0) {
+          return isMovieCategory(widget.detail.drama.category)
+              ? '已是第一分流'
+              : '已是第一集';
+        }
         if (next >= widget.detail.episodes.length) return '已是最後一集';
         unawaited(_play(next));
-        return '第 ${widget.detail.episodes[next].number} 集';
+        return episodeStreamLabel(
+          widget.detail.drama.category,
+          widget.detail.episodes[next].number,
+        );
       },
     );
     _playerFocus.addListener(() {
@@ -471,7 +479,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       LanPlaybackHost(
         identity: _lanIdentity,
         title:
-            '${widget.detail.drama.title} · 第 ${widget.detail.episodes[_index].number} 集',
+            '${widget.detail.drama.title} · ${episodeStreamLabel(widget.detail.drama.category, widget.detail.episodes[_index].number)}',
         stop: _stopForLan,
       ),
     );
@@ -1385,6 +1393,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         context: context,
         builder: (_) => TelevisionEpisodeDialog(
           episodes: widget.detail.episodes,
+          category: widget.detail.drama.category,
           currentIndex: _index,
         ),
       );
@@ -1620,7 +1629,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Widget _videoPane(BuildContext context) {
     final title =
-        '${widget.detail.drama.title} · 第 ${widget.detail.episodes[_index].number} 集${_plan?.local == true ? ' · 本機' : ''}${widget.detail.episodes[_index].vip ? ' · VIP 試看' : ''}${(_plan?.routeIndex ?? 0) > 0 ? ' · 線路 ${_plan!.routeIndex + 1}' : ''}';
+        '${widget.detail.drama.title} · ${episodeStreamLabel(widget.detail.drama.category, widget.detail.episodes[_index].number)}${_plan?.local == true ? ' · 本機' : ''}${widget.detail.episodes[_index].vip ? ' · VIP 試看' : ''}${(_plan?.routeIndex ?? 0) > 0 ? ' · 線路 ${_plan!.routeIndex + 1}' : ''}';
     final Widget controls = _television
         ? TelevisionControls(
             player: _player,
@@ -1727,7 +1736,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             child: TextButton(
               onPressed: () => _openPanel(PlayerMenuSection.episodes),
               child: Text(
-                '第 ${episode.number} 集 ▾',
+                '${episodeStreamLabel(widget.detail.drama.category, episode.number)} ▾',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1777,6 +1786,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     color: const Color(0xFF101114),
     child: PlayerEpisodeGrid(
       episodes: widget.detail.episodes,
+      category: widget.detail.drama.category,
       currentIndex: _index,
       onSelected: (index) => _play(index),
     ),

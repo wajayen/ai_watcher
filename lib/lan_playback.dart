@@ -212,7 +212,10 @@ extension LanPlayback on LanController {
       if (plan == null && store.canDownload && repository.supportsDownloads) {
         final requested = Episode({
           'id': pending.intent.episodeID,
-          'title': '第 ${pending.intent.episode} 集',
+          'title': episodeStreamLabel(
+            pending.intent.drama.category,
+            pending.intent.episode,
+          ),
           'currentEpisode': pending.intent.episode,
         }, pending.intent.episode);
         plan = await repository.downloadedPlayback(

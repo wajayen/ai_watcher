@@ -153,6 +153,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
                 Expanded(
                   child: EpisodeBrowser(
                     episodes: episodes,
+                    category: widget.detail.drama.category,
                     selectedNumbers: {
                       for (final episode in episodes)
                         if (_selected.contains(episode.identity))

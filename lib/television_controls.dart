@@ -490,9 +490,11 @@ class TelevisionEpisodeDialog extends StatelessWidget {
     super.key,
     required this.episodes,
     required this.currentIndex,
+    this.category = '',
   });
   final List<Episode> episodes;
   final int currentIndex;
+  final String category;
 
   @override
   Widget build(BuildContext context) {
@@ -514,6 +516,7 @@ class TelevisionEpisodeDialog extends StatelessWidget {
               key: ValueKey('tv-select-episode-${keys[index]}'),
               number: episodes[index].number,
               vip: episodes[index].vip,
+              category: category,
               current: index == currentIndex,
               focusNode: node,
               onFocus: onFocus,

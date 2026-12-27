@@ -351,14 +351,17 @@ class PlayerEpisodeGrid extends StatelessWidget {
     required this.currentIndex,
     required this.onSelected,
     this.keyPrefix = 'play-episode',
+    this.category = '',
   });
   final List<Episode> episodes;
   final int currentIndex;
   final ValueChanged<int> onSelected;
   final String keyPrefix;
+  final String category;
   @override
   Widget build(BuildContext context) => EpisodeBrowser(
     episodes: episodes,
+    category: category,
     currentNumber: episodes.isEmpty
         ? null
         : episodes[currentIndex.clamp(0, episodes.length - 1)].number,

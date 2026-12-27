@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -440,6 +441,7 @@ class _DetailScreenState extends State<DetailScreen> {
                               ? _episodeStatus()
                               : EpisodeBrowser(
                                   episodes: episodes,
+                                  category: drama.category,
                                   currentNumber: watched?.episode,
                                   onSelected: (index) => _play(index),
                                 ),
@@ -471,6 +473,7 @@ class _DetailScreenState extends State<DetailScreen> {
                           child: EpisodeRangeBar(
                             key: _episodeAnchor,
                             episodes: episodes,
+                            category: drama.category,
                             page: _episodePage,
                             currentNumber: watched?.episode,
                             onLocate: _locateEpisode,
@@ -499,6 +502,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             ) {
                               final episode = visible[index];
                               return RemoteEpisodeButton(
+                                category: drama.category,
                                 key: ValueKey('episode-${episode.number}'),
                                 number: episode.number,
                                 vip: episode.vip,
@@ -576,7 +580,7 @@ class _DetailScreenState extends State<DetailScreen> {
                           icon: const Icon(Icons.play_arrow_rounded, size: 26),
                           label: Text(
                             watched != null && episodes.isNotEmpty
-                                ? '繼續播放 · 第 ${episodes[resumeIndex].number} 集'
+                                ? '繼續播放 · ${episodeStreamLabel(drama.category, episodes[resumeIndex].number)}'
                                 : '立即播放',
                             textAlign: TextAlign.center,
                           ),

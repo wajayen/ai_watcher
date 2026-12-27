@@ -4,6 +4,7 @@ import 'download_snapshot_cache.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 import 'package:flutter/services.dart';
 
 import 'app_layout.dart';
@@ -733,7 +734,9 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: Text('${job.drama.title} · 第 ${job.episode.number} 集'),
+        title: Text(
+          '${job.drama.title} · ${episodeStreamLabel(job.drama.category, job.episode.number)}',
+        ),
         children: [
           for (final entry in entries.entries)
             Padding(
@@ -785,7 +788,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
         focusNode: node,
         onFocus: onFocus,
         label:
-            '${job.drama.title} · 第 ${job.episode.number} 集 · ${job.stateLabel}',
+            '${job.drama.title} · ${episodeStreamLabel(job.drama.category, job.episode.number)} · ${job.stateLabel}',
         onPressed: _busy
             ? null
             : _selecting
@@ -817,7 +820,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                         : Icons.downloading_rounded,
                   ),
             title: Text(
-              '第 ${job.episode.number} 集${job.episode.vip ? ' · VIP' : ''}',
+              '${episodeStreamLabel(job.drama.category, job.episode.number)}${job.episode.vip ? ' · VIP' : ''}',
             ),
             subtitle: Text(
               '${job.archived ? '已保留影片' : job.stateLabel} · ${storageSize(job.bytes)}'

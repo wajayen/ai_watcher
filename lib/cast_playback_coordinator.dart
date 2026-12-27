@@ -1,5 +1,6 @@
 import 'cast_tracks.dart';
 import 'package:dart_cast/dart_cast.dart';
+import 'movie_stream.dart';
 
 import 'cast_controller.dart';
 import 'models.dart';
@@ -41,7 +42,8 @@ class CastPlaybackCoordinator {
         device,
         selectedPlan,
         tracks: tracks,
-        title: '${drama.title} · 第 ${episode.number} 集',
+        title:
+            '${drama.title} · ${episodeStreamLabel(drama.category, episode.number)}',
         position: position,
         duration: selectedPlan.duration > Duration.zero
             ? selectedPlan.duration
