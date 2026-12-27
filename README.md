@@ -2,7 +2,7 @@
 
 
 
-目前功能版本 `0.6.90`。提供站源管理（`scripts/source_registry.json` 全部 37 個啟用站源，含紅果、黃果、Janime、missav、jable 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
+目前功能版本 `0.6.100`。提供站源管理（`scripts/source_registry.json` 全部 37 個啟用站源，含紅果、黃果、Janime、missav、jable 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
 
 
 
@@ -40,6 +40,7 @@ Android 每項功能交付 ARMv7 與 ARM64 全站源 APK；Windows 在同步版�
 
 ## 本輪修正
 
+- `0.6.100` 電影站源分流標題：Gimy 劇迷與 Movieffm 等電影站源詳情頁不再顯示「第 N 集」，改以 `lib/movie_stream.dart` 的 `isMovieCategory`／`episodeStreamLabel`／`episodeStreamRange` 統一顯示「分流N（· 線路/畫質）」，詳情頁、播放器選集列與跳轉、下載清單、區網同步面板、投播與存檔頁一致套用；同步 GitHub Release（APK×2＋Windows zip）。
 - `0.6.90` 黃果站源修復：站點改版將詳情連結由 /detail/ 改為 /video/，列表解析 reDetailHref、detailIDFromString 與 titleNearDetail 兼容雙路徑，補 huangguo_listing_test 回歸測試；同步 GitHub Release（APK×2＋Windows zip）。
 - `0.6.80` 紅果整季一鍵下載：詳情頁新增「整季下載」按鈕，依下載偏好（含 VIP 與畫質）直接入庫全部集數（上限 500 集），略過選集彈窗並沿用既有自動略過邏輯。
 - `0.6.70` 下載穩定度：分區段退避重試（最多 4 次、3／8／20 秒退避且可取消）、滑窗限速自適應觸發分區段續傳、停等原因新增「等待高速連線」；同步每十版 README 功能說明。
