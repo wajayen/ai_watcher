@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 
 import 'app_layout.dart';
 import 'catalog_sort.dart';
@@ -98,7 +99,7 @@ class _SavedLibraryState extends State<SavedLibrary> {
       badge: badge,
       subtitle: watched == null
           ? SourceSite.byId(drama.source).name
-          : '第 ${watched.episode} 集 · ${formatPosition(watched.position)}',
+          : '${episodeStreamLabel(drama.category, watched.episode)} · ${formatPosition(watched.position)}',
     );
   }
 
@@ -209,7 +210,7 @@ class _SavedLibraryState extends State<SavedLibrary> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 subtitle: Text(
-                  '第 ${resume.episode} 集 · ${formatPosition(resume.position)}',
+                  '${episodeStreamLabel(resume.drama.category, resume.episode)} · ${formatPosition(resume.position)}',
                 ),
                 onTap: () => widget.onContinue(resume.drama),
               ),

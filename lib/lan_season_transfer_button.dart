@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 import 'lan_controller.dart';
 import 'models.dart';
 import 'settings_screen.dart' show storageSize;
@@ -152,7 +153,7 @@ class _LanSeasonTransferDialogState extends State<LanSeasonTransferDialog> {
                 ),
                 if (progress?.current case final job?)
                   Text(
-                    '第 ${job.episode.number} 集 · ${progress!.fileBytes > 0 ? '${storageSize(progress.bytes)} / ${storageSize(progress.fileBytes)}' : '準備與核對中'}',
+                    '${episodeStreamLabel(widget.drama.category, job.episode.number)} · ${progress!.fileBytes > 0 ? '${storageSize(progress.bytes)} / ${storageSize(progress.fileBytes)}' : '準備與核對中'}',
                   ),
               ],
               if (progress != null && progress.phase.isNotEmpty && !_done)
@@ -175,7 +176,9 @@ class _LanSeasonTransferDialogState extends State<LanSeasonTransferDialog> {
                         LanSeasonEntryState.failed => '失敗',
                       };
                       return ListTile(
-                        title: Text('第 ${entry.job.episode.number} 集 · $label'),
+                        title: Text(
+                          '${episodeStreamLabel(entry.job.drama.category, entry.job.episode.number)} · $label',
+                        ),
                         subtitle: Text(entry.message),
                       );
                     },

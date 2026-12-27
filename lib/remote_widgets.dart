@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 
 import 'search_input.dart';
 import 'package:flutter/services.dart';
@@ -346,12 +347,14 @@ class RemoteEpisodeButton extends StatelessWidget {
     required this.number,
     required this.onPressed,
     this.vip = false,
+    this.category = '',
     this.current = false,
     this.focusNode,
     this.onFocus,
   });
   final int number;
   final bool vip;
+  final String category;
   final bool current;
   final VoidCallback onPressed;
   final FocusNode? focusNode;
@@ -363,7 +366,7 @@ class RemoteEpisodeButton extends StatelessWidget {
     onFocus: onFocus,
     selected: current,
     onPressed: onPressed,
-    label: '第 $number 集${vip ? '，VIP 試看' : ''}',
+    label: '${episodeStreamLabel(category, number)}${vip ? '，VIP 試看' : ''}',
     child: Center(
       child: Row(
         mainAxisSize: MainAxisSize.min,

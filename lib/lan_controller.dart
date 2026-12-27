@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'movie_stream.dart';
 import 'package:nsd/nsd.dart' as nsd;
 
 import 'core_bridge.dart';

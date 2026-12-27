@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 import 'package:flutter/services.dart';
 
 import 'app_layout.dart';
@@ -16,12 +17,14 @@ class EpisodeRangeBar extends StatelessWidget {
     required this.page,
     required this.onLocate,
     this.currentNumber,
+    this.category = '',
     this.title = '選集',
   });
   final List<Episode> episodes;
   final int page;
   final ValueChanged<int> onLocate;
   final int? currentNumber;
+  final String category;
   final String title;
 
   Future<void> _jump(BuildContext context) async {
@@ -37,20 +40,27 @@ class EpisodeRangeBar extends StatelessWidget {
               (episode) => episode.number == number,
             );
             if (found < 0) {
-              setState(() => error = '找不到這一集，請輸入已存在的集數');
+              setState(
+                () => error = isMovieCategory(category)
+                    ? '找不到這個分流，請輸入已存在的分流號'
+                    : '找不到這一集，請輸入已存在的集數',
+              );
             } else {
               Navigator.pop(context, found);
             }
           }
 
           return AlertDialog(
-            title: const Text('跳轉至指定集數'),
+            title: Text(isMovieCategory(category) ? '跳轉至指定分流' : '跳轉至指定集數'),
             content: TextField(
               controller: controller,
               autofocus: true,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(labelText: '集數', errorText: error),
+              decoration: InputDecoration(
+                labelText: isMovieCategory(category) ? '分流' : '集數',
+                errorText: error,
+              ),
               onSubmitted: (_) => submit(),
             ),
             actions: [
@@ -93,7 +103,7 @@ class EpisodeRangeBar extends StatelessWidget {
                   child: const Text('定位目前集數'),
                 ),
               IconButton(
-                tooltip: '跳轉集數',
+                tooltip: isMovieCategory(category) ? '跳轉分流' : '跳轉集數',
                 onPressed: episodes.isEmpty ? null : () => _jump(context),
                 icon: const Icon(Icons.pin_outlined),
               ),
@@ -120,7 +130,16 @@ class EpisodeRangeBar extends StatelessWidget {
                           DropdownMenuItem(
                             value: i,
                             child: Text(
-                              '第 ${episodes[i * episodePageSize].number}–${episodes[min((i + 1) * episodePageSize, episodes.length) - 1].number} 集',
+                              episodeStreamRange(
+                                category,
+                                episodes[i * episodePageSize].number,
+                                episodes[min(
+                                          (i + 1) * episodePageSize,
+                                          episodes.length,
+                                        ) -
+                                        1]
+                                    .number,
+                              ),
                             ),
                           ),
                       ],
@@ -153,12 +172,14 @@ class EpisodeBrowser extends StatefulWidget {
     this.currentNumber,
     this.selectedNumbers,
     this.keyPrefix = 'episode',
+    this.category = '',
     this.title = '選集',
   });
   final List<Episode> episodes;
   final ValueChanged<int> onSelected;
   final int? currentNumber;
   final Set<int>? selectedNumbers;
+  final String category;
   final String keyPrefix;
   final String title;
   @override
@@ -279,6 +300,7 @@ class _EpisodeBrowserState extends State<EpisodeBrowser> {
                     key: ValueKey('${widget.keyPrefix}-${episode.number}'),
                     number: episode.number,
                     vip: episode.vip,
+                    category: widget.category,
                     current:
                         widget.selectedNumbers?.contains(episode.number) ??
                         (episode.number == widget.currentNumber ||

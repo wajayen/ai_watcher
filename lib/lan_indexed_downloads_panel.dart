@@ -2,6 +2,7 @@ import 'lan_season_transfer_button.dart';
 import 'lan_file_transfer_button.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'movie_stream.dart';
 import 'core_bridge.dart';
 import 'lan_controller.dart';
 import 'local_store.dart';
@@ -321,7 +322,12 @@ class _LanIndexedDownloadsPanelState extends State<LanIndexedDownloadsPanel> {
                       for (final job in jobs)
                         ListTile(
                           leading: const Icon(Icons.lan_outlined),
-                          title: Text('第 ${job.episode.number} 集'),
+                          title: Text(
+                            episodeStreamLabel(
+                              title.drama.category,
+                              job.episode.number,
+                            ),
+                          ),
                           subtitle: Text(storageSize(job.bytes)),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
