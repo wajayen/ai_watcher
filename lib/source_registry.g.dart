@@ -46,7 +46,7 @@ const sourceRegistryActive = <SourceSite>[
   SourceSite("hanime1", "hanime1", "成人動畫站源 hanime1.me：/download?v= 頁直連 vdownload.hembed.com 1080p mp4，搜尋與分類走 /search。"),
   SourceSite("hayav", "hayav", "成人站源 hayav.com：data-secret 解碼取流，hglink.to／masukestin.com／dhcplay.com 鏡像回退。"),
 ];
-const sourceRegistryFingerprint = "900ede50a6d38f6d3c8f1aac617133f59ac472f56587f88d03326de62dc962ce";
+const sourceRegistryFingerprint = "a18608960b7c2df2ff17c4a967a83a203992f24d3056f74c3327c7d0c129c988";
 const sourceRegistryGroups = <String, String>{
   "hongguo": "hongguo",
   "huangdou": "huangdou",
@@ -69,7 +69,6 @@ const sourceRegistryGroups = <String, String>{
   "jable": "adult",
   "hanime1": "hanime-anime",
   "hayav": "adult",
-  "yfsp": "adult",
   "agedm": "agedm",
 };
 const sourceRegistryEntries = <String, String>{
@@ -94,7 +93,6 @@ const sourceRegistryEntries = <String, String>{
   "jable": "jable",
   "hanime1": "hanime1",
   "hayav": "hayav",
-  "yfsp": "yfsp",
   "agedm": "agedm",
 };
 const sourceRegistryStatus = <String, String>{
@@ -119,7 +117,6 @@ const sourceRegistryStatus = <String, String>{
   "jable": "active",
   "hanime1": "active",
   "hayav": "active",
-  "yfsp": "retired",
   "agedm": "retired",
 };
 const sourceRegistryCatalogPausedReasons = <String, String>{
@@ -133,5 +130,5 @@ const sourceRegistryGroupNames = <String, String>{
   "adult": "成人",
   "hanime-anime": "成人動畫",
 };
-const sourceRegistryRetired = <String>{"yfsp", "agedm"};
+const sourceRegistryRetired = <String>{"agedm"};
 const sourceRegistryOrder = <String>["movie", "series", "anime", "adult", "hanime-anime"];

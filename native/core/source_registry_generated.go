@@ -1,6 +1,6 @@
 package core
 
-const nativeSourceRegistryFingerprint = "900ede50a6d38f6d3c8f1aac617133f59ac472f56587f88d03326de62dc962ce"
+const nativeSourceRegistryFingerprint = "a18608960b7c2df2ff17c4a967a83a203992f24d3056f74c3327c7d0c129c988"
 
 var nativeSourceRegistryStatus = map[string]string{
 	"hongguo":        "active",
@@ -24,7 +24,6 @@ var nativeSourceRegistryStatus = map[string]string{
 	"jable":          "active",
 	"hanime1":        "active",
 	"hayav":          "active",
-	"yfsp":           "retired",
 	"agedm":          "retired",
 }
 var nativeSourceRegistryAliases = map[string]string{
@@ -84,8 +83,5 @@ var nativeSourceRegistryAliases = map[string]string{
 	"hayav":               "hayav",
 	"hayav.com":           "hayav",
 	"www.hayav.com":       "hayav",
-	"yfsp":                "yfsp",
-	"yfsp.tv":             "yfsp",
-	"www.yfsp.tv":         "yfsp",
 	"agedm":               "agedm",
 }

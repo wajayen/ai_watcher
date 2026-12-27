@@ -333,8 +333,9 @@ Future<SubtitleCandidate> _subhdCandidate(
       .timeout(const Duration(seconds: 20));
   detailRequest.headers.set('User-Agent', subtitleSearchUserAgent);
   final detailResponse = await detailRequest.close();
-  if (detailResponse.statusCode != 200)
+  if (detailResponse.statusCode != 200) {
     throw FormatException('詳情頁 HTTP ${detailResponse.statusCode}');
+  }
   final detailHtml = await detailResponse
       .transform(const Utf8Decoder(allowMalformed: true))
       .join();
@@ -351,8 +352,9 @@ Future<SubtitleCandidate> _subhdCandidate(
   final body = await prepareResponse
       .transform(const Utf8Decoder(allowMalformed: true))
       .join();
-  if (prepareResponse.statusCode != 200)
+  if (prepareResponse.statusCode != 200) {
     throw FormatException('下載準備 HTTP ${prepareResponse.statusCode}');
+  }
   final url = RegExp(r'"url"\s*:\s*"(/down/[^"]+)"').firstMatch(body)?.group(1);
   if (url == null) throw const FormatException('下載準備未回傳連結');
   final fileRequest = await client
@@ -367,8 +369,9 @@ Future<SubtitleCandidate> _subhdCandidate(
   if (fileResponse.statusCode == 403) {
     throw const FormatException('SubHD 下載被 Cloudflare 攔截（HTTP 403）');
   }
-  if (fileResponse.statusCode != 200)
+  if (fileResponse.statusCode != 200) {
     throw FormatException('下載回傳 HTTP ${fileResponse.statusCode}');
+  }
   return SubtitleCandidate(
     site: 'SubHD',
     title: block.title.isEmpty ? block.fileName : block.title,
@@ -403,10 +406,11 @@ Future<String> downloadSubtitle(SubtitleCandidate candidate) async {
         target = target.resolve(location);
         continue;
       }
-      if (response.statusCode != 200)
+      if (response.statusCode != 200) {
         throw FormatException(
           '${candidate.site} 下載回傳 HTTP ${response.statusCode}',
         );
+      }
       final builder = BytesBuilder(copy: true);
       await for (final chunk in response) {
         if (builder.length > subtitleSearchArchiveLimit) {
@@ -434,8 +438,9 @@ Future<String> downloadSubtitle(SubtitleCandidate candidate) async {
         Uint8List.fromList(entries.first.content as List<int>),
       );
     }
-    if (bytes.length > subtitleImportLimit)
+    if (bytes.length > subtitleImportLimit) {
       throw const FormatException('字幕檔案超過 4 MB');
+    }
     return decodeSubtitle(bytes);
   } finally {
     client.close();
