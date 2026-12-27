@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'movie_stream.dart';
 import 'episode_browser.dart';
 import 'playback_preferences.dart';
 import 'skip_preferences.dart';
@@ -31,6 +32,7 @@ class PlayerMenu extends StatefulWidget {
     this.onSkipAuto,
     this.onSkipClear,
     this.preloadStatus = '',
+    this.category = '',
     this.onTracks,
   });
 
@@ -50,6 +52,7 @@ class PlayerMenu extends StatefulWidget {
   final ValueChanged<bool>? onSkipAuto;
   final Future<void> Function()? onSkipClear;
   final String preloadStatus;
+  final String category;
   final VoidCallback? onTracks;
   final ValueChanged<int> onEpisode;
   final Future<void> Function(PlaybackPreferences) onPreferences;
@@ -88,7 +91,8 @@ class _PlayerMenuState extends State<PlayerMenu> {
     final size = MediaQuery.sizeOf(context);
     final landscape = size.width > size.height;
     final title = switch (widget.section) {
-      PlayerMenuSection.episodes => '選集 · 共 ${widget.episodes.length} 集',
+      PlayerMenuSection.episodes =>
+        '選集 · ${episodeStreamTotalLabel(widget.category, widget.episodes.length)}',
       PlayerMenuSection.speed => '播放倍速',
       PlayerMenuSection.quality => '清晰度',
       PlayerMenuSection.settings => '播放設定',
@@ -138,6 +142,7 @@ class _PlayerMenuState extends State<PlayerMenu> {
               child: widget.section == PlayerMenuSection.episodes
                   ? PlayerEpisodeGrid(
                       episodes: widget.episodes,
+                      category: widget.category,
                       currentIndex: widget.currentIndex,
                       keyPrefix: 'menu-episode',
                       onSelected: widget.onEpisode,

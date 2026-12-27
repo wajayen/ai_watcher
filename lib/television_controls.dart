@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'cast_controller.dart';
 import 'models.dart';
+import 'movie_stream.dart';
 import 'episode_focus.dart';
 import 'playback_preferences.dart';
 import 'playback_buffer.dart';
@@ -29,6 +30,7 @@ class TelevisionControls extends StatefulWidget {
     this.onPush,
     this.onCast,
     this.castController,
+    this.category = '',
   });
   final Player player;
   final String title;
@@ -43,6 +45,7 @@ class TelevisionControls extends StatefulWidget {
   final Future<void> Function()? onPush;
   final Future<void> Function()? onCast;
   final CastController? castController;
+  final String category;
 
   @override
   State<TelevisionControls> createState() => _TelevisionControlsState();
@@ -409,7 +412,10 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                           children: [
                             RemoteButton(
                               key: const ValueKey('tv-previous'),
-                              label: '上一集',
+                              label: episodeStreamStepLabel(
+                                widget.category,
+                                previous: true,
+                              ),
                               icon: Icons.skip_previous_rounded,
                               onPressed: widget.onPrevious,
                             ),
@@ -427,7 +433,10 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                             ),
                             RemoteButton(
                               key: const ValueKey('tv-next'),
-                              label: '下一集',
+                              label: episodeStreamStepLabel(
+                                widget.category,
+                                previous: false,
+                              ),
                               icon: Icons.skip_next_rounded,
                               onPressed: widget.onNext,
                             ),
@@ -500,7 +509,7 @@ class TelevisionEpisodeDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final keys = episodeFocusKeys(episodes);
     return AlertDialog(
-      title: Text('選集 · 共 ${episodes.length} 集'),
+      title: Text('選集 · ${episodeStreamTotalLabel(category, episodes.length)}'),
       content: SizedBox(
         width: 700,
         height: MediaQuery.sizeOf(context).height * .55,

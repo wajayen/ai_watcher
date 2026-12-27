@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'core_bridge.dart';
 import 'app_layout.dart';
 import 'models.dart';
+import 'movie_stream.dart';
 import 'remote_widgets.dart';
 
 Future<void> saveUserChange(
@@ -152,7 +153,7 @@ class DramaCover extends StatelessWidget {
               left: 9,
               bottom: 9,
               child: Text(
-                '共 ${drama.episodes} 集',
+                episodeStreamTotalLabel(drama.category, drama.episodes),
                 style: const TextStyle(color: Colors.white, fontSize: 12),
               ),
             ),
@@ -471,7 +472,7 @@ class DramaTile extends StatelessWidget {
           onPressed: onTap,
           selected: selected ?? false,
           label:
-              '${drama.title}，${drama.episodes}集${badge == null ? '' : '，$badge'}',
+              '${drama.title}，${episodeStreamCountLabel(drama.category, drama.episodes)}${badge == null ? '' : '，$badge'}',
           child: content,
         ),
       );
@@ -479,7 +480,8 @@ class DramaTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${drama.title}，${drama.episodes}集',
+      label:
+          '${drama.title}，${episodeStreamCountLabel(drama.category, drama.episodes)}',
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress ?? onMore,

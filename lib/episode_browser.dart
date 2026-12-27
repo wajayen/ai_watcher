@@ -93,14 +93,14 @@ class EpisodeRangeBar extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '$title · ${episodes.length} 集',
+                  '$title · ${episodeStreamCountLabel(category, episodes.length)}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               if (current >= 0)
                 TextButton(
                   onPressed: () => onLocate(current),
-                  child: const Text('定位目前集數'),
+                  child: Text(isMovieCategory(category) ? '定位目前分流' : '定位目前集數'),
                 ),
               IconButton(
                 tooltip: isMovieCategory(category) ? '跳轉分流' : '跳轉集數',

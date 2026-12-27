@@ -245,11 +245,17 @@ class _PlayerScreenState extends State<PlayerScreen>
       onEpisode: (direction) {
         final next = _index + direction;
         if (next < 0) {
-          return isMovieCategory(widget.detail.drama.category)
-              ? '已是第一分流'
-              : '已是第一集';
+          return episodeStreamBoundaryLabel(
+            widget.detail.drama.category,
+            first: true,
+          );
         }
-        if (next >= widget.detail.episodes.length) return '已是最後一集';
+        if (next >= widget.detail.episodes.length) {
+          return episodeStreamBoundaryLabel(
+            widget.detail.drama.category,
+            first: false,
+          );
+        }
         unawaited(_play(next));
         return episodeStreamLabel(
           widget.detail.drama.category,
@@ -1302,6 +1308,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             ]),
             builder: (_, _) => PlayerMenu(
               section: section,
+              category: widget.detail.drama.category,
               episodes: widget.detail.episodes,
               currentIndex: _index,
               preferences: _preferences,
@@ -1633,6 +1640,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final Widget controls = _television
         ? TelevisionControls(
             player: _player,
+            category: widget.detail.drama.category,
             title: title,
             enabled: !_loading && _error == null,
             onTogglePlayback: _togglePlayback,
@@ -1728,7 +1736,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       builder: (context, constraints) => Row(
         children: [
           IconButton(
-            tooltip: '上一集',
+            tooltip: episodeStreamStepLabel(
+              widget.detail.drama.category,
+              previous: true,
+            ),
             onPressed: _index > 0 ? () => _play(_index - 1) : null,
             icon: const Icon(Icons.skip_previous_rounded),
           ),
@@ -1743,7 +1754,10 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
           ),
           IconButton(
-            tooltip: '下一集',
+            tooltip: episodeStreamStepLabel(
+              widget.detail.drama.category,
+              previous: false,
+            ),
             onPressed: _index + 1 < widget.detail.episodes.length
                 ? () => _play(_index + 1)
                 : null,

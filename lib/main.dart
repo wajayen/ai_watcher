@@ -31,7 +31,8 @@ Future<void> main(List<String> arguments) async {
   FlutterError.onError = (details) {
     AppDiagnostics.record(
       'flutter_error',
-      message: '${details.exception}\n${details.stack.toString().split("\n").take(8).join("\n")}',
+      message:
+          '${details.exception}\n${details.stack.toString().split("\n").take(8).join("\n")}',
     );
     previousFlutterError?.call(details);
   };

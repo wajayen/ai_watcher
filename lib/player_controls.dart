@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'cast_controller.dart';
 import 'player_interactions.dart';
+import 'movie_stream.dart';
 import 'playback_buffer.dart';
 import 'widgets.dart';
 import 'lan_screen.dart';
@@ -35,6 +36,7 @@ class PlayerControls extends StatefulWidget {
     this.onPush,
     this.onCast,
     this.castController,
+    this.category = '',
   });
 
   final Player player;
@@ -59,6 +61,7 @@ class PlayerControls extends StatefulWidget {
   final Future<void> Function()? onPush;
   final Future<void> Function()? onCast;
   final CastController? castController;
+  final String category;
 
   @override
   State<PlayerControls> createState() => _PlayerControlsState();
@@ -317,7 +320,10 @@ class _PlayerControlsState extends State<PlayerControls> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      tooltip: '上一集',
+                                      tooltip: episodeStreamStepLabel(
+                                        widget.category,
+                                        previous: true,
+                                      ),
                                       onPressed: widget.onPrevious,
                                       icon: const Icon(
                                         Icons.skip_previous_rounded,
@@ -339,7 +345,10 @@ class _PlayerControlsState extends State<PlayerControls> {
                                     ),
                                     const SizedBox(width: 12),
                                     IconButton(
-                                      tooltip: '下一集',
+                                      tooltip: episodeStreamStepLabel(
+                                        widget.category,
+                                        previous: false,
+                                      ),
                                       onPressed: widget.onNext,
                                       icon: const Icon(Icons.skip_next_rounded),
                                     ),
