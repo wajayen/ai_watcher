@@ -433,15 +433,17 @@ extension LanSynchronization on LanController {
     while (pages < 40) {
       pages++;
       final data = await readIndexedDownloads(snapshot: snapshot, after: after);
-      if (_disposed || connection != remote || store.profileEpoch != epoch)
+      if (_disposed || connection != remote || store.profileEpoch != epoch) {
         return;
+      }
       for (final raw in data['items'] as List? ?? const <Object?>[]) {
         if (_disposed || connection != remote) break;
         final row = lanMap(raw);
         final drama = lanDrama(row['drama']);
         if (!store.allowsSource(drama.source) ||
-            !remote.sources.contains(drama.source))
+            !remote.sources.contains(drama.source)) {
           continue;
+        }
         try {
           await _syncPeerCover(remote, drama);
         } catch (_) {}

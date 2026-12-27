@@ -270,7 +270,7 @@ func parseMvffmVideoChapters(body, slug, detailURL string) []Chapter {
 		if qname == "" {
 			qname = "HD"
 		}
-		title := fmt.Sprintf("%s 線路 %d", qname, idx)
+		title := movieStreamTitle(idx, qname)
 		chapters = append(chapters, Chapter{
 			ID:             providerChapterID(sourceMvffm, slug, strconv.Itoa(idx)),
 			Source:         sourceMvffm,
