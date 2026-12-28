@@ -35,7 +35,18 @@ List<String> subtitleKeywords(
   }
 
   final trimmed = title.trim();
-  add(subtitleCodePattern.firstMatch(trimmed)?.group(0) ?? '');
+  final code = subtitleCodePattern.firstMatch(trimmed)?.group(0);
+  add(code ?? '');
+  if (code != null) {
+    // 完整編號常回 0 條，補上字母前綴讓站源做模糊匹配（SSIS-001 -> SSIS）。
+    final prefix = RegExp(r'^[A-Za-z]{2,6}-').firstMatch(code)?.group(0);
+    add(prefix ?? '');
+    add(code.replaceAll('-', ''));
+  }
+  if (code == null && trimmed.length > 6) {
+    // 無編號的中文長標題改用前綴模糊搜尋，避免整串字面比對命中率過低。
+    add(trimmed.substring(0, 6));
+  }
   add(trimmed);
   for (final fragment in fragments) {
     add(fragment);
@@ -142,7 +153,7 @@ bool _isRelevant(SubtitleCandidate candidate, List<String> keywords) {
 /// 排序：標題含關鍵字最優先，其次依副檔名與語言好壞。
 int _rank(SubtitleCandidate candidate, String query) {
   final matchBonus = candidate.title.toLowerCase().contains(query.toLowerCase())
-      ? -20
+      ? (subtitleCodePattern.hasMatch(query) ? -40 : -20)
       : 0;
   return matchBonus +
       _subtitlePriority(candidate.title) -
