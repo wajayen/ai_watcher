@@ -119,7 +119,7 @@ func (d *Downloader) fetchHongguoCategoryPage(ctx context.Context, route, catego
 	data := parseRouterData(body)
 	page := routerLoaderMap(data, "category_page", "category_$")
 	if len(page) == 0 || page["isSuccess"] == false {
-		return nil, 0, errors.New("红果分類数据不可用，可能是頁面結构或访問權限變化")
+		return nil, 0, errors.New("红果分類數據不可用，可能是頁面結构或访問權限變化")
 	}
 	items := anyList(page["recommendList"])
 	out := make([]Drama, 0, len(items))
@@ -181,7 +181,7 @@ func parseHongguoWebChapters(body, sourceID string) (string, []Chapter, error) {
 	}
 	total, _ := strconv.Atoi(mapString(detail, "episode_cnt", "total_episode", "episode_count"))
 	if total <= 0 {
-		return title, nil, errors.New("红果網頁未提供可核对的总集数")
+		return title, nil, errors.New("红果網頁未提供可核对的总集數")
 	}
 	if err := validateHongguoEpisodeList(chapters, total); err != nil {
 		return title, nil, err
@@ -303,7 +303,7 @@ func (d *Downloader) resolveHongguoWebMedia(ctx context.Context, seriesID, video
 			}
 			return providerMedia{URL: ldURL, Referer: pageURL + "/", Duration: ldDuration}, nil
 		}
-		return providerMedia{}, fmt.Errorf("红果该集未提供公开播放地址，可能需要登錄或 App 授權；不會将試看集冒充该集下載")
+		return providerMedia{}, fmt.Errorf("红果该集未提供公開播放地址，可能需要登錄或 App 授權；不會将試看集冒充该集下載")
 	}
 	duration, _ := strconv.ParseFloat(mapString(info, "duration"), 64)
 	media := providerMedia{URL: addresses[0], Referer: d.providerBaseURL(sourceHongguo) + "/", Duration: time.Duration(duration * float64(time.Second))}

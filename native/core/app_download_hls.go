@@ -247,7 +247,7 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 			}
 			if assets[file] == "" {
 				if len(assets) >= 20000 {
-					return "", errors.New("視頻分片数量過多")
+					return "", errors.New("視頻分片數量過多")
 				}
 				assets[file] = resolved
 				bundle.assets = append(bundle.assets, nativeDownloadAsset{address: resolved, name: file, data: data, key: key})

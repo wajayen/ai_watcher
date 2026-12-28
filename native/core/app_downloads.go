@@ -361,13 +361,13 @@ func (manager *nativeDownloads) enqueueContext(ctx context.Context, input native
 			return 0, errNativeBuildSource
 		}
 		if entry.Index < 1 || entry.Index > 2147483647 || len(entry.Chapter.ID) > 2048 {
-			return 0, errors.New("下載集数無效")
+			return 0, errors.New("下載集數無效")
 		}
 	}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	if manager.closed || manager.moving || manager.quiescing {
-		return 0, errors.New("下載目錄正在迁移或队列已关閉，請稍后重試")
+		return 0, errors.New("下載目錄正在遷移或队列已關閉，請稍后重試")
 	}
 	if manager.loadErr != nil {
 		return 0, manager.loadErr
@@ -465,7 +465,7 @@ func (manager *nativeDownloads) controlContext(ctx context.Context, id, action, 
 		return manager.loadErr
 	}
 	if manager.closed || manager.moving {
-		return errors.New("下載目錄正在迁移或队列已关閉，請稍后重試")
+		return errors.New("下載目錄正在遷移或队列已關閉，請稍后重試")
 	}
 	if action == "remove" && manager.hasReadersLocked(id) {
 		return errors.New("分集正在播放或分享，請結束後再刪除")
@@ -649,7 +649,7 @@ func (manager *nativeDownloads) run(ctx context.Context, job nativeDownloadJob) 
 	case record.State == "downloading":
 		record.State = "failed"
 		if interrupted {
-			record.Error = "下載已中断，点擊重試可继续"
+			record.Error = "下載已中断，点擊重試可继續"
 		} else {
 			record.Error = publicError(err).Error()
 			code, retryable, delay := nativeDownloadRetry(err)

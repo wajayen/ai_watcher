@@ -86,7 +86,7 @@ func (manager *nativeDownloads) controlBatch(ids []string, command string) (nati
 func (manager *nativeDownloads) controlBatchExpected(ctx context.Context, ids []string, command string, expected map[string]string) (nativeDownloadControlResult, error) {
 	result := nativeDownloadControlResult{Completed: []string{}, Failures: map[string]string{}}
 	if len(ids) == 0 || len(ids) > 500 {
-		return result, errors.New("請選擇 1 至 500 个下載任务")
+		return result, errors.New("請選擇 1 至 500 個下載任务")
 	}
 	switch command {
 	case "pause", "resume", "remove", "archive", "restore":

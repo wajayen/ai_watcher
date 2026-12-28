@@ -52,7 +52,7 @@ func newHongguoProviderAdapter() nativeProviderAdapter {
 				if cached := engine.hongguoCatalogSearchMatches(query); len(cached) > 0 {
 					entry.Dramas = cached
 					entry.Limited = true
-					entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果综合搜索接口不可用，已改用本地劇庫缓存名稱匹配")
+					entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果综合搜索接口不可用，已改用本地劇庫緩存名稱匹配")
 				}
 			}
 			if len(entry.Dramas) == 0 {

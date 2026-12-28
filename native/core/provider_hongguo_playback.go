@@ -67,7 +67,7 @@ func (d *Downloader) resolveHongguoPlaybackAPI(ctx context.Context, seriesID, vi
 	}
 	var response hongguoPlaybackResponse
 	if err := json.Unmarshal(decoded, &response); err != nil {
-		return providerMedia{}, errors.New("红果備用播放接口返回了無效数据")
+		return providerMedia{}, errors.New("红果備用播放接口返回了無效數據")
 	}
 	for _, flag := range []json.RawMessage{response.Parse, response.JX} {
 		switch strings.TrimSpace(string(flag)) {
@@ -169,7 +169,7 @@ func decodeHongguoBase64(value string) ([]byte, error) {
 
 func hongguoContentKey(value string) ([]byte, error) {
 	if len(value) > 1024 {
-		return nil, errors.New("红果媒体密钥数据過長")
+		return nil, errors.New("红果媒体密钥數據過長")
 	}
 	raw, err := decodeHongguoBase64(value)
 	if err != nil || len(raw) < 3 {

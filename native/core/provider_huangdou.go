@@ -87,7 +87,7 @@ func (d *Downloader) fetchHuangdouChapters(ctx context.Context, sourceID string)
 		count = len(episodes)
 	}
 	if count <= 0 || count > 10000 {
-		return title, nil, fmt.Errorf("黄豆返回了無效集数: %d", count)
+		return title, nil, fmt.Errorf("黄豆返回了無效集數: %d", count)
 	}
 	chapters := make([]Chapter, 0, count)
 	if len(episodes) > 0 {

@@ -62,7 +62,7 @@ func (cache *nativeCoverCache) repair(ctx context.Context, drama nativeDrama, fo
 		}
 		if len(cache.repairs) >= 512 {
 			cache.mu.Unlock()
-			return "", errors.New("海报正在加載，請稍后重試")
+			return "", errors.New("海報正在加載，請稍后重試")
 		}
 	}
 	call := &nativeCoverRepair{done: make(chan struct{})}

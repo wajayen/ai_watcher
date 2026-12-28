@@ -385,7 +385,7 @@ func (d *Downloader) fetchProviderText(ctx context.Context, rawURL, referer stri
 		}
 	}
 	if len(candidates) > 1 && lastErr != nil {
-		return "", fmt.Errorf("黄果来源請求失敗：已尝試 %d 个域名，最后錯誤：%w", tried, lastErr)
+		return "", fmt.Errorf("黄果来源請求失敗：已尝試 %d 個域名，最后錯誤：%w", tried, lastErr)
 	}
 	return "", lastErr
 }

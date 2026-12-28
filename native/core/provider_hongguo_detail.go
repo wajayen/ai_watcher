@@ -116,7 +116,7 @@ func validateHongguoEpisodeList(chapters []Chapter, total int) error {
 	}
 	for index, chapter := range chapters {
 		if chapter.EpisodeString(index+1) != strconv.Itoa(index+1) {
-			return errors.New("红果分集列表不連续")
+			return errors.New("红果分集列表不連續")
 		}
 	}
 	return nil

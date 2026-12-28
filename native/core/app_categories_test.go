@@ -73,7 +73,7 @@ func TestNativeCategoryNormalizationRejectsInvalidAndDuplicateOptions(t *testing
 }
 
 func TestNativeCategoryDiscoveryUsesSourceLinks(t *testing.T) {
-	categories := parseHuangguoVideoCategories(`<a href="/videos">全部</a><a href="/videos?category=2&amp;sort=hot"><span>合成分類甲</span></a><a href="/videos?category=5">合成分類乙</a><a href="/videos?category=2">重復</a><a href="/other?category=8">無关</a><a href="/videos?category=../bad">無效</a>`)
+	categories := parseHuangguoVideoCategories(`<a href="/videos">全部</a><a href="/videos?category=2&amp;sort=hot"><span>合成分類甲</span></a><a href="/videos?category=5">合成分類乙</a><a href="/videos?category=2">重復</a><a href="/other?category=8">無關</a><a href="/videos?category=../bad">無效</a>`)
 	if len(categories) != 2 || categories[0].ID != "2" || categories[0].Name != "合成分類甲" || categories[1].ID != "5" {
 		t.Fatal("category discovery included unrelated navigation", categories)
 	}

@@ -82,9 +82,9 @@ func TestSourceUpdatesPreservePagesOtherSourcesAndMetadata(t *testing.T) {
 		if request.URL.Query().Get("page") == "3" {
 			id = "continued"
 		}
-		return sourceFixtureResponse(request, 200, fmt.Sprintf(`{"data":[{"id":%q,"title":"合成短劇","desc":"完整资料","totalEpisode":2}]}`, id)), nil
+		return sourceFixtureResponse(request, 200, fmt.Sprintf(`{"data":[{"id":%q,"title":"合成短劇","desc":"完整資料","totalEpisode":2}]}`, id)), nil
 	})
-	engine.catalogs[sourceHuangguoAI] = []nativeDrama{{ID: "huangguoai:old", Source: sourceHuangguoAI, Title: "原有短劇", Description: "保留资料", Episodes: 2}}
+	engine.catalogs[sourceHuangguoAI] = []nativeDrama{{ID: "huangguoai:old", Source: sourceHuangguoAI, Title: "原有短劇", Description: "保留資料", Episodes: 2}}
 	engine.catalogStates[sourceHuangguoAI] = nativeCatalogState{Page: 2, HasMore: true}
 	engine.catalogs[sourceHongguo] = []nativeDrama{{ID: "hongguo:1", Source: sourceHongguo, Title: "其他站源"}}
 	if err := engine.updateSource(context.Background(), sourceHuangguoAI, "update"); err != nil {
@@ -99,7 +99,7 @@ func TestSourceUpdatesPreservePagesOtherSourcesAndMetadata(t *testing.T) {
 	}
 	engine.saveCatalogCache(sourceHuangguoAI, &nativeCatalogResult{Items: []nativeDrama{{ID: "huangguoai:old", Title: "新名稱"}}, Page: 1, HasMore: true})
 	page = engine.nativeCached(sourceHuangguoAI)
-	if page.Page != 3 || page.HasMore || len(page.Items) != 3 || page.Items[0].Description != "保留资料" {
+	if page.Page != 3 || page.HasMore || len(page.Items) != 3 || page.Items[0].Description != "保留資料" {
 		t.Fatal("head refresh discarded cached metadata or pagination", page)
 	}
 }
@@ -117,7 +117,7 @@ func TestSourceJobsDeduplicateCancelAndRecoverAfterRestart(t *testing.T) {
 		<-request.Context().Done()
 		return nil, request.Context().Err()
 	})
-	engine.catalogs[sourceHuangguoVideo] = []nativeDrama{{ID: "huangguo-video:video/fixture", Source: sourceHuangguoVideo, Title: "已有缓存"}}
+	engine.catalogs[sourceHuangguoVideo] = []nativeDrama{{ID: "huangguo-video:video/fixture", Source: sourceHuangguoVideo, Title: "已有緩存"}}
 	if _, err := engine.startSourceTask(sourceHuangguoVideo, "update", nativeDrama{}); err != nil {
 		t.Fatal(err)
 	}

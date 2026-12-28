@@ -8,7 +8,7 @@ import (
 const nativeCatalogMaxBytes = 32 << 20
 const nativeSourceMaxBytes = 4 << 20
 
-var errNativeCatalogLimit = errors.New("劇庫超過本地保存上限（32 MiB），新内容尚未保存，已暫停继续加載")
+var errNativeCatalogLimit = errors.New("劇庫超過本地保存上限（32 MiB），新内容尚未保存，已暫停继續加載")
 var errNativeSourceLimit = errors.New("站源任务記錄超過本地保存上限（4 MiB），最新記錄尚未保存")
 
 type nativePersistenceError struct {
@@ -59,7 +59,7 @@ func (engine *nativeEngine) finishCatalogSaveLocked() {
 		if record.NeedsSave {
 			record.NeedsSave = false
 			if !record.Running {
-				record.Stage = "已保存，可继续更新"
+				record.Stage = "已保存，可继續更新"
 			}
 			engine.sourceRecords[source] = record
 			changed = true

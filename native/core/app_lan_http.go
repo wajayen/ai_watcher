@@ -68,7 +68,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 	select {
 	case <-link.done:
 		link.mu.Unlock()
-		return nil, errors.New("設備接收已关閉")
+		return nil, errors.New("設備接收已關閉")
 	default:
 	}
 	if len(link.requests) >= 8 || link.requests[input.RequestID] != nil {
@@ -130,7 +130,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-link.done:
-			return nil, errors.New("設備接收已关閉")
+			return nil, errors.New("設備接收已關閉")
 		}
 	}
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -169,7 +169,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, nativeLANLimit+1))
 	if err != nil || len(data) > nativeLANLimit {
-		return nil, errors.New("对方返回的数据過大或传輸中断")
+		return nil, errors.New("对方返回的數據過大或傳輸中断")
 	}
 	var envelope struct {
 		OK    bool            `json:"ok"`
@@ -331,7 +331,7 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 	select {
 	case link.events <- nativeLANEvent{id, path, peerID, pin, host, data}:
 	case <-link.done:
-		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("設備接收已关閉"))
+		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("設備接收已關閉"))
 		return
 	case <-request.Context().Done():
 		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("設備請求已中断"))
@@ -351,7 +351,7 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 			nativeLANWrite(w, http.StatusOK, result.Payload, nil)
 		}
 	case <-link.done:
-		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("設備接收已关閉"))
+		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("設備接收已關閉"))
 		return
 	case <-request.Context().Done():
 		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("設備請求已中断"))

@@ -204,16 +204,16 @@ func (client *huangjuAPIClient) request(ctx context.Context, method, route strin
 		return huangjuAPIResponse{}, d.catalogResponseError(request, response, data)
 	}
 	if readErr != nil || int64(len(data)) > limit {
-		return huangjuAPIResponse{}, errors.New("黄劇返回的数据過大或讀取失敗")
+		return huangjuAPIResponse{}, errors.New("黄劇返回的數據過大或讀取失敗")
 	}
 	var decoded any
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	if decoder.Decode(&decoded) != nil {
-		return huangjuAPIResponse{}, errors.New("黄劇返回的数据格式無效")
+		return huangjuAPIResponse{}, errors.New("黄劇返回的數據格式無效")
 	}
 	if decoder.Decode(new(any)) != io.EOF {
-		return huangjuAPIResponse{}, errors.New("黄劇返回的数据格式無效")
+		return huangjuAPIResponse{}, errors.New("黄劇返回的數據格式無效")
 	}
 	return huangjuAPIResponse{value: decoded, headers: response.Header.Clone()}, nil
 }

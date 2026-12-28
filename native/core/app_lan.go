@@ -131,11 +131,11 @@ func nativeLANCertificate(directory string) (nativeLANIdentity, tls.Certificate,
 	data, err := os.ReadFile(file)
 	if err == nil {
 		if len(data) > 32768 || json.Unmarshal(data, &identity) != nil || !nativeLANID.MatchString(identity.ID) {
-			return identity, tls.Certificate{}, errors.New("設備互联身份損壞，原身份文件已保留")
+			return identity, tls.Certificate{}, errors.New("設備互聯身份損壞，原身份文件已保留")
 		}
 		cert, loadErr := tls.X509KeyPair([]byte(identity.Certificate), []byte(identity.Key))
 		if loadErr != nil {
-			return identity, cert, errors.New("無法讀取設備互联證書")
+			return identity, cert, errors.New("無法讀取設備互聯證書")
 		}
 		return identity, cert, nil
 	}
@@ -219,7 +219,7 @@ func nativeLANValidateConfig(config nativeLANConfig) error {
 		return errors.New("帳號必须是 32 位十六进制字符")
 	}
 	if len(config.Sources) > 128 {
-		return errors.New("同步站源過多，最多 128 个")
+		return errors.New("同步站源過多，最多 128 個")
 	}
 	switch config.Kind {
 	case "phone", "computer", "tv":
@@ -254,7 +254,7 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 	if leaf.Subject.CommonName != identity.ID || time.Now().Add(nativeLANClockSkew).Before(leaf.NotBefore) ||
 		time.Now().Add(-nativeLANClockSkew).After(leaf.NotAfter) ||
 		leaf.CheckSignature(leaf.SignatureAlgorithm, leaf.RawTBSCertificate, leaf.Signature) != nil {
-		return nil, errors.New("設備互联證書失效，原身份文件已保留")
+		return nil, errors.New("設備互聯證書失效，原身份文件已保留")
 	}
 	generation, err := nativeLANRandom(16)
 	if err != nil {
@@ -262,7 +262,7 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 	}
 	listener, err := net.Listen("tcp", ":0")
 	if err != nil {
-		return nil, errors.New("無法打开局域網接收端口")
+		return nil, errors.New("無法打開局域網接收端口")
 	}
 	link := &nativeLANServer{
 		mediaShares: map[string]nativeMediaShare{}, mediaGateways: map[string]*nativeMediaGateway{},
@@ -385,7 +385,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 	case "coverSyncInstall":
 		data, decodeErr := base64.StdEncoding.DecodeString(input.CoverData)
 		if decodeErr != nil {
-			return nil, errors.New("海报资料解析失敗")
+			return nil, errors.New("海報資料解析失敗")
 		}
 		got, err := engine.covers.coverSyncInstall(input.Drama, data)
 		return got, err
@@ -436,7 +436,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		case event := <-link.events:
 			return map[string]any{"event": event}, nil
 		case <-link.done:
-			return nil, errors.New("設備接收已关閉")
+			return nil, errors.New("設備接收已關閉")
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-timer.C:
@@ -466,7 +466,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 	case "request", "probe":
 		return link.request(ctx, input, command == "probe")
 	default:
-		return nil, errors.New("設備互联操作無效")
+		return nil, errors.New("設備互聯操作無效")
 	}
 }
 

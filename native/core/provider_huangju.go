@@ -76,7 +76,7 @@ func huangjuDramaFromMap(row map[string]any, site, sourceID string) (Drama, erro
 		var valid bool
 		episodes, valid = huangjuInteger(row["totalEpisodes"], 100000)
 		if !valid {
-			return Drama{}, errors.New("黄劇集数格式無效")
+			return Drama{}, errors.New("黄劇集數格式無效")
 		}
 	}
 	categories := huangjuCategoryNames(row)
@@ -118,7 +118,7 @@ func (d *Downloader) fetchHuangjuCategories(ctx context.Context) ([]nativeCatego
 	}
 	rows, valid := huangjuPayload(response.value).([]any)
 	if !valid || len(rows) > 1200 {
-		return nil, errors.New("黄劇分類数据格式無效")
+		return nil, errors.New("黄劇分類數據格式無效")
 	}
 	categories := []nativeCategory{{ID: huangjuNewestCategory, Name: "最新"}}
 	seen := map[string]bool{huangjuNewestCategory: true}
@@ -129,7 +129,7 @@ func (d *Downloader) fetchHuangjuCategories(ctx context.Context) ([]nativeCatego
 			continue
 		}
 		if !validNativeCategory(sourceHuangju, id) || id == "" || name == "" || len([]rune(name)) > 48 || seen[id] {
-			return nil, errors.New("黄劇分類数据包含無效或重復条目")
+			return nil, errors.New("黄劇分類數據包含無效或重復条目")
 		}
 		seen[id] = true
 		categories = append(categories, nativeCategory{ID: id, Name: name})
@@ -139,7 +139,7 @@ func (d *Downloader) fetchHuangjuCategories(ctx context.Context) ([]nativeCatego
 
 func (d *Downloader) fetchHuangjuCatalogPage(ctx context.Context, page int, category, query string) ([]Drama, bool, error) {
 	if page < 1 || page > 1000000 || len(query) > 1024 || !validNativeCategory(sourceHuangju, category) {
-		return nil, false, errors.New("黄劇目錄查询参数無效")
+		return nil, false, errors.New("黄劇目錄查询参數無效")
 	}
 	values := url.Values{"page": {strconv.Itoa(page)}}
 	switch {
@@ -159,13 +159,13 @@ func (d *Downloader) fetchHuangjuCatalogPage(ctx context.Context, page int, cate
 	row, _ := huangjuPayload(response.value).(map[string]any)
 	rows, valid := row["items"].([]any)
 	if !valid || len(rows) > 500 {
-		return nil, false, errors.New("黄劇目錄数据格式無效")
+		return nil, false, errors.New("黄劇目錄數據格式無效")
 	}
 	pageSize := 20
 	if row["pageSize"] != nil {
 		pageSize, valid = huangjuInteger(row["pageSize"], 500)
 		if !valid || pageSize < 1 {
-			return nil, false, errors.New("黄劇分頁数据格式無效")
+			return nil, false, errors.New("黄劇分頁數據格式無效")
 		}
 	}
 	if row["page"] != nil {
@@ -175,13 +175,13 @@ func (d *Downloader) fetchHuangjuCatalogPage(ctx context.Context, page int, cate
 		}
 	}
 	if len(rows) > pageSize {
-		return nil, false, errors.New("黄劇分頁数据格式無效")
+		return nil, false, errors.New("黄劇分頁數據格式無效")
 	}
 	hasMore := len(rows) >= pageSize
 	if row["total"] != nil {
 		total, valid := huangjuInteger(row["total"], 100000000)
 		if !valid || total < len(rows) {
-			return nil, false, errors.New("黄劇分頁总数無效")
+			return nil, false, errors.New("黄劇分頁总數無效")
 		}
 		hasMore = page < (total+pageSize-1)/pageSize
 	}

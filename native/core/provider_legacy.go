@@ -322,7 +322,7 @@ func (d *Downloader) legacyRequest(ctx context.Context, method, apiPath string, 
 			payload = plain
 		}
 		if len(payload) == 0 || string(payload) == "null" {
-			return nil, errors.New("黄果 API 未返回数据，請檢查登錄凭證或接口是否變更")
+			return nil, errors.New("黄果 API 未返回數據，請檢查登錄凭證或接口是否變更")
 		}
 		return payload, nil
 	}

@@ -35,7 +35,7 @@ func (proxy nativeSystemProxy) resolve(request *http.Request) (*url.URL, error) 
 	}
 	if address == "" {
 		if proxy.PAC {
-			return nil, errors.New("系统使用自動代理脚本，請在網络設置中配置手動代理或選擇直連")
+			return nil, errors.New("系統使用自動代理脚本，請在網絡設置中配置手動代理或選擇直連")
 		}
 		return http.ProxyFromEnvironment(request)
 	}
@@ -64,7 +64,7 @@ func (engine *nativeEngine) updateSystemProxy(proxy nativeSystemProxy) error {
 		}
 	}
 	if len(proxy.Bypass) > 1000 {
-		return errors.New("系统代理排除列表過長")
+		return errors.New("系統代理排除列表過長")
 	}
 	router := engine.downloader.proxyRouter
 	router.mu.Lock()

@@ -212,7 +212,7 @@ func TestLegacyDiscoverySkipsFailedHost(t *testing.T) {
 }
 
 func TestVideoEpisodeParsingPrefersNumberedLinksOverStartButton(t *testing.T) {
-	body := `<a href="/video/two">开始观看</a><a href="/video/one"><p>第1集</p></a><a href="/video/two"><p>第2集</p></a>`
+	body := `<a href="/video/two">開始观看</a><a href="/video/one"><p>第1集</p></a><a href="/video/two"><p>第2集</p></a>`
 	episodes := parseHuangguoVideoEpisodes(body, "https://huangguo.video/series/synthetic")
 	if len(episodes) != 2 || episodes[0].Key != "video/one" || episodes[1].Index != 2 {
 		t.Fatal("start button replaced an episode", episodes)

@@ -114,13 +114,13 @@ func (engine *nativeEngine) loadResourceSettings() {
 			if data, readErr := os.ReadFile(file); readErr == nil && json.Unmarshal(data, &stored) == nil && stored.validate() == nil {
 				settings = stored
 			} else {
-				settings.Warning = "網络与下載設置無法讀取，已使用默认值，請重新保存設置"
+				settings.Warning = "網絡与下載設置無法讀取，已使用默认值，請重新保存設置"
 			}
 		} else {
-			settings.Warning = "網络与下載設置無效，已使用默认值，請重新保存設置"
+			settings.Warning = "網絡与下載設置無效，已使用默认值，請重新保存設置"
 		}
 	} else if !os.IsNotExist(err) {
-		settings.Warning = "網络与下載設置無法讀取，已使用默认值，請重新保存設置"
+		settings.Warning = "網絡与下載設置無法讀取，已使用默认值，請重新保存設置"
 	}
 	engine.settings = settings
 	engine.applyResourceSettings(settings)
@@ -134,11 +134,11 @@ func (engine *nativeEngine) resourceSettings() nativeResourceSettings {
 	}
 	settings := engine.settings
 	system := engine.downloader.proxyRouter.systemSettings()
-	settings.SystemProxyStatus = "自動讀取系统静態代理及環境變量"
+	settings.SystemProxyStatus = "自動讀取系統静態代理及環境變量"
 	if system.PAC && system.HTTP == "" && system.HTTPS == "" {
-		settings.SystemProxyStatus = "檢測到系统自動代理脚本；請配置手動代理或選擇直連"
+		settings.SystemProxyStatus = "檢測到系統自動代理脚本；請配置手動代理或選擇直連"
 	} else if system.HTTP != "" || system.HTTPS != "" {
-		settings.SystemProxyStatus = "已讀取系统静態代理"
+		settings.SystemProxyStatus = "已讀取系統静態代理"
 	}
 	return settings
 }
@@ -196,7 +196,7 @@ func (engine *nativeEngine) saveResourceSettings(settings nativeResourceSettings
 		err = nativeDownloadWrite(filepath.Join(engine.directory, "resource-settings.json"), data)
 	}
 	if err != nil {
-		return nativeResourceSettings{}, errors.New("未能保存網络与下載設置，原設置保持不變")
+		return nativeResourceSettings{}, errors.New("未能保存網絡与下載設置，原設置保持不變")
 	}
 	engine.settings = settings
 	engine.applyResourceSettings(settings)

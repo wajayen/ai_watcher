@@ -98,12 +98,12 @@ func (engine *nativeEngine) loadSourceRecords() {
 		if record.Running {
 			record.Running = false
 			record.Stage = "任务已中断"
-			record.Error = "上次任务未完成，已保留已更新内容，可重新开始"
+			record.Error = "上次任务未完成，已保留已更新内容，可重新開始"
 		}
 		if record.NeedsSave {
 			record.NeedsSave = false
 			record.Stage = "上次保存未完成"
-			record.Error = "已恢復可讀取的缓存，請重新更新"
+			record.Error = "已恢復可讀取的緩存，請重新更新"
 			for key, state := range engine.catalogStates {
 				if key == source || strings.HasPrefix(key, source+"|") {
 					state.UpdatedAt = time.Time{}
@@ -250,7 +250,7 @@ func (engine *nativeEngine) startSourceTask(source, operation string, drama nati
 		return nativeSourceStatus{}, errors.New("無效的站源操作")
 	}
 	if operation == "vipMetadata" && source != sourceHuangdou {
-		return nativeSourceStatus{}, errors.New("當前站源不需要补齐 VIP 资料")
+		return nativeSourceStatus{}, errors.New("當前站源不需要补齐 VIP 資料")
 	}
 	if drama.ID != "" && (!nativeDramaAvailable(drama) || sourceFromDramaID(drama.ID) != source) {
 		return nativeSourceStatus{}, errNativeBuildSource
@@ -314,7 +314,7 @@ func (engine *nativeEngine) runSourceTask(ctx context.Context, source, operation
 	var err error
 	defer func() {
 		if recover() != nil {
-			err = errors.New("站源任务處理失敗，已保留缓存")
+			err = errors.New("站源任务處理失敗，已保留緩存")
 		}
 		task.cancel()
 		engine.mu.Lock()
@@ -328,16 +328,16 @@ func (engine *nativeEngine) runSourceTask(ctx context.Context, source, operation
 			var persistence *nativePersistenceError
 			if errors.As(err, &persistence) {
 				record.NeedsSave, record.Error = engine.catalogSaveError != nil, ""
-				record.Stage = "已保存，可继续更新"
+				record.Stage = "已保存，可继續更新"
 				if record.NeedsSave {
 					record.Stage = "等待保存"
 				}
 			}
 			if errors.Is(err, context.Canceled) {
-				record.Stage, record.Error = "已停止", "已保留更新内容，可稍后继续"
+				record.Stage, record.Error = "已停止", "已保留更新内容，可稍后继續"
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
-				record.Error = "本次站源任务超時，已保留更新内容，可继续更新"
+				record.Error = "本次站源任务超時，已保留更新内容，可继續更新"
 			}
 			var backoff *requestBackoff
 			if errors.As(err, &backoff) {
@@ -377,7 +377,7 @@ func (engine *nativeEngine) updateSource(ctx context.Context, source, operation 
 		}
 	}
 	if operation == "more" || operation == "update" && before.HasMore && len(before.Items) > 0 {
-		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Stage = "继续加載历史分頁" })
+		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Stage = "继續加載历史分頁" })
 		current := engine.nativeCached(source)
 		if current.HasMore {
 			next := current.Page + 1
@@ -430,7 +430,7 @@ func (engine *nativeEngine) updateSource(ctx context.Context, source, operation 
 	}
 	engine.mu.Unlock()
 	engine.changeSourceRecord(source, func(record *nativeSourceRecord) {
-		record.Stage, record.Completed, record.Total = "补齐劇集资料", 0, len(pending)
+		record.Stage, record.Completed, record.Total = "补齐劇集資料", 0, len(pending)
 	})
 	var failures []error
 	for index, drama := range pending {

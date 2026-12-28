@@ -293,7 +293,7 @@ class _CachedCoverImageState extends State<CachedCoverImage> {
     if (_retryOnFailure) _queueRetry();
     return Center(
       child: IconButton(
-        tooltip: '重試海报',
+        tooltip: '重試海報',
         onPressed: () => _retry(path),
         icon: Icon(
           Icons.refresh_rounded,

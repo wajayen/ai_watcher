@@ -206,7 +206,7 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 		offset = 0
 	}
 	if encoding := response.Header.Get("Content-Encoding"); encoding != "" && encoding != "identity" {
-		return 0, false, errors.New("服务器返回了壓縮媒体響應，無法安全续传")
+		return 0, false, errors.New("服务器返回了壓縮媒体響應，無法安全續傳")
 	}
 	contentType := strings.ToLower(response.Header.Get("Content-Type"))
 	if !key && (strings.Contains(contentType, "text/html") || strings.Contains(contentType, "application/json")) {
@@ -217,7 +217,7 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 	if response.StatusCode == http.StatusPartialContent {
 		start, end, full, valid := nativeDownloadRange(response.Header.Get("Content-Range"))
 		if !valid || start != offset || (response.ContentLength >= 0 && response.ContentLength != end-start+1) {
-			return 0, false, errors.New("服务器返回的续传范围不正确，已停止下載")
+			return 0, false, errors.New("服务器返回的續傳范围不正确，已停止下載")
 		}
 		if offset > 0 && (validator != old.Validator || (old.Total > 0 && old.Total != full)) {
 			return 0, true, nil

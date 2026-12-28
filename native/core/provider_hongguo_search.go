@@ -53,7 +53,7 @@ func reportHongguoSearchProgress(ctx context.Context, entry hongguoSearchEntry) 
 func hongguoSearchKeyword(keyword string) (string, error) {
 	keyword = norm.NFKC.String(strings.TrimSpace(keyword))
 	if keyword == "" || !utf8.ValidString(keyword) || utf8.RuneCountInString(keyword) > 80 || strings.IndexFunc(keyword, unicode.IsControl) >= 0 {
-		return "", errors.New("請輸入 1 至 80 个字符的搜索词")
+		return "", errors.New("請輸入 1 至 80 個字符的搜索词")
 	}
 	return keyword, nil
 }
@@ -201,7 +201,7 @@ func (downloader *Downloader) fetchHongguoSearch(ctx context.Context, keyword st
 		if entry.Warning != "" {
 			entry.Warning += "；"
 		}
-		entry.Warning += "部分季数暫未补齐，已保留當前結果，可重試"
+		entry.Warning += "部分季數暫未补齐，已保留當前結果，可重試"
 	}
 	entry.Limited = entry.Limited || pageErr != nil || namesErr != nil || seasonsLimited
 	if entry.Total < len(entry.Dramas) {
@@ -413,7 +413,7 @@ func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keywor
 				return hongguoSearchEntry{}, err
 			}
 			entry.Limited = true
-			entry.Warning = "红果搜索后续頁面暫不可用，已保留已取得結果，可重試"
+			entry.Warning = "红果搜索后續頁面暫不可用，已保留已取得結果，可重試"
 			break
 		}
 		if pageNumber == 1 {
@@ -493,7 +493,7 @@ func (downloader *Downloader) fetchHongguoSearchAPIPage(ctx context.Context, key
 	decoder := json.NewDecoder(strings.NewReader(body))
 	decoder.UseNumber()
 	if err := decoder.Decode(&response); err != nil {
-		return nil, nil, errors.New("红果搜索接口回传格式無效")
+		return nil, nil, errors.New("红果搜索接口回傳格式無效")
 	}
 	page := response
 	if data := nestedMap(response, "data"); len(data) > 0 {
@@ -511,7 +511,7 @@ func (downloader *Downloader) fetchHongguoSearchAPIPage(ctx context.Context, key
 	}
 	rows, valid := page["searchList"].([]any)
 	if !valid {
-		return nil, nil, errors.New("红果搜索接口未回传結果清單")
+		return nil, nil, errors.New("红果搜索接口未回傳結果清單")
 	}
 	return page, rows, nil
 }

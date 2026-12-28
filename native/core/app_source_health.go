@@ -151,7 +151,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 			if err == nil && len(categories) == 0 {
 				err = errors.New("分類接口没有返回分類")
 			}
-			return fmt.Sprintf("已解析 %d 个分類", len(categories)), err
+			return fmt.Sprintf("已解析 %d 個分類", len(categories)), err
 		})
 	}
 	if adapter.search == nil {
@@ -170,14 +170,14 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 			searchOK = run("search", "在線搜索", func() (string, error) {
 				var err error
 				results, err = adapter.search(ctx, engine, string(query), 1)
-				return fmt.Sprintf("关键词 %s，返回 %d 部劇", string(query), len(results.Items)), err
+				return fmt.Sprintf("關键词 %s，返回 %d 部劇", string(query), len(results.Items)), err
 			})
 			if searchOK && (len(results.Items) == 0 || results.Warning != "") {
 				warning = true
 				report.Steps[len(report.Steps)-1].State = "warning"
 				report.Steps[len(report.Steps)-1].Message += "；" + results.Warning
 				if len(results.Items) == 0 {
-					report.Steps[len(report.Steps)-1].Message += "未找到样本，需更換关键词确认"
+					report.Steps[len(report.Steps)-1].Message += "未找到样本，需更換關键词确认"
 				}
 				publish()
 			}
@@ -295,10 +295,10 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		if err != nil && media.Playlist != "" {
 			time.Sleep(61 * time.Second)
 			if playlistBody, playlistErr := engine.downloader.sourceProbeBytes(ctx, media.Playlist, media.Referer, false); playlistErr == nil && len(playlistBody) > 0 {
-				return "已讀取播放列表开头；媒体分段暫時受限，实际播放效果請在播放器确认", nil
+				return "已讀取播放列表開头；媒体分段暫時受限，实际播放效果請在播放器确认", nil
 			}
 		}
-		return "已讀取媒体开头；实际播放效果請在播放器确认", err
+		return "已讀取媒体開头；实际播放效果請在播放器确认", err
 	})
 	engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Completed = len(report.Steps) })
 	return failure

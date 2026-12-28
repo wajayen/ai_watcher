@@ -317,7 +317,7 @@ func nativeDramaCategory(drama Drama) string {
 
 func newNativeEngine(directory string) (*nativeEngine, error) {
 	if !filepath.IsAbs(directory) {
-		return nil, errors.New("應用数据目錄無效")
+		return nil, errors.New("應用數據目錄無效")
 	}
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return nil, err
@@ -339,7 +339,7 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 	d.client = &http.Client{Transport: newHuangguoBrowserTransport(cdn, d), Timeout: 120 * time.Second,
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
-				return errors.New("站源重定向次数過多")
+				return errors.New("站源重定向次數過多")
 			}
 			if len(via) > 0 && !strings.EqualFold(request.URL.Host, via[0].URL.Host) {
 				request.Header.Del("X-Preview-Token")
@@ -441,7 +441,7 @@ func NativeRequest(raw string) (result string) {
 	}
 	body, marshalErr := json.Marshal(envelope)
 	if marshalErr != nil {
-		return `{"protocolVersion":1,"ok":false,"error":"無法讀取站源返回的数据","code":"response_encoding"}`
+		return `{"protocolVersion":1,"ok":false,"error":"無法讀取站源返回的數據","code":"response_encoding"}`
 	}
 	return string(body)
 }
@@ -478,7 +478,7 @@ func nativeDispatch(input nativeInput) (any, error) {
 	engine := nativeState.engine
 	nativeState.Unlock()
 	if engine == nil {
-		return nil, errors.New("應用核心尚未就绪，請重新打开應用")
+		return nil, errors.New("應用核心尚未就绪，請重新打開應用")
 	}
 	duration := 60 * time.Second
 	if input.Action == "moveDownloads" || input.Action == "downloadMP4" && input.Command == "commit" {
@@ -580,7 +580,7 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 			result.HasMore = searchPage.HasMore
 			result.Warning = joinNativeWarnings(result.Warning, searchPage.Warning)
 			if searchPage.Limited && result.Warning == "" {
-				result.Warning = "已显示當前可獲取的匹配結果，使用更完整的劇名可继续查找"
+				result.Warning = "已显示當前可獲取的匹配結果，使用更完整的劇名可继續查找"
 			}
 			if source == sourceHongguo {
 				result.Page = 1

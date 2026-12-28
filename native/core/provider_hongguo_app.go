@@ -268,7 +268,7 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 			continue
 		}
 		if len(content) == 0 || len(content) > providerMaxBodyBytes {
-			lastErr = errors.New("红果 App 接口未返回有效数据")
+			lastErr = errors.New("红果 App 接口未返回有效數據")
 			if attempt < attempts-1 {
 				if searchPath {
 					base = hongguoAppSearchBases[(attempt+1)%len(hongguoAppSearchBases)]

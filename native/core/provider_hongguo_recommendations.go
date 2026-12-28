@@ -29,7 +29,7 @@ func (query hongguoRecommendationQuery) validate() error {
 		known = known || query.Genre == genre.key
 	}
 	if !known || query.Offset < 0 || query.Offset > 1_000_000 || len(query.SessionID) > 4096 || strings.ContainsAny(query.SessionID, "\r\n\x00") || len(query.Cursor) > 32768 || strings.ContainsAny(query.Cursor, "\r\n\x00") || len(query.Seen) > 540 {
-		return errors.New("推荐分類或分頁参数無效，請重新獲取")
+		return errors.New("推荐分類或分頁参數無效，請重新獲取")
 	}
 	if query.Cursor != "" && !strings.HasPrefix(query.Cursor, "s1.") {
 		return errors.New("红果推荐分頁游標無效，請重新獲取")

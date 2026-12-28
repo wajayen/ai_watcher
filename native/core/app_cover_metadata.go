@@ -89,7 +89,7 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 				return address, nil
 			}
 		}
-		return "", errors.New("详情暫未返回海报地址")
+		return "", errors.New("详情暫未返回海報地址")
 	case sourceHuangguoAI, sourceHuangguoVideo:
 		route := "/detail/" + url.PathEscape(id) + "/"
 		if source == sourceHuangguoAI && !rankingSourceID.MatchString(id) {

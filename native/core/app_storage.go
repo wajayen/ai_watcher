@@ -68,7 +68,7 @@ func nativeCopyTree(ctx context.Context, source, target string) error {
 			return err
 		}
 		if entry.Type()&os.ModeSymlink != 0 {
-			return errors.New("下載目錄中包含符號鏈接，無法迁移")
+			return errors.New("下載目錄中包含符號鏈接，無法遷移")
 		}
 		relative, err := filepath.Rel(source, path)
 		if err != nil {

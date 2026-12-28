@@ -63,7 +63,7 @@ func parseHuangguoSortDetail(body, pageURL string, patch Drama) (Drama, error) {
 		}
 	}
 	if !matched {
-		return patch, fmt.Errorf("黄果详情没有返回所請求劇集的元数据")
+		return patch, fmt.Errorf("黄果详情没有返回所請求劇集的元數據")
 	}
 	if nativeNormalize(patch).Cover == "" {
 		for _, tag := range coverMetaTag.FindAllString(body, -1) {

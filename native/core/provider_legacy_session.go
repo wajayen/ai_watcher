@@ -219,7 +219,7 @@ func parseLegacyProtocol(script string) (legacyProtocol, error) {
 	}
 	protocol := legacyProtocol{InterfaceKey: value("interfaceKey"), ParamKey: value("parameterKey"), ParamIV: value("parameterIv")}
 	if !validLegacyProtocol(protocol) {
-		return legacyProtocol{}, errors.New("黄果官網協議已變化，無法识别當前接口参数")
+		return legacyProtocol{}, errors.New("黄果官網協議已變化，無法识别當前接口参數")
 	}
 	return protocol, nil
 }

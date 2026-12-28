@@ -80,9 +80,9 @@ func TestLegacyAnonymousCatalogAndSessionReuse(t *testing.T) {
 			}
 			return legacyFixtureResponse(request, map[string]any{"list": []Tab{{ID: "current-tab", Name: "當前分類"}}}), nil
 		case "/api/app/playlet/home/tab/current-tab":
-			return legacyFixtureResponse(request, map[string]any{"list": []Drama{{ID: "current-drama", Title: "無图劇庫样本", TotalEpisode: 2}}}), nil
+			return legacyFixtureResponse(request, map[string]any{"list": []Drama{{ID: "current-drama", Title: "無圖劇庫样本", TotalEpisode: 2}}}), nil
 		case "/api/app/playlet/detail/current-drama":
-			return legacyFixtureResponse(request, map[string]any{"title": "無图劇庫样本", "chapters": []Chapter{{ID: "episode-1", VideoURL: "opaque-video-id"}}}), nil
+			return legacyFixtureResponse(request, map[string]any{"title": "無圖劇庫样本", "chapters": []Chapter{{ID: "episode-1", VideoURL: "opaque-video-id"}}}), nil
 		default:
 			t.Errorf("unexpected request blocked: %s", request.URL.Path)
 			return nil, errors.New("unexpected endpoint")

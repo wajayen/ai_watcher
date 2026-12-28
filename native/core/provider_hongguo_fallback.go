@@ -97,7 +97,7 @@ func (d *Downloader) hemaSearchBooks(ctx context.Context, keyword string) ([]hem
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
-		return nil, errors.New("河马短劇備用搜索返回了無效数据")
+		return nil, errors.New("河马短劇備用搜索返回了無效數據")
 	}
 	if parsed.RetCode != 0 || len(parsed.Data.BookList) == 0 {
 		return nil, errors.New("河马短劇備用搜索没有命中劇集")
@@ -139,7 +139,7 @@ func (d *Downloader) hemaPageProps(ctx context.Context, path string) (map[string
 	}
 	raw := hemaNextDataRegex.FindStringSubmatch(body)
 	if len(raw) < 2 {
-		return nil, errors.New("河马短劇頁面缺少 __NEXT_DATA__ 数据")
+		return nil, errors.New("河马短劇頁面缺少 __NEXT_DATA__ 數據")
 	}
 	var page struct {
 		Props struct {
@@ -255,7 +255,7 @@ func (d *Downloader) xifanFallbackPlayback(ctx context.Context, title string, in
 		} `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(searchBody), &payload); err != nil {
-		return providerMedia{}, errors.New("西饭短劇備用搜索返回了無效数据")
+		return providerMedia{}, errors.New("西饭短劇備用搜索返回了無效數據")
 	}
 	items := payload.Data.List
 	if len(items) == 0 {
