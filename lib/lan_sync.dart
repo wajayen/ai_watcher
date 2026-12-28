@@ -438,6 +438,11 @@ extension LanSynchronization on LanController {
     _notify();
     var after = '';
     var snapshot = '';
+    final saved = store.lanSettings;
+    if (lanText(saved['syncLibraryPeer'] ?? '', 32) == remote.peer.id) {
+      after = lanText(saved['syncLibraryAfter'] ?? '', 512, empty: true);
+      snapshot = lanText(saved['syncLibrarySnapshot'] ?? '', 32, empty: true);
+    }
     var pages = 0;
     while (pages < 40) {
       pages++;
@@ -495,7 +500,19 @@ extension LanSynchronization on LanController {
       snapshot = lanText(data['snapshot'] ?? '', 32, empty: true);
       if (next.isEmpty) break;
       after = next;
+      await store.saveLanSettings({
+        ...store.lanSettings,
+        'syncLibraryPeer': remote.peer.id,
+        'syncLibraryAfter': after,
+        'syncLibrarySnapshot': snapshot,
+      });
     }
+    await store.saveLanSettings({
+      ...store.lanSettings,
+      'syncLibraryPeer': '',
+      'syncLibraryAfter': '',
+      'syncLibrarySnapshot': '',
+    });
     syncMessage = '雙方記錄已同步';
     _notify();
   }
