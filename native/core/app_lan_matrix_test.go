@@ -24,7 +24,7 @@ func TestLANFaultMatrixPeerRestartAndRecovery(t *testing.T) {
 	t.Cleanup(backend.Close)
 	directory := t.TempDir()
 	config := nativeLANConfig{Name: "Synthetic", Kind: "computer", Account: strings.Repeat("a", 32), User: "Synthetic", Sources: []string{sourceHongguo}}
-	source, err := newNativeLANServer(directory, config)
+	source, err := newNativeLANServer(directory, config, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestLANFaultMatrixPeerRestartAndRecovery(t *testing.T) {
 			t.Fatal("closed peer still serves media")
 		}
 	}
-	restarted, err := newNativeLANServer(directory, config)
+	restarted, err := newNativeLANServer(directory, config, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -87,6 +87,7 @@ type nativeLANRate struct {
 }
 
 type nativeLANServer struct {
+		diagnostics        *diagnosticLog
 	mediaActive       int
 	mediaLastActivity time.Time
 	mediaShares       map[string]nativeMediaShare
@@ -188,7 +189,16 @@ func nativeLANCertificate(directory string) (nativeLANIdentity, tls.Certificate,
 func nativeLANPrivate(host string) bool {
 	host, _, _ = strings.Cut(strings.Trim(host, "[]"), "%")
 	ip := net.ParseIP(host)
-	return ip != nil && (ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLoopback())
+	if ip == nil {
+		return false
+	}
+	if ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLoopback() {
+		return true
+	}
+	if b := ip.To4(); b != nil && b[0] == 100 && b[1] >= 64 && b[1] <= 127 {
+		return true
+	}
+	return false
 }
 
 func nativeLANFallbackAddress(port int) string {
@@ -267,7 +277,7 @@ func nativeLANValidateConfig(config nativeLANConfig) error {
 	return nil
 }
 
-func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANServer, error) {
+func newNativeLANServer(directory string, config nativeLANConfig, diag *diagnosticLog) (*nativeLANServer, error) {
 	if err := nativeLANValidateConfig(config); err != nil {
 		return nil, err
 	}
@@ -282,20 +292,26 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 	if leaf.Subject.CommonName != identity.ID || time.Now().Add(nativeLANClockSkew).Before(leaf.NotBefore) ||
 		time.Now().Add(-nativeLANClockSkew).After(leaf.NotAfter) ||
 		leaf.CheckSignature(leaf.SignatureAlgorithm, leaf.RawTBSCertificate, leaf.Signature) != nil {
+		if diag != nil {
+			_ = diag.write(diagnosticEvent{Level: "error", Event: "lan_identity", Source: "lan", Message: "自身設備互聯證書失效 cn=" + leaf.Subject.CommonName + " notBefore=" + leaf.NotBefore.Format(time.RFC3339) + " notAfter=" + leaf.NotAfter.Format(time.RFC3339)})
+		}
 		return nil, errors.New("設備互聯證書失效，原身份文件已保留")
 	}
 	generation, err := nativeLANRandom(16)
 	if err != nil {
 		return nil, err
 	}
-	listener, err := net.Listen("tcp", ":0")
+	listener, err := net.Listen("tcp", ":53120")
+	if err != nil {
+		listener, err = net.Listen("tcp", ":0")
+	}
 	if err != nil {
 		return nil, errors.New("無法打開局域網接收端口")
 	}
 	link := &nativeLANServer{
 		mediaShares: map[string]nativeMediaShare{}, mediaGateways: map[string]*nativeMediaGateway{},
 		mediaInboundSlots: make(chan struct{}, 4), mediaLocalSlots: make(chan struct{}, 8),
-		identity: identity, cert: cert, pin: nativeLANFingerprint(leaf), generation: generation, config: config,
+		identity: identity, cert: cert, pin: nativeLANFingerprint(leaf), generation: generation, config: config, diagnostics: diag,
 		listener: listener, events: make(chan nativeLANEvent, 16), pending: map[string]chan nativeLANReply{},
 		requests: map[string]context.CancelFunc{}, transportCache: map[string]*http.Transport{},
 		transportLast: map[string]time.Time{},
@@ -315,6 +331,16 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 	return link, nil
 }
 
+
+func (link *nativeLANServer) logIdentityFailure(message, pin, id string, notBefore, notAfter time.Time, certs int) {
+	if link.diagnostics == nil {
+		return
+	}
+	_ = link.diagnostics.write(diagnosticEvent{
+		Level: "error", Event: "lan_identity", Source: "lan",
+		Message: message + " pin=" + pin + " cn=" + id + " notBefore=" + notBefore.Format(time.RFC3339) + " notAfter=" + notAfter.Format(time.RFC3339) + " certs=" + strconv.Itoa(certs),
+	})
+}
 func (link *nativeLANServer) close() {
 	link.closeOnce.Do(func() {
 		close(link.done)
@@ -392,7 +418,11 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 			engine.lan.close()
 			engine.lan = nil
 		}
-		link, err := newNativeLANServer(engine.directory, input.Config)
+		var diag *diagnosticLog
+		if engine.downloader != nil {
+			diag = engine.downloader.diagnostics
+		}
+		link, err := newNativeLANServer(engine.directory, input.Config, diag)
 		engine.lan = link
 		engine.lanMu.Unlock()
 		if err != nil {

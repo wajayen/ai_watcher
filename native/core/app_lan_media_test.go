@@ -21,7 +21,7 @@ import (
 
 func mediaTestLink(t *testing.T) *nativeLANServer {
 	t.Helper()
-	link, err := newNativeLANServer(t.TempDir(), nativeLANConfig{Name: "Synthetic", Kind: "computer", Account: strings.Repeat("a", 32), User: "Synthetic", Sources: []string{sourceHongguo}})
+	link, err := newNativeLANServer(t.TempDir(), nativeLANConfig{Name: "Synthetic", Kind: "computer", Account: strings.Repeat("a", 32), User: "Synthetic", Sources: []string{sourceHongguo}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

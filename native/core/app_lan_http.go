@@ -87,6 +87,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 				InsecureSkipVerify: true,
 				VerifyConnection: func(state tls.ConnectionState) error {
 					if len(state.PeerCertificates) == 0 {
+						link.logIdentityFailure("對端無客戶端證書", "", "", time.Time{}, time.Time{}, 0)
 						return nativeLANIdentityFailure("設備證書無效")
 					}
 					cert := state.PeerCertificates[0]
@@ -102,6 +103,8 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 					now := time.Now()
 					if !nativeLANID.MatchString(observedID) ||
 						cert.CheckSignature(cert.SignatureAlgorithm, cert.Signature, cert.RawTBSCertificate) != nil {
+						link.logIdentityFailure("對端設備證書驗證失敗", observedPin, observedID, cert.NotBefore, cert.NotAfter, len(state.PeerCertificates))
+						link.logIdentityFailure("對端設備證書驗證失敗", observedPin, observedID, cert.NotBefore, cert.NotAfter, len(state.PeerCertificates))
 						return nativeLANIdentityFailure("設備證書無效或已過期")
 					}
 					if input.Pin != "" && subtle.ConstantTimeCompare([]byte(input.Pin), []byte(observedPin)) == 1 {
