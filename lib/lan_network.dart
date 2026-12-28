@@ -89,6 +89,7 @@ extension LanNetworkMaintenance on LanController {
         _downloadAvoidUntil.clear();
         _announcementPending = true;
         _announcementRetry = DateTime(2000);
+        _announcementAttempts = 0;
         await rescan();
         AppDiagnostics.record(
           'lan_network_recovered',
@@ -129,7 +130,9 @@ extension LanNetworkMaintenance on LanController {
   Future<void> _refreshAnnouncement() async {
     if (_pendingAnnouncement != null || !receiving) return;
     final run = _run;
-    _announcementRetry = DateTime.now().add(const Duration(seconds: 15));
+    _announcementRetry = DateTime.now().add(
+      Duration(seconds: _announcementBackoffSeconds()),
+    );
     try {
       final previous = _registration;
       if (previous != null) {
@@ -193,10 +196,23 @@ extension LanNetworkMaintenance on LanController {
       }
       _registration = registration;
       _announcementPending = false;
+      _announcementAttempts = 0;
     } catch (failure) {
+      _announcementAttempts += 1;
       discoveryMessage = '暫時無法公告裝置，可使用本機位址手動連線';
-      AppDiagnostics.record('lan_announcement_retry', message: failure);
+      AppDiagnostics.record(
+        'lan_announcement_retry',
+        message: failure,
+        metrics: {'attempt': _announcementAttempts},
+      );
     }
+  }
+
+  int _announcementBackoffSeconds() {
+    final base = min(120, 15 << min(_announcementAttempts, 3));
+    final jitter = (base * 0.1).round();
+    final offset = jitter == 0 ? 0 : Random().nextInt(jitter * 2 + 1) - jitter;
+    return max(3, base + offset);
   }
 
   Future<bool> _retireDiscovery(nsd.Discovery discovery) async {
@@ -221,8 +237,16 @@ extension LanNetworkMaintenance on LanController {
     _discovery = null;
     if (discovery != null) _pendingScanStops.add(discovery);
     for (final pending in _pendingScanStops.toList()) {
-      final stopped = await _retireDiscovery(pending);
-      if (!stopped && !_disposed) throw StateError('區網探索尚未停止，請重試');
+      var stopped = await _retireDiscovery(pending);
+      if (!stopped && !_disposed) stopped = await _retireDiscovery(pending);
+      if (!stopped) {
+        _pendingScanStops.remove(pending);
+        _scanStopWarning = false;
+        AppDiagnostics.record(
+          'lan_discovery_forced_close',
+          message: '區網探索停止失敗，已強制移除以免關閉流程卡住',
+        );
+      }
     }
   }
 

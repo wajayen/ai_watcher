@@ -77,6 +77,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   String _resourceMode = '';
   Duration _streamingUntil = Duration.zero, _localRetryAt = Duration.zero;
   DateTime _announcementRetry = DateTime(2000);
+  int _announcementAttempts = 0;
   Duration? _lastResourceReport;
   Map<String, dynamic> _resourceSnapshot = {};
   Future<void>? _rescanWork;
