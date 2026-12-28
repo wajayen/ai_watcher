@@ -105,6 +105,7 @@ type nativeLANServer struct {
 	pending           map[string]chan nativeLANReply
 	requests          map[string]context.CancelFunc
 	transportCache    map[string]*http.Transport
+	transportLast   map[string]time.Time
 	nextRequest       time.Time
 	rates             map[string]nativeLANRate
 	allowedID         string
@@ -254,6 +255,7 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 		identity: identity, cert: cert, pin: nativeLANFingerprint(leaf), generation: generation, config: config,
 		listener: listener, events: make(chan nativeLANEvent, 16), pending: map[string]chan nativeLANReply{},
 		requests: map[string]context.CancelFunc{}, transportCache: map[string]*http.Transport{},
+		transportLast: map[string]time.Time{},
 		rates: map[string]nativeLANRate{}, done: make(chan struct{}),
 		slots: make(chan struct{}, 16),
 	}

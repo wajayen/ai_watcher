@@ -105,6 +105,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 			},
 		}
 		link.transportCache[address] = transport
+		link.transportLast[address] = time.Now();
 	}
 	now := time.Now()
 	start := link.nextRequest
@@ -152,6 +153,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 		if errors.As(err, &identity) {
 			link.mu.Lock()
 			delete(link.transportCache, address)
+			delete(link.transportLast, address)
 			link.mu.Unlock()
 			return nil, identity
 		}
@@ -255,16 +257,32 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 			delete(link.rates, address)
 		}
 	}
+	for address, last := range link.transportLast {
+		if now.Sub(last) > 5*time.Minute {
+			delete(link.transportLast, address)
+			delete(link.transportCache, address)
+		}
+	}
 	rate := link.rates[host]
 	if now.Sub(rate.start) > time.Second {
 		rate = nativeLANRate{start: now}
 	}
 	rate.count++
-	if len(link.rates) < 128 || link.rates[host].count > 0 {
-		link.rates[host] = rate
-	} else {
-		rate.count = 31
+	if len(link.rates) >= 128 {
+		if _, exists := link.rates[host]; !exists {
+			var oldest time.Time
+			var oldestAddress string
+			for address, entry := range link.rates {
+				if oldestAddress == "" || entry.start.Before(oldest) {
+					oldestAddress, oldest = address, entry.start
+				}
+			}
+			if oldestAddress != "" {
+				delete(link.rates, oldestAddress)
+			}
+		}
 	}
+	link.rates[host] = rate
 	allowed := path == "hello" || path == "pair" ||
 		link.allowedID == peerID && link.allowedPin == pin && link.token != "" &&
 			now.Sub(link.seen) < 2*time.Minute &&

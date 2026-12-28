@@ -623,10 +623,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           _foregroundStartPending = true;
           _foregroundStartDenied = true;
           await LanBackground.setMode(streaming: false, discovering: false);
-          AppDiagnostics.record(
-            'lan_foreground_degraded',
-            message: failure,
-          );
+          AppDiagnostics.record('lan_foreground_degraded', message: failure);
         } else {
           rethrow;
         }
@@ -1355,7 +1352,10 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         final started = DateTime.now();
         try {
           await _request('status', {}, timeoutMs: 6000, address: address);
-          return (address: address, elapsed: DateTime.now().difference(started));
+          return (
+            address: address,
+            elapsed: DateTime.now().difference(started),
+          );
         } catch (_) {
           return (address: address, elapsed: slow);
         }
@@ -1486,7 +1486,10 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
         final lost = terminal || !localBusy && _health.missed();
         if (!terminal && !localBusy && !lost && _health.failures == 2) {
           final backup = await _probeBackupAddresses(remote!);
-          if (backup != null && !_disposed && connection == remote && receiving) {
+          if (backup != null &&
+              !_disposed &&
+              connection == remote &&
+              receiving) {
             remote.address = backup;
             _health.reset();
             _heartbeatWarning = '已改用備援位址 $backup 續用連線';

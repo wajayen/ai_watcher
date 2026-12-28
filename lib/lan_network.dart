@@ -24,10 +24,10 @@ extension LanNetworkMaintenance on LanController {
       if (!_disposed && run == _run && receiving) {
         _localRetryAt = Duration.zero;
         AppDiagnostics.record('lan_receiver_recovered');
-      if (resumeSync) {
-        await _syncWork;
-        await synchronize(automatic: true).catchError((Object _) {});
-      }
+        if (resumeSync) {
+          await _syncWork;
+          await synchronize(automatic: true).catchError((Object _) {});
+        }
       }
     } catch (failure) {
       _localRetryAt = _networkObservation.elapsed + const Duration(seconds: 15);
