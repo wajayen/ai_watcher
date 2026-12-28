@@ -1333,6 +1333,33 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       error is AppFailure &&
       {'lan_identity', 'lan_session', 'lan_account'}.contains(error.code);
 
+  Future<String?> _probeBackupAddresses(LanConnection remote) async {
+    final candidates = {
+      ...?_peers
+          .where(
+            (peer) => peer.id == remote.peer.id && peer.pin == remote.peer.pin,
+          )
+          .firstOrNull
+          ?.addresses,
+      ...remote.peer.addresses,
+    }.where((address) => address != remote.address).take(4).toList();
+    if (candidates.isEmpty) return null;
+    const slow = Duration(seconds: 99);
+    final results = await Future.wait(
+      candidates.map((address) async {
+        final started = DateTime.now();
+        try {
+          await _request('status', {}, timeoutMs: 6000, address: address);
+          return (address: address, elapsed: DateTime.now().difference(started));
+        } catch (_) {
+          return (address: address, elapsed: slow);
+        }
+      }),
+    );
+    final best = results.reduce((a, b) => a.elapsed <= b.elapsed ? a : b);
+    return best.elapsed == slow ? null : best.address;
+  }
+
   Future<Map<String, dynamic>> _heartbeat(LanConnection remote) async {
     final livePeer = _peers
         .where(
@@ -1452,6 +1479,21 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
           'lan_account',
         }.contains(code);
         final lost = terminal || !localBusy && _health.missed();
+        if (!terminal && !localBusy && !lost && _health.failures == 2) {
+          final backup = await _probeBackupAddresses(remote!);
+          if (backup != null && !_disposed && connection == remote && receiving) {
+            remote.address = backup;
+            _health.reset();
+            _heartbeatWarning = '已改用備援位址 $backup 續用連線';
+            error = _heartbeatWarning;
+            AppDiagnostics.record(
+              'lan_heartbeat_backup_address',
+              metrics: {'address': backup},
+            );
+            _notify();
+            return;
+          }
+        }
         AppDiagnostics.record(
           'lan_heartbeat_failed',
           code: code,
