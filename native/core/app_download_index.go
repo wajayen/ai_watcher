@@ -92,35 +92,7 @@ func decodeDownloadIndex(data []byte) ([]*nativeDownloadRecord, int, error) {
 	return records, len(rows) - len(records), nil
 }
 
-func (manager *nativeDownloads) readDownloadIndex() ([]*nativeDownloadRecord, error) {
-	primary := filepath.Join(manager.root, "index.json")
-	backup := filepath.Join(manager.root, "index.last-good.json")
-	data, err := readNativeDownloadIndex(primary)
-	missing := os.IsNotExist(err)
-	if err != nil && !missing {
-		return nil, fmt.Errorf("無法讀取下載索引，已保留原檔：%w", err)
-	}
-	records, rejected, decodeErr := decodeDownloadIndex(data)
-	if decodeErr == nil && rejected == 0 {
-		return records, nil
-	}
-	reason := fmt.Sprintf("已隔離 %d 筆無效或衝突的下載記錄", rejected)
-	if len(records) == 0 {
-		fallback, backupErr := readNativeDownloadIndex(backup)
-		if missing && os.IsNotExist(backupErr) {
-			return nil, nil
-		}
-		if backupErr != nil {
-			return nil, errors.New("無法從下載索引救援記錄，已保留索引及影片")
-		}
-		var invalid int
-		records, invalid, decodeErr = decodeDownloadIndex(fallback)
-		if decodeErr != nil || invalid != 0 {
-			return nil, errors.New("下載索引與備份均無法救援，已保留索引及影片")
-		}
-		reason = "已載入最後有效的下載索引"
-	}
-	manager.indexRescue = &nativeDownloadIndexRescue{digest: sha256.Sum256(data), missing: missing}
+func (manager *nativeDownloads) loadDownloadRecords(records []*nativeDownloadRecord) {
 	for _, record := range records {
 		record.Drama = migrateNativeDrama(record.Drama)
 		switch record.State {
@@ -130,6 +102,47 @@ func (manager *nativeDownloads) readDownloadIndex() ([]*nativeDownloadRecord, er
 		}
 		manager.jobs[record.ID] = record
 	}
+}
+
+func (manager *nativeDownloads) readDownloadIndex() ([]*nativeDownloadRecord, error) {
+	primary := filepath.Join(manager.root, "index.json")
+	backup := filepath.Join(manager.root, "index.last-good.json")
+	data, err := readNativeDownloadIndex(primary)
+	missing := os.IsNotExist(err)
+	primaryFailed := err != nil && !missing
+	var records []*nativeDownloadRecord
+	var rejected int
+	var decodeErr error
+	if !primaryFailed {
+		records, rejected, decodeErr = decodeDownloadIndex(data)
+		if decodeErr == nil && rejected == 0 {
+			return records, nil
+		}
+	}
+	reason := fmt.Sprintf("已隔離 %d 筆無效或衝突的下載記錄", rejected)
+	if len(records) == 0 || decodeErr != nil || primaryFailed {
+		fallback, backupErr := readNativeDownloadIndex(backup)
+		if missing && os.IsNotExist(backupErr) {
+			return nil, nil
+		}
+		if backupErr != nil {
+			if primaryFailed {
+				return nil, fmt.Errorf("無法讀取下載索引且備份不可用：%w", err)
+			}
+			return nil, errors.New("無法從下載索引救援記錄，已保留索引及影片")
+		}
+		var invalid int
+		records, invalid, decodeErr = decodeDownloadIndex(fallback)
+		if decodeErr != nil || invalid != 0 {
+			return nil, errors.New("下載索引與備份均無法救援，已保留索引及影片")
+		}
+		reason = "已載入最後有效的下載索引"
+		if primaryFailed {
+			missing, data = false, fallback
+		}
+	}
+	manager.indexRescue = &nativeDownloadIndexRescue{digest: sha256.Sum256(data), missing: missing}
+	manager.loadDownloadRecords(records)
 	return nil, errors.New(reason + "。目前只能讀取，請確認後保存救援索引。")
 }
 
@@ -156,8 +169,10 @@ func (manager *nativeDownloads) repairDownloadIndex() error {
 		if !os.IsNotExist(err) {
 			return errors.New("下載索引已變更，請重新載入後再救援")
 		}
+	} else if err != nil {
+		// 主索引不可讀（超過容量上限或 IO 錯誤）：跳過摘要核對與損壞歸檔，直接以救援記錄覆寫主索引
 	} else {
-		if err != nil || sha256.Sum256(data) != rescue.digest {
+		if sha256.Sum256(data) != rescue.digest {
 			return errors.New("下載索引已變更，請重新載入後再救援")
 		}
 		archive := filepath.Join(manager.root, fmt.Sprintf("index.damaged-%x.json", rescue.digest))
