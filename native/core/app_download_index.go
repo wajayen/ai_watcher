@@ -83,12 +83,46 @@ func decodeDownloadIndex(data []byte) ([]*nativeDownloadRecord, int, error) {
 		}
 		candidates = append(candidates, record)
 	}
-	records := candidates[:0]
+	pick := func(current, candidate *nativeDownloadRecord) *nativeDownloadRecord {
+		if candidate.State == "completed" && current.State != "completed" {
+			return candidate
+		}
+		if current.State == "completed" && candidate.State != "completed" {
+			return current
+		}
+		if candidate.Created > current.Created {
+			return candidate
+		}
+		return current
+	}
+	bestByID := map[string]*nativeDownloadRecord{}
+	bestByFolder := map[string]*nativeDownloadRecord{}
 	for _, record := range candidates {
-		if ids[record.ID] == 1 && (record.Layout != 1 || folders[strings.ToLower(record.Folder)] == 1) {
+		if current, ok := bestByID[record.ID]; !ok || pick(current, record) == record {
+			bestByID[record.ID] = record
+		}
+		if record.Layout == 1 {
+			folder := strings.ToLower(record.Folder)
+			if current, ok := bestByFolder[folder]; !ok || pick(current, record) == record {
+				bestByFolder[folder] = record
+			}
+		}
+	}
+	selected := map[*nativeDownloadRecord]bool{}
+	for _, record := range bestByID {
+		selected[record] = true
+	}
+	for _, record := range bestByFolder {
+		selected[record] = true
+	}
+	records := make([]*nativeDownloadRecord, 0, len(selected))
+	for _, record := range candidates {
+		if selected[record] {
 			records = append(records, record)
 		}
 	}
+	_ = ids
+	_ = folders
 	return records, len(rows) - len(records), nil
 }
 
