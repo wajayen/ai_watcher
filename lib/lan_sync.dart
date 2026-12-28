@@ -444,6 +444,8 @@ extension LanSynchronization on LanController {
       snapshot = lanText(saved['syncLibrarySnapshot'] ?? '', 32, empty: true);
     }
     var pages = 0;
+    var coverFailures = 0;
+    var seasonFailures = 0;
     while (pages < 40) {
       pages++;
       if (DateTime.now().isAfter(deadline)) {
@@ -476,7 +478,9 @@ extension LanSynchronization on LanController {
         }
         try {
           await _syncPeerCover(remote, drama);
-        } catch (_) {}
+        } catch (_) {
+          coverFailures++;
+        }
         if (intValue(row['count']) > 0) {
           try {
             await receiveCompletedSeason(
@@ -488,7 +492,9 @@ extension LanSynchronization on LanController {
                   store.profileEpoch != epoch,
               onProgress: (_) {},
             ).timeout(const Duration(minutes: 4));
-          } catch (_) {}
+          } catch (_) {
+            seasonFailures++;
+          }
         }
       }
       if (connection != remote && !_disposed) {
@@ -513,7 +519,8 @@ extension LanSynchronization on LanController {
       'syncLibraryAfter': '',
       'syncLibrarySnapshot': '',
     });
-    syncMessage = '雙方記錄已同步';
+    final incomplete = coverFailures + seasonFailures;
+    syncMessage = incomplete > 0 ? '雙方記錄已同步；$incomplete 部未完成，可重試同步' : '雙方記錄已同步';
     _notify();
   }
 
