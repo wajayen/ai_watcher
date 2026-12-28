@@ -52,6 +52,7 @@ class SubtitleCandidate {
     required this.languages,
     required this.downloadUrl,
     this.subhdSid,
+    this.prefetchedBytes,
   });
 
   final String site;
@@ -60,6 +61,7 @@ class SubtitleCandidate {
   final String languages;
   final String downloadUrl;
   final String? subhdSid;
+  final Uint8List? prefetchedBytes;
 }
 
 class SubtitleSearchOutcome {
@@ -94,6 +96,14 @@ Future<SubtitleSearchOutcome> searchSubtitles(List<String> queries) async {
         .where((item) => _isRelevant(item, queries))
         .toList();
     if (relevant.isEmpty) {
+      if (attempt.isNotEmpty) {
+        final fallback = attempt.take(4).toList()
+          ..sort((a, b) => _rank(a, query) - _rank(b, query));
+        notes.add('關鍵字「$query」無標題完全相符的字幕，已保留最接近的 ${fallback.length} 個候選');
+        candidates.addAll(fallback);
+        usedQuery = query;
+        break;
+      }
       notes.add('關鍵字「$query」在所有站源都找不到標題相符的字幕');
       continue;
     }
@@ -119,9 +129,13 @@ bool _isRelevant(SubtitleCandidate candidate, List<String> keywords) {
     '',
   );
   if (normalized.isEmpty) return false;
+  final path = Uri.parse(
+    candidate.downloadUrl,
+  ).path.toLowerCase().replaceAll(RegExp(r'\s+'), '');
   return keywords.any((keyword) {
     final value = keyword.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    return value.isNotEmpty && normalized.contains(value);
+    return value.isNotEmpty &&
+        (normalized.contains(value) || path.contains(value));
   });
 }
 
@@ -367,6 +381,18 @@ Future<SubtitleCandidate> _subhdCandidate(
   fileRequest.headers.set('Sec-Fetch-Mode', 'navigate');
   final fileResponse = await fileRequest.close();
   if (fileResponse.statusCode == 403) {
+    final edgeBytes = await _edgeFetchBinary('https://$domain$url', detailUrl);
+    if (edgeBytes != null) {
+      return SubtitleCandidate(
+        site: 'SubHD',
+        title: block.title.isEmpty ? block.fileName : block.title,
+        format: block.format,
+        languages: block.languages,
+        downloadUrl: 'https://$domain$url',
+        subhdSid: sid,
+        prefetchedBytes: edgeBytes,
+      );
+    }
     throw const FormatException('SubHD 下載被 Cloudflare 攔截（HTTP 403）');
   }
   if (fileResponse.statusCode != 200) {
@@ -421,7 +447,11 @@ Future<String> downloadSubtitle(SubtitleCandidate candidate) async {
       bytes = builder.takeBytes();
       break;
     }
-    if (bytes == null) throw const FormatException('下載重導向超出上限');
+    if (bytes == null) {
+      final prefetched = candidate.prefetchedBytes;
+      if (prefetched == null) throw const FormatException('下載重導向超出上限');
+      bytes = prefetched;
+    }
     if (_isRar(bytes)) return await _decodeRar(bytes, candidate.downloadUrl);
     if (_isZip(bytes)) {
       final archive = ZipDecoder().decodeBytes(bytes);
@@ -444,6 +474,106 @@ Future<String> downloadSubtitle(SubtitleCandidate candidate) async {
     return decodeSubtitle(bytes);
   } finally {
     client.close();
+  }
+}
+
+/// Windows 上以無頭 Edge 走 CDP 頁內 fetch 繞過 Cloudflare 攔截。
+Future<Uint8List?> _edgeFetchBinary(String url, String referer) async {
+  if (!Platform.isWindows) return null;
+  const candidates = <String>[
+    r'C:\ai\sdk\chrome-for-testing\chrome-win64\chrome.exe',
+    r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+    r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+    r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+  ];
+  String? edgePath;
+  for (final candidate in candidates) {
+    if (await File(candidate).exists()) {
+      edgePath = candidate;
+      break;
+    }
+  }
+  if (edgePath == null) return null;
+  final profileDir = await Directory.systemTemp.createTemp('watcher-edge-sub');
+  final port = 33000 + DateTime.now().millisecondsSinceEpoch % 9000;
+  final process = await Process.start(edgePath, <String>[
+    '--remote-debugging-port=$port',
+    '--remote-allow-origins=*',
+    '--user-data-dir=${profileDir.path}',
+    '--window-position=-32000,-32000',
+    '--no-first-run',
+    'about:blank',
+  ], mode: ProcessStartMode.detached);
+  try {
+    String? wsUrl;
+    for (var attempt = 0; attempt < 20 && wsUrl == null; attempt++) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      try {
+        final listRequest = await HttpClient()
+            .getUrl(Uri.parse('http://127.0.0.1:$port/json/list'))
+            .timeout(const Duration(seconds: 5));
+        final listResponse = await listRequest.close();
+        final listBody = await listResponse
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .join();
+        wsUrl = RegExp(
+          r'"webSocketDebuggerUrl"\s*:\s*"(ws://[^"]+)"',
+        ).firstMatch(listBody)?.group(1);
+      } catch (_) {}
+    }
+    if (wsUrl == null) return null;
+    final socket = await WebSocket.connect(
+      wsUrl,
+    ).timeout(const Duration(seconds: 10));
+    try {
+      socket.add(
+        jsonEncode({
+          'id': 1,
+          'method': 'Page.navigate',
+          'params': {'url': referer},
+        }),
+      );
+      await Future<void>.delayed(const Duration(seconds: 6));
+      final expression = <String>[
+        '(async () => {',
+        '  const r = await fetch(',
+        jsonEncode(url),
+        ', {credentials: "include"});',
+        '  if (r.status !== 200) return "HTTP " + r.status;',
+        '  const buf = new Uint8Array(await r.arrayBuffer());',
+        '  let chunk = "";',
+        '  for (let i = 0; i < buf.length; i += 8192) {',
+        '    chunk += String.fromCharCode.apply(null, Array.from(buf.subarray(i, i + 8192)));',
+        '  }',
+        '  return "B64:" + btoa(chunk);',
+        '})()',
+      ].join('\n');
+      socket.add(
+        jsonEncode({
+          'id': 2,
+          'method': 'Runtime.evaluate',
+          'params': {
+            'expression': expression,
+            'returnByValue': true,
+            'awaitPromise': true,
+          },
+        }),
+      );
+      final deadline = DateTime.now().add(const Duration(seconds: 60));
+      while (DateTime.now().isBefore(deadline)) {
+        final message = await socket.first.timeout(const Duration(seconds: 60));
+        if (message is! Map || message['id'] != 2) continue;
+        final value = message['result']?['result']?['value'];
+        if (value is! String || !value.startsWith('B64:')) return null;
+        return base64.decode(value.substring(4));
+      }
+      return null;
+    } finally {
+      await socket.close();
+    }
+  } finally {
+    process.kill();
+    await profileDir.delete(recursive: true);
   }
 }
 

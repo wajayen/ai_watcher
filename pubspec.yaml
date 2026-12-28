@@ -1,7 +1,7 @@
 name: watcher
 description: 独立运行的多端短剧应用
 publish_to: none
-version: 0.7.25+70024
+version: 0.7.26+70026
 environment:
   sdk: '>=3.12.0 <4.0.0'
 
@@ -45,6 +45,7 @@ flutter:
   config:
     enable-swift-package-manager: false
   uses-material-design: true
+
 
 
 
