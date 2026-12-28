@@ -102,7 +102,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 					observedPin, observedID = nativeLANFingerprint(cert), cert.Subject.CommonName
 					now := time.Now()
 					if !nativeLANID.MatchString(observedID) ||
-						cert.CheckSignature(cert.SignatureAlgorithm, cert.Signature, cert.RawTBSCertificate) != nil {
+						cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature) != nil {
 						link.logIdentityFailure("對端設備證書驗證失敗", observedPin, observedID, cert.NotBefore, cert.NotAfter, len(state.PeerCertificates))
 						link.logIdentityFailure("對端設備證書驗證失敗", observedPin, observedID, cert.NotBefore, cert.NotAfter, len(state.PeerCertificates))
 						return nativeLANIdentityFailure("設備證書無效或已過期")
