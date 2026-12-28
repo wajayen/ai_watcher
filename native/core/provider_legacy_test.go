@@ -78,11 +78,11 @@ func TestLegacyAnonymousCatalogAndSessionReuse(t *testing.T) {
 			if request.Header.Get("Authorization") != "own-anonymous-session" {
 				t.Error("catalog lost its session")
 			}
-			return legacyFixtureResponse(request, map[string]any{"list": []Tab{{ID: "current-tab", Name: "当前分类"}}}), nil
+			return legacyFixtureResponse(request, map[string]any{"list": []Tab{{ID: "current-tab", Name: "當前分類"}}}), nil
 		case "/api/app/playlet/home/tab/current-tab":
-			return legacyFixtureResponse(request, map[string]any{"list": []Drama{{ID: "current-drama", Title: "无图剧库样本", TotalEpisode: 2}}}), nil
+			return legacyFixtureResponse(request, map[string]any{"list": []Drama{{ID: "current-drama", Title: "無图劇庫样本", TotalEpisode: 2}}}), nil
 		case "/api/app/playlet/detail/current-drama":
-			return legacyFixtureResponse(request, map[string]any{"title": "无图剧库样本", "chapters": []Chapter{{ID: "episode-1", VideoURL: "opaque-video-id"}}}), nil
+			return legacyFixtureResponse(request, map[string]any{"title": "無图劇庫样本", "chapters": []Chapter{{ID: "episode-1", VideoURL: "opaque-video-id"}}}), nil
 		default:
 			t.Errorf("unexpected request blocked: %s", request.URL.Path)
 			return nil, errors.New("unexpected endpoint")
@@ -90,7 +90,7 @@ func TestLegacyAnonymousCatalogAndSessionReuse(t *testing.T) {
 	})
 	d := legacyFixtureDownloader(t, transport)
 	items, _, err := d.fetchLegacyCatalogPage(context.Background(), 1)
-	if err != nil || len(items) != 1 || items[0].Source != "cloudfront" || items[0].ChannelName != "当前分类" {
+	if err != nil || len(items) != 1 || items[0].Source != "cloudfront" || items[0].ChannelName != "當前分類" {
 		t.Fatalf("catalog: count=%d error=%v", len(items), err)
 	}
 	_, chapters, err := d.fetchLegacyChapters(context.Background(), "current-drama")
@@ -169,7 +169,7 @@ func TestLegacyExpiredAnonymousSessionRefreshesOnce(t *testing.T) {
 		if request.Header.Get("Authorization") == "expired-session" {
 			return sourceFixtureResponse(request, 200, `{"code":5005,"msg":"no token"}`), nil
 		}
-		return legacyFixtureResponse(request, []Tab{{ID: "valid", Name: "当前分类"}}), nil
+		return legacyFixtureResponse(request, []Tab{{ID: "valid", Name: "當前分類"}}), nil
 	})
 	state := legacySessionState{Version: 1, Scope: d.legacySessionScope(), DeviceID: "0123456789ABCDEF1789290000000", Token: "expired-session", Protocol: fixtureLegacyProtocol, UpdatedAt: time.Now()}
 	if err := d.saveLegacySession(state); err != nil {

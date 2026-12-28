@@ -194,10 +194,10 @@ class Drama {
     if (id != fresh.id) return fresh;
     const genericCategories = {
       '短劇',
-      '真人剧',
-      '漫剧',
-      'AI剧',
-      'AI 剧',
+      '真人劇',
+      '漫劇',
+      'AI劇',
+      'AI 劇',
       'AI短劇',
       'AI 短劇',
       'AI漫劇',
@@ -484,7 +484,7 @@ class DownloadJob {
       processingStage.isEmpty
           ? '正在解密與封裝 MP4'
           : '正在$processingStage${processingProgress > 0 ? ' · ${(processingProgress * 100).toStringAsFixed(0)}%' : ''}',
-    'paused' => stopReason == 'mp4_verify' ? '待核對後製結果' : '已暂停',
+    'paused' => stopReason == 'mp4_verify' ? '待核對後製結果' : '已暫停',
     'failed' => '下載失敗',
     'completed' => '已下載',
     'removing' => '正在取消',

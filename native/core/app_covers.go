@@ -112,7 +112,7 @@ func (cache *nativeCoverCache) loadAddress(ctx context.Context, drama nativeDram
 	drama.Cover = repairLegacyCoverURL(drama)
 	address, err := url.Parse(drama.Cover)
 	if err != nil || !validNativeCoverURL(address) {
-		return "", errors.New("海报地址无效")
+		return "", errors.New("海报地址無效")
 	}
 	source := canonicalProviderSource(drama.Source)
 	if source == "" {
@@ -144,7 +144,7 @@ func (cache *nativeCoverCache) loadAddress(ctx context.Context, drama nativeDram
 	if call == nil {
 		if len(cache.pending) >= 256 {
 			cache.mu.Unlock()
-			return "", errors.New("海报正在加载，请稍后重试")
+			return "", errors.New("海报正在加載，請稍后重試")
 		}
 		call = &nativeCoverCall{done: make(chan struct{})}
 		cache.pending[key] = call
@@ -211,7 +211,7 @@ func (cache *nativeCoverCache) download(ctx context.Context, address, referer st
 	client := *cache.downloader.client
 	client.CheckRedirect = func(request *http.Request, via []*http.Request) error {
 		if len(via) >= 5 || !validNativeCoverURL(request.URL) {
-			return errors.New("海报重定向地址无效")
+			return errors.New("海报重定向地址無效")
 		}
 		request.Header.Set("Referer", referer)
 		return nil
@@ -222,17 +222,17 @@ func (cache *nativeCoverCache) download(ctx context.Context, address, referer st
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("海报请求失败：HTTP %d", response.StatusCode)
+		return nil, fmt.Errorf("海报請求失敗：HTTP %d", response.StatusCode)
 	}
 	if response.ContentLength > nativeCoverMaxBytes {
-		return nil, errors.New("海报文件过大")
+		return nil, errors.New("海报文件過大")
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, nativeCoverMaxBytes+1))
 	if err != nil {
 		return nil, err
 	}
 	if len(data) > nativeCoverMaxBytes {
-		return nil, errors.New("海报文件过大")
+		return nil, errors.New("海报文件過大")
 	}
 	data = nativeDecodeCover(data)
 	if !nativeIsCoverImage(data) {

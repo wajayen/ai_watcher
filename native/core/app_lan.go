@@ -195,7 +195,7 @@ func nativeLANAddress(address string) (string, error) {
 	host, port, err := net.SplitHostPort(address)
 	number, parseErr := strconv.Atoi(port)
 	if err != nil || parseErr != nil || number < 1 || number > 65535 || !nativeLANPrivate(host) {
-		return "", errors.New("請輸入局域网 IP 与端口，例如 192.168.1.8:53120")
+		return "", errors.New("請輸入局域網 IP 与端口，例如 192.168.1.8:53120")
 	}
 	return net.JoinHostPort(host, port), nil
 }
@@ -251,7 +251,8 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 	if err != nil {
 		return nil, err
 	}
-	if leaf.Subject.CommonName != identity.ID || time.Now().Before(leaf.NotBefore) || time.Now().After(leaf.NotAfter) ||
+	if leaf.Subject.CommonName != identity.ID || time.Now().Add(nativeLANClockSkew).Before(leaf.NotBefore) ||
+		time.Now().Add(-nativeLANClockSkew).After(leaf.NotAfter) ||
 		leaf.CheckSignature(leaf.SignatureAlgorithm, leaf.RawTBSCertificate, leaf.Signature) != nil {
 		return nil, errors.New("設備互联證書失效，原身份文件已保留")
 	}
@@ -261,7 +262,7 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 	}
 	listener, err := net.Listen("tcp", ":0")
 	if err != nil {
-		return nil, errors.New("無法打开局域网接收端口")
+		return nil, errors.New("無法打开局域網接收端口")
 	}
 	link := &nativeLANServer{
 		mediaShares: map[string]nativeMediaShare{}, mediaGateways: map[string]*nativeMediaGateway{},
@@ -384,7 +385,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 	case "coverSyncInstall":
 		data, decodeErr := base64.StdEncoding.DecodeString(input.CoverData)
 		if decodeErr != nil {
-			return nil, errors.New("海报资料解析失败")
+			return nil, errors.New("海报资料解析失敗")
 		}
 		got, err := engine.covers.coverSyncInstall(input.Drama, data)
 		return got, err
@@ -453,7 +454,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		case reply <- nativeLANReply{input.Payload, input.Error}:
 			return map[string]bool{"accepted": true}, nil
 		default:
-			return nil, errors.New("連接請求已结束")
+			return nil, errors.New("連接請求已結束")
 		}
 	case "cancel":
 		link.mu.Lock()

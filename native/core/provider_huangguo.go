@@ -39,7 +39,7 @@ var (
 	huangguoVideoBaseURL  = "https://huangguo.video"
 
 	huangguoAISlugs     = []string{"recommend", "newest", "ai-duanju", "ai-manju", "ai-huanlian", "ai-mogai", "ranks/hot"}
-	huangguoAITypeNames = map[string]string{"recommend": "精选推荐", "newest": "最近上新", "ai-duanju": "AI成人短剧", "ai-manju": "AI成人漫剧", "ai-huanlian": "AI换脸", "ai-mogai": "AI魔改", "ranks/hot": "排行榜"}
+	huangguoAITypeNames = map[string]string{"recommend": "精選推荐", "newest": "最近上新", "ai-duanju": "AI成人短劇", "ai-manju": "AI成人漫劇", "ai-huanlian": "AI換脸", "ai-mogai": "AI魔改", "ranks/hot": "排行榜"}
 
 	reDetailHref      = regexp.MustCompile(`(?is)<a\b[^>]*href=["']([^"']*/(?:detail|video)/([^"'/?#]+)[^"']*)["'][^>]*>.*?</a>`)
 	reDramaCardStart  = regexp.MustCompile(`(?is)<div\b[^>]*class=["'][^"']*\bhg-drama-card\b[^"']*["'][^>]*>`)
@@ -385,7 +385,7 @@ func (d *Downloader) fetchProviderText(ctx context.Context, rawURL, referer stri
 		}
 	}
 	if len(candidates) > 1 && lastErr != nil {
-		return "", fmt.Errorf("黄果来源请求失败：已尝试 %d 个域名，最后错误：%w", tried, lastErr)
+		return "", fmt.Errorf("黄果来源請求失敗：已尝試 %d 个域名，最后錯誤：%w", tried, lastErr)
 	}
 	return "", lastErr
 }
@@ -538,10 +538,10 @@ func mergeDramaMetadata(base, extra Drama) Drama {
 	if strings.TrimSpace(base.ChannelName) == "" {
 		base.ChannelName = extra.ChannelName
 	}
-	if strings.TrimSpace(base.CategoryName) == "" || (base.CategoryName == "首页" && extra.CategoryName != "") {
+	if strings.TrimSpace(base.CategoryName) == "" || (base.CategoryName == "首頁" && extra.CategoryName != "") {
 		base.CategoryName = extra.CategoryName
 	}
-	if strings.TrimSpace(base.Remark) == "" || base.Remark == "在线观看" {
+	if strings.TrimSpace(base.Remark) == "" || base.Remark == "在線观看" {
 		base.Remark = extra.Remark
 	}
 	if strings.TrimSpace(base.Score) == "" {

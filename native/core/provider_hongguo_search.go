@@ -53,7 +53,7 @@ func reportHongguoSearchProgress(ctx context.Context, entry hongguoSearchEntry) 
 func hongguoSearchKeyword(keyword string) (string, error) {
 	keyword = norm.NFKC.String(strings.TrimSpace(keyword))
 	if keyword == "" || !utf8.ValidString(keyword) || utf8.RuneCountInString(keyword) > 80 || strings.IndexFunc(keyword, unicode.IsControl) >= 0 {
-		return "", errors.New("请输入 1 至 80 个字符的搜索词")
+		return "", errors.New("請輸入 1 至 80 个字符的搜索词")
 	}
 	return keyword, nil
 }
@@ -89,7 +89,7 @@ func (downloader *Downloader) searchHongguoDramasProgress(ctx context.Context, k
 		}
 		if len(client.searchPending) >= hongguoSearchPendingLimit {
 			client.mu.Unlock()
-			return hongguoSearchEntry{}, errors.New("红果搜索请求较多，请稍后重试")
+			return hongguoSearchEntry{}, errors.New("红果搜索請求较多，請稍后重試")
 		}
 		pending := &hongguoSearchCall{done: make(chan struct{}), changed: make(chan struct{})}
 		client.searchPending[keyword] = pending
@@ -154,7 +154,7 @@ func (downloader *Downloader) fetchHongguoSearch(ctx context.Context, keyword st
 	names, namesErr := downloader.fetchHongguoSearchNames(ctx, keyword)
 	if err := ctx.Err(); err != nil {
 		if errors.Is(err, context.DeadlineExceeded) && len(names) > 0 {
-			return hongguoSearchEntry{Dramas: names, Total: len(names), Limited: true, Warning: "搜索已到时限，已保留名称匹配结果，可重试"}, nil
+			return hongguoSearchEntry{Dramas: names, Total: len(names), Limited: true, Warning: "搜索已到時限，已保留名稱匹配結果，可重試"}, nil
 		}
 		return hongguoSearchEntry{}, err
 	}
@@ -195,13 +195,13 @@ func (downloader *Downloader) fetchHongguoSearch(ctx context.Context, keyword st
 	if pageErr != nil {
 		entry.Warning = appendHongguoSearchWarning(entry.Warning, hongguoSearchPageWarning(pageErr))
 	} else if namesErr != nil {
-		entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果名称检索暂不可用，结果可能缺少部分剧集，可重试")
+		entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果名稱檢索暫不可用，結果可能缺少部分劇集，可重試")
 	}
 	if seasonsLimited {
 		if entry.Warning != "" {
 			entry.Warning += "；"
 		}
-		entry.Warning += "部分季数暂未补齐，已保留当前结果，可重试"
+		entry.Warning += "部分季数暫未补齐，已保留當前結果，可重試"
 	}
 	entry.Limited = entry.Limited || pageErr != nil || namesErr != nil || seasonsLimited
 	if entry.Total < len(entry.Dramas) {
@@ -215,9 +215,9 @@ func hongguoSearchPageWarning(err error) string {
 		return ""
 	}
 	if strings.Contains(err.Error(), "HTTP 444") {
-		return "红果综合搜索接口被风控 HTTP 444，已保留名称匹配结果，可重试"
+		return "红果综合搜索接口被风控 HTTP 444，已保留名稱匹配結果，可重試"
 	}
-	return "红果综合搜索暂不可用，已保留名称匹配结果，可重试"
+	return "红果综合搜索暫不可用，已保留名稱匹配結果，可重試"
 }
 
 func hongguoSearchCatalogMatches(catalog []Drama, keyword string) []Drama {
@@ -309,7 +309,7 @@ func (downloader *Downloader) fetchHongguoSearchNames(ctx context.Context, keywo
 		if record.WordType != "short_play_name" || !hongguoNumericID.MatchString(mapString(record.VideoData, "series_id_str", "series_id")) {
 			continue
 		}
-		drama := hongguoDramaFromAny(map[string]any{"video_data": record.VideoData, "name": record.Name, "keyword": record.Keyword}, "短剧")
+		drama := hongguoDramaFromAny(map[string]any{"video_data": record.VideoData, "name": record.Name, "keyword": record.Keyword}, "短劇")
 		if drama.ID != "" && drama.DisplayTitle() != drama.SourceID {
 			dramas = append(dramas, drama)
 		}
@@ -413,7 +413,7 @@ func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keywor
 				return hongguoSearchEntry{}, err
 			}
 			entry.Limited = true
-			entry.Warning = "红果搜索后续页面暂不可用，已保留已取得结果，可重试"
+			entry.Warning = "红果搜索后续頁面暫不可用，已保留已取得結果，可重試"
 			break
 		}
 		if pageNumber == 1 {
@@ -426,7 +426,7 @@ func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keywor
 			totalPages = pages
 		}
 		for _, row := range rows {
-			drama := hongguoDramaFromAny(row, "短剧")
+			drama := hongguoDramaFromAny(row, "短劇")
 			if drama.ID != "" && !seen[drama.ID] {
 				seen[drama.ID] = true
 				entry.Dramas = append(entry.Dramas, drama)
@@ -434,7 +434,7 @@ func (downloader *Downloader) fetchHongguoSearchPage(ctx context.Context, keywor
 		}
 		received += len(rows)
 		if pageNumber == 1 && len(rows) > 0 && len(entry.Dramas) == 0 {
-			return hongguoSearchEntry{}, errors.New("红果搜索结果中没有可识别的剧集")
+			return hongguoSearchEntry{}, errors.New("红果搜索結果中没有可识别的劇集")
 		}
 		if len(rows) == 0 || pageSize == 0 || len(rows) < pageSize ||
 			entry.Total > 0 && received >= entry.Total || totalPages > 0 && pageNumber >= totalPages {
@@ -493,7 +493,7 @@ func (downloader *Downloader) fetchHongguoSearchAPIPage(ctx context.Context, key
 	decoder := json.NewDecoder(strings.NewReader(body))
 	decoder.UseNumber()
 	if err := decoder.Decode(&response); err != nil {
-		return nil, nil, errors.New("红果搜索接口回传格式无效")
+		return nil, nil, errors.New("红果搜索接口回传格式無效")
 	}
 	page := response
 	if data := nestedMap(response, "data"); len(data) > 0 {
@@ -507,11 +507,11 @@ func (downloader *Downloader) fetchHongguoSearchAPIPage(ctx context.Context, key
 		}
 	}
 	if code := mapString(response, "code"); code != "" && code != "0" && !strings.EqualFold(code, "success") {
-		return nil, nil, errors.New("红果搜索接口暂不可用：" + firstNonEmpty(mapString(response, "message", "msg"), "请求失败"))
+		return nil, nil, errors.New("红果搜索接口暫不可用：" + firstNonEmpty(mapString(response, "message", "msg"), "請求失敗"))
 	}
 	rows, valid := page["searchList"].([]any)
 	if !valid {
-		return nil, nil, errors.New("红果搜索接口未回传结果清单")
+		return nil, nil, errors.New("红果搜索接口未回传結果清單")
 	}
 	return page, rows, nil
 }

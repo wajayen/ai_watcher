@@ -26,7 +26,7 @@ func TestHongguoRankingMergeLoaderFormatsPreserveMetadata(t *testing.T) {
 			rows := rankingRows(page)
 			rows[0]["title"] = `甲 &amp; <乙> "丙" '丁' / 戊`
 			rows[0]["scoreText"] = "评分9.0"
-			rows[0]["tags"] = []string{"剧情", "成长"}
+			rows[0]["tags"] = []string{"劇情", "成長"}
 			rows[0]["description"] = "文字简介 & 内容"
 			legacy, err := parseHongguoRanking(rankingFixture(board, page, rows), board, page)
 			if err != nil {

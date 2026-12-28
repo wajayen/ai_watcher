@@ -113,16 +113,16 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		return err == nil
 	}
 	var page nativeCatalogResult
-	if !run("catalog", "入口与目录", func() (string, error) {
+	if !run("catalog", "入口与目錄", func() (string, error) {
 		var err error
 		page, err = engine.nativeCatalog(ctx, nativeInput{Source: source, Page: 1, Force: true})
 		if err == nil && page.Warning != "" {
 			err = errors.New(page.Warning)
 		}
 		if err == nil && len(page.Items) == 0 {
-			err = errors.New("入口可达，但没有解析到有效剧集")
+			err = errors.New("入口可达，但没有解析到有效劇集")
 		}
-		return fmt.Sprintf("已解析 %d 部剧", len(page.Items)), err
+		return fmt.Sprintf("已解析 %d 部劇", len(page.Items)), err
 	}) {
 		return failure
 	}
@@ -144,19 +144,19 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 	}
 	adapter, _ := nativeProviderForSource(source)
 	if adapter.categories == nil {
-		neutral("categories", "分类", "unsupported", "此站源未声明分类功能")
+		neutral("categories", "分類", "unsupported", "此站源未声明分類功能")
 	} else {
-		run("categories", "分类", func() (string, error) {
+		run("categories", "分類", func() (string, error) {
 			categories, err := engine.nativeCategories(ctx, source, true)
 			if err == nil && len(categories) == 0 {
-				err = errors.New("分类接口没有返回分类")
+				err = errors.New("分類接口没有返回分類")
 			}
-			return fmt.Sprintf("已解析 %d 个分类", len(categories)), err
+			return fmt.Sprintf("已解析 %d 个分類", len(categories)), err
 		})
 	}
 	if adapter.search == nil {
-		neutral("search", "在线搜索", "unsupported", "此站源仅支持本地目录筛选")
-		neutral("searchPage", "搜索分页", "unsupported", "此站源未声明在线搜索")
+		neutral("search", "在線搜索", "unsupported", "此站源仅支持本地目錄筛選")
+		neutral("searchPage", "搜索分頁", "unsupported", "此站源未声明在線搜索")
 	} else {
 		query := []rune(strings.TrimSpace(drama.Title))
 		if len(query) > 32 {
@@ -165,29 +165,29 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		var results nativeProviderSearchPage
 		searchOK := false
 		if len(query) == 0 {
-			neutral("search", "在线搜索", "warning", "没有可用的样本标题")
+			neutral("search", "在線搜索", "warning", "没有可用的样本標題")
 		} else {
-			searchOK = run("search", "在线搜索", func() (string, error) {
+			searchOK = run("search", "在線搜索", func() (string, error) {
 				var err error
 				results, err = adapter.search(ctx, engine, string(query), 1)
-				return fmt.Sprintf("关键词 %s，返回 %d 部剧", string(query), len(results.Items)), err
+				return fmt.Sprintf("关键词 %s，返回 %d 部劇", string(query), len(results.Items)), err
 			})
 			if searchOK && (len(results.Items) == 0 || results.Warning != "") {
 				warning = true
 				report.Steps[len(report.Steps)-1].State = "warning"
 				report.Steps[len(report.Steps)-1].Message += "；" + results.Warning
 				if len(results.Items) == 0 {
-					report.Steps[len(report.Steps)-1].Message += "未找到样本，需更换关键词确认"
+					report.Steps[len(report.Steps)-1].Message += "未找到样本，需更換关键词确认"
 				}
 				publish()
 			}
 		}
 		if !adapter.pagedSearch {
-			neutral("searchPage", "搜索分页", "unsupported", "此站源未声明搜索分页")
+			neutral("searchPage", "搜索分頁", "unsupported", "此站源未声明搜索分頁")
 		} else if !searchOK || !results.HasMore {
-			neutral("searchPage", "搜索分页", "skipped", "当前搜索没有可检测的下一页")
+			neutral("searchPage", "搜索分頁", "skipped", "當前搜索没有可檢測的下一頁")
 		} else {
-			searchPageErr := run("searchPage", "搜索分页", func() (string, error) {
+			searchPageErr := run("searchPage", "搜索分頁", func() (string, error) {
 				next := results.Page + 1
 				if next < 2 {
 					next = 2
@@ -207,21 +207,21 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 					}
 				}
 				if len(page.Items) > 0 && fresh == 0 {
-					return "", errors.New("下一页完全重复上一页内容")
+					return "", errors.New("下一頁完全重復上一頁内容")
 				}
 				if page.Warning != "" {
 					return "", errors.New(page.Warning)
 				}
 				if len(page.Items) == 0 && page.HasMore && page.Page < next {
-					return "", errors.New("搜索分页没有前进")
+					return "", errors.New("搜索分頁没有前进")
 				}
-				return fmt.Sprintf("第 %d 页，新增 %d 部剧", next, fresh), nil
+				return fmt.Sprintf("第 %d 頁，新增 %d 部劇", next, fresh), nil
 			})
 			if !searchPageErr && failure != nil && len(report.Steps) > 0 && report.Steps[len(report.Steps)-1].ID == "searchPage" {
 				failure = nil
 				warning = true
 				last := report.Steps[len(report.Steps)-1]
-				last.State, last.Message = "warning", last.Message+"；此站搜索分页响应过慢，已降级为警告不阻断播放"
+				last.State, last.Message = "warning", last.Message+"；此站搜索分頁響應過慢，已降级为警告不阻断播放"
 				report.Steps[len(report.Steps)-1] = last
 				publish()
 			}
@@ -234,7 +234,7 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 	if source == sourceHuangguoAI {
 		ctx = context.WithValue(ctx, aiExpectedCount{}, drama.Episodes)
 	}
-	if !run("detail", "分集目录", func() (string, error) {
+	if !run("detail", "分集目錄", func() (string, error) {
 		_, id, _ := splitProviderDramaID(drama.ID)
 		_, chapters, err := engine.downloader.GetHuangguoChapters(ctx, source, id)
 		if err != nil {
@@ -243,10 +243,10 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		for _, item := range chapters {
 			if !item.VIP {
 				chapter = item
-				return fmt.Sprintf("%d 集，检测第 %s 集", len(chapters), item.EpisodeString(1)), nil
+				return fmt.Sprintf("%d 集，檢測第 %s 集", len(chapters), item.EpisodeString(1)), nil
 			}
 		}
-		return "", errors.New("没有可用于检测的免费分集")
+		return "", errors.New("没有可用于檢測的免费分集")
 	}) {
 		return failure
 	}
@@ -266,28 +266,28 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 	}
 	if !run("key", "播放密钥", func() (string, error) {
 		if len(media.CENCKey) == 16 || len(media.HLSKey) == 16 {
-			return "密钥长度有效", nil
+			return "密钥長度有效", nil
 		}
 		if keyURL == "" {
-			return "当前媒体无需额外密钥", nil
+			return "當前媒体無需额外密钥", nil
 		}
 		if strings.HasPrefix(keyURL, "data:") {
 			_, encoded, found := strings.Cut(keyURL, ",")
 			decoded, err := base64.StdEncoding.DecodeString(encoded)
 			if !found || err != nil || len(decoded) != 16 {
-				return "", errors.New("内嵌密钥格式无效")
+				return "", errors.New("内嵌密钥格式無效")
 			}
 			return "内嵌密钥有效", nil
 		}
 		body, err := engine.downloader.sourceProbeBytes(ctx, keyURL, media.Referer, true)
 		if err == nil && len(body) != 16 {
-			err = errors.New("返回的播放密钥不是 16 字节")
+			err = errors.New("返回的播放密钥不是 16 字節")
 		}
-		return "密钥可达且长度有效", err
+		return "密钥可达且長度有效", err
 	}) {
 		return failure
 	}
-	run("media", "媒体连接", func() (string, error) {
+	run("media", "媒体連接", func() (string, error) {
 		body, err := engine.downloader.sourceProbeBytes(ctx, segmentURL, media.Referer, false)
 		if err == nil && len(body) == 0 {
 			err = errors.New("媒体服务器返回空内容")
@@ -295,10 +295,10 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 		if err != nil && media.Playlist != "" {
 			time.Sleep(61 * time.Second)
 			if playlistBody, playlistErr := engine.downloader.sourceProbeBytes(ctx, media.Playlist, media.Referer, false); playlistErr == nil && len(playlistBody) > 0 {
-				return "已读取播放列表开头；媒体分段暂时受限，实际播放效果请在播放器确认", nil
+				return "已讀取播放列表开头；媒体分段暫時受限，实际播放效果請在播放器确认", nil
 			}
 		}
-		return "已读取媒体开头；实际播放效果请在播放器确认", err
+		return "已讀取媒体开头；实际播放效果請在播放器确认", err
 	})
 	engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Completed = len(report.Steps) })
 	return failure
@@ -331,7 +331,7 @@ func (d *Downloader) sourceProbeResources(ctx context.Context, media providerMed
 				if attributes["METHOD"] == "AES-128" {
 					key = resolve(attributes["URI"])
 				} else if attributes["METHOD"] != "NONE" {
-					return "", "", errors.New("当前密钥格式不支持健康检测")
+					return "", "", errors.New("當前密钥格式不支持健康檢測")
 				}
 			}
 			if line != "" && !strings.HasPrefix(line, "#") {
@@ -350,12 +350,12 @@ func (d *Downloader) sourceProbeResources(ctx context.Context, media providerMed
 			return "", "", err
 		}
 	}
-	return "", "", errors.New("播放列表嵌套过多")
+	return "", "", errors.New("播放列表嵌套過多")
 }
 
 func (d *Downloader) sourceProbeBytes(ctx context.Context, address, referer string, key bool) ([]byte, error) {
 	if !isProviderHTTPMediaURL(address) {
-		return nil, errors.New("媒体地址无效")
+		return nil, errors.New("媒体地址無效")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -398,7 +398,7 @@ func (d *Downloader) sourceProbeBytes(ctx context.Context, address, referer stri
 		if catalogResponseBlockReason(response, body) != "" {
 			return nil, d.catalogResponseError(request, response, body)
 		}
-		return nil, errors.New("媒体接口返回了网页或错误信息")
+		return nil, errors.New("媒体接口返回了網頁或錯誤信息")
 	}
 	return io.ReadAll(io.LimitReader(response.Body, limit))
 }

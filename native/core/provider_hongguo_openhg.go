@@ -52,7 +52,7 @@ func (d *Downloader) openhgSignerConfig() (string, string) {
 
 func (t openhgHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, error) {
 	if req == nil {
-		return nil, errors.New("请求为空")
+		return nil, errors.New("請求为空")
 	}
 	for k, v := range req.Headers {
 		if t.cookie == "" && (strings.EqualFold(k, "Authorization") || (strings.EqualFold(k, "Cookie") && !guestCookieAllowed(v))) {
@@ -164,14 +164,14 @@ func (d *Downloader) fetchHongguoCategories(ctx context.Context) ([]nativeCatego
 		}
 	}
 	if len(categories) == 0 {
-		return nil, errors.New("红果来源未返回有效分类")
+		return nil, errors.New("红果来源未返回有效分類")
 	}
 	return categories, nil
 }
 
 func (d *Downloader) resolveHongguoOpenHGMedia(ctx context.Context, videoID string) (providerMedia, error) {
 	if !hongguoNumericID.MatchString(videoID) {
-		return providerMedia{}, errors.New("红果视频 ID 无效")
+		return providerMedia{}, errors.New("红果視頻 ID 無效")
 	}
 	client, err := d.openhgLazy()
 	if err != nil {
@@ -212,12 +212,12 @@ func (d *Downloader) resolveHongguoOpenHGMedia(ctx context.Context, videoID stri
 		if len(decoded) == 16 {
 			media.CENCKey = decoded
 		} else if kerr != nil {
-			return providerMedia{}, fmt.Errorf("红果 V5 密钥还原失败: %w", kerr)
+			return providerMedia{}, fmt.Errorf("红果 V5 密钥还原失敗: %w", kerr)
 		}
 	}
 	best, serr := pb.Select("best")
 	if serr != nil {
-		return providerMedia{}, fmt.Errorf("红果 V5 无可播放码流: %w", serr)
+		return providerMedia{}, fmt.Errorf("红果 V5 無可播放碼流: %w", serr)
 	}
 	media.URL = best.URL
 	media.Quality = best.Height
@@ -230,14 +230,14 @@ func (d *Downloader) resolveHongguoOpenHGMedia(ctx context.Context, videoID stri
 		media.Variants = append(media.Variants, v)
 	}
 	if len(media.Variants) == 0 {
-		return providerMedia{}, errors.New("红果 V5 未返回可用码流")
+		return providerMedia{}, errors.New("红果 V5 未返回可用碼流")
 	}
 	return media, nil
 }
 
 func (downloader *Downloader) hongguoSDKDetail(ctx context.Context, seriesID string) (hongguoDetailEntry, error) {
 	if !hongguoNumericID.MatchString(seriesID) {
-		return hongguoDetailEntry{}, errors.New("红果剧集 ID 无效")
+		return hongguoDetailEntry{}, errors.New("红果劇集 ID 無效")
 	}
 	client, err := downloader.openhgLazy()
 	if err != nil {
@@ -248,7 +248,7 @@ func (downloader *Downloader) hongguoSDKDetail(ctx context.Context, seriesID str
 		return hongguoDetailEntry{}, err
 	}
 	if series == nil || series.ID != seriesID {
-		return hongguoDetailEntry{}, errors.New("红果 SDK 未返回所请求的剧集")
+		return hongguoDetailEntry{}, errors.New("红果 SDK 未返回所請求的劇集")
 	}
 	page, err := client.ListEpisodes(ctx, seriesID, sdk.EpisodeOptions{})
 	if err != nil {
@@ -274,15 +274,15 @@ func (downloader *Downloader) hongguoSDKDetail(ctx context.Context, seriesID str
 	if series.Heat != 0 {
 		detail["heat"] = strconv.FormatInt(series.Heat, 10)
 	}
-	entry := hongguoDetailEntry{Drama: hongguoDramaFromAny(detail, "短剧")}
+	entry := hongguoDetailEntry{Drama: hongguoDramaFromAny(detail, "短劇")}
 	seen := make(map[string]bool, len(page.Items))
 	numbers := make(map[int]bool, len(page.Items))
 	for _, ep := range page.Items {
 		if ep.Number < 1 || !hongguoNumericID.MatchString(ep.ID) {
-			return entry, errors.New("红果 SDK 分集编号或视频 ID 无效")
+			return entry, errors.New("红果 SDK 分集編號或視頻 ID 無效")
 		}
 		if seen[ep.ID] || numbers[ep.Number] {
-			return entry, errors.New("红果 SDK 返回了重复分集")
+			return entry, errors.New("红果 SDK 返回了重復分集")
 		}
 		seen[ep.ID], numbers[ep.Number] = true, true
 		entry.Chapters = append(entry.Chapters, Chapter{

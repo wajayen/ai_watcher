@@ -12,7 +12,7 @@ import (
 
 func TestNativeMetadataPreservesIdentityAndCover(t *testing.T) {
 	value := true
-	drama := nativeNormalize(Drama{ID: "hongguo:7399988776655443322", Title: "合成测试剧",
+	drama := nativeNormalize(Drama{ID: "hongguo:7399988776655443322", Title: "合成測試劇",
 		Cover: map[string]any{"url": "https://example.test/poster.webp"}, TotalEpisode: json.Number("24"), VIP: &value})
 	if drama.ID != "hongguo:7399988776655443322" || drama.SourceID != "7399988776655443322" ||
 		drama.Cover != "https://example.test/poster.webp" || drama.Episodes != 24 || drama.VIP == nil || !*drama.VIP {
@@ -144,7 +144,7 @@ func TestNativeHLSReadsNestedPlaylistKeyAndRanges(t *testing.T) {
 }
 
 func TestHongguoDetailAndPlayableQuality(t *testing.T) {
-	detail := map[string]any{"series_id": "700001", "series_title": "合成测试", "episode_cnt": 2,
+	detail := map[string]any{"series_id": "700001", "series_title": "合成測試", "episode_cnt": 2,
 		"video_list": []any{
 			map[string]any{"vid": "800002", "vid_index": 2, "series_id": "700001"},
 			map[string]any{"vid": "800001", "vid_index": 1, "series_id": "700001"},

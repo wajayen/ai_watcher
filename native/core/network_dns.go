@@ -76,7 +76,7 @@ func (resolver *dnsResolver) lookupEntry(ctx context.Context, host, subnet strin
 }
 
 func (resolver *dnsResolver) query(ctx context.Context, host, subnet string) (dnsCacheEntry, error) {
-	lastErr := errors.New("DoH 未返回公网 IPv4 地址")
+	lastErr := errors.New("DoH 未返回公網 IPv4 地址")
 	for _, endpoint := range resolver.endpoints {
 		if err := ctx.Err(); err != nil {
 			return dnsCacheEntry{}, err
@@ -113,7 +113,7 @@ func (resolver *dnsResolver) query(ctx context.Context, host, subnet string) (dn
 		err = json.NewDecoder(io.LimitReader(response.Body, 65536)).Decode(&payload)
 		response.Body.Close()
 		if response.StatusCode != http.StatusOK || err != nil || payload.Status != 0 {
-			lastErr = errors.New("DoH 服务没有返回有效 DNS 记录")
+			lastErr = errors.New("DoH 服务没有返回有效 DNS 記錄")
 			continue
 		}
 		entry := dnsCacheEntry{}
@@ -125,7 +125,7 @@ func (resolver *dnsResolver) query(ctx context.Context, host, subnet string) (dn
 			}
 			address := net.ParseIP(answer.Data)
 			if address == nil || address.To4() == nil {
-				addressErr = errors.New("DoH 返回无效 IPv4 地址")
+				addressErr = errors.New("DoH 返回無效 IPv4 地址")
 				break
 			}
 			entry.addresses = append(entry.addresses, address.String())
@@ -137,7 +137,7 @@ func (resolver *dnsResolver) query(ctx context.Context, host, subnet string) (dn
 			addressErr = validateCDNAddresses(entry.addresses)
 		}
 		if addressErr != nil {
-			lastErr = fmt.Errorf("DoH 未返回可用公网 IPv4 地址：%w", addressErr)
+			lastErr = fmt.Errorf("DoH 未返回可用公網 IPv4 地址：%w", addressErr)
 			continue
 		}
 		if ttl < 1 {

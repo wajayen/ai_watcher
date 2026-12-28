@@ -151,13 +151,13 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 			return "", err
 		}
 		if pending[address] {
-			return "", errors.New("播放列表存在循环引用")
+			return "", errors.New("播放列表存在循環引用")
 		}
 		if previous := visited[address]; previous != "" {
 			return previous, nil
 		}
 		if depth > 6 || len(visited) > 100 {
-			return "", errors.New("播放列表嵌套过多")
+			return "", errors.New("播放列表嵌套過多")
 		}
 		pending[address] = true
 		defer delete(pending, address)
@@ -171,7 +171,7 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 		}
 		body = strings.TrimSpace(strings.TrimPrefix(body, "\ufeff"))
 		if !strings.HasPrefix(body, "#EXTM3U") || len(body) > 4<<20 {
-			return "", errors.New("下载播放列表无效")
+			return "", errors.New("下載播放列表無效")
 		}
 		rawLines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 		lines, height, master := nativeHLSSelect(rawLines, quality)
@@ -179,16 +179,16 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 			bundle.quality = height
 		}
 		if !master && !nativeHLSHasEndList(rawLines) {
-			return "", errors.New("暂不支持下载直播或尚未结束的播放列表")
+			return "", errors.New("暫不支持下載直播或尚未結束的播放列表")
 		}
 		parsed, err := url.Parse(base)
 		if err != nil {
-			return "", errors.New("播放列表地址无效")
+			return "", errors.New("播放列表地址無效")
 		}
 		rewrite := func(reference string, playlist, key bool) (string, error) {
 			relative, err := url.Parse(reference)
 			if err != nil {
-				return "", errors.New("分片地址无效")
+				return "", errors.New("分片地址無效")
 			}
 			resolved := parsed.ResolveReference(relative).String()
 			if playlist {
@@ -206,7 +206,7 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 			} else if strings.HasPrefix(resolved, "data:") && key {
 				fields := strings.SplitN(resolved, ",", 2)
 				if len(fields) != 2 {
-					return "", errors.New("内嵌视频密钥无效")
+					return "", errors.New("内嵌視頻密钥無效")
 				}
 				if strings.HasSuffix(fields[0], ";base64") {
 					data, err = base64.StdEncoding.DecodeString(fields[1])
@@ -216,10 +216,10 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 					data = []byte(text)
 				}
 				if err != nil || len(data) != 16 {
-					return "", errors.New("内嵌视频密钥无效")
+					return "", errors.New("内嵌視頻密钥無效")
 				}
 			} else if !isProviderHTTPMediaURL(resolved) {
-				return "", errors.New("分片地址不支持下载")
+				return "", errors.New("分片地址不支持下載")
 			}
 			if key && data == nil {
 				data = keyCache[resolved]
@@ -247,7 +247,7 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 			}
 			if assets[file] == "" {
 				if len(assets) >= 20000 {
-					return "", errors.New("视频分片数量过多")
+					return "", errors.New("視頻分片数量過多")
 				}
 				assets[file] = resolved
 				bundle.assets = append(bundle.assets, nativeDownloadAsset{address: resolved, name: file, data: data, key: key})
@@ -259,16 +259,16 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 		for _, line := range lines {
 			text := strings.TrimSpace(line)
 			if strings.HasPrefix(text, "#EXT-X-DEFINE:") || strings.Contains(text, "{$") {
-				return "", errors.New("暂不支持下载使用变量地址的播放列表")
+				return "", errors.New("暫不支持下載使用變量地址的播放列表")
 			}
 			key := strings.HasPrefix(text, "#EXT-X-KEY:") || strings.HasPrefix(text, "#EXT-X-SESSION-KEY:")
 			if key {
 				attributes := nativeHLSAttributes(text)
 				if method := attributes["METHOD"]; method != "AES-128" && method != "NONE" {
-					return "", errors.New("暂不支持离线保存该视频的加密方式")
+					return "", errors.New("暫不支持离線保存该視頻的加密方式")
 				}
 				if format := attributes["KEYFORMAT"]; format != "" && format != "identity" {
-					return "", errors.New("该视频需要源站授权，暂不支持离线保存")
+					return "", errors.New("该視頻需要源站授權，暫不支持离線保存")
 				}
 			}
 			if text != "" && !strings.HasPrefix(text, "#") {
@@ -299,7 +299,7 @@ func (manager *nativeDownloads) downloadBundle(ctx context.Context, media provid
 		return bundle, err
 	}
 	if len(bundle.assets) == 0 {
-		return bundle, errors.New("播放列表没有可下载的媒体")
+		return bundle, errors.New("播放列表没有可下載的媒体")
 	}
 	return bundle, nil
 }

@@ -43,7 +43,7 @@ func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDow
 	bundle := nativeDownloadBundle{quality: media.Quality, playlists: map[string][]byte{}}
 	_, err := url.Parse(media.URL)
 	if err != nil || !isProviderHTTPMediaURL(media.URL) {
-		return nativeDownloadResult{}, errors.New("下载地址无效")
+		return nativeDownloadResult{}, errors.New("下載地址無效")
 	}
 	hls := nativeMediaMIME(media) == "application/vnd.apple.mpegurl"
 	entry := "media.mp4"
@@ -76,11 +76,11 @@ func (manager *nativeDownloads) transferMedia(ctx context.Context, job nativeDow
 	previous, _ := os.ReadFile(marker)
 	if len(previous) > 0 && string(previous) != hex.EncodeToString(fingerprint[:]) {
 		if err := os.RemoveAll(directory); err != nil {
-			return nativeDownloadResult{}, errors.New("无法替换旧的下载文件")
+			return nativeDownloadResult{}, errors.New("無法替換舊的下載文件")
 		}
 	}
 	if err := os.MkdirAll(directory, 0700); err != nil {
-		return nativeDownloadResult{}, errors.New("无法创建下载文件，请检查存储空间")
+		return nativeDownloadResult{}, errors.New("無法創建下載文件，請檢查存儲空間")
 	}
 	if err := nativeDownloadWrite(marker, []byte(hex.EncodeToString(fingerprint[:]))); err != nil {
 		return nativeDownloadResult{}, err
@@ -163,12 +163,12 @@ func (manager *nativeDownloads) downloadFile(ctx context.Context, address, refer
 			}
 		}
 	}
-	return 0, errors.New("服务器无法恢复下载，请重试")
+	return 0, errors.New("服务器無法恢復下載，請重試")
 }
 
 func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address, referer, target string, key bool, offset int64, old nativeDownloadFileState, progress func(int64, int64)) (int64, bool, error) {
 	if !isProviderHTTPMediaURL(address) {
-		return 0, false, errors.New("媒体下载地址无效")
+		return 0, false, errors.New("媒体下載地址無效")
 	}
 	requestCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -206,18 +206,18 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 		offset = 0
 	}
 	if encoding := response.Header.Get("Content-Encoding"); encoding != "" && encoding != "identity" {
-		return 0, false, errors.New("服务器返回了压缩媒体响应，无法安全续传")
+		return 0, false, errors.New("服务器返回了壓縮媒体響應，無法安全续传")
 	}
 	contentType := strings.ToLower(response.Header.Get("Content-Type"))
 	if !key && (strings.Contains(contentType, "text/html") || strings.Contains(contentType, "application/json")) {
-		return 0, false, errors.New("站源返回了错误页面，请刷新下载地址后重试")
+		return 0, false, errors.New("站源返回了錯誤頁面，請刷新下載地址后重試")
 	}
 	total := response.ContentLength
 	validator := nativeDownloadValidator(response.Header)
 	if response.StatusCode == http.StatusPartialContent {
 		start, end, full, valid := nativeDownloadRange(response.Header.Get("Content-Range"))
 		if !valid || start != offset || (response.ContentLength >= 0 && response.ContentLength != end-start+1) {
-			return 0, false, errors.New("服务器返回的续传范围不正确，已停止下载")
+			return 0, false, errors.New("服务器返回的续传范围不正确，已停止下載")
 		}
 		if offset > 0 && (validator != old.Validator || (old.Total > 0 && old.Total != full)) {
 			return 0, true, nil
@@ -225,7 +225,7 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 		total = full
 	}
 	if key && (total > 64 || offset > 0) {
-		return 0, false, errors.New("视频密钥格式无效")
+		return 0, false, errors.New("視頻密钥格式無效")
 	}
 	metadata := nativeDownloadFileState{URL: address, Validator: validator, Total: total}
 	encoded, _ := json.Marshal(metadata)
@@ -240,7 +240,7 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 	}
 	file, err := os.OpenFile(target+".part", flags, 0600)
 	if err != nil {
-		return 0, false, errors.New("无法写入下载文件，请检查存储空间")
+		return 0, false, errors.New("無法寫入下載文件，請檢查存儲空間")
 	}
 	received := offset
 	buffer := make([]byte, 64<<10)
@@ -249,7 +249,7 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 		n, readErr := response.Body.Read(buffer)
 		if n > 0 {
 			if key && received+int64(n) > 64 {
-				err = errors.New("视频密钥过大")
+				err = errors.New("視頻密钥過大")
 				break
 			}
 			written, writeErr := file.Write(buffer[:n])
@@ -292,7 +292,7 @@ func (manager *nativeDownloads) downloadFileAttempt(ctx context.Context, address
 		err = &nativeDownloadFailure{code: "network", retryable: true, message: "媒體未接收完整，將有限次重試"}
 	}
 	if err == nil && key && received != 16 {
-		err = errors.New("视频密钥长度无效")
+		err = errors.New("視頻密钥長度無效")
 	}
 	if err == nil {
 		err = file.Sync()

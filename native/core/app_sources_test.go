@@ -82,9 +82,9 @@ func TestSourceUpdatesPreservePagesOtherSourcesAndMetadata(t *testing.T) {
 		if request.URL.Query().Get("page") == "3" {
 			id = "continued"
 		}
-		return sourceFixtureResponse(request, 200, fmt.Sprintf(`{"data":[{"id":%q,"title":"合成短剧","desc":"完整资料","totalEpisode":2}]}`, id)), nil
+		return sourceFixtureResponse(request, 200, fmt.Sprintf(`{"data":[{"id":%q,"title":"合成短劇","desc":"完整资料","totalEpisode":2}]}`, id)), nil
 	})
-	engine.catalogs[sourceHuangguoAI] = []nativeDrama{{ID: "huangguoai:old", Source: sourceHuangguoAI, Title: "原有短剧", Description: "保留资料", Episodes: 2}}
+	engine.catalogs[sourceHuangguoAI] = []nativeDrama{{ID: "huangguoai:old", Source: sourceHuangguoAI, Title: "原有短劇", Description: "保留资料", Episodes: 2}}
 	engine.catalogStates[sourceHuangguoAI] = nativeCatalogState{Page: 2, HasMore: true}
 	engine.catalogs[sourceHongguo] = []nativeDrama{{ID: "hongguo:1", Source: sourceHongguo, Title: "其他站源"}}
 	if err := engine.updateSource(context.Background(), sourceHuangguoAI, "update"); err != nil {
@@ -97,7 +97,7 @@ func TestSourceUpdatesPreservePagesOtherSourcesAndMetadata(t *testing.T) {
 	if len(engine.nativeCached(sourceHongguo).Items) != 1 {
 		t.Fatal("updated another source")
 	}
-	engine.saveCatalogCache(sourceHuangguoAI, &nativeCatalogResult{Items: []nativeDrama{{ID: "huangguoai:old", Title: "新名称"}}, Page: 1, HasMore: true})
+	engine.saveCatalogCache(sourceHuangguoAI, &nativeCatalogResult{Items: []nativeDrama{{ID: "huangguoai:old", Title: "新名稱"}}, Page: 1, HasMore: true})
 	page = engine.nativeCached(sourceHuangguoAI)
 	if page.Page != 3 || page.HasMore || len(page.Items) != 3 || page.Items[0].Description != "保留资料" {
 		t.Fatal("head refresh discarded cached metadata or pagination", page)
@@ -148,9 +148,9 @@ func TestSourceHealthRejectsHTML200AndPreservesFailureStage(t *testing.T) {
 	engine := sourceFixtureEngine(t, func(request *http.Request) (*http.Response, error) {
 		switch request.URL.Path {
 		case "/videos":
-			return sourceFixtureResponse(request, 200, `<a href="/videos?category=1">合成分類</a><article class="video-card"><a href="/video/fixture" title="合成检测剧">合成检测剧</a></article>`), nil
+			return sourceFixtureResponse(request, 200, `<a href="/videos?category=1">合成分類</a><article class="video-card"><a href="/video/fixture" title="合成檢測劇">合成檢測劇</a></article>`), nil
 		case "/video/fixture":
-			return sourceFixtureResponse(request, 200, `<h1>合成检测剧</h1><div data-hls="https://media.example.test/master.m3u8"></div>`), nil
+			return sourceFixtureResponse(request, 200, `<h1>合成檢測劇</h1><div data-hls="https://media.example.test/master.m3u8"></div>`), nil
 		case "/master.m3u8":
 			response := sourceFixtureResponse(request, 200, `<html><title>Just a moment</title><script>_cf_chl_opt={}</script>Cloudflare</html>`)
 			response.Header.Set("Content-Type", "text/html")
@@ -165,7 +165,7 @@ func TestSourceHealthRejectsHTML200AndPreservesFailureStage(t *testing.T) {
 	if err == nil || status.Health == nil || status.Health.State != "failed" || len(status.Health.Steps) < 1 || status.Health.Steps[len(status.Health.Steps)-1].State != "failed" {
 		t.Fatal("HTML 200 was reported as playable", err, status.Health)
 	}
-	if status.Health.Steps[len(status.Health.Steps)-1].HTTPStatus != 200 || !strings.Contains(status.Health.Steps[len(status.Health.Steps)-1].Message, "浏览器验证") {
+	if status.Health.Steps[len(status.Health.Steps)-1].HTTPStatus != 200 || !strings.Contains(status.Health.Steps[len(status.Health.Steps)-1].Message, "浏覽器驗證") {
 		t.Fatal("missing CF failure detail", status.Health.Steps)
 	}
 	steps := status.Health.Steps
@@ -179,7 +179,7 @@ func TestSourceHealthChecksHLSKeyAndBoundedMedia(t *testing.T) {
 	engine := sourceFixtureEngine(t, func(request *http.Request) (*http.Response, error) {
 		switch request.URL.Path {
 		case "/videos":
-			return sourceFixtureResponse(request, 200, `<a href="/videos?category=1">合成分類</a><article class="video-card"><a href="/video/fixture" title="合成检测剧">合成检测剧</a></article>`), nil
+			return sourceFixtureResponse(request, 200, `<a href="/videos?category=1">合成分類</a><article class="video-card"><a href="/video/fixture" title="合成檢測劇">合成檢測劇</a></article>`), nil
 		case "/video/fixture":
 			return sourceFixtureResponse(request, 200, `<div data-hls="https://huangguo.video/master.m3u8"></div>`), nil
 		case "/master.m3u8":

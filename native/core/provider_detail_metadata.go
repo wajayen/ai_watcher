@@ -11,7 +11,7 @@ import (
 func parseHongguoSortDetail(body, id string) (Drama, error) {
 	row := nestedMap(routerLoaderMap(parseRouterData(body), "detail_page", "detail_"), "seriesDetail")
 	if mapString(row, "series_id", "series_id_str") != id || mapString(row, "series_name", "series_title") == "" {
-		return Drama{}, errors.New("红果网页详情与请求剧集不符")
+		return Drama{}, errors.New("红果網頁详情与請求劇集不符")
 	}
 	patch := hongguoDramaFromAny(row, "")
 	patch.Title = mapString(row, "series_name", "series_title")
@@ -63,7 +63,7 @@ func parseHuangguoSortDetail(body, pageURL string, patch Drama) (Drama, error) {
 		}
 	}
 	if !matched {
-		return patch, fmt.Errorf("黄果详情没有返回所请求剧集的元数据")
+		return patch, fmt.Errorf("黄果详情没有返回所請求劇集的元数据")
 	}
 	if nativeNormalize(patch).Cover == "" {
 		for _, tag := range coverMetaTag.FindAllString(body, -1) {
@@ -79,7 +79,7 @@ func parseHuangguoSortDetail(body, pageURL string, patch Drama) (Drama, error) {
 	metaBlock := huangguoClassBlock(markup, "hg-web-detail__meta")
 	meta := cleanText(metaBlock)
 	patch.Views = normalizeViews(firstMatchText(reViewsText, meta))
-	if patch.OnlineDate == "" && strings.Contains(meta, "上线") {
+	if patch.OnlineDate == "" && strings.Contains(meta, "上線") {
 		patch.OnlineDate = providerReleaseDate(firstMatchText(reDateText, meta))
 	}
 	if patch.Source == sourceHuangguoAI {
@@ -93,7 +93,7 @@ func parseHuangguoSortDetail(body, pageURL string, patch Drama) (Drama, error) {
 
 func huangguoDetailMetadata(body, pageURL, source, sourceID string) Drama {
 	drama := Drama{ID: providerDramaID(source, sourceID), Source: source, SourceID: sourceID,
-		Title: firstNonEmpty(extractPageTitle(body), "短剧"), Desc: extractDescription(body), Tags: extractTags(body)}
+		Title: firstNonEmpty(extractPageTitle(body), "短劇"), Desc: extractDescription(body), Tags: extractTags(body)}
 	if patch, err := parseHuangguoSortDetail(body, pageURL, drama); err == nil {
 		drama = patch
 	}

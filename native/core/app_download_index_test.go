@@ -79,3 +79,26 @@ func TestDownloadIndexRescuePreservesOriginalAndRejectsWrites(t *testing.T) {
 		})
 	}
 }
+
+func TestDownloadIndexRescanRecoversOrphanedDirectories(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "index.json"), []byte("{bad"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	directory := filepath.Join(root, "0123456789abcdef0123456789abcdef")
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "media.mp4"), []byte("payload"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	manager := &nativeDownloads{root: root, jobs: map[string]*nativeDownloadRecord{}}
+	manager.loadErr = manager.load()
+	jobs, err := manager.snapshot()
+	if err != nil || len(jobs) != 1 || jobs[0].ID != filepath.Base(directory) {
+		t.Fatalf("rescanned jobs %v, error %v", jobs, err)
+	}
+	if jobs[0].State != "completed" || jobs[0].File != "media.mp4" {
+		t.Fatalf("unexpected rescued job %+v", jobs[0])
+	}
+}

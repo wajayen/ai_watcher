@@ -29,14 +29,14 @@ func (query hongguoRecommendationQuery) validate() error {
 		known = known || query.Genre == genre.key
 	}
 	if !known || query.Offset < 0 || query.Offset > 1_000_000 || len(query.SessionID) > 4096 || strings.ContainsAny(query.SessionID, "\r\n\x00") || len(query.Cursor) > 32768 || strings.ContainsAny(query.Cursor, "\r\n\x00") || len(query.Seen) > 540 {
-		return errors.New("推荐分类或分页参数无效，请重新获取")
+		return errors.New("推荐分類或分頁参数無效，請重新獲取")
 	}
 	if query.Cursor != "" && !strings.HasPrefix(query.Cursor, "s1.") {
-		return errors.New("红果推荐分页游标无效，请重新获取")
+		return errors.New("红果推荐分頁游標無效，請重新獲取")
 	}
 	for _, id := range query.Seen {
 		if !hongguoNumericID.MatchString(strings.TrimPrefix(id, "hongguo:")) {
-			return errors.New("推荐分页含无效剧集 ID")
+			return errors.New("推荐分頁含無效劇集 ID")
 		}
 	}
 	return nil
@@ -76,7 +76,7 @@ func (downloader *Downloader) fetchHongguoRecommendations(ctx context.Context, q
 		page.Dramas = append(page.Dramas, drama)
 	}
 	if result.HasMore && (result.Cursor == "" || len(page.Dramas) == 0) {
-		return hongguoRecommendationPage{}, errors.New("红果推荐分页未前进，可重试或重新获取")
+		return hongguoRecommendationPage{}, errors.New("红果推荐分頁未前进，可重試或重新獲取")
 	}
 	page.NextOffset = query.Offset + len(page.Dramas)
 	page.HasMore, page.Cursor = result.HasMore, result.Cursor

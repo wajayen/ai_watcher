@@ -414,7 +414,7 @@ extension _HomeCatalogView on _HomeScreenState {
         messages.add('${source.name}：$error');
       } else if (status != null) {
         messages.add(
-          '${source.name}：${status.stage.isEmpty ? '准备更新' : status.stage}'
+          '${source.name}：${status.stage.isEmpty ? '准備更新' : status.stage}'
           '${status.total > 0 ? ' ${status.completed}/${status.total}' : ''}'
           '${!status.running && status.added > 0 ? ' · 新增 ${status.added} 部' : ''}',
         );

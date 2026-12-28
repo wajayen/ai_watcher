@@ -698,7 +698,7 @@ extension LanSynchronization on LanController {
     pending.updated = DateTime.now();
     if (pending.automatic && !autoSync) {
       _incomingSync = null;
-      throw StateError('自动同步已暫停');
+      throw StateError('自動同步已暫停');
     }
     if (path == 'sync/chunk') {
       final rows = body['records'];

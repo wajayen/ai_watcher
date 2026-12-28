@@ -20,7 +20,7 @@ type huangdouDetailCall struct {
 
 func (d *Downloader) huangdouDetail(ctx context.Context, id string) (map[string]any, error) {
 	if !rankingSourceID.MatchString(id) {
-		return nil, errors.New("无效的黄豆剧集 ID")
+		return nil, errors.New("無效的黄豆劇集 ID")
 	}
 	d.providerMu.Lock()
 	if cached, found := d.huangdouDetails[id]; found && time.Now().Before(cached.expiresAt) {
@@ -50,7 +50,7 @@ func (d *Downloader) huangdouDetail(ctx context.Context, id string) (map[string]
 	row := huangdouDataMap(decoded)
 	if err == nil && strings.TrimPrefix(mapString(row, "id", "drama_id"), "rp_") != id {
 		row = nil
-		err = errors.New("黄豆详情返回了其他剧集")
+		err = errors.New("黄豆详情返回了其他劇集")
 	}
 	d.providerMu.Lock()
 	if err == nil {

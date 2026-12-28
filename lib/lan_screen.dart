@@ -283,7 +283,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                     children: [
                       SwitchListTile.adaptive(
                         key: const ValueKey('lan-auto-sync'),
-                        title: const Text('自动同步'),
+                        title: const Text('自動同步'),
                         subtitle: const Text('同步追劇、觀看狀態與這些劇目的續播進度'),
                         value: link.autoSync,
                         onChanged: controlsEnabled
@@ -310,7 +310,7 @@ class _LanSyncScreenState extends State<LanSyncScreen> {
                                 ),
                               if (link.lastLocalCount != null)
                                 Text(
-                                  '本机：${link.lastLocalCount!.label}',
+                                  '本機：${link.lastLocalCount!.label}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               if (link.lastRemoteCount != null)
@@ -508,7 +508,7 @@ class _LanManualState extends State<_LanManual> {
                 children: [
                   Expanded(
                     child: Text(
-                      '手动同步',
+                      '手動同步',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -568,11 +568,11 @@ class _LanManualState extends State<_LanManual> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '同步预览',
+                              '同步預覽',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 12),
-                            Text('本机 · ${link.store.profile.name}'),
+                            Text('本機 · ${link.store.profile.name}'),
                             Text(preview.localCount.label),
                             const SizedBox(height: 12),
                             Text('$name · ${preview.connection.user}'),
@@ -580,7 +580,7 @@ class _LanManualState extends State<_LanManual> {
                             if (preview.skipped > 0)
                               Padding(
                                 padding: const EdgeInsets.only(top: 12),
-                                child: Text('双方范围外的 ${preview.skipped} 筆記錄會保留'),
+                                child: Text('雙方范围外的 ${preview.skipped} 筆記錄會保留'),
                               ),
                             if (_mode != LanSyncMode.merge)
                               Padding(
@@ -620,7 +620,7 @@ class _LanManualState extends State<_LanManual> {
                       onPressed: _submit,
                       child: Text(
                         _preview == null
-                            ? '查看预览'
+                            ? '查看預覽'
                             : _mode == LanSyncMode.merge
                             ? '開始同步'
                             : _mode.label,

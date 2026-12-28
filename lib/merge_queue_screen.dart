@@ -253,7 +253,7 @@ class _MergeQueueScreenState extends State<MergeQueueScreen> {
                                               icon: const Icon(
                                                 Icons.pause_rounded,
                                               ),
-                                              label: const Text('暂停'),
+                                              label: const Text('暫停'),
                                             ),
                                           if (job.state == 'paused' ||
                                               job.state == 'failed')

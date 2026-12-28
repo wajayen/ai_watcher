@@ -229,7 +229,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                                     )
                                   : TextButton(
                                       onPressed: () => _load(force: true),
-                                      child: const Text('本轮推荐已看完，刷新获取新推荐'),
+                                      child: const Text('本轮推荐已看完，刷新獲取新推荐'),
                                     ),
                             ),
                           ),

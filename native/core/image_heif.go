@@ -27,7 +27,7 @@ func (reader *heifReader) take(size int) []byte {
 
 func (reader *heifReader) uint(size int) uint64 {
 	if size < 0 || size > 8 {
-		reader.err = errors.New("HEIC 字段长度无效")
+		reader.err = errors.New("HEIC 字段長度無效")
 		return 0
 	}
 	var value uint64
@@ -41,7 +41,7 @@ func heifBoxes(data []byte) ([]heifBox, error) {
 	var boxes []heifBox
 	for len(data) > 0 {
 		if len(data) < 8 || len(boxes) >= 4096 {
-			return nil, errors.New("HEIC 容器结构无效")
+			return nil, errors.New("HEIC 容器結构無效")
 		}
 		size, header := uint64(binary.BigEndian.Uint32(data)), 8
 		if size == 1 {
@@ -53,7 +53,7 @@ func heifBoxes(data []byte) ([]heifBox, error) {
 			size = uint64(len(data))
 		}
 		if size < uint64(header) || size > uint64(len(data)) {
-			return nil, errors.New("HEIC 容器长度无效")
+			return nil, errors.New("HEIC 容器長度無效")
 		}
 		boxes = append(boxes, heifBox{kind: string(data[4:8]), data: data[header:int(size)]})
 		data = data[int(size):]
@@ -121,7 +121,7 @@ func extractHEICImage(data []byte) (heifImage, error) {
 	}
 	itemID := primary.uint(idSize)
 	if primary.err != nil || version > 1 || itemID == 0 {
-		return image, errors.New("HEIC 主图片标识无效")
+		return image, errors.New("HEIC 主图片標识無效")
 	}
 	if err := validateHEICItem(heifBoxData(children, "iinf"), itemID); err != nil {
 		return image, err
@@ -149,7 +149,7 @@ func validateHEICItem(data []byte, itemID uint64) error {
 	}
 	count := reader.uint(countSize)
 	if reader.err != nil || version > 1 {
-		return errors.New("HEIC 图片信息无效")
+		return errors.New("HEIC 图片信息無效")
 	}
 	boxes, err := heifBoxes(reader.data)
 	if err != nil || count != uint64(len(boxes)) {
@@ -192,7 +192,7 @@ func heifItemProperties(data []byte, itemID uint64) ([]byte, []string, error) {
 	version, flags := reader.uint(1), reader.uint(3)
 	count := reader.uint(4)
 	if version > 1 || count > 4096 || reader.err != nil {
-		return nil, nil, errors.New("HEIC 图片属性无效")
+		return nil, nil, errors.New("HEIC 图片属性無效")
 	}
 	var config []byte
 	var filters []string
@@ -221,13 +221,13 @@ func heifItemProperties(data []byte, itemID uint64) ([]byte, []string, error) {
 				config = property.data
 			case "ispe":
 				if len(property.data) != 12 {
-					return nil, nil, errors.New("HEIC 图片尺寸无效")
+					return nil, nil, errors.New("HEIC 图片尺寸無效")
 				}
 				width = uint64(binary.BigEndian.Uint32(property.data[4:]))
 				height = uint64(binary.BigEndian.Uint32(property.data[8:]))
 			case "irot", "imir":
 				if len(property.data) != 1 {
-					return nil, nil, errors.New("HEIC 图片方向无效")
+					return nil, nil, errors.New("HEIC 图片方向無效")
 				}
 				if property.kind == "imir" {
 					if property.data[0]&1 == 0 {
@@ -249,7 +249,7 @@ func heifItemProperties(data []byte, itemID uint64) ([]byte, []string, error) {
 		}
 	}
 	if reader.err != nil || len(config) < 23 || width == 0 || height == 0 || width > 4096 || height > 4096 {
-		return nil, nil, errors.New("HEIC 编码信息或图片尺寸无效")
+		return nil, nil, errors.New("HEIC 編碼信息或图片尺寸無效")
 	}
 	return config, filters, nil
 }
@@ -270,7 +270,7 @@ func heifItemData(data []byte, itemID uint64, file, inline []byte) ([]byte, erro
 	}
 	count := reader.uint(countSize)
 	if reader.err != nil || version > 2 || count > 4096 || offsetSize > 8 || lengthSize > 8 || baseSize > 8 || indexSize > 8 {
-		return nil, errors.New("HEIC 图片位置无效")
+		return nil, errors.New("HEIC 图片位置無效")
 	}
 	var result []byte
 	for entry := uint64(0); entry < count && reader.err == nil; entry++ {
@@ -302,7 +302,7 @@ func heifItemData(data []byte, itemID uint64, file, inline []byte) ([]byte, erro
 				length = uint64(len(source)) - start
 			}
 			if length > uint64(len(source))-start || length > uint64(nativeCoverMaxBytes-len(result)) {
-				return nil, errors.New("HEIC 图片长度越界")
+				return nil, errors.New("HEIC 图片長度越界")
 			}
 			result = append(result, source[start:start+length]...)
 		}
@@ -315,12 +315,12 @@ func heifItemData(data []byte, itemID uint64, file, inline []byte) ([]byte, erro
 
 func heifAnnexB(config, item []byte) ([]byte, error) {
 	if len(config) < 23 || config[0] != 1 {
-		return nil, errors.New("HEIC 解码配置无效")
+		return nil, errors.New("HEIC 解碼配置無效")
 	}
 	var result []byte
 	appendNAL := func(data []byte) error {
 		if len(data) < 2 || len(data) > nativeCoverMaxBytes-4-len(result) {
-			return errors.New("HEIC 编码数据长度无效")
+			return errors.New("HEIC 編碼数据長度無效")
 		}
 		result = append(result, 0, 0, 0, 1)
 		result = append(result, data...)
@@ -331,7 +331,7 @@ func heifAnnexB(config, item []byte) ([]byte, error) {
 		reader.uint(1)
 		count := reader.uint(2)
 		if count > 4096 {
-			return nil, errors.New("HEIC 解码配置过大")
+			return nil, errors.New("HEIC 解碼配置過大")
 		}
 		for index := uint64(0); index < count && reader.err == nil; index++ {
 			size := reader.uint(2)
@@ -341,14 +341,14 @@ func heifAnnexB(config, item []byte) ([]byte, error) {
 		}
 	}
 	if reader.err != nil || len(reader.data) != 0 || len(result) == 0 {
-		return nil, errors.New("HEIC 解码配置不完整")
+		return nil, errors.New("HEIC 解碼配置不完整")
 	}
 	reader = &heifReader{data: item}
 	lengthSize := int(config[21]&3) + 1
 	for count := 0; len(reader.data) > 0; count++ {
 		size := reader.uint(lengthSize)
 		if reader.err != nil || size > uint64(len(reader.data)) || count >= 4096 {
-			return nil, errors.New("HEIC 图片编码不完整")
+			return nil, errors.New("HEIC 图片編碼不完整")
 		}
 		if err := appendNAL(reader.take(int(size))); err != nil {
 			return nil, err

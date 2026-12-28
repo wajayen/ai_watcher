@@ -69,7 +69,7 @@ func (log *diagnosticLog) write(event diagnosticEvent) error {
 	log.mu.Lock()
 	defer log.mu.Unlock()
 	if int64(len(data)) > log.limit {
-		return errors.New("单条诊断日志过大")
+		return errors.New("單条诊断日志過大")
 	}
 	if err := os.MkdirAll(filepath.Dir(log.path), 0700); err != nil {
 		return err
@@ -125,7 +125,7 @@ func (downloader *Downloader) recordDiagnostic(event diagnosticEvent) {
 	event.DramaTitle = truncate(redactConfiguredString(&downloader.cfg, event.DramaTitle), 256)
 	if err := downloader.diagnostics.write(event); err != nil {
 		downloader.diagnostics.warningOnce.Do(func() {
-			fmt.Fprintf(os.Stderr, "诊断日志保存失败：%v\n", publicError(err))
+			fmt.Fprintf(os.Stderr, "诊断日志保存失敗：%v\n", publicError(err))
 		})
 	}
 }

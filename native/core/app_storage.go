@@ -42,7 +42,7 @@ func (engine *nativeEngine) storage() (nativeStorageInfo, error) {
 		return nil
 	})
 	if err != nil {
-		return info, errors.New("无法读取下载目录，请检查存储设备")
+		return info, errors.New("無法讀取下載目錄，請檢查存儲設備")
 	}
 	info.Free = nativeFreeSpace(root)
 	return info, nil
@@ -68,7 +68,7 @@ func nativeCopyTree(ctx context.Context, source, target string) error {
 			return err
 		}
 		if entry.Type()&os.ModeSymlink != 0 {
-			return errors.New("下载目录中包含符号链接，无法迁移")
+			return errors.New("下載目錄中包含符號鏈接，無法迁移")
 		}
 		relative, err := filepath.Rel(source, path)
 		if err != nil {
@@ -372,10 +372,10 @@ func (engine *nativeEngine) workLease(id, command string) (int, error) {
 	}
 	if id != "" {
 		if id != "media" && id != "storage" && id != "mergeQueue" && id != "mergeCleanup" {
-			return 0, errors.New("无效的本地任务")
+			return 0, errors.New("無效的本地任务")
 		}
 		if command != "start" && command != "end" {
-			return 0, errors.New("无效的本地任务操作")
+			return 0, errors.New("無效的本地任务操作")
 		}
 		manager := engine.downloads
 		manager.mu.Lock()
@@ -383,7 +383,7 @@ func (engine *nativeEngine) workLease(id, command string) (int, error) {
 		if command == "start" {
 			if engine.work[id] || manager.moving || len(manager.removals) > 0 || id == "media" && engine.work["mergeCleanup"] ||
 				id == "mergeCleanup" && engine.work["media"] {
-				return 0, errors.New("已有本地任务正在运行，请稍后重试")
+				return 0, errors.New("已有本地任务正在運行，請稍后重試")
 			}
 			engine.work[id] = true
 		} else {

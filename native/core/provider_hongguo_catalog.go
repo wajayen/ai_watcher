@@ -18,9 +18,9 @@ var hongguoAppGenres = []struct {
 	key  string
 	name string
 }{
-	{key: "short_play", name: "真人剧"},
-	{key: "comic_series", name: "漫剧"},
-	{key: "ai_series", name: "AI剧"},
+	{key: "short_play", name: "真人劇"},
+	{key: "comic_series", name: "漫劇"},
+	{key: "ai_series", name: "AI劇"},
 }
 
 type libraryMoreKey struct{}
@@ -43,7 +43,7 @@ func (downloader *Downloader) fetchHongguoAppCatalogCategory(ctx context.Context
 			}
 		}
 		if len(genres) == 0 {
-			return nil, errors.New("红果分类无效")
+			return nil, errors.New("红果分類無效")
 		}
 	}
 	feedKey := func(key string) string {
@@ -124,7 +124,7 @@ func (downloader *Downloader) fetchHongguoAppCatalogCategory(ctx context.Context
 				pageErr = requestErr
 				if pageErr == nil {
 					if page == nil {
-						pageErr = errors.New("红果分类分页游标无效")
+						pageErr = errors.New("红果分類分頁游標無效")
 					} else {
 						for _, summary := range page.Items {
 							drama := hongguoDramaFromSummary(summary, genre.name)
@@ -134,11 +134,11 @@ func (downloader *Downloader) fetchHongguoAppCatalogCategory(ctx context.Context
 							items = append(items, drama)
 						}
 						if page.HasMore && page.Cursor == "" {
-							pageErr = errors.New("红果分类分页游标无效")
+							pageErr = errors.New("红果分類分頁游標無效")
 						} else if len(page.Items) > 0 && len(items) == 0 {
-							pageErr = errors.New("红果分类未返回可识别的剧集")
+							pageErr = errors.New("红果分類未返回可识别的劇集")
 						} else if page.HasMore && len(items) == 0 {
-							pageErr = errors.New("红果分类分页没有新剧集")
+							pageErr = errors.New("红果分類分頁没有新劇集")
 						} else {
 							nextCursor = cursor
 							nextCursor.SDKCursor = page.Cursor

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var errPlaybackCredentialsExpired = errors.New("播放凭证已过期，请重新解析播放")
+var errPlaybackCredentialsExpired = errors.New("播放凭證已過期，請重新解析播放")
 
 const nativeRouteWindowLimit = 10
 
@@ -146,7 +146,7 @@ func (engine *nativeEngine) nativeOpenPlayback(ctx context.Context, choice nativ
 		return nativePlan{}, err
 	}
 	if choice.index < 0 || choice.index >= len(choice.media) {
-		return nativePlan{}, errors.New("该集没有其他可用的播放线路")
+		return nativePlan{}, errors.New("该集没有其他可用的播放線路")
 	}
 	media := engine.downloader.prepareMediaType(ctx, choice.media[choice.index])
 	choice.media[choice.index] = media
@@ -156,7 +156,7 @@ func (engine *nativeEngine) nativeOpenPlayback(ctx context.Context, choice nativ
 	}
 	tokenBytes := make([]byte, 24)
 	if _, err := rand.Read(tokenBytes); err != nil {
-		return nativePlan{}, errors.New("无法初始化播放会话")
+		return nativePlan{}, errors.New("無法初始化播放會话")
 	}
 	plan := nativePlan{
 		MimeType:   media.MimeType,
@@ -226,7 +226,7 @@ func (engine *nativeEngine) nativeNextPlayback(ctx context.Context, session stri
 	choice, exists := engine.playbacks[session]
 	engine.mu.Unlock()
 	if !exists {
-		return nativePlan{}, errors.New("播放线路已失效，请重新解析播放")
+		return nativePlan{}, errors.New("播放線路已失效，請重新解析播放")
 	}
 	choice.index++
 	return engine.nativeOpenPlayback(ctx, choice)

@@ -23,7 +23,7 @@ func TestNativeCategoryPaginationStaysIndependent(t *testing.T) {
 		}
 		rows := make([]map[string]any, count)
 		for index := range rows {
-			rows[index] = map[string]any{"id": fmt.Sprintf("%s-%s-%d", category, page, index), "title": "合成分类剧集"}
+			rows[index] = map[string]any{"id": fmt.Sprintf("%s-%s-%d", category, page, index), "title": "合成分類劇集"}
 		}
 		body, _ := json.Marshal(map[string]any{"data": rows})
 		return sourceFixtureResponse(request, 200, string(body)), nil
@@ -59,22 +59,22 @@ func TestNativeCategoryPaginationStaysIndependent(t *testing.T) {
 
 func TestNativeCategoryNormalizationRejectsInvalidAndDuplicateOptions(t *testing.T) {
 	categories := normalizeNativeCategories(sourceHongguo, []nativeCategory{
-		{ID: " short_play ", Name: " 真人剧 "},
-		{ID: "short_play", Name: "重复分类"},
-		{ID: "removed-category", Name: "已移除分类"},
-		{ID: "comic_series", Name: "漫剧"},
-		{ID: "ai_series", Name: "AI剧"},
+		{ID: " short_play ", Name: " 真人劇 "},
+		{ID: "short_play", Name: "重復分類"},
+		{ID: "removed-category", Name: "已移除分類"},
+		{ID: "comic_series", Name: "漫劇"},
+		{ID: "ai_series", Name: "AI劇"},
 		{ID: "all", Name: "全部"},
 		{ID: "ai_series", Name: ""},
 	})
-	if len(categories) != 3 || categories[0].Name != "真人剧" || categories[0].ID != "short_play" || categories[1].ID != "comic_series" || categories[2].ID != "ai_series" {
+	if len(categories) != 3 || categories[0].Name != "真人劇" || categories[0].ID != "short_play" || categories[1].ID != "comic_series" || categories[2].ID != "ai_series" {
 		t.Fatal("category discovery retained invalid or duplicate options", categories)
 	}
 }
 
 func TestNativeCategoryDiscoveryUsesSourceLinks(t *testing.T) {
-	categories := parseHuangguoVideoCategories(`<a href="/videos">全部</a><a href="/videos?category=2&amp;sort=hot"><span>合成分类甲</span></a><a href="/videos?category=5">合成分类乙</a><a href="/videos?category=2">重复</a><a href="/other?category=8">无关</a><a href="/videos?category=../bad">无效</a>`)
-	if len(categories) != 2 || categories[0].ID != "2" || categories[0].Name != "合成分类甲" || categories[1].ID != "5" {
+	categories := parseHuangguoVideoCategories(`<a href="/videos">全部</a><a href="/videos?category=2&amp;sort=hot"><span>合成分類甲</span></a><a href="/videos?category=5">合成分類乙</a><a href="/videos?category=2">重復</a><a href="/other?category=8">無关</a><a href="/videos?category=../bad">無效</a>`)
+	if len(categories) != 2 || categories[0].ID != "2" || categories[0].Name != "合成分類甲" || categories[1].ID != "5" {
 		t.Fatal("category discovery included unrelated navigation", categories)
 	}
 	for _, source := range []string{sourceHongguo, sourceHuangdou, sourceHuangguoAI, sourceHuangguoVideo, sourceCloudFront} {
@@ -88,8 +88,8 @@ func TestNativeCategoryDiscoveryUsesSourceLinks(t *testing.T) {
 }
 
 func TestHuangguoAICategoriesUseOnlyCurrentSiteNavigation(t *testing.T) {
-	categories := parseHuangguoAICategories(`<a href="/ai-duanju/"><b>AI短剧</b></a><a href="/ai-manju/">AI漫剧</a><a href="/ai-huanlian/">AI换脸</a><a href="/ai-mogai/">AI魔改</a><a href="https://example.com/ai-duanju/">外站</a><a href="/ai-duanju/">重复</a>`)
-	if len(categories) != 2 || categories[0].ID != "ai-duanju" || categories[0].Name != "AI短剧" || categories[1].ID != "ai-manju" {
+	categories := parseHuangguoAICategories(`<a href="/ai-duanju/"><b>AI短劇</b></a><a href="/ai-manju/">AI漫劇</a><a href="/ai-huanlian/">AI換脸</a><a href="/ai-mogai/">AI魔改</a><a href="https://example.com/ai-duanju/">外站</a><a href="/ai-duanju/">重復</a>`)
+	if len(categories) != 2 || categories[0].ID != "ai-duanju" || categories[0].Name != "AI短劇" || categories[1].ID != "ai-manju" {
 		t.Fatal("AI category discovery included removed, duplicate, or foreign navigation", categories)
 	}
 }
@@ -98,7 +98,7 @@ func TestHuangguoAICategoriesProbeLiveEndpoints(t *testing.T) {
 	d := sourceFixtureDownloader(t, func(request *http.Request) (*http.Response, error) {
 		switch request.URL.Path {
 		case "/":
-			return sourceFixtureResponse(request, 200, `<a href="/ai-duanju/">AI短剧</a><a href="/ai-manju/">AI漫剧</a>`), nil
+			return sourceFixtureResponse(request, 200, `<a href="/ai-duanju/">AI短劇</a><a href="/ai-manju/">AI漫劇</a>`), nil
 		case "/api/videos/category/ai-duanju":
 			return sourceFixtureResponse(request, 200, `{"data":[{"id":"probe","title":"合成分類探測"}]}`), nil
 		case "/api/videos/category/ai-manju":
@@ -118,7 +118,7 @@ func TestLegacyResource404KeepsHealthyEndpoint(t *testing.T) {
 		if strings.Contains(request.URL.Path, "/detail/") {
 			return sourceFixtureResponse(request, 404, "removed drama"), nil
 		}
-		return legacyFixtureResponse(request, []Tab{{ID: "active", Name: "合成分类"}}), nil
+		return legacyFixtureResponse(request, []Tab{{ID: "active", Name: "合成分類"}}), nil
 	})
 	d.cfg.Token = "fixture-session"
 	d.cfg.InterfaceKey, d.cfg.ParamKey, d.cfg.ParamIV = fixtureLegacyProtocol.InterfaceKey, fixtureLegacyProtocol.ParamKey, fixtureLegacyProtocol.ParamIV

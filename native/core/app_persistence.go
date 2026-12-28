@@ -8,8 +8,8 @@ import (
 const nativeCatalogMaxBytes = 32 << 20
 const nativeSourceMaxBytes = 4 << 20
 
-var errNativeCatalogLimit = errors.New("剧库超过本地保存上限（32 MiB），新内容尚未保存，已暂停继续加载")
-var errNativeSourceLimit = errors.New("站源任务记录超过本地保存上限（4 MiB），最新记录尚未保存")
+var errNativeCatalogLimit = errors.New("劇庫超過本地保存上限（32 MiB），新内容尚未保存，已暫停继续加載")
+var errNativeSourceLimit = errors.New("站源任务記錄超過本地保存上限（4 MiB），最新記錄尚未保存")
 
 type nativePersistenceError struct {
 	label string
@@ -20,7 +20,7 @@ func (err *nativePersistenceError) Error() string {
 	if errors.Is(err.cause, errNativeCatalogLimit) || errors.Is(err.cause, errNativeSourceLimit) {
 		return err.cause.Error()
 	}
-	return err.label + "尚未保存，最新结果仅在本次运行中保留；请检查剩余空间和存储权限后重试保存"
+	return err.label + "尚未保存，最新結果仅在本次運行中保留；請檢查剩余空間和存儲權限后重試保存"
 }
 
 func (err *nativePersistenceError) Unwrap() error { return err.cause }

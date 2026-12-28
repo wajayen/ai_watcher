@@ -18,7 +18,7 @@ class LanConflictsScreen extends StatelessWidget {
       return switch (row['status']) {
         'planned' => '想看',
         'watching' => '在看',
-        _ => row['manual'] == true ? '已看 · 手动标记' : '已看',
+        _ => row['manual'] == true ? '已看 · 手動標記' : '已看',
       };
     }
     final number = row['episode'];

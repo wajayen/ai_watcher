@@ -79,7 +79,7 @@ class LocalBackupCodec {
     }
     final data = jsonDecode(content) as Map<String, dynamic>;
     if (data['schema'] != 1 || data['app'] != 'zhenguojian') {
-      throw const FormatException('不支持的备份格式');
+      throw const FormatException('不支持的備份格式');
     }
     final profiles = readProfiles(data['profiles']);
     if (data.containsKey('themeMode') &&

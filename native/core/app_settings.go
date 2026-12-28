@@ -54,25 +54,25 @@ func (settings nativeResourceSettings) validate() error {
 	if settings.CatalogConcurrency < 1 || settings.CatalogConcurrency > 6 ||
 		settings.CatalogIntervalMS < 0 || settings.CatalogIntervalMS > 5000 ||
 		settings.DownloadConcurrency < 1 || settings.DownloadConcurrency > 6 || settings.DownloadMinFreeMiB < 0 || settings.DownloadMinFreeMiB > 4096 {
-		return errors.New("并发应为 1 至 6，请求间隔应为 0 至 5000 毫秒")
+		return errors.New("並發應为 1 至 6，請求間隔應为 0 至 5000 毫秒")
 	}
 	if settings.ProxyMode != "auto" && settings.ProxyMode != "direct" && settings.ProxyMode != "manual" {
-		return errors.New("代理模式无效")
+		return errors.New("代理模式無效")
 	}
 	if settings.ProxyMode == "manual" || settings.ProxyURL != "" {
 		if len(settings.ProxyURL) > 2048 {
-			return errors.New("代理地址过长")
+			return errors.New("代理地址過長")
 		}
 		parsed, err := url.Parse(settings.ProxyURL)
 		if err != nil || parsed.Hostname() == "" || parsed.Fragment != "" || parsed.RawQuery != "" ||
 			(parsed.Path != "" && parsed.Path != "/") ||
 			(parsed.Scheme != "http" && parsed.Scheme != "https" && parsed.Scheme != "socks5" && parsed.Scheme != "socks5h") {
-			return errors.New("请输入有效的 HTTP、HTTPS 或 SOCKS5 代理地址")
+			return errors.New("請輸入有效的 HTTP、HTTPS 或 SOCKS5 代理地址")
 		}
 		if port := parsed.Port(); port != "" {
 			number, err := strconv.Atoi(port)
 			if err != nil || number < 1 || number > 65535 {
-				return errors.New("代理端口无效")
+				return errors.New("代理端口無效")
 			}
 		}
 	}
@@ -114,13 +114,13 @@ func (engine *nativeEngine) loadResourceSettings() {
 			if data, readErr := os.ReadFile(file); readErr == nil && json.Unmarshal(data, &stored) == nil && stored.validate() == nil {
 				settings = stored
 			} else {
-				settings.Warning = "网络与下载设置无法读取，已使用默认值，请重新保存设置"
+				settings.Warning = "網络与下載設置無法讀取，已使用默认值，請重新保存設置"
 			}
 		} else {
-			settings.Warning = "网络与下载设置无效，已使用默认值，请重新保存设置"
+			settings.Warning = "網络与下載設置無效，已使用默认值，請重新保存設置"
 		}
 	} else if !os.IsNotExist(err) {
-		settings.Warning = "网络与下载设置无法读取，已使用默认值，请重新保存设置"
+		settings.Warning = "網络与下載設置無法讀取，已使用默认值，請重新保存設置"
 	}
 	engine.settings = settings
 	engine.applyResourceSettings(settings)
@@ -134,11 +134,11 @@ func (engine *nativeEngine) resourceSettings() nativeResourceSettings {
 	}
 	settings := engine.settings
 	system := engine.downloader.proxyRouter.systemSettings()
-	settings.SystemProxyStatus = "自动读取系统静态代理及环境变量"
+	settings.SystemProxyStatus = "自動讀取系统静態代理及環境變量"
 	if system.PAC && system.HTTP == "" && system.HTTPS == "" {
-		settings.SystemProxyStatus = "检测到系统自动代理脚本；请配置手动代理或选择直连"
+		settings.SystemProxyStatus = "檢測到系统自動代理脚本；請配置手動代理或選擇直連"
 	} else if system.HTTP != "" || system.HTTPS != "" {
-		settings.SystemProxyStatus = "已读取系统静态代理"
+		settings.SystemProxyStatus = "已讀取系统静態代理"
 	}
 	return settings
 }
@@ -196,7 +196,7 @@ func (engine *nativeEngine) saveResourceSettings(settings nativeResourceSettings
 		err = nativeDownloadWrite(filepath.Join(engine.directory, "resource-settings.json"), data)
 	}
 	if err != nil {
-		return nativeResourceSettings{}, errors.New("未能保存网络与下载设置，原设置保持不变")
+		return nativeResourceSettings{}, errors.New("未能保存網络与下載設置，原設置保持不變")
 	}
 	engine.settings = settings
 	engine.applyResourceSettings(settings)

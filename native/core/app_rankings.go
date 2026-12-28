@@ -63,7 +63,7 @@ func (engine *nativeEngine) nativeRanking(ctx context.Context, input nativeInput
 		return nil, errNativeBuildSource
 	}
 	if input.Page < 1 || input.Page > 500 {
-		return nil, errors.New("榜单页码无效")
+		return nil, errors.New("榜單頁碼無效")
 	}
 	page, err := engine.downloader.loadRankingPage(ctx, board, input.Page, input.Force)
 	if err != nil {

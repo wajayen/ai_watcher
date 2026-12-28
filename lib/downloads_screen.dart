@@ -512,7 +512,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                         'all': '全部工作',
                         'pending': '未完成',
                         'active': '進行中',
-                        'paused': '已暂停',
+                        'paused': '已暫停',
                         'failed': '失敗',
                         'completed': '已下載',
                         'archived': '已保留影片',
@@ -708,7 +708,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
               child: const Text('更新本劇 · 補齊新增與缺漏'),
             ),
             const PopupMenuItem(value: 'select', child: Text('選擇本合集')),
-            const PopupMenuItem(value: 'pause', child: Text('暂停本合集')),
+            const PopupMenuItem(value: 'pause', child: Text('暫停本合集')),
             const PopupMenuItem(value: 'resume', child: Text('繼續／重試此合集')),
             const PopupMenuItem(value: 'archive', child: Text('清理已完成工作，保留影片')),
             if (_filter == 'archived')
@@ -849,7 +849,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                       if (job.completed)
                         const PopupMenuItem(value: 'play', child: Text('本機播放')),
                       if (job.active)
-                        const PopupMenuItem(value: 'pause', child: Text('暂停')),
+                        const PopupMenuItem(value: 'pause', child: Text('暫停')),
                       if (job.resumable)
                         const PopupMenuItem(
                           value: 'resume',
@@ -901,7 +901,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
               )
             else ...[
               for (final entry in const {
-                'pause': '暂停',
+                'pause': '暫停',
                 'resume': '繼續／重試',
                 'archive': '保留影片',
                 'remove': '刪除',

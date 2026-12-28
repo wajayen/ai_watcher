@@ -63,7 +63,7 @@ func TestNativeBuildPreservesForeignDownloadRecordsAndRestrictsScheduling(t *tes
 	manager := downloadTestManager(t)
 	records := []*nativeDownloadRecord{}
 	for index, source := range []string{sourceHongguo, sourceHuangdou, sourceHuangguoVideo, sourceHuangguoAI, sourceCloudFront} {
-		drama := nativeDrama{ID: source + ":123", Source: source, Title: "合成下载"}
+		drama := nativeDrama{ID: source + ":123", Source: source, Title: "合成下載"}
 		record := &nativeDownloadRecord{nativeDownloadJob: nativeDownloadJob{
 			ID: nativeDownloadID(drama.ID, 1), Drama: drama, Index: 1,
 			Chapter: Chapter{ID: "1", Source: source, CurrentEpisode: json.RawMessage("1")}, State: "queued", Created: int64(index),

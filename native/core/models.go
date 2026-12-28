@@ -61,7 +61,7 @@ func (d Drama) DisplayTitle() string {
 	if strings.TrimSpace(d.Name) != "" {
 		return d.Name
 	}
-	return "短剧"
+	return "短劇"
 }
 
 type Chapter struct {

@@ -293,7 +293,7 @@ class _CachedCoverImageState extends State<CachedCoverImage> {
     if (_retryOnFailure) _queueRetry();
     return Center(
       child: IconButton(
-        tooltip: '重试海报',
+        tooltip: '重試海报',
         onPressed: () => _retry(path),
         icon: Icon(
           Icons.refresh_rounded,
@@ -504,7 +504,7 @@ class StatusPanel extends StatelessWidget {
     this.message = '',
     this.onRetry,
     this.icon = Icons.movie_filter_outlined,
-    this.action = '重试',
+    this.action = '重試',
     this.secondaryAction,
   });
   final String title;

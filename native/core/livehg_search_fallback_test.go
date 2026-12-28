@@ -17,7 +17,7 @@ func TestLiveHgSearchAppFallback(t *testing.T) {
 	if _, err := d.registerHongguoDevice(ctx); err != nil {
 		t.Fatalf("device register: %v", err)
 	}
-	const keyword = "一纸休书后，我手握空间带娘家致富"
+	const keyword = "一纸休書后，我手握空間带娘家致富"
 	appDramas, err := d.fetchHongguoSearchAppPage(ctx, keyword)
 	t.Logf("app search direct: err=%v count=%d", err, len(appDramas))
 	for _, drama := range appDramas {

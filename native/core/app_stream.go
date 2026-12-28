@@ -57,7 +57,7 @@ var nativePlaylistURI = regexp.MustCompile(`URI="([^"]+)"`)
 func newNativeStreamServer(d *Downloader) (*nativeStreamServer, error) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
-		return nil, errors.New("无法初始化本机播放器")
+		return nil, errors.New("無法初始化本機播放器")
 	}
 	stream := &nativeStreamServer{downloader: d, address: "http://" + listener.Addr().String(), sessions: map[string]*nativeStreamSession{}}
 	server := &http.Server{Handler: http.HandlerFunc(stream.nativeServe), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
@@ -184,7 +184,7 @@ func (stream *nativeStreamServer) nativeRewrite(token string, session *nativeStr
 			line = rewrite(text, false, contentType)
 			nextPlaylist = false
 			if line == "" {
-				return "", errors.New("播放列表中的媒体地址无效")
+				return "", errors.New("播放列表中的媒体地址無效")
 			}
 		} else if strings.Contains(text, "URI=") {
 			invalid := false
@@ -207,7 +207,7 @@ func (stream *nativeStreamServer) nativeRewrite(token string, session *nativeStr
 				return "URI=\"" + updated + "\""
 			})
 			if invalid {
-				return "", errors.New("播放列表中的附属地址无效")
+				return "", errors.New("播放列表中的附属地址無效")
 			}
 		}
 		if strings.HasPrefix(text, "#EXT-X-STREAM-INF:") {
@@ -235,7 +235,7 @@ func (stream *nativeStreamServer) nativeServe(writer http.ResponseWriter, reques
 	}
 	stream.mu.Unlock()
 	if session == nil {
-		http.Error(writer, "播放已结束", http.StatusGone)
+		http.Error(writer, "播放已結束", http.StatusGone)
 		return
 	}
 	session.mu.Lock()
@@ -280,7 +280,7 @@ func (stream *nativeStreamServer) nativeServe(writer http.ResponseWriter, reques
 	}
 	upstream, err := http.NewRequestWithContext(ctx, request.Method, asset.address, nil)
 	if err != nil {
-		http.Error(writer, "媒体地址无效", http.StatusBadGateway)
+		http.Error(writer, "媒体地址無效", http.StatusBadGateway)
 		return
 	}
 	upstream.Header.Set("User-Agent", userAgent)
@@ -292,7 +292,7 @@ func (stream *nativeStreamServer) nativeServe(writer http.ResponseWriter, reques
 	}
 	response, err := stream.nativeRequest(upstream)
 	if err != nil {
-		http.Error(writer, "读取媒体失败，请重试", http.StatusBadGateway)
+		http.Error(writer, "讀取媒体失敗，請重試", http.StatusBadGateway)
 		return
 	}
 	defer response.Body.Close()
@@ -316,12 +316,12 @@ func (stream *nativeStreamServer) nativeServe(writer http.ResponseWriter, reques
 	if playlist && request.Method == http.MethodGet {
 		body, err := io.ReadAll(io.LimitReader(response.Body, 4<<20+1))
 		if err != nil || len(body) > 4<<20 {
-			http.Error(writer, "播放列表过大或读取失败", http.StatusBadGateway)
+			http.Error(writer, "播放列表過大或讀取失敗", http.StatusBadGateway)
 			return
 		}
 		text := strings.TrimSpace(strings.TrimPrefix(string(body), "\ufeff"))
 		if !strings.HasPrefix(text, "#EXTM3U") {
-			http.Error(writer, "播放列表无效", http.StatusBadGateway)
+			http.Error(writer, "播放列表無效", http.StatusBadGateway)
 			return
 		}
 		rewritten, err := stream.nativeRewrite(parts[0], session, text, finalURL.String())

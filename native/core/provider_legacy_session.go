@@ -155,7 +155,7 @@ func (d *Downloader) bootstrapLegacySession(ctx context.Context, state legacySes
 	if needsProtocol && (!validLegacyProtocol(protocol) || time.Since(state.UpdatedAt) > 24*time.Hour) {
 		script, err := d.fetchLegacyFrontendScript(ctx)
 		if err != nil {
-			return access, state, fmt.Errorf("获取黄果官网协议失败: %w", publicError(err))
+			return access, state, fmt.Errorf("獲取黄果官網協議失敗: %w", publicError(err))
 		}
 		protocol, err = parseLegacyProtocol(script)
 		if err != nil {
@@ -169,13 +169,13 @@ func (d *Downloader) bootstrapLegacySession(ctx context.Context, state legacySes
 		ParamIV:      firstNonEmpty(d.cfg.ParamIV, protocol.ParamIV),
 	}
 	if !validLegacyProtocol(access.legacyProtocol) || !validLegacyToken(access.Token) {
-		return access, state, errors.New("黄果 API 协议配置无效，请更新应用后重试")
+		return access, state, errors.New("黄果 API 協議配置無效，請更新應用后重試")
 	}
 	if access.Anonymous {
 		if state.DeviceID == "" {
 			prefix := strings.ToUpper(randomHex(8))
 			if prefix == "" {
-				return access, state, errors.New("无法生成黄果访客标识")
+				return access, state, errors.New("無法生成黄果访客標识")
 			}
 			state.DeviceID = prefix + strconv.FormatInt(time.Now().UnixMilli(), 10)
 		}
@@ -185,20 +185,20 @@ func (d *Downloader) bootstrapLegacySession(ctx context.Context, state legacySes
 				"devID": access.DeviceID, "sysType": "ios", "isAppStore": false,
 			}, access)
 			if err != nil {
-				return access, state, fmt.Errorf("黄果访客登录失败: %w", err)
+				return access, state, fmt.Errorf("黄果访客登錄失敗: %w", err)
 			}
 			var login struct {
 				Token string `json:"token"`
 			}
 			if json.Unmarshal(payload, &login) != nil || login.Token == "" || !validLegacyToken(login.Token) {
-				return access, state, errors.New("黄果访客登录未返回有效令牌")
+				return access, state, errors.New("黄果访客登錄未返回有效令牌")
 			}
 			access.Token, state.Token = login.Token, login.Token
 		}
 	}
 	if access.Anonymous {
 		if err := d.saveLegacySession(state); err != nil {
-			fmt.Println("黄果访客会话未能保存，本次会话仍可使用")
+			fmt.Println("黄果访客會话未能保存，本次會话仍可使用")
 		}
 	}
 	return access, state, nil
@@ -219,7 +219,7 @@ func parseLegacyProtocol(script string) (legacyProtocol, error) {
 	}
 	protocol := legacyProtocol{InterfaceKey: value("interfaceKey"), ParamKey: value("parameterKey"), ParamIV: value("parameterIv")}
 	if !validLegacyProtocol(protocol) {
-		return legacyProtocol{}, errors.New("黄果官网协议已变化，无法识别当前接口参数")
+		return legacyProtocol{}, errors.New("黄果官網協議已變化，無法识别當前接口参数")
 	}
 	return protocol, nil
 }

@@ -10,14 +10,14 @@ class SourceHealthStep {
     : id = (json['id'] as String?)?.isNotEmpty == true
           ? json['id'] as String
           : const {
-                  '入口与目录': 'catalog',
-                  '分类': 'categories',
-                  '在线搜索': 'search',
-                  '搜索分页': 'searchPage',
-                  '分集目录': 'detail',
+                  '入口与目錄': 'catalog',
+                  '分類': 'categories',
+                  '在線搜索': 'search',
+                  '搜索分頁': 'searchPage',
+                  '分集目錄': 'detail',
                   '播放地址与播放列表': 'playlist',
                   '播放密钥': 'key',
-                  '媒体连接': 'media',
+                  '媒体連接': 'media',
                 }[json['name']] ??
                 '',
       name = json['name'] as String? ?? '',

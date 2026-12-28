@@ -1040,7 +1040,7 @@ func (d *Downloader) registerHongguoDevice(ctx context.Context) (*hongguoDeviceR
 	cdid := newHongguoDeviceID()
 	nowMS := time.Now().UnixMilli()
 	header := map[string]any{
-		"display_name":          "红果免费短剧",
+		"display_name":          "红果免费短劇",
 		"update_version_code":   73932,
 		"manifest_version_code": 73932,
 		"app_version_minor":     "7.3.9.32",
@@ -1138,7 +1138,7 @@ func (d *Downloader) registerHongguoDevice(ctx context.Context) (*hongguoDeviceR
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("红果设备注册 HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("红果設備注册 HTTP %d", resp.StatusCode)
 	}
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -1156,7 +1156,7 @@ func (d *Downloader) registerHongguoDevice(ctx context.Context) (*hongguoDeviceR
 	deviceID := hongguoPickNumericID(parsed.DeviceIDStr, parsed.DeviceID)
 	installID := hongguoPickNumericID(parsed.InstallIDStr, parsed.InstallID)
 	if deviceID == "" || installID == "" {
-		return nil, fmt.Errorf("红果设备注册未返回有效 device_id/install_id")
+		return nil, fmt.Errorf("红果設備注册未返回有效 device_id/install_id")
 	}
 	return &hongguoDeviceReg{DeviceID: deviceID, InstallID: installID}, nil
 }

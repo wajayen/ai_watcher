@@ -25,11 +25,11 @@ func TestNativeSuggestionsOfficialContract(t *testing.T) {
 				t.Fatalf("unexpected suggestion request: %s", request.URL)
 			}
 			return &http.Response{StatusCode: 200, Header: http.Header{},
-				Body: io.NopCloser(strings.NewReader(`{"data":{"suggest_list":[{"name":"永世长青"},{"name":"永冬之下"},{"name":"永世长青"},{"name":" "}]}}`))}, nil
+				Body: io.NopCloser(strings.NewReader(`{"data":{"suggest_list":[{"name":"永世長青"},{"name":"永冬之下"},{"name":"永世長青"},{"name":" "}]}}`))}, nil
 		})},
 	}}
 	items, err := engine.suggestions(context.Background(), " 永 & 世 ")
-	if err != nil || len(items) != 2 || items[0] != "永世长青" || items[1] != "永冬之下" {
+	if err != nil || len(items) != 2 || items[0] != "永世長青" || items[1] != "永冬之下" {
 		t.Fatalf("unexpected suggestions: %v %v", items, err)
 	}
 	if _, err := engine.suggestions(context.Background(), strings.Repeat("永", 101)); err == nil {

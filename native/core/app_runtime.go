@@ -309,7 +309,7 @@ func nativeDramaCategory(drama Drama) string {
 		return category
 	}
 	switch drama.ChannelName {
-	case "真人剧", "短剧", "漫剧", "AI 剧", "AI剧", "AI 短剧", "AI 漫剧", "AI 换脸", "AI 魔改":
+	case "真人劇", "短劇", "漫劇", "AI 劇", "AI劇", "AI 短劇", "AI 漫劇", "AI 換脸", "AI 魔改":
 		return drama.ChannelName
 	}
 	return ""
@@ -317,7 +317,7 @@ func nativeDramaCategory(drama Drama) string {
 
 func newNativeEngine(directory string) (*nativeEngine, error) {
 	if !filepath.IsAbs(directory) {
-		return nil, errors.New("应用数据目录无效")
+		return nil, errors.New("應用数据目錄無效")
 	}
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return nil, err
@@ -339,7 +339,7 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 	d.client = &http.Client{Transport: newHuangguoBrowserTransport(cdn, d), Timeout: 120 * time.Second,
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
-				return errors.New("站源重定向次数过多")
+				return errors.New("站源重定向次数過多")
 			}
 			if len(via) > 0 && !strings.EqualFold(request.URL.Host, via[0].URL.Host) {
 				request.Header.Del("X-Preview-Token")
@@ -359,18 +359,18 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 func NativeRequest(raw string) (result string) {
 	defer func() {
 		if recover() != nil {
-			result = `{"protocolVersion":1,"ok":false,"error":"本地核心处理失败，请重试","code":"internal_error"}`
+			result = `{"protocolVersion":1,"ok":false,"error":"本地核心處理失敗，請重試","code":"internal_error"}`
 		}
 	}()
 	var input nativeInput
 	decoder := json.NewDecoder(strings.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if len(raw) > 1<<20 || decoder.Decode(&input) != nil {
-		return `{"protocolVersion":1,"ok":false,"error":"请求格式无效","code":"invalid_request"}`
+		return `{"protocolVersion":1,"ok":false,"error":"請求格式無效","code":"invalid_request"}`
 	}
 	var trailing any
 	if decoder.Decode(&trailing) != io.EOF {
-		return `{"protocolVersion":1,"ok":false,"error":"请求格式无效","code":"invalid_request"}`
+		return `{"protocolVersion":1,"ok":false,"error":"請求格式無效","code":"invalid_request"}`
 	}
 	if input.ProtocolVersion != nativeProtocolVersion {
 		return `{"protocolVersion":1,"ok":false,"error":"應用與原生核心通訊版本不一致，請使用同一版本的完整安裝包","code":"protocol_version"}`
@@ -431,7 +431,7 @@ func NativeRequest(raw string) (result string) {
 						record.RetryAt = backoff.until
 					}
 					if !record.Running {
-						record.Stage, record.FinishedAt = "访问失败", time.Now()
+						record.Stage, record.FinishedAt = "访問失敗", time.Now()
 					}
 				})
 			}
@@ -441,7 +441,7 @@ func NativeRequest(raw string) (result string) {
 	}
 	body, marshalErr := json.Marshal(envelope)
 	if marshalErr != nil {
-		return `{"protocolVersion":1,"ok":false,"error":"无法读取站源返回的数据","code":"response_encoding"}`
+		return `{"protocolVersion":1,"ok":false,"error":"無法讀取站源返回的数据","code":"response_encoding"}`
 	}
 	return string(body)
 }
@@ -478,7 +478,7 @@ func nativeDispatch(input nativeInput) (any, error) {
 	engine := nativeState.engine
 	nativeState.Unlock()
 	if engine == nil {
-		return nil, errors.New("应用核心尚未就绪，请重新打开应用")
+		return nil, errors.New("應用核心尚未就绪，請重新打开應用")
 	}
 	duration := 60 * time.Second
 	if input.Action == "moveDownloads" || input.Action == "downloadMP4" && input.Command == "commit" {
@@ -502,11 +502,11 @@ func nativeDispatch(input nativeInput) (any, error) {
 func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput) (nativeCatalogResult, error) {
 	source := canonicalProviderSource(input.Source)
 	if !isHuangguoProviderSource(source) {
-		return nativeCatalogResult{}, errors.New("请选择有效站源")
+		return nativeCatalogResult{}, errors.New("請選擇有效站源")
 	}
 	category := strings.TrimSpace(input.Category)
 	if !validNativeCategory(source, category) {
-		return nativeCatalogResult{}, errors.New("内容分类无效")
+		return nativeCatalogResult{}, errors.New("内容分類無效")
 	}
 	cacheKey := nativeCatalogKey(source, category)
 	if err := ctx.Err(); err != nil {
@@ -580,7 +580,7 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 			result.HasMore = searchPage.HasMore
 			result.Warning = joinNativeWarnings(result.Warning, searchPage.Warning)
 			if searchPage.Limited && result.Warning == "" {
-				result.Warning = "已显示当前可获取的匹配结果，使用更完整的剧名可继续查找"
+				result.Warning = "已显示當前可獲取的匹配結果，使用更完整的劇名可继续查找"
 			}
 			if source == sourceHongguo {
 				result.Page = 1
@@ -626,7 +626,7 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 	}
 	adapter, ok := nativeProviderForSource(source)
 	if !ok {
-		return result, errors.New("请选择有效站源")
+		return result, errors.New("請選擇有效站源")
 	}
 	pageResult, err := adapter.catalogPage(ctx, engine, page, category)
 	items := pageResult.Items
@@ -637,7 +637,7 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 		return result, err
 	}
 	if len(items) == 0 && page == 1 && source != sourceHuangju && !isMovieCatalogSource(source) {
-		return result, errors.New("站源暂未返回剧集，请稍后刷新")
+		return result, errors.New("站源暫未返回劇集，請稍后刷新")
 	}
 	if err != nil {
 		result.Warning = publicError(err).Error()
@@ -667,7 +667,7 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 		result.replaceCache = page == 1 && oldFilterVersion < nativeMoviePlayableFilterVersion
 	}
 	if len(nativeItems) == 0 && len(pageResult.Items) == 0 && page == 1 && source != sourceHuangju {
-		return result, errors.New("站源暂未返回剧集，请稍后刷新")
+		return result, errors.New("站源暫未返回劇集，請稍后刷新")
 	}
 	seen := map[string]bool{}
 	if result.aiPageMode != "" && page > 1 {
@@ -694,11 +694,11 @@ func (engine *nativeEngine) nativeCatalog(ctx context.Context, input nativeInput
 func (engine *nativeEngine) nativeDetail(ctx context.Context, drama nativeDrama) (any, error) {
 	source, sourceID, valid := splitProviderDramaID(drama.ID)
 	if !valid {
-		return nil, errors.New("剧集信息无效，请刷新剧库")
+		return nil, errors.New("劇集信息無效，請刷新劇庫")
 	}
 	adapter, ok := nativeProviderForSource(source)
 	if !ok {
-		return nil, errors.New("请选择有效站源")
+		return nil, errors.New("請選擇有效站源")
 	}
 	if source == sourceHuangguoAI {
 		expected := drama.Episodes
@@ -728,9 +728,9 @@ func (engine *nativeEngine) nativeDetail(ctx context.Context, drama nativeDrama)
 		return nil, err
 	}
 	if len(chapters) == 0 {
-		return nil, errors.New("该剧暂时没有可播放的分集")
+		return nil, errors.New("该劇暫時没有可播放的分集")
 	}
-	if title != "" && title != "短剧" {
+	if title != "" && title != "短劇" {
 		drama.Title = title
 	}
 	if raw.ID == drama.ID {
@@ -762,7 +762,7 @@ func (engine *nativeEngine) nativeDetail(ctx context.Context, drama nativeDrama)
 
 func (engine *nativeEngine) nativeResolve(ctx context.Context, input nativeInput) (nativePlan, error) {
 	if _, _, valid := splitProviderDramaID(input.Drama.ID); !valid {
-		return nativePlan{}, errors.New("剧集信息无效")
+		return nativePlan{}, errors.New("劇集信息無效")
 	}
 	if !input.Force && engine.downloads != nil {
 		if plan, found, err := engine.downloads.localPlan(input.Drama.ID, input.Index, input.Chapter); found || err != nil {

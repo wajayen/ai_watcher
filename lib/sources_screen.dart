@@ -439,7 +439,7 @@ class _SourcesScreenState extends State<SourcesScreen> with RouteAware {
               ),
               const SizedBox(height: 8),
               Text(
-                '${status?.stage ?? '准备中'}${(status?.total ?? 0) > 0 ? ' · ${status!.completed}/${status.total}' : ''}',
+                '${status?.stage ?? '准備中'}${(status?.total ?? 0) > 0 ? ' · ${status!.completed}/${status.total}' : ''}',
               ),
             ] else if (status != null && status.stage.isNotEmpty) ...[
               const SizedBox(height: 12),

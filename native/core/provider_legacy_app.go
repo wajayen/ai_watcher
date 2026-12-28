@@ -20,7 +20,7 @@ func (d *Downloader) fetchLegacyCatalogCategoryPage(ctx context.Context, page in
 		return nil, false, err
 	}
 	if len(tabs) == 0 {
-		return nil, false, errors.New("黄果旧 API 未返回可用分类")
+		return nil, false, errors.New("黄果舊 API 未返回可用分類")
 	}
 	pageSize := max(1, d.cfg.PageSize)
 	seen := map[string]bool{}
@@ -68,7 +68,7 @@ func (d *Downloader) fetchLegacyCatalogCategoryPage(ctx context.Context, page in
 			found = found || tab.ID == category
 		}
 		if !found {
-			return nil, false, errors.New("此分类已调整，请刷新分类列表")
+			return nil, false, errors.New("此分類已调整，請刷新分類列表")
 		}
 	}
 	return items, hasMore, errors.Join(failures...)
@@ -105,7 +105,7 @@ func (d *Downloader) fetchLegacyDetail(ctx context.Context, sourceID string) (Dr
 	drama := detail.Drama
 	drama.Title, drama.Name = detail.Title, detail.Name
 	if drama.ID != "" && drama.ID != sourceID && drama.ID != providerDramaID(sourceCloudFront, sourceID) {
-		return Drama{}, nil, errors.New("黄果旧版详情与请求剧集不符")
+		return Drama{}, nil, errors.New("黄果舊版详情与請求劇集不符")
 	}
 	drama.ID, drama.Source, drama.SourceID = providerDramaID(sourceCloudFront, sourceID), sourceCloudFront, sourceID
 	for _, cover := range []any{drama.CoverURL, drama.CoverURLSnake, drama.Cover, drama.ImageURL, drama.ImageURLSnake, drama.Image, drama.Img, drama.Pic, drama.Poster} {
@@ -126,7 +126,7 @@ func (d *Downloader) resolveLegacyMedia(ctx context.Context, task Task) (provide
 		var err error
 		key, err = hex.DecodeString(d.cfg.AESKeyHex)
 		if err != nil || len(key) != 16 {
-			return providerMedia{}, errors.New("aesKeyHex 必须是 16 字节 AES 密钥的 hex 编码")
+			return providerMedia{}, errors.New("aesKeyHex 必须是 16 字節 AES 密钥的 hex 編碼")
 		}
 	}
 	for attempt := 0; attempt < 2; attempt++ {
@@ -155,5 +155,5 @@ func (d *Downloader) resolveLegacyMedia(ctx context.Context, task Task) (provide
 		}
 		return providerMedia{URL: finalURL, Playlist: playlist, Referer: legacyFrontendURL + "/", HLSKey: key, Duration: m3u8Duration(playlist)}, nil
 	}
-	return providerMedia{}, errors.New("黄果旧 API 的播放会话已失效，请稍后重试")
+	return providerMedia{}, errors.New("黄果舊 API 的播放會话已失效，請稍后重試")
 }

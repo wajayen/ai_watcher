@@ -21,15 +21,15 @@ type rankingBoard struct {
 }
 
 var rankingBoards = []rankingBoard{
-	{ID: "hongguo-hot", Source: sourceHongguo, Name: "总热播榜", Description: "红果观看、互动等综合热度；每日更新。", path: "hot-drama", upstreamKey: "hongguo"},
-	{ID: "hongguo-real", Source: sourceHongguo, Name: "真人剧榜", Description: "红果真人剧热播榜；每日更新。", path: "hot-real-drama", upstreamKey: "real"},
-	{ID: "hongguo-comic", Source: sourceHongguo, Name: "漫剧榜", Description: "红果漫剧热播榜；每日更新。", path: "hot-comic-drama", upstreamKey: "comic"},
-	{ID: "hongguo-ai", Source: sourceHongguo, Name: "AI剧榜", Description: "红果 AI 剧热播榜；每日更新。", path: "hot-ai-drama", upstreamKey: "ai"},
-	{ID: "huangdou-all", Source: sourceHuangdou, Name: "总榜", Description: "黄豆短剧总榜，保留站点返回的顺序。", upstreamKey: "all"},
+	{ID: "hongguo-hot", Source: sourceHongguo, Name: "总热播榜", Description: "红果观看、互動等综合热度；每日更新。", path: "hot-drama", upstreamKey: "hongguo"},
+	{ID: "hongguo-real", Source: sourceHongguo, Name: "真人劇榜", Description: "红果真人劇热播榜；每日更新。", path: "hot-real-drama", upstreamKey: "real"},
+	{ID: "hongguo-comic", Source: sourceHongguo, Name: "漫劇榜", Description: "红果漫劇热播榜；每日更新。", path: "hot-comic-drama", upstreamKey: "comic"},
+	{ID: "hongguo-ai", Source: sourceHongguo, Name: "AI劇榜", Description: "红果 AI 劇热播榜；每日更新。", path: "hot-ai-drama", upstreamKey: "ai"},
+	{ID: "huangdou-all", Source: sourceHuangdou, Name: "总榜", Description: "黄豆短劇总榜，保留站点返回的顺序。", upstreamKey: "all"},
 	{ID: "huangdou-mogai", Source: sourceHuangdou, Name: "魔改榜", Description: "黄豆站点魔改榜。", upstreamKey: "mogai"},
 	{ID: "huangdou-search", Source: sourceHuangdou, Name: "搜索榜", Description: "黄豆站点搜索榜。", upstreamKey: "search"},
 	{ID: "huangdou-favorite", Source: sourceHuangdou, Name: "收藏榜", Description: "黄豆站点收藏榜。", upstreamKey: "favorite"},
-	{ID: "huangdou-finish", Source: sourceHuangdou, Name: "完结榜", Description: "黄豆站点完结榜。", upstreamKey: "finish"},
+	{ID: "huangdou-finish", Source: sourceHuangdou, Name: "完結榜", Description: "黄豆站点完結榜。", upstreamKey: "finish"},
 	{ID: "huangguo-hot", Source: sourceHuangguoAI, Name: "热播榜", Description: "黄果站点热播 TOP 20；每日更新。", path: "hot"},
 	{ID: "huangguo-recommend", Source: sourceHuangguoAI, Name: "推荐榜", Description: "黄果站点推荐 TOP 20。", path: "recommend"},
 	{ID: "huangguo-potential", Source: sourceHuangguoAI, Name: "潜力榜", Description: "黄果站点潜力 TOP 20。", path: "potential"},
@@ -134,7 +134,7 @@ func (d *Downloader) loadRankingPage(ctx context.Context, board rankingBoard, pa
 	} else if exists && ctx.Err() == nil && time.Since(cached.FetchedAt) >= 0 && time.Since(cached.FetchedAt) < 24*time.Hour {
 		result = cloneRankingPage(cached)
 		result.Stale = true
-		result.Warning = "站点暂不可用，显示上次取得的榜单，请稍后刷新。"
+		result.Warning = "站点暫不可用，显示上次取得的榜單，請稍后刷新。"
 		err = nil
 	}
 	pending.page, pending.err = cloneRankingPage(result), err
@@ -161,7 +161,7 @@ func (d *Downloader) fetchRankingPage(ctx context.Context, board rankingBoard, p
 		return parseHuangdouRanking(decoded, page)
 	case sourceHuangguoAI:
 		if page != 1 {
-			return rankingPage{}, errors.New("该榜单只有一页")
+			return rankingPage{}, errors.New("该榜單只有一頁")
 		}
 		pageURL := d.providerBaseURL(sourceHuangguoAI) + "/ranks/" + board.path + "/"
 		body, err := d.fetchProviderText(ctx, pageURL, d.providerBaseURL(sourceHuangguoAI)+"/")
@@ -170,6 +170,6 @@ func (d *Downloader) fetchRankingPage(ctx context.Context, board rankingBoard, p
 		}
 		return parseHuangguoRanking(body, board)
 	default:
-		return rankingPage{}, fmt.Errorf("不支持的榜单站源 %s", board.Source)
+		return rankingPage{}, fmt.Errorf("不支持的榜單站源 %s", board.Source)
 	}
 }

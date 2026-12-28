@@ -23,7 +23,7 @@ func validNativeRead(input nativeInput) bool {
 
 func (engine *nativeEngine) beginRead(ctx context.Context, input nativeInput) (context.Context, func(), error) {
 	if !validNativeRead(input) {
-		return nil, nil, errors.New("请求标记无效")
+		return nil, nil, errors.New("請求標記無效")
 	}
 	engine.readMu.Lock()
 	defer engine.readMu.Unlock()
@@ -36,7 +36,7 @@ func (engine *nativeEngine) beginRead(ctx context.Context, input nativeInput) (c
 		previous.cancel()
 	}
 	if engine.readCount >= 16 || len(engine.reads) >= 128 && previous.sequence == 0 {
-		return nil, nil, errors.New("正在处理的请求较多，请稍后重试")
+		return nil, nil, errors.New("正在處理的請求较多，請稍后重試")
 	}
 	work, cancel := context.WithCancel(ctx)
 	engine.reads[input.Session] = nativeReadRequest{sequence: input.Sequence, cancel: cancel, updated: time.Now()}

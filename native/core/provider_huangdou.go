@@ -87,7 +87,7 @@ func (d *Downloader) fetchHuangdouChapters(ctx context.Context, sourceID string)
 		count = len(episodes)
 	}
 	if count <= 0 || count > 10000 {
-		return title, nil, fmt.Errorf("黄豆返回了无效集数: %d", count)
+		return title, nil, fmt.Errorf("黄豆返回了無效集数: %d", count)
 	}
 	chapters := make([]Chapter, 0, count)
 	if len(episodes) > 0 {
@@ -122,7 +122,7 @@ func (d *Downloader) resolveHuangdouPlayback(ctx context.Context, client *huangd
 	if rawKey := mapString(data, "hls_key"); rawKey != "" {
 		key, err := hex.DecodeString(rawKey)
 		if err != nil || len(key) != aes.BlockSize {
-			return providerMedia{}, errors.New("黄豆返回了无效的 HLS 密钥")
+			return providerMedia{}, errors.New("黄豆返回了無效的 HLS 密钥")
 		}
 		result.HLSKey = key
 	}
@@ -182,7 +182,7 @@ type huangdouAPIError struct {
 
 func (failure *huangdouAPIError) Error() string {
 	if failure.code != "preview" && isHuangdouAccessError(failure) {
-		return failure.message + "（站点权限限制，已停止自动重试；切换代理不会解锁）"
+		return failure.message + "（站点權限限制，已停止自動重試；切換代理不會解鎖）"
 	}
 	return failure.message
 }
@@ -290,7 +290,7 @@ func (c *huangdouAPIClient) callOnce(ctx context.Context, path string, data map[
 	}
 	if envelope, ok := decoded.(map[string]any); ok {
 		if status := mapString(envelope, "status"); status != "" && status != "y" {
-			return &huangdouAPIError{code: mapString(envelope, "errorCode", "error_code", "code"), message: "黄豆接口拒绝请求: " + firstNonEmpty(mapString(envelope, "msg", "message", "error"), status)}
+			return &huangdouAPIError{code: mapString(envelope, "errorCode", "error_code", "code"), message: "黄豆接口拒绝請求: " + firstNonEmpty(mapString(envelope, "msg", "message", "error"), status)}
 		}
 	}
 	c.d.providerMu.Lock()
@@ -315,7 +315,7 @@ func huangdouKey(rid string) ([]byte, error) {
 
 func huangdouDecode(blob, key []byte) (any, error) {
 	if len(blob) > providerMaxBodyBytes {
-		return nil, errors.New("黄豆响应过大")
+		return nil, errors.New("黄豆響應過大")
 	}
 	if json.Valid(blob) {
 		var direct any
@@ -344,12 +344,12 @@ func huangdouDecode(blob, key []byte) (any, error) {
 			return nil, err
 		}
 		if len(plain) > providerMaxBodyBytes {
-			return nil, errors.New("黄豆解压后响应过大")
+			return nil, errors.New("黄豆解壓后響應過大")
 		}
 	}
 	var decoded any
 	if !json.Valid(plain) {
-		return nil, errors.New("黄豆响应格式异常")
+		return nil, errors.New("黄豆響應格式异常")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(plain))
 	decoder.UseNumber()
@@ -397,8 +397,8 @@ func huangdouDramaFromMap(item map[string]any) Drama {
 			remark = "全" + eps + "集"
 		}
 	}
-	category := firstNonEmpty(mapString(item, "category", "category_name", "categoryName"), "未分类")
-	return Drama{VIP: huangdouVIPFlag(item), ID: providerDramaID(sourceHuangdou, sourceID), Source: sourceHuangdou, SourceID: sourceID, Title: title, Name: title, Desc: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Intro: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Cover: cover, CoverURL: cover, CategoryName: category, ChannelName: "黄豆短剧", Remark: remark, TotalEpisode: mapString(item, "episode_count"), EpisodeCount: mapString(item, "episode_count"), Tags: mapStringSlice(item, "tags"), ReleaseStatus: releaseStatus, Heat: mapString(item, "hot_rate"), Views: normalizeViews(mapString(item, "click")), OnlineDate: providerReleaseDate(mapString(item, "issue_date"))}
+	category := firstNonEmpty(mapString(item, "category", "category_name", "categoryName"), "未分類")
+	return Drama{VIP: huangdouVIPFlag(item), ID: providerDramaID(sourceHuangdou, sourceID), Source: sourceHuangdou, SourceID: sourceID, Title: title, Name: title, Desc: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Intro: firstNonEmpty(mapString(item, "description"), mapString(item, "summary")), Cover: cover, CoverURL: cover, CategoryName: category, ChannelName: "黄豆短劇", Remark: remark, TotalEpisode: mapString(item, "episode_count"), EpisodeCount: mapString(item, "episode_count"), Tags: mapStringSlice(item, "tags"), ReleaseStatus: releaseStatus, Heat: mapString(item, "hot_rate"), Views: normalizeViews(mapString(item, "click")), OnlineDate: providerReleaseDate(mapString(item, "issue_date"))}
 }
 
 func huangdouPlaybackRoutes(data map[string]any, media providerMedia) []providerMedia {

@@ -48,7 +48,7 @@ func (credentials *providerMediaCredentials) apply(request *http.Request) error 
 	}
 	if providerMediaOrigin(request.URL) == credentials.origin {
 		if !credentials.expires.IsZero() && !time.Now().Before(credentials.expires) {
-			return errors.New("播放凭证已过期，请重新解析播放")
+			return errors.New("播放凭證已過期，請重新解析播放")
 		}
 		request.Header.Set("Cookie", credentials.cookie)
 	}
@@ -61,7 +61,7 @@ func (credentials *providerMediaCredentials) client(client *http.Client) *http.C
 	previousRedirect := client.CheckRedirect
 	scoped.CheckRedirect = func(request *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
-			return errors.New("媒体重定向过多")
+			return errors.New("媒体重定向過多")
 		}
 		if previousRedirect != nil {
 			if err := previousRedirect(request, via); err != nil {

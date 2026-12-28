@@ -131,7 +131,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
   }
 
   String _permissionsLabel(LocalProfile profile) {
-    if (profile.admin) return '管理员 · 全部权限';
+    if (profile.admin) return '管理员 · 全部權限';
     final sources = profile.sources
         .where(SourceSite.isAvailable)
         .map((id) => SourceSite.byId(id).name)

@@ -216,7 +216,7 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 		if comment {
 			commentNonce, err = newHongguoCommentNonce()
 			if err != nil {
-				return nil, errors.New("无法准备红果文字请求")
+				return nil, errors.New("無法准備红果文字請求")
 			}
 			request.Header.Set("Comment-Source", "601")
 			request.Header.Set("Server-Channel", "1000")
@@ -287,7 +287,7 @@ func (downloader *Downloader) hongguoAppRequest(ctx context.Context, method, pat
 		}
 		code := firstNonEmpty(mapString(result, "code", "Code", "status_code"), mapString(nestedMap(result, "BaseResp"), "StatusCode"))
 		if code != "" && code != "0" {
-			return nil, fmt.Errorf("红果 App 接口暂不可用（%s）", truncate(code, 20))
+			return nil, fmt.Errorf("红果 App 接口暫不可用（%s）", truncate(code, 20))
 		}
 		return result, nil
 	}

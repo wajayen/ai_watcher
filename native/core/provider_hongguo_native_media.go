@@ -19,7 +19,7 @@ import (
 
 func (downloader *Downloader) resolveHongguoAppMedia(ctx context.Context, videoID string) (providerMedia, error) {
 	if !hongguoNumericID.MatchString(videoID) {
-		return providerMedia{}, errors.New("红果视频 ID 无效")
+		return providerMedia{}, errors.New("红果視頻 ID 無效")
 	}
 	legacyPayload := map[string]any{
 		"video_id": videoID, "content_type": 1,
@@ -346,7 +346,7 @@ func selectHongguoAppMedia(model map[string]any) (providerMedia, error) {
 	if keyErr != nil {
 		return providerMedia{}, fmt.Errorf("红果 App 媒体密钥不可用: %w", keyErr)
 	}
-	return providerMedia{}, errors.New("红果 App 未返回兼容的媒体，已跳过不支持的编码")
+	return providerMedia{}, errors.New("红果 App 未返回兼容的媒体，已跳過不支持的編碼")
 }
 
 func hongguoMediaAddresses(info map[string]any) []string {

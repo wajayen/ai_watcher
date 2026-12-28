@@ -35,7 +35,7 @@ type hongguoRankingContent struct {
 }
 
 func parseHongguoRanking(body string, board rankingBoard, page int) (rankingPage, error) {
-	failure := errors.New("红果榜单格式或分页已变化，请稍后重试")
+	failure := errors.New("红果榜單格式或分頁已變化，請稍后重試")
 	loaderKey := "rank_" + board.path + "/page"
 	loader := nestedMap(parseRouterData(body), "loaderData", loaderKey)
 	if mapString(loader, "rankKey") != board.upstreamKey || mapString(loader, "pageNum") != strconv.Itoa(page) {
@@ -102,10 +102,10 @@ func parseHuangdouRanking(decoded any, page int) (rankingPage, error) {
 	data := huangdouDataMap(decoded)
 	rows, valid := data["list"].([]any)
 	if !valid {
-		return rankingPage{}, errors.New("黄豆未返回有效榜单")
+		return rankingPage{}, errors.New("黄豆未返回有效榜單")
 	}
 	if len(rows) > 20 {
-		return rankingPage{}, errors.New("黄豆榜单分页格式已变化")
+		return rankingPage{}, errors.New("黄豆榜單分頁格式已變化")
 	}
 	result := rankingPage{Items: make([]rankingItem, 0, len(rows)), HasMore: len(rows) == 20}
 	seen := map[string]bool{}
@@ -114,7 +114,7 @@ func parseHuangdouRanking(decoded any, page int) (rankingPage, error) {
 		id := strings.TrimPrefix(firstNonEmpty(mapString(row, "id"), mapString(row, "drama_id")), "rp_")
 		title := mapString(row, "name", "title", "t")
 		if !valid || !rankingSourceID.MatchString(id) || strings.TrimSpace(title) == "" || seen[id] {
-			return rankingPage{}, errors.New("黄豆榜单包含无效或重复条目")
+			return rankingPage{}, errors.New("黄豆榜單包含無效或重復条目")
 		}
 		seen[id] = true
 		drama := huangdouDramaFromMap(row)
@@ -130,7 +130,7 @@ func parseHuangdouRanking(decoded any, page int) (rankingPage, error) {
 }
 
 func parseHuangguoRanking(body string, board rankingBoard) (rankingPage, error) {
-	failure := errors.New("黄果未返回有效榜单，可能是页面结构变化")
+	failure := errors.New("黄果未返回有效榜單，可能是頁面結构變化")
 	for _, match := range rankingJSONLD.FindAllStringSubmatch(body, -1) {
 		var schema struct {
 			Graph []struct {

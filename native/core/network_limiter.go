@@ -35,7 +35,7 @@ func (backoff *requestBackoff) Error() string {
 		reason = "：" + backoff.reason
 	}
 	seconds := max(1, int(time.Until(backoff.until).Seconds()+0.999))
-	return fmt.Sprintf("%s HTTP %d%s，请在 %d 秒后重试", backoff.host, backoff.status, reason, seconds)
+	return fmt.Sprintf("%s HTTP %d%s，請在 %d 秒后重試", backoff.host, backoff.status, reason, seconds)
 }
 
 func catalogResponseBlockReason(response *http.Response, body []byte) string {
@@ -45,9 +45,9 @@ func catalogResponseBlockReason(response *http.Response, body []byte) string {
 	page := strings.ToLower(string(body))
 	reason := ""
 	if strings.Contains(page, "cloudflare") && (strings.Contains(page, "sorry, you have been blocked") || strings.Contains(page, "you are unable to access")) {
-		reason = "Cloudflare 拒绝了当前请求"
+		reason = "Cloudflare 拒绝了當前請求"
 	} else if strings.EqualFold(response.Header.Get("Cf-Mitigated"), "challenge") || strings.Contains(page, "_cf_chl_opt") || strings.Contains(page, "<title>just a moment") && strings.Contains(page, "cloudflare") {
-		reason = "站点要求浏览器验证，当前请求无法通过"
+		reason = "站点要求浏覽器驗證，當前請求無法通過"
 	}
 	return reason
 }

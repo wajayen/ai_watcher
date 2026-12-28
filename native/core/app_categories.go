@@ -26,8 +26,8 @@ var nativeCategoryRequest = func(ctx context.Context, client *http.Client, req *
 }
 
 var nativeAICategories = []nativeCategory{
-	{ID: "ai-duanju", Name: "AI 短剧"},
-	{ID: "ai-manju", Name: "AI 漫剧"},
+	{ID: "ai-duanju", Name: "AI 短劇"},
+	{ID: "ai-manju", Name: "AI 漫劇"},
 }
 
 const nativeCategoryCacheTTL = 5 * time.Minute
@@ -103,7 +103,7 @@ func (engine *nativeEngine) nativeCategories(ctx context.Context, source string,
 	source = canonicalProviderSource(source)
 	adapter, ok := nativeProviderForSource(source)
 	if !ok {
-		return nil, errors.New("请选择有效站源")
+		return nil, errors.New("請選擇有效站源")
 	}
 	return adapter.categoryOptions(ctx, engine, source, force)
 }
@@ -122,13 +122,13 @@ func (engine *nativeEngine) liveCategories(ctx context.Context, source string, f
 	}
 	adapter, ok := nativeProviderForSource(source)
 	if !ok {
-		return nil, errors.New("请选择有效站源")
+		return nil, errors.New("請選擇有效站源")
 	}
 	discovered, err := adapter.categories(ctx, engine, force)
 	discovered = normalizeNativeCategories(source, discovered)
 	if err != nil || len(discovered) == 0 {
 		if err == nil {
-			err = errors.New("站源暂未返回内容分类，请稍后重试")
+			err = errors.New("站源暫未返回内容分類，請稍后重試")
 		}
 		engine.mu.Lock()
 		delete(engine.categoryOptions, source)
@@ -177,7 +177,7 @@ func (d *Downloader) fetchHuangguoAICategories(ctx context.Context) ([]nativeCat
 	}
 	links := parseHuangguoAICategories(body)
 	if len(links) == 0 {
-		return nil, errors.New("黄果 AI 页面未返回有效分类")
+		return nil, errors.New("黄果 AI 頁面未返回有效分類")
 	}
 	valid := make([]nativeCategory, 0, len(links))
 	for _, category := range links {
@@ -191,7 +191,7 @@ func (d *Downloader) fetchHuangguoAICategories(ctx context.Context) ([]nativeCat
 		}
 	}
 	if len(valid) == 0 {
-		return nil, errors.New("黄果 AI 来源未返回可用分类")
+		return nil, errors.New("黄果 AI 来源未返回可用分類")
 	}
 	return valid, nil
 }

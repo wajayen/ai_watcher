@@ -206,7 +206,7 @@ func TestLegacyDiscoverySkipsFailedHost(t *testing.T) {
 		t.Fatal("failed host was immediately reselected", next, err)
 	}
 	var wrapped legacyTabList
-	if json.Unmarshal([]byte(`{"list":[{"id":"tab","name":"分类"}]}`), &wrapped) != nil || len(wrapped) != 1 {
+	if json.Unmarshal([]byte(`{"list":[{"id":"tab","name":"分類"}]}`), &wrapped) != nil || len(wrapped) != 1 {
 		t.Fatal("tab format unsupported")
 	}
 }

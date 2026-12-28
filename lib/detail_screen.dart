@@ -881,7 +881,7 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
         if (state != null && state.newEpisodes > 0)
           ActionChip(
-            label: Text('${state.newEpisodes} 集更新 · 标为已读'),
+            label: Text('${state.newEpisodes} 集更新 · 標为已讀'),
             onPressed: () => saveUserChange(
               context,
               () => widget.store.markUpdatesRead(drama.id),

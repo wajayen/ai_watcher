@@ -25,16 +25,16 @@ func TestNativeCategoryAliasesAndDetailPersistence(t *testing.T) {
 		t.Fatal("source name became a category")
 	}
 	engine := sourceFixtureEngine(t, func(request *http.Request) (*http.Response, error) { return nil, errors.New("network forbidden") })
-	drama := nativeDrama{ID: "hongguo:100", Source: sourceHongguo, Title: "旧名称", Category: "旧分类"}
+	drama := nativeDrama{ID: "hongguo:100", Source: sourceHongguo, Title: "舊名稱", Category: "舊分類"}
 	engine.catalogs[sourceHongguo] = []nativeDrama{drama}
 	engine.catalogs["hongguo|short_play"] = []nativeDrama{drama}
-	engine.categoryOptions = map[string][]nativeCategory{sourceHuangguoVideo: {{ID: "2", Name: "合成分类"}}}
-	drama.Title, drama.Category = "新名称", "新分类"
+	engine.categoryOptions = map[string][]nativeCategory{sourceHuangguoVideo: {{ID: "2", Name: "合成分類"}}}
+	drama.Title, drama.Category = "新名稱", "新分類"
 	engine.saveDetailMetadata(drama)
 	restored := &nativeEngine{directory: engine.directory, catalogs: map[string][]nativeDrama{}, catalogStates: map[string]nativeCatalogState{}}
 	restored.loadCatalogCache()
 	for _, key := range []string{sourceHongguo, "hongguo|short_play"} {
-		if restored.catalogs[key][0].Category != "新分类" || restored.catalogs[key][0].Title != "新名称" {
+		if restored.catalogs[key][0].Category != "新分類" || restored.catalogs[key][0].Title != "新名稱" {
 			t.Fatal("category copy lost metadata")
 		}
 	}
@@ -126,7 +126,7 @@ func TestNativeHEICPreparationUsesBoundedSyntheticData(t *testing.T) {
 
 func TestNativeCoverMetadataRejectsOtherDramaAndKeepsCurrentHost(t *testing.T) {
 	patch := Drama{ID: "huangguoai:100", Source: sourceHuangguoAI, SourceID: "100"}
-	body := `<script type="application/ld+json">{"@type":"VideoObject","url":"/detail/100/","name":"合成剧目","thumbnailUrl":"https://new-cover.example.test/synthetic.jpg"}</script>`
+	body := `<script type="application/ld+json">{"@type":"VideoObject","url":"/detail/100/","name":"合成劇目","thumbnailUrl":"https://new-cover.example.test/synthetic.jpg"}</script>`
 	fresh, err := parseHuangguoSortDetail(body, "https://huangguoai.com/detail/100/", patch)
 	if err != nil || nativeNormalize(fresh).Cover != "https://new-cover.example.test/synthetic.jpg" {
 		t.Fatal("new image host rejected", err)

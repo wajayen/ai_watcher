@@ -50,8 +50,8 @@ func huangguoClassText(raw, className string) string {
 
 func huangguoTitleNeedsRepair(title, sourceID string) bool {
 	title = strings.TrimSpace(title)
-	return title == "" || title == sourceID || title == "短剧" || title == "搜索" ||
-		huangguoTitleFragment.MatchString(title) || strings.Contains(title, "搜索记录") && strings.Contains(title, "暂无搜索记录")
+	return title == "" || title == sourceID || title == "短劇" || title == "搜索" ||
+		huangguoTitleFragment.MatchString(title) || strings.Contains(title, "搜索記錄") && strings.Contains(title, "暫無搜索記錄")
 }
 
 func firstHuangguoTitle(sourceID string, values ...string) string {

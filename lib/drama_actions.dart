@@ -24,7 +24,7 @@ Future<void> showDramaActions(
     for (final status in FollowStatus.values)
       (
         'status:${status.name}',
-        '标记${status.label}',
+        '標記${status.label}',
         switch (status) {
           FollowStatus.planned => Icons.bookmark_add_outlined,
           FollowStatus.watching => Icons.play_circle_outline,
@@ -34,7 +34,7 @@ Future<void> showDramaActions(
     if (following != null && following.newEpisodes > 0)
       (
         'read',
-        '标记 ${following.newEpisodes} 集更新已读',
+        '標記 ${following.newEpisodes} 集更新已讀',
         Icons.mark_email_read_outlined,
       ),
     if (onDownload != null && store.canDownload)

@@ -9,14 +9,14 @@ import 'models.dart';
 String categoryName(String name) {
   final compact = name.trim().replaceAll(RegExp(r'\s+'), '');
   return switch (compact) {
-    'AI成人短剧' || 'AI短剧' || 'AI短劇' => 'AI 短劇',
-    'AI成人漫剧' || 'AI漫剧' || 'AI漫劇' => 'AI 漫劇',
-    'AI换脸' || 'AI換臉' => 'AI 換臉',
+    'AI成人短劇' || 'AI短劇' || 'AI短劇' => 'AI 短劇',
+    'AI成人漫劇' || 'AI漫劇' || 'AI漫劇' => 'AI 漫劇',
+    'AI換脸' || 'AI換臉' => 'AI 換臉',
     'AI魔改' => 'AI 魔改',
-    'AI剧' || 'AI劇' => 'AI 劇',
-    '真人剧' || '真人劇' => '真人劇',
-    '漫剧' || '漫劇' => '漫劇',
-    '短剧' || '短劇' => '短劇',
+    'AI劇' || 'AI劇' => 'AI 劇',
+    '真人劇' || '真人劇' => '真人劇',
+    '漫劇' || '漫劇' => '漫劇',
+    '短劇' || '短劇' => '短劇',
     '' => '未分類',
     _ => name.trim(),
   };
@@ -25,14 +25,14 @@ String categoryName(String name) {
 String categoryKey(String name) {
   final compact = name.trim().replaceAll(RegExp(r'\s+'), '').toLowerCase();
   return switch (compact) {
-    'ai成人短剧' || 'ai短剧' || 'ai短劇' => 'ai-short-drama',
-    'ai成人漫剧' || 'ai漫剧' || 'ai漫劇' => 'ai-comic-drama',
-    'ai换脸' || 'ai換臉' => 'ai-face-swap',
+    'ai成人短劇' || 'ai短劇' || 'ai短劇' => 'ai-short-drama',
+    'ai成人漫劇' || 'ai漫劇' || 'ai漫劇' => 'ai-comic-drama',
+    'ai換脸' || 'ai換臉' => 'ai-face-swap',
     'ai魔改' => 'ai-remix',
-    'ai剧' || 'ai劇' => 'ai-drama',
-    '真人剧' || '真人劇' => 'live-action-drama',
-    '漫剧' || '漫劇' => 'comic-drama',
-    '短剧' || '短劇' => 'short-drama',
+    'ai劇' || 'ai劇' => 'ai-drama',
+    '真人劇' || '真人劇' => 'live-action-drama',
+    '漫劇' || '漫劇' => 'comic-drama',
+    '短劇' || '短劇' => 'short-drama',
     '' => 'uncategorized',
     _ => compact,
   };

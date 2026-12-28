@@ -24,7 +24,7 @@ type hongguoDetailCall struct {
 
 func (downloader *Downloader) hongguoAppDetail(ctx context.Context, seriesID string) (hongguoDetailEntry, error) {
 	if !hongguoNumericID.MatchString(seriesID) {
-		return hongguoDetailEntry{}, errors.New("红果剧集 ID 无效")
+		return hongguoDetailEntry{}, errors.New("红果劇集 ID 無效")
 	}
 	client := downloader.hongguoClient()
 	client.mu.Lock()
@@ -77,9 +77,9 @@ func parseHongguoAppDetail(result map[string]any, seriesID string) (hongguoDetai
 	detail := nestedMap(result, "data", "video_data")
 	returnedID := mapString(detail, "series_id_str", "series_id")
 	if returnedID != seriesID {
-		return hongguoDetailEntry{}, errors.New("红果 App 未返回所请求的剧集")
+		return hongguoDetailEntry{}, errors.New("红果 App 未返回所請求的劇集")
 	}
-	entry := hongguoDetailEntry{Drama: hongguoDramaFromAny(detail, "短剧")}
+	entry := hongguoDetailEntry{Drama: hongguoDramaFromAny(detail, "短劇")}
 	seen := map[string]bool{}
 	episodes := map[int]bool{}
 	for _, row := range anyList(detail["video_list"]) {
@@ -87,13 +87,13 @@ func parseHongguoAppDetail(result map[string]any, seriesID string) (hongguoDetai
 		videoID := mapString(video, "vid")
 		index, err := strconv.Atoi(mapString(video, "vid_index"))
 		if err != nil || index < 1 || !hongguoNumericID.MatchString(videoID) {
-			return entry, errors.New("红果 App 分集编号或视频 ID 无效")
+			return entry, errors.New("红果 App 分集編號或視頻 ID 無效")
 		}
 		if identifier := mapString(video, "series_id"); identifier != "" && identifier != seriesID {
-			return entry, errors.New("红果 App 返回了其他剧集的分集")
+			return entry, errors.New("红果 App 返回了其他劇集的分集")
 		}
 		if seen[videoID] || episodes[index] {
-			return entry, errors.New("红果 App 返回了重复分集")
+			return entry, errors.New("红果 App 返回了重復分集")
 		}
 		seen[videoID], episodes[index] = true, true
 		entry.Chapters = append(entry.Chapters, Chapter{
@@ -112,11 +112,11 @@ func parseHongguoAppDetail(result map[string]any, seriesID string) (hongguoDetai
 
 func validateHongguoEpisodeList(chapters []Chapter, total int) error {
 	if len(chapters) == 0 || total > len(chapters) {
-		return fmt.Errorf("红果未返回完整分集（已取得 %d 集，标示 %d 集）", len(chapters), total)
+		return fmt.Errorf("红果未返回完整分集（已取得 %d 集，標示 %d 集）", len(chapters), total)
 	}
 	for index, chapter := range chapters {
 		if chapter.EpisodeString(index+1) != strconv.Itoa(index+1) {
-			return errors.New("红果分集列表不连续")
+			return errors.New("红果分集列表不連续")
 		}
 	}
 	return nil

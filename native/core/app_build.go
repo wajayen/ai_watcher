@@ -6,7 +6,7 @@ var buildAllSources = "true"
 var buildVersion = "development"
 var buildIdentity = ""
 
-var errNativeBuildSource = errors.New("当前版本不包含此站源")
+var errNativeBuildSource = errors.New("當前版本不包含此站源")
 
 func nativeSourceAvailable(source string) bool {
 	source = canonicalProviderSource(source)

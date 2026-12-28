@@ -245,7 +245,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     return switch (kind) {
       'tv' => '電視',
       'computer' => '電腦',
-      _ => Platform.isIOS ? 'iPhone' : 'Android 手机',
+      _ => Platform.isIOS ? 'iPhone' : 'Android 手機',
     };
   }
 
@@ -1325,7 +1325,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(
       synchronize(automatic: true).catchError((Object failure) {
         if (run != _run || _disposed) return;
-        syncMessage = '等待重试 · $failure';
+        syncMessage = '等待重試 · $failure';
         _notify();
       }),
     );

@@ -164,7 +164,7 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 		if errors.Is(err, context.DeadlineExceeded) {
 			code = "lan_timeout"
 		}
-		return nil, &nativeLANFailure{code: code, message: fmt.Sprintf("局域网連接失败：%v", err), cause: err}
+		return nil, &nativeLANFailure{code: code, message: fmt.Sprintf("局域網連接失敗：%v", err), cause: err}
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, nativeLANLimit+1))
@@ -241,9 +241,10 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 	peerID, pin := cert.Subject.CommonName, nativeLANFingerprint(cert)
 	if !nativeLANID.MatchString(peerID) || peerID == link.identity.ID ||
 		request.Header.Get("X-Zgj-Device") != peerID ||
-		time.Now().Before(cert.NotBefore) || time.Now().After(cert.NotAfter) ||
+		time.Now().Add(nativeLANClockSkew).Before(cert.NotBefore) ||
+					time.Now().Add(-nativeLANClockSkew).After(cert.NotAfter) ||
 		cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature) != nil {
-		nativeLANWrite(w, http.StatusForbidden, nil, errors.New("設備身份校驗失败"))
+		nativeLANWrite(w, http.StatusForbidden, nil, errors.New("設備身份校驗失敗"))
 		return
 	}
 	select {
@@ -295,11 +296,11 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 	}
 	link.mu.Unlock()
 	if rate.count > 30 || len(request.Header.Get("Authorization")) > 128 {
-		nativeLANWrite(w, http.StatusTooManyRequests, nil, errors.New("設備請求過于频繁"))
+		nativeLANWrite(w, http.StatusTooManyRequests, nil, errors.New("設備請求過于頻繁"))
 		return
 	}
 	if !allowed {
-		nativeLANWrite(w, http.StatusUnauthorized, nil, errors.New("連接或用戶会话已失效，請重新連接"))
+		nativeLANWrite(w, http.StatusUnauthorized, nil, errors.New("連接或用戶會话已失效，請重新連接"))
 		return
 	}
 	if path == "hello" {
@@ -336,7 +337,7 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("設備請求已中断"))
 		return
 	case <-timer.C:
-		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("对方應用未能及时处理請求"))
+		nativeLANWrite(w, http.StatusServiceUnavailable, nil, errors.New("对方應用未能及時處理請求"))
 		return
 	}
 	select {
@@ -356,6 +357,6 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("設備請求已中断"))
 		return
 	case <-timer.C:
-		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("对方應用響應超时，請保持前台并重試"))
+		nativeLANWrite(w, http.StatusGatewayTimeout, nil, errors.New("对方應用響應超時，請保持前台並重試"))
 	}
 }

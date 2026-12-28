@@ -35,7 +35,7 @@ func nativeHongguoRequestForTest(t *testing.T, request *http.Request) nativeHong
 func nativeHongguoResponse(request *http.Request, next int, more bool, session string, ids ...string) *http.Response {
 	rows := make([]map[string]any, 0, len(ids))
 	for _, id := range ids {
-		rows = append(rows, map[string]any{"series_id": id, "title": "合成目录 " + id})
+		rows = append(rows, map[string]any{"series_id": id, "title": "合成目錄 " + id})
 	}
 	body, _ := json.Marshal(map[string]any{"data": map[string]any{
 		"next_offset": next, "has_more": more, "session_id": session, "video_data": rows,
@@ -229,7 +229,7 @@ func TestNativeCatalogPreservesLargeLibraryAndPage501(t *testing.T) {
 	})
 	items := make([]nativeDrama, 6000)
 	for index := range items {
-		items[index] = nativeDrama{ID: fmt.Sprintf("huangguoai:%d", index+1), Source: sourceHuangguoAI, Title: "合成目录"}
+		items[index] = nativeDrama{ID: fmt.Sprintf("huangguoai:%d", index+1), Source: sourceHuangguoAI, Title: "合成目錄"}
 	}
 	key := nativeCatalogKey(sourceHuangguoAI, "ai-duanju")
 	if err := engine.saveCatalogCache(key, &nativeCatalogResult{Items: items, Page: 500, HasMore: true}); err != nil {
@@ -381,7 +381,7 @@ func TestNativeCatalogMetadataSaveExcludesInFlightCursor(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("catalog never reached the in-flight checkpoint")
 	}
-	engine.saveDetailMetadata(nativeDrama{ID: "hongguo:1000", Source: sourceHongguo, Title: "补齐名称"})
+	engine.saveDetailMetadata(nativeDrama{ID: "hongguo:1000", Source: sourceHongguo, Title: "补齐名稱"})
 	restarted := reopenCatalogEngine(t, engine.directory, transport)
 	if cursor := restarted.downloader.hongguoCatalogSnapshot().Feeds["short_play"]; cursor.Offset != 1 {
 		t.Errorf("an unrelated metadata write persisted an uncommitted feed cursor: %+v", cursor)

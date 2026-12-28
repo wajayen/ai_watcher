@@ -88,7 +88,7 @@ func (d *Downloader) hemaSearchBooks(ctx context.Context, keyword string) ([]hem
 		return nil, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("河马短剧备用搜索 HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("河马短劇備用搜索 HTTP %d", resp.StatusCode)
 	}
 	var parsed struct {
 		RetCode int `json:"retCode"`
@@ -97,10 +97,10 @@ func (d *Downloader) hemaSearchBooks(ctx context.Context, keyword string) ([]hem
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
-		return nil, errors.New("河马短剧备用搜索返回了无效数据")
+		return nil, errors.New("河马短劇備用搜索返回了無效数据")
 	}
 	if parsed.RetCode != 0 || len(parsed.Data.BookList) == 0 {
-		return nil, errors.New("河马短剧备用搜索没有命中剧集")
+		return nil, errors.New("河马短劇備用搜索没有命中劇集")
 	}
 	return parsed.Data.BookList, nil
 }
@@ -139,7 +139,7 @@ func (d *Downloader) hemaPageProps(ctx context.Context, path string) (map[string
 	}
 	raw := hemaNextDataRegex.FindStringSubmatch(body)
 	if len(raw) < 2 {
-		return nil, errors.New("河马短剧页面缺少 __NEXT_DATA__ 数据")
+		return nil, errors.New("河马短劇頁面缺少 __NEXT_DATA__ 数据")
 	}
 	var page struct {
 		Props struct {
@@ -147,14 +147,14 @@ func (d *Downloader) hemaPageProps(ctx context.Context, path string) (map[string
 		} `json:"props"`
 	}
 	if err := json.Unmarshal([]byte(raw[1]), &page); err != nil {
-		return nil, errors.New("河马短剧 __NEXT_DATA__ 解析失败")
+		return nil, errors.New("河马短劇 __NEXT_DATA__ 解析失敗")
 	}
 	return page.Props.PageProps, nil
 }
 
 func (d *Downloader) hemaChapters(ctx context.Context, bookID string) ([]hemaChapter, error) {
 	if !hongguoNumericID.MatchString(bookID) {
-		return nil, errors.New("河马短剧剧集 ID 无效")
+		return nil, errors.New("河马短劇劇集 ID 無效")
 	}
 	pageProps, err := d.hemaPageProps(ctx, "/episode/"+bookID)
 	if err != nil {
@@ -162,7 +162,7 @@ func (d *Downloader) hemaChapters(ctx context.Context, bookID string) ([]hemaCha
 	}
 	rawList, ok := pageProps["chapterList"].([]any)
 	if !ok || len(rawList) == 0 {
-		return nil, errors.New("河马短剧该剧集没有播放目录")
+		return nil, errors.New("河马短劇该劇集没有播放目錄")
 	}
 	chapters := make([]hemaChapter, 0, len(rawList))
 	for _, item := range rawList {
@@ -255,7 +255,7 @@ func (d *Downloader) xifanFallbackPlayback(ctx context.Context, title string, in
 		} `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(searchBody), &payload); err != nil {
-		return providerMedia{}, errors.New("西饭短剧备用搜索返回了无效数据")
+		return providerMedia{}, errors.New("西饭短劇備用搜索返回了無效数据")
 	}
 	items := payload.Data.List
 	if len(items) == 0 {
@@ -272,7 +272,7 @@ func (d *Downloader) xifanFallbackPlayback(ctx context.Context, title string, in
 		dramaID = mapString(items[0], "id", "dramaId", "_id")
 	}
 	if dramaID == "" {
-		return providerMedia{}, errors.New("西饭短剧备用搜索没有命中剧集")
+		return providerMedia{}, errors.New("西饭短劇備用搜索没有命中劇集")
 	}
 	watchBody, err := d.fetchProviderText(ctx, xifanAPIBase+"/dramas/"+dramaID+"/watch?index="+strconv.Itoa(max(index, 1)), xifanSiteURL+"/")
 	if err != nil {
@@ -283,7 +283,7 @@ func (d *Downloader) xifanFallbackPlayback(ctx context.Context, title string, in
 		mediaURL = m
 	}
 	if mediaURL == "" {
-		return providerMedia{}, errors.New("西饭短剧备用接口没有返回播放地址")
+		return providerMedia{}, errors.New("西饭短劇備用接口没有返回播放地址")
 	}
 	media := providerMedia{URL: mediaURL, Referer: xifanSiteURL + "/"}
 	if strings.Contains(mediaURL, ".m3u8") {
@@ -297,7 +297,7 @@ func (d *Downloader) xifanFallbackPlayback(ctx context.Context, title string, in
 func (d *Downloader) hongguoFallbackPlayback(ctx context.Context, task Task) (providerMedia, error) {
 	title := strings.TrimSpace(task.DramaTitle)
 	if title == "" {
-		return providerMedia{}, errors.New("红果备用播放缺少剧集名称")
+		return providerMedia{}, errors.New("红果備用播放缺少劇集名稱")
 	}
 	books, hemaErr := d.hemaSearchBooks(ctx, title)
 	if hemaErr == nil {
@@ -316,12 +316,12 @@ func (d *Downloader) hongguoFallbackPlayback(ctx context.Context, task Task) (pr
 	if hemaErr != nil {
 		return providerMedia{}, hemaErr
 	}
-	return providerMedia{}, errors.New("红果备用播放未能取得该集播放地址")
+	return providerMedia{}, errors.New("红果備用播放未能取得该集播放地址")
 }
 
 func (d *Downloader) hongguoFallbackDetail(ctx context.Context, sourceID string) (string, []Chapter, error) {
 	if !hongguoNumericID.MatchString(sourceID) {
-		return "", nil, errors.New("红果备用详情缺少有效的剧集 ID")
+		return "", nil, errors.New("红果備用详情缺少有效的劇集 ID")
 	}
 	chapters, err := d.hemaChapters(ctx, sourceID)
 	if err != nil {

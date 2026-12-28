@@ -229,7 +229,7 @@ func (d *Downloader) resolveProviderMedia(ctx context.Context, task Task) (provi
 				}
 			}
 			if !matched {
-				return providerMedia{}, fmt.Errorf("原章节已变化，请更新该合集后重新下载")
+				return providerMedia{}, fmt.Errorf("原章節已變化，請更新该合集后重新下載")
 			}
 		}
 	}

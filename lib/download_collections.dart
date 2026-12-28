@@ -141,7 +141,7 @@ class DownloadCollectionUpdater extends ChangeNotifier {
       for (var offset = 0; offset < episodes.length; offset += 500) {
         _check(drama.source);
         status =
-            '正在检查 ${drama.title} · ${min(offset + 500, episodes.length)}/${episodes.length} 集';
+            '正在檢查 ${drama.title} · ${min(offset + 500, episodes.length)}/${episodes.length} 集';
         _notify();
         added += await repository.updateDownloadCollection(
           detail,

@@ -30,7 +30,7 @@ func newHongguoProviderAdapter() nativeProviderAdapter {
 			}
 			if len(items) == 0 && err != nil && ctx.Err() == nil && (category == "" || category == "short_play") {
 				var totalPages int
-				items, totalPages, err = engine.downloader.fetchHongguoCategoryPage(ctx, "real-drama?page="+strconv.Itoa(page), "真人剧")
+				items, totalPages, err = engine.downloader.fetchHongguoCategoryPage(ctx, "real-drama?page="+strconv.Itoa(page), "真人劇")
 				hasMore = page < totalPages
 			}
 			return nativeProviderCatalogPage{Items: items, HasMore: hasMore, Hongguo: state}, err
@@ -52,14 +52,14 @@ func newHongguoProviderAdapter() nativeProviderAdapter {
 				if cached := engine.hongguoCatalogSearchMatches(query); len(cached) > 0 {
 					entry.Dramas = cached
 					entry.Limited = true
-					entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果综合搜索接口不可用，已改用本地剧库缓存名称匹配")
+					entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果综合搜索接口不可用，已改用本地劇庫缓存名稱匹配")
 				}
 			}
 			if len(entry.Dramas) == 0 {
 				if fallback, ferr := engine.downloader.hongguoFallbackHemaSearch(ctx, query); ferr == nil && len(fallback) > 0 {
 					entry.Dramas = fallback
 					entry.Limited = true
-					entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果搜索不可用，已改用河马短剧备用搜索按名称匹配")
+					entry.Warning = appendHongguoSearchWarning(entry.Warning, "红果搜索不可用，已改用河马短劇備用搜索按名稱匹配")
 				}
 			}
 			return nativeProviderSearchPage{Items: entry.Dramas, Warning: entry.Warning, Limited: entry.Limited}, err

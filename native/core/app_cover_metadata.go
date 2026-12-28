@@ -14,7 +14,7 @@ var coverMetaTag = regexp.MustCompile(`(?is)<meta\b[^>]*>`)
 func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) (string, error) {
 	source, id, valid := splitProviderDramaID(drama.ID)
 	if !valid {
-		return "", errors.New("无效的剧集 ID")
+		return "", errors.New("無效的劇集 ID")
 	}
 	switch source {
 	case sourceDramasQ, sourceChinaQ, sourceDramaq:
@@ -49,7 +49,7 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 		return address, nil
 	case sourceHongguo:
 		if !hongguoNumericID.MatchString(id) {
-			return "", errors.New("无效的红果剧集 ID")
+			return "", errors.New("無效的红果劇集 ID")
 		}
 		result, err := d.hongguoAppRequest(ctx, http.MethodPost, "/novel/player/video_detail/v1/", nil, map[string]any{"series_id": id})
 		if err != nil {
@@ -57,7 +57,7 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 		}
 		row := nestedMap(result, "data", "video_data")
 		if mapString(row, "series_id_str", "series_id") != id {
-			return "", errors.New("红果详情与请求剧集不符")
+			return "", errors.New("红果详情与請求劇集不符")
 		}
 		return hongguoCoverAddress(mapString(row, "series_cover", "cover")), nil
 	case sourceHuangdou:
@@ -67,7 +67,7 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 		}
 		fresh := nativeNormalize(huangdouDramaFromMap(row))
 		if fresh.ID != drama.ID {
-			return "", errors.New("黄豆详情与请求剧集不符")
+			return "", errors.New("黄豆详情与請求劇集不符")
 		}
 		return fresh.Cover, nil
 	case sourceHuangju:
@@ -75,25 +75,25 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 		return nativeNormalize(fresh).Cover, err
 	case sourceCloudFront:
 		if !rankingSourceID.MatchString(id) {
-			return "", errors.New("无效的黄果剧集 ID")
+			return "", errors.New("無效的黄果劇集 ID")
 		}
 		var raw Drama
 		if err := d.fetchAPI(ctx, "/api/app/playlet/detail/"+url.PathEscape(id), nil, &raw); err != nil {
 			return "", err
 		}
 		if raw.ID != "" && raw.ID != id && raw.ID != drama.ID {
-			return "", errors.New("黄果详情与请求剧集不符")
+			return "", errors.New("黄果详情与請求劇集不符")
 		}
 		for _, value := range []any{raw.Cover, raw.CoverURL, raw.CoverURLSnake, raw.Image, raw.ImageURL, raw.ImageURLSnake, raw.Img, raw.Pic, raw.Picture, raw.Poster, raw.Thumb, raw.Thumbnail} {
 			if address := legacyCoverURL(value); address != "" {
 				return address, nil
 			}
 		}
-		return "", errors.New("详情暂未返回海报地址")
+		return "", errors.New("详情暫未返回海报地址")
 	case sourceHuangguoAI, sourceHuangguoVideo:
 		route := "/detail/" + url.PathEscape(id) + "/"
 		if source == sourceHuangguoAI && !rankingSourceID.MatchString(id) {
-			return "", errors.New("无效的黄果剧集 ID")
+			return "", errors.New("無效的黄果劇集 ID")
 		}
 		if source == sourceHuangguoVideo {
 			parts := strings.Split(id, "/")
@@ -101,7 +101,7 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 				parts = []string{"series", id}
 			}
 			if len(parts) != 2 || (parts[0] != "series" && parts[0] != "video") || !rankingSourceID.MatchString(parts[1]) {
-				return "", errors.New("无效的黄果剧集 ID")
+				return "", errors.New("無效的黄果劇集 ID")
 			}
 			route = "/" + parts[0] + "/" + url.PathEscape(parts[1])
 		}
@@ -119,7 +119,7 @@ func (d *Downloader) nativeCoverAddress(ctx context.Context, drama nativeDrama) 
 		_, fresh, _, err := adapter.detailDrama(ctx, d, id)
 		return nativeNormalize(fresh).Cover, err
 	default:
-		return "", errors.New("该站源暂无封面补齐接口")
+		return "", errors.New("该站源暫無封面补齐接口")
 	}
 }
 

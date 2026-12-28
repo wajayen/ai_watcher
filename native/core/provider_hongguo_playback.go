@@ -43,7 +43,7 @@ type hongguoPlaybackResponse struct {
 
 func (d *Downloader) resolveHongguoPlaybackAPI(ctx context.Context, seriesID, videoID string) (providerMedia, error) {
 	if !hongguoNumericID.MatchString(seriesID) || !hongguoNumericID.MatchString(videoID) {
-		return providerMedia{}, errors.New("红果播放请求缺少有效的剧集 ID")
+		return providerMedia{}, errors.New("红果播放請求缺少有效的劇集 ID")
 	}
 	reference, err := json.Marshal(hongguoPlaybackReference{ContentType: 1004, SeriesID: seriesID, VideoID: videoID, VideoPlatform: 3})
 	if err != nil {
@@ -67,13 +67,13 @@ func (d *Downloader) resolveHongguoPlaybackAPI(ctx context.Context, seriesID, vi
 	}
 	var response hongguoPlaybackResponse
 	if err := json.Unmarshal(decoded, &response); err != nil {
-		return providerMedia{}, errors.New("红果备用播放接口返回了无效数据")
+		return providerMedia{}, errors.New("红果備用播放接口返回了無效数据")
 	}
 	for _, flag := range []json.RawMessage{response.Parse, response.JX} {
 		switch strings.TrimSpace(string(flag)) {
 		case "", "null", "false", "0", `"0"`, `""`:
 		default:
-			return providerMedia{}, errors.New("红果备用播放接口没有返回直接媒体地址")
+			return providerMedia{}, errors.New("红果備用播放接口没有返回直接媒体地址")
 		}
 	}
 	var selected providerMedia
@@ -87,7 +87,7 @@ func (d *Downloader) resolveHongguoPlaybackAPI(ctx context.Context, seriesID, vi
 		}
 		keyID, err := hex.DecodeString(strings.TrimSpace(option.KeyID))
 		if err != nil || len(keyID) != aes.BlockSize {
-			keyErr = errors.New("红果媒体密钥标识无效")
+			keyErr = errors.New("红果媒体密钥標识無效")
 			continue
 		}
 		key, err := hongguoContentKey(option.SpadeA)
@@ -113,7 +113,7 @@ func (d *Downloader) resolveHongguoPlaybackAPI(ctx context.Context, seriesID, vi
 	if keyErr != nil {
 		return providerMedia{}, keyErr
 	}
-	return providerMedia{}, errors.New("红果备用播放接口未返回该集可用的媒体和密钥，请稍后重试或确认该集是否仍可访问")
+	return providerMedia{}, errors.New("红果備用播放接口未返回该集可用的媒体和密钥，請稍后重試或确认该集是否仍可访問")
 }
 
 func decodeHongguoPlaybackResponse(body string) ([]byte, error) {
@@ -123,11 +123,11 @@ func decodeHongguoPlaybackResponse(body string) ([]byte, error) {
 	}
 	parts := strings.SplitN(text, ".", 3)
 	if len(parts) != 3 || len(parts[1]) <= 4 || len(parts[1]) > 1028 {
-		return nil, errors.New("红果备用接口响应密钥无效")
+		return nil, errors.New("红果備用接口響應密钥無效")
 	}
 	encoded, err := hex.DecodeString(parts[1][4:])
 	if err != nil || len(encoded) < 32 {
-		return nil, errors.New("红果备用接口响应密钥无效")
+		return nil, errors.New("红果備用接口響應密钥無效")
 	}
 	mask := [...]byte{104, 64, 70, 166, 190, 168, 143, 130, 225, 254, 251, 217, 196, 34, 45, 60, 29, 20, 103, 105}
 	material := make([]byte, len(encoded))
@@ -143,7 +143,7 @@ func decodeHongguoPlaybackResponse(body string) ([]byte, error) {
 	}
 	ciphertext, err := decodeHongguoBase64(parts[2])
 	if err != nil || len(ciphertext) == 0 || len(ciphertext)%aes.BlockSize != 0 {
-		return nil, errors.New("红果备用接口加密响应无效")
+		return nil, errors.New("红果備用接口加密響應無效")
 	}
 	block, err := aes.NewCipher(material[:16])
 	if err != nil {
@@ -153,7 +153,7 @@ func decodeHongguoPlaybackResponse(body string) ([]byte, error) {
 	cipher.NewCBCDecrypter(block, material[16:32]).CryptBlocks(plain, ciphertext)
 	unpadded, err := pkcs7Unpad(plain, aes.BlockSize)
 	if err != nil {
-		return nil, errors.New("红果备用接口响应解密失败")
+		return nil, errors.New("红果備用接口響應解密失敗")
 	}
 	return unpadded, nil
 }
@@ -169,16 +169,16 @@ func decodeHongguoBase64(value string) ([]byte, error) {
 
 func hongguoContentKey(value string) ([]byte, error) {
 	if len(value) > 1024 {
-		return nil, errors.New("红果媒体密钥数据过长")
+		return nil, errors.New("红果媒体密钥数据過長")
 	}
 	raw, err := decodeHongguoBase64(value)
 	if err != nil || len(raw) < 3 {
-		return nil, errors.New("红果媒体密钥编码无效")
+		return nil, errors.New("红果媒体密钥編碼無效")
 	}
 	tagLength := int(raw[0]^raw[1]^raw[2]) - 48
 	contentLength := len(raw) - tagLength - 1
 	if tagLength < 1 || contentLength < 33 || contentLength >= len(raw) {
-		return nil, errors.New("红果媒体密钥结构无效")
+		return nil, errors.New("红果媒体密钥結构無效")
 	}
 	seed := raw[len(raw)-tagLength-2] ^ raw[len(raw)-tagLength-1]
 	tag := make([]byte, tagLength)
@@ -186,7 +186,7 @@ func hongguoContentKey(value string) ([]byte, error) {
 		tag[index] = raw[len(raw)-tagLength+index] ^ seed
 	}
 	if string(tag) == "app_v2" || string(tag) == "web_v2" {
-		return nil, errors.New("红果媒体密钥版本暂不支持")
+		return nil, errors.New("红果媒体密钥版本暫不支持")
 	}
 	decoded := make([]byte, contentLength)
 	previousEven, previousOdd := byte(250), byte(85)
@@ -202,7 +202,7 @@ func hongguoContentKey(value string) ([]byte, error) {
 	}
 	padding, err := strconv.ParseUint(string(decoded[:1]), 36, 8)
 	if err != nil || contentLength-int(padding)-1 != 32 {
-		return nil, errors.New("红果媒体密钥内容无效")
+		return nil, errors.New("红果媒体密钥内容無效")
 	}
 	key, err := hex.DecodeString(string(decoded[1:33]))
 	if err != nil || len(key) != aes.BlockSize {

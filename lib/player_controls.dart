@@ -334,7 +334,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                     ),
                                     const SizedBox(width: 12),
                                     IconButton.filledTonal(
-                                      tooltip: playing ? '暂停' : '播放',
+                                      tooltip: playing ? '暫停' : '播放',
                                       iconSize: 38,
                                       onPressed: () {
                                         widget.onTogglePlayback();
@@ -440,7 +440,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                             if (constraints.maxHeight <
                                                 (widget.fullscreen ? 420 : 300))
                                               IconButton(
-                                                tooltip: playing ? '暂停' : '播放',
+                                                tooltip: playing ? '暫停' : '播放',
                                                 onPressed: widget.enabled
                                                     ? widget.onTogglePlayback
                                                     : null,

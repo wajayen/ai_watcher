@@ -300,7 +300,7 @@ func parseHuangguoAIDramaCards(rawHTML, pageURL, category string) []Drama {
 		badge := extractByClassText(block, "hg-drama-card__badge")
 		remark := strings.TrimSpace(strings.Join(nonEmptyStrings(badge, episode), " "))
 		if remark == "" {
-			remark = "在线观看"
+			remark = "在線观看"
 		}
 		views := normalizeViews(firstNonEmpty(firstMatchText(reViewsText, block), extractByClassText(block, "hg-drama-card__views"), extractByClassText(block, "hg-drama-card__play")))
 		online := normalizeDate(firstMatchText(reDateText, block))

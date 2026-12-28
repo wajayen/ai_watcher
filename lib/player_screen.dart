@@ -169,7 +169,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             _requestedQuality > 0
       ? '${_plan!.quality}P（偏好 ${_requestedQuality}P）'
       : _requestedQuality == 0
-      ? '自动'
+      ? '自動'
       : '${_requestedQuality}P';
   double get _currentPosition => CastController.current.isCasting
       ? CastController.current.position.inMilliseconds / 1000
@@ -306,7 +306,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
     if (_profileEpoch != widget.store.profileEpoch ||
         handoff?.cancelled == true) {
-      handoff?.fail('接收用户已变更，推送已取消');
+      handoff?.fail('接收用戶已變更，推送已取消');
       if (handoff != null) {
         unawaited(widget.repository.release(handoff.plan.session));
       }
@@ -334,7 +334,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _preloader.clear();
       _handoffOwned = false;
       _playIntent = false;
-      widget.handoff?.fail('接收端用户已变更');
+      widget.handoff?.fail('接收端用戶已變更');
       unawaited(_player.pause());
     }
     if (!_closed &&
@@ -574,9 +574,9 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
         stillCurrent: current,
         onAccepted: () async {
-          if (!current()) throw StateError('本机播放内容已变更');
+          if (!current()) throw StateError('本機播放内容已變更');
           await _stopForLan();
-          if (!current()) throw StateError('本机播放内容已变更');
+          if (!current()) throw StateError('本機播放内容已變更');
         },
       );
     } catch (error) {

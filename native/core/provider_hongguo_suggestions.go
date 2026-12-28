@@ -77,7 +77,7 @@ func (d *Downloader) hongguoSearchSuggestions(ctx context.Context, query string)
 		}
 		if len(client.suggestPending) >= hongguoSuggestionPendingLimit {
 			client.mu.Unlock()
-			return nil, errors.New("红果搜索联想请求较多，请稍后重试")
+			return nil, errors.New("红果搜索联想請求较多，請稍后重試")
 		}
 		pending := &hongguoSuggestionCall{done: make(chan struct{})}
 		client.suggestPending[query] = pending
@@ -159,7 +159,7 @@ func (d *Downloader) fetchHongguoSuggestionRecords(ctx context.Context, query st
 		return nil, err
 	}
 	if len(body) > hongguoSuggestionBodyLimit {
-		return nil, errors.New("红果搜索联想响应过大")
+		return nil, errors.New("红果搜索联想響應過大")
 	}
 	if response.StatusCode != http.StatusOK || catalogResponseBlockReason(response, body) != "" {
 		return nil, d.catalogResponseError(request, response, body)

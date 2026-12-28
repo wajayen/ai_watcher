@@ -129,7 +129,8 @@ func (link *nativeLANServer) mediaCommand(command string, input nativeLANInput) 
 				return nativeLANIdentityFailure("影片服務憑證無效")
 			}
 			cert := state.PeerCertificates[0]
-			if cert.Subject.CommonName != input.DeviceID || time.Now().Before(cert.NotBefore) || time.Now().After(cert.NotAfter) ||
+			if cert.Subject.CommonName != input.DeviceID || time.Now().Add(nativeLANClockSkew).Before(cert.NotBefore) ||
+				time.Now().Add(-nativeLANClockSkew).After(cert.NotAfter) ||
 				cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature) != nil ||
 				subtle.ConstantTimeCompare([]byte(nativeLANFingerprint(cert)), []byte(input.Pin)) != 1 {
 				return nativeLANIdentityFailure("影片服務憑證與配對裝置不一致")
@@ -220,7 +221,8 @@ func (link *nativeLANServer) serveMedia(w http.ResponseWriter, r *http.Request) 
 	allowed := exists && peer == share.deviceID && peer == link.allowedID && r.Header.Get("X-Zgj-Device") == peer &&
 		subtle.ConstantTimeCompare([]byte(pin), []byte(share.pin)) == 1 && pin == link.allowedPin
 	link.mu.Unlock()
-	if !allowed || time.Now().Before(cert.NotBefore) || time.Now().After(cert.NotAfter) ||
+	if !allowed || time.Now().Add(nativeLANClockSkew).Before(cert.NotBefore) ||
+		time.Now().Add(-nativeLANClockSkew).After(cert.NotAfter) ||
 		cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature) != nil {
 		http.Error(w, "影片租約或裝置身分無效", http.StatusForbidden)
 		return

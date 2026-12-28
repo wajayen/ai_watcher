@@ -103,7 +103,7 @@ func (engine *nativeEngine) loadSourceRecords() {
 		if record.NeedsSave {
 			record.NeedsSave = false
 			record.Stage = "上次保存未完成"
-			record.Error = "已恢复可读取的缓存，请重新更新"
+			record.Error = "已恢復可讀取的缓存，請重新更新"
 			for key, state := range engine.catalogStates {
 				if key == source || strings.HasPrefix(key, source+"|") {
 					state.UpdatedAt = time.Time{}
@@ -123,7 +123,7 @@ func (engine *nativeEngine) saveSourceRecordsLocked() error {
 	if err == nil {
 		err = writeNativeCacheFile(filepath.Join(engine.directory, "sources.json"), body)
 	}
-	engine.sourceSaveError = nativeSaveError("站源任务记录", err)
+	engine.sourceSaveError = nativeSaveError("站源任务記錄", err)
 	return engine.sourceSaveError
 }
 
@@ -247,10 +247,10 @@ func (engine *nativeEngine) startSourceTask(source, operation string, drama nati
 	switch operation {
 	case "recheck", "update", "more", "metadata", "vipMetadata", "check", "checkCatalog", "retrySave":
 	default:
-		return nativeSourceStatus{}, errors.New("无效的站源操作")
+		return nativeSourceStatus{}, errors.New("無效的站源操作")
 	}
 	if operation == "vipMetadata" && source != sourceHuangdou {
-		return nativeSourceStatus{}, errors.New("当前站源不需要补齐 VIP 资料")
+		return nativeSourceStatus{}, errors.New("當前站源不需要补齐 VIP 资料")
 	}
 	if drama.ID != "" && (!nativeDramaAvailable(drama) || sourceFromDramaID(drama.ID) != source) {
 		return nativeSourceStatus{}, errNativeBuildSource
@@ -277,12 +277,12 @@ func (engine *nativeEngine) startSourceTask(source, operation string, drama nati
 	}
 	if time.Now().Before(previous.RetryAt) {
 		engine.mu.Unlock()
-		return nativeSourceStatus{}, fmt.Errorf("站源暂时暂停请求，请在 %d 秒后重试", max(1, int(time.Until(previous.RetryAt).Seconds()+.999)))
+		return nativeSourceStatus{}, fmt.Errorf("站源暫時暫停請求，請在 %d 秒后重試", max(1, int(time.Until(previous.RetryAt).Seconds()+.999)))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	task := &nativeSourceTask{cancel: cancel}
 	engine.sourceTasks[source] = task
-	previous.Operation, previous.Running, previous.Stage = operation, true, "准备中"
+	previous.Operation, previous.Running, previous.Stage = operation, true, "准備中"
 	previous.Completed, previous.Total, previous.Added = 0, 0, 0
 	previous.NeedsSave = false
 	previous.Error, previous.StartedAt, previous.FinishedAt, previous.RetryAt = "", time.Now(), time.Time{}, time.Time{}
@@ -314,7 +314,7 @@ func (engine *nativeEngine) runSourceTask(ctx context.Context, source, operation
 	var err error
 	defer func() {
 		if recover() != nil {
-			err = errors.New("站源任务处理失败，已保留缓存")
+			err = errors.New("站源任务處理失敗，已保留缓存")
 		}
 		task.cancel()
 		engine.mu.Lock()
@@ -337,7 +337,7 @@ func (engine *nativeEngine) runSourceTask(ctx context.Context, source, operation
 				record.Stage, record.Error = "已停止", "已保留更新内容，可稍后继续"
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
-				record.Error = "本次站源任务超时，已保留更新内容，可继续更新"
+				record.Error = "本次站源任务超時，已保留更新内容，可继续更新"
 			}
 			var backoff *requestBackoff
 			if errors.As(err, &backoff) {
@@ -364,7 +364,7 @@ func (engine *nativeEngine) updateSource(ctx context.Context, source, operation 
 		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Added = max(0, after-count) })
 	}()
 	if operation == "update" {
-		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Stage = "查找新剧" })
+		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Stage = "查找新劇" })
 		page, err := engine.nativeCatalog(ctx, nativeInput{Source: source, Page: 1, Force: true})
 		if err != nil {
 			return err
@@ -377,7 +377,7 @@ func (engine *nativeEngine) updateSource(ctx context.Context, source, operation 
 		}
 	}
 	if operation == "more" || operation == "update" && before.HasMore && len(before.Items) > 0 {
-		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Stage = "继续加载历史分页" })
+		engine.changeSourceRecord(source, func(record *nativeSourceRecord) { record.Stage = "继续加載历史分頁" })
 		current := engine.nativeCached(source)
 		if current.HasMore {
 			next := current.Page + 1
@@ -430,7 +430,7 @@ func (engine *nativeEngine) updateSource(ctx context.Context, source, operation 
 	}
 	engine.mu.Unlock()
 	engine.changeSourceRecord(source, func(record *nativeSourceRecord) {
-		record.Stage, record.Completed, record.Total = "补齐剧集资料", 0, len(pending)
+		record.Stage, record.Completed, record.Total = "补齐劇集资料", 0, len(pending)
 	})
 	var failures []error
 	for index, drama := range pending {

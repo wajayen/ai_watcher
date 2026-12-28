@@ -139,7 +139,7 @@ func mergeNativeDrama(previous, fresh nativeDrama) nativeDrama {
 	if fresh.SourceID == "" {
 		fresh.SourceID = previous.SourceID
 	}
-	if fresh.Title == "" || fresh.Title == "短剧" {
+	if fresh.Title == "" || fresh.Title == "短劇" {
 		fresh.Title = previous.Title
 	}
 	if fresh.Description == "" {
@@ -177,7 +177,7 @@ func mergeNativeDrama(previous, fresh nativeDrama) nativeDrama {
 
 func nativeGenericCategory(category string) bool {
 	switch category {
-	case "短剧", "真人剧", "漫剧", "AI剧", "AI 剧", "AI短剧", "AI 短剧", "AI漫剧", "AI 漫剧":
+	case "短劇", "真人劇", "漫劇", "AI劇", "AI 劇", "AI短劇", "AI 短劇", "AI漫劇", "AI 漫劇":
 		return true
 	}
 	return false
@@ -283,7 +283,7 @@ func (engine *nativeEngine) writeCatalogDiskLocked() error {
 	engine.mu.Lock()
 	if result.version >= engine.catalogSaveResultVersion {
 		engine.catalogSaveResultVersion = result.version
-		engine.catalogSaveError = nativeSaveError("剧库", result.err)
+		engine.catalogSaveError = nativeSaveError("劇庫", result.err)
 		if result.err != nil {
 			engine.markCatalogSavePendingLocked()
 		}
@@ -291,7 +291,7 @@ func (engine *nativeEngine) writeCatalogDiskLocked() error {
 			engine.finishCatalogSaveLocked()
 		}
 	}
-	return nativeSaveError("剧库", result.err)
+	return nativeSaveError("劇庫", result.err)
 }
 
 func writeNativeCacheFile(path string, data []byte) error {

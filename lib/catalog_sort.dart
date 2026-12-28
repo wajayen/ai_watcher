@@ -4,8 +4,8 @@ import 'models.dart';
 
 enum CatalogSort {
   source('預設順序'),
-  name('名称'),
-  season('自然季号'),
+  name('名稱'),
+  season('自然季號'),
   date('上架日期'),
   heat('熱度'),
   views('播放量');
@@ -80,7 +80,7 @@ bool matchesDramaQuery(Drama drama, String query) {
 double? catalogMetric(String text) {
   final cleaned = text.toLowerCase().replaceAll(RegExp(r'[,，\s]'), '');
   final match = RegExp(
-    r'^(\d+(?:\.\d+)?)([亿万千wkmb]?)(?:\+)?(?:次播放|次观看|人看过|热度|播放|观看|次)?\+?$',
+    r'^(\d+(?:\.\d+)?)([亿万千wkmb]?)(?:\+)?(?:次播放|次观看|人看過|热度|播放|观看|次)?\+?$',
   ).firstMatch(cleaned);
   if (match == null) return null;
   final number = double.tryParse(match[1]!);

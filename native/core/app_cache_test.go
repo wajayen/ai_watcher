@@ -203,7 +203,7 @@ func TestNativeCatalogCacheFreshnessPagingAndRefresh(t *testing.T) {
 		}
 		var rows []map[string]any
 		for index := range count {
-			rows = append(rows, map[string]any{"id": strconv.Itoa(page*100 + index), "title": fmt.Sprintf("合成剧集%d", page*100+index), "cover": "https://example.test/synthetic-cover"})
+			rows = append(rows, map[string]any{"id": strconv.Itoa(page*100 + index), "title": fmt.Sprintf("合成劇集%d", page*100+index), "cover": "https://example.test/synthetic-cover"})
 		}
 		json.NewEncoder(w).Encode(map[string]any{"data": rows})
 	}))
@@ -253,7 +253,7 @@ func TestNativeCatalogCacheFreshnessPagingAndRefresh(t *testing.T) {
 
 func TestNativeCatalogCacheMigratesAndKeepsHongguoCursorItems(t *testing.T) {
 	directory := t.TempDir()
-	old := nativeDrama{ID: "hongguo:101", Title: "原有合成记录"}
+	old := nativeDrama{ID: "hongguo:101", Title: "原有合成記錄"}
 	legacy, _ := json.Marshal(map[string][]nativeDrama{sourceHongguo: {old}})
 	if err := os.WriteFile(filepath.Join(directory, "catalogs.json"), legacy, 0600); err != nil {
 		t.Fatal(err)
@@ -266,7 +266,7 @@ func TestNativeCatalogCacheMigratesAndKeepsHongguoCursorItems(t *testing.T) {
 		t.Fatal("legacy data was lost or marked as freshly fetched", cached)
 	}
 	engine.catalogStates[sourceHongguo] = nativeCatalogState{Page: 4, HasMore: true}
-	result := nativeCatalogResult{Items: []nativeDrama{{ID: "hongguo:102", Title: "新的合成记录"}}, Page: 1, HasMore: true}
+	result := nativeCatalogResult{Items: []nativeDrama{{ID: "hongguo:102", Title: "新的合成記錄"}}, Page: 1, HasMore: true}
 	engine.saveCatalogCache(sourceHongguo, &result)
 	if result.Page != 4 || len(result.Items) != 2 || result.Items[0].ID != "hongguo:102" || result.Items[1].ID != old.ID {
 		t.Fatal("refresh lost catalog items preceding the saved feed cursor", result)
