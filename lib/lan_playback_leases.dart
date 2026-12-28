@@ -37,10 +37,23 @@ class LanPlaybackLeases<T> {
           !isCurrent(entry.value)) {
         continue;
       }
-      try {
-        await renewRemote(entry.key, entry.value);
-      } catch (error) {
-        onExternalFailure(error);
+      var failures = 0;
+      while (true) {
+        try {
+          await renewRemote(entry.key, entry.value);
+          break;
+        } catch (error) {
+          failures++;
+          if (failures >= 2) {
+            onExternalFailure(error);
+            break;
+          }
+          await Future<void>.delayed(const Duration(seconds: 2));
+          if (!identical(_leases[entry.key], entry.value) ||
+              !isCurrent(entry.value)) {
+            break;
+          }
+        }
       }
     }
   }
