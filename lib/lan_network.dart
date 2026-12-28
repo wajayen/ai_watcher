@@ -15,6 +15,7 @@ extension LanNetworkMaintenance on LanController {
     _recoveringLocal = true;
     final run = ++_run;
     _syncTicket++;
+    final resumeSync = _syncing || _librarySyncing;
     try {
       _lifecycle = _lifecycle.catchError((Object _) {}).then((_) async {
         if (!_disposed && run == _run && enabled) await _reconcile();
@@ -23,6 +24,10 @@ extension LanNetworkMaintenance on LanController {
       if (!_disposed && run == _run && receiving) {
         _localRetryAt = Duration.zero;
         AppDiagnostics.record('lan_receiver_recovered');
+      if (resumeSync) {
+        await _syncWork;
+        await synchronize(automatic: true).catchError((Object _) {});
+      }
       }
     } catch (failure) {
       _localRetryAt = _networkObservation.elapsed + const Duration(seconds: 15);

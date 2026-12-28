@@ -1,7 +1,7 @@
 name: watcher
 description: 独立运行的多端短剧应用
 publish_to: none
-version: 0.7.04+70004
+version: 0.7.05+70005
 environment:
   sdk: '>=3.12.0 <4.0.0'
 
