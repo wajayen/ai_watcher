@@ -18,7 +18,7 @@ def read_version(text: str):
     match = re.search(r'^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)\s*$', text, re.M)
     if not match:
         raise ValueError('pubspec.yaml 找不到 version 欄位')
-    return int(match.group(3)), int(match.group(4))
+    return int(match.group(1)), int(match.group(2)), int(match.group(3)), match.group(3), int(match.group(4))
 
 
 def should_sync(patch: int) -> bool:
@@ -61,32 +61,32 @@ def upload_asset(upload_base, rid, name, blob, token):
 
 
 def sync(version_text, dry_run=False):
-    patch, _ = read_version((ROOT / 'pubspec.yaml').read_text(encoding='utf-8'))
+    major, minor, patch, patch_raw, _ = read_version((ROOT / 'pubspec.yaml').read_text(encoding='utf-8'))
     if not should_sync(patch):
-        print(f'0.{patch} 尾數非 0／5，跳過 Release 同步')
+        print(f'0.{minor}.{patch_raw} 尾數非 0／5，跳過 Release 同步')
         return False
-    tag = f'v0.6.{patch}'
+    tag = f'v0.{minor}.{patch_raw}'
     token = None if dry_run else github_token()
     releases = api_call('/releases', token=token) if not dry_run else []
     existing = next((r for r in releases if r['tag_name'] == tag), None)
     subject = subprocess.run(
         ['git', 'log', '-1', '--format=%s', tag], capture_output=True, cwd=ROOT).stdout.decode().strip()
-    body = f'0.6.{patch} 自動同步：{subject}'
+    body = f'0.{minor}.{patch_raw} 自動同步：{subject}'
     if dry_run:
         print(f'DRY-RUN {tag}: 建立 Release 並上傳 3 個附件（{body}）')
         return True
     if existing:
         rid = existing['id']
         api_call(f'/releases/{rid}', 'PATCH', token=token,
-                 body={'name': f'AI Watcher 0.6.{patch}', 'body': body})
+                 body={'name': f'AI Watcher 0.{minor}.{patch_raw}', 'body': body})
     else:
         rid = api_call('/releases', 'POST', token=token, body={
-            'tag_name': tag, 'name': f'AI Watcher 0.6.{patch}', 'body': body})['id']
+            'tag_name': tag, 'name': f'AI Watcher 0.{minor}.{patch_raw}', 'body': body})['id']
     assets = {a['name']: a['id'] for a in api_call(f'/releases/{rid}/assets', token=token)}
     files = [
-        ROOT / 'dist' / 'android' / f'watcher-0.6.{patch}-arm64-v8a.apk',
-        ROOT / 'dist' / 'android' / f'watcher-0.6.{patch}-armeabi-v7a.apk',
-        ROOT / 'dist' / 'windows' / f'watcher-0.6.{patch}-windows-x64.zip',
+        ROOT / 'dist' / 'android' / f'watcher-0.{minor}.{patch_raw}-arm64-v8a.apk',
+        ROOT / 'dist' / 'android' / f'watcher-0.{minor}.{patch_raw}-armeabi-v7a.apk',
+        ROOT / 'dist' / 'windows' / f'watcher-0.{minor}.{patch_raw}-windows-x64.zip',
     ]
     for path in files:
         if not path.exists():
