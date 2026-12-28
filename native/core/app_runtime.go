@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -329,13 +330,14 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 	fallbackSetting.Store(true)
 	d := &Downloader{cfg: cfg, providerHosts: map[string]string{}, proxyRouter: router,
 		allowHongguoFallback: fallbackSetting,
-		limiter:              newRequestLimiter(3, 250*time.Millisecond), diagnostics: newDiagnosticLog(directory)}
+		limiter:              newRequestLimiter(6, 250*time.Millisecond), diagnostics: newDiagnosticLog(directory)}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	transport.MaxIdleConnsPerHost = 8
 	transport.ResponseHeaderTimeout = 20 * time.Second
 	transport.Proxy = router.proxy
 	cdn := newCDNTransport(transport, newDNSResolver(transport))
+	cdn.base.DialContext = dnsFallbackDial(cdn.base, cdn.resolver)
 	d.client = &http.Client{Transport: newHuangguoBrowserTransport(cdn, d), Timeout: 120 * time.Second,
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
@@ -354,6 +356,37 @@ func newNativeEngine(directory string) (*nativeEngine, error) {
 	engine.covers = newNativeCoverCache(directory, d)
 	engine.downloads = newNativeDownloads(engine)
 	return engine, nil
+}
+
+func dnsFallbackDial(base *http.Transport, resolver *dnsResolver) func(context.Context, string, string) (net.Conn, error) {
+	inner := base.DialContext
+	if inner == nil {
+		inner = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
+	}
+	return func(ctx context.Context, network, address string) (net.Conn, error) {
+		connection, err := inner(ctx, network, address)
+		if err == nil {
+			return connection, nil
+		}
+		lowered := strings.ToLower(err.Error())
+		if !strings.Contains(lowered, "lookup") && !strings.Contains(lowered, "no such host") {
+			return nil, err
+		}
+		host, port, splitErr := net.SplitHostPort(address)
+		if splitErr != nil {
+			return nil, err
+		}
+		entry, lookupErr := resolver.lookupEntry(ctx, host, "")
+		if lookupErr != nil || len(entry.addresses) == 0 {
+			return nil, err
+		}
+		for _, address := range entry.addresses {
+			if fallback, dialErr := inner(ctx, network, address+":"+port); dialErr == nil {
+				return fallback, nil
+			}
+		}
+		return nil, err
+	}
 }
 
 func NativeRequest(raw string) (result string) {

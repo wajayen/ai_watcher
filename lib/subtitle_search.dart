@@ -361,6 +361,15 @@ Future<SubtitleCandidate> _subhdCandidate(
   if (detailResponse.statusCode != 200) {
     throw FormatException('詳情頁 HTTP ${detailResponse.statusCode}');
   }
+  final cookieParts = <String>[];
+  detailResponse.headers.forEach((name, values) {
+    if (name.toLowerCase() != 'set-cookie') return;
+    for (final value in values) {
+      final first = value.split(';').first.trim();
+      if (first.isNotEmpty) cookieParts.add(first);
+    }
+  });
+  var cookieHeader = cookieParts.join('; ');
   final detailHtml = await detailResponse
       .transform(const Utf8Decoder(allowMalformed: true))
       .join();
@@ -372,6 +381,9 @@ Future<SubtitleCandidate> _subhdCandidate(
   prepare.headers.set('User-Agent', subtitleSearchUserAgent);
   prepare.headers.set('Content-Type', 'application/json; charset=utf-8');
   prepare.headers.set('Referer', detailUrl);
+  if (cookieHeader.isNotEmpty) {
+    prepare.headers.set('Cookie', cookieHeader);
+  }
   prepare.write('{"sid":"$sid"}');
   final prepareResponse = await prepare.close();
   final body = await prepareResponse
@@ -380,6 +392,14 @@ Future<SubtitleCandidate> _subhdCandidate(
   if (prepareResponse.statusCode != 200) {
     throw FormatException('下載準備 HTTP ${prepareResponse.statusCode}');
   }
+  prepareResponse.headers.forEach((name, values) {
+    if (name.toLowerCase() != 'set-cookie') return;
+    for (final value in values) {
+      final first = value.split(';').first.trim();
+      if (first.isEmpty) continue;
+      cookieHeader = cookieHeader.isEmpty ? first : '$cookieHeader; $first';
+    }
+  });
   final url = RegExp(r'"url"\s*:\s*"(/down/[^"]+)"').firstMatch(body)?.group(1);
   if (url == null) throw const FormatException('下載準備未回傳連結');
   final fileRequest = await client
@@ -390,6 +410,9 @@ Future<SubtitleCandidate> _subhdCandidate(
   fileRequest.headers.set('Accept', '*/*');
   fileRequest.headers.set('Sec-Fetch-Dest', 'document');
   fileRequest.headers.set('Sec-Fetch-Mode', 'navigate');
+  if (cookieHeader.isNotEmpty) {
+    fileRequest.headers.set('Cookie', cookieHeader);
+  }
   final fileResponse = await fileRequest.close();
   if (fileResponse.statusCode == 403) {
     final edgeBytes = await _edgeFetchBinary('https://$domain$url', detailUrl);
@@ -633,16 +656,39 @@ Future<String> _decodeRar(Uint8List bytes, String downloadUrl) async {
   }
 }
 
+Future<bool> _directoryHasFiles(String path) async {
+  try {
+    final entries = await Directory(path).list(recursive: true).toList();
+    return entries.isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<void> _extractRar(String rarPath, String destination) async {
   if (Platform.isWindows) {
+    final sevenZip = File(r'C:\Program Files\7-Zip\7z.exe');
+    if (await sevenZip.exists()) {
+      final zip = await Process.run(sevenZip.path, [
+        'x',
+        '-y',
+        '-o$destination',
+        rarPath,
+      ]);
+      if (zip.exitCode == 0 && await _directoryHasFiles(destination)) {
+        return;
+      }
+    }
     final result = await Process.run('tar', [
       '-xf',
       rarPath,
       '-C',
       destination,
     ]);
-    if (result.exitCode != 0) {
-      throw FormatException('RAR 解壓失敗（tar 結束碼 ${result.exitCode}）');
+    if (result.exitCode != 0 && !await _directoryHasFiles(destination)) {
+      throw FormatException(
+        'RAR 解壓失敗（7-Zip 與 tar 均無法解開，tar 結束碼 ${result.exitCode}）',
+      );
     }
     return;
   }

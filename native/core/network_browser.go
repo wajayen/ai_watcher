@@ -227,7 +227,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 	if !transport.matches(request) {
 		return transport.base.RoundTrip(request)
 	}
-	if isAdultEdgeHost(request.URL.Hostname()) && transport.edge != nil {
+	if isAdultEdgeHost(request.URL.Hostname()) && transport.edge != nil && isDocumentPageRequest(request) {
 		html, _, err := transport.unlockOrigin(request.Context(), request.URL.String())
 		if err != nil {
 			if transport.record != nil {
@@ -302,7 +302,7 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 		if len(cookies) == 0 {
 			cookies = transport.domainClearance(request.URL.Hostname())
 		}
-		if edgeHTML != "" {
+		if edgeHTML != "" && isDocumentPageRequest(request) {
 			if len(cookies) > 0 {
 				retry, retryErr := fhttp.NewRequestWithContext(ctx, request.Method, target, request.Body)
 				if retryErr == nil {
@@ -462,6 +462,20 @@ func (transport *huangguoBrowserTransport) CloseIdleConnections() {
 	if closer, ok := transport.base.(interface{ CloseIdleConnections() }); ok {
 		closer.CloseIdleConnections()
 	}
+}
+
+func isDocumentPageRequest(request *http.Request) bool {
+	if isBrowserMediaSegmentRequest(request) {
+		return false
+	}
+	lowerPath := strings.ToLower(request.URL.Path)
+	for _, marker := range []string{"/api/", "admin-ajax", ".json", "/m3u8"} {
+		if strings.Contains(lowerPath, marker) {
+			return false
+		}
+	}
+	accept := strings.ToLower(request.Header.Get("Accept"))
+	return accept == "" || accept == "*/*" || strings.Contains(accept, "text/html")
 }
 
 func isBrowserMediaSegmentRequest(request *http.Request) bool {
