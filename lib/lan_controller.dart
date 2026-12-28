@@ -1294,7 +1294,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
   void flush() {
     if (_disposed || !receiving || connection == null || !autoSync) return;
     if (_leader) {
-      _queueAutomatic();
+      _queueAutomatic(bypassCooldown: true);
     } else {
       unawaited(
         _request('status', {
@@ -1309,13 +1309,18 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       connection != null &&
       local!.id.compareTo(connection!.peer.id) < 0;
 
-  void _queueAutomatic() {
+  void _queueAutomatic({bool bypassCooldown = false}) {
     if (!_leader ||
         !autoSync ||
         connection?.autoSync != true ||
         _manual ||
         syncing ||
         _disposed) {
+      return;
+    }
+    if (!bypassCooldown &&
+        DateTime.now().difference(_lastAutomatic) <
+            const Duration(seconds: 3)) {
       return;
     }
     _lastAutomatic = DateTime.now();
@@ -1451,7 +1456,7 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       remote.autoSync = data['autoSync'] == true;
       if (data['manual'] != true &&
           DateTime.now().difference(_lastAutomatic) >=
-              const Duration(seconds: 10)) {
+              const Duration(seconds: 3)) {
         if (data['hash'] != store.lanDocument.hashFor(_scope(remote))) {
           _queueAutomatic();
         } else if (autoSync && remote.autoSync && !_manual && !syncing) {
