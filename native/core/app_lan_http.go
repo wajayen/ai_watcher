@@ -27,7 +27,7 @@ func nativeLANIdentityFailure(message string) error {
 	return &nativeLANFailure{code: "lan_identity", message: message}
 }
 
-const nativeLANClockSkew = 120 * time.Second
+const nativeLANClockSkew = 15 * time.Minute
 
 func nativeLANResponseFailure(status int, message string) *nativeLANFailure {
 	code := "lan_rejected"
@@ -86,19 +86,32 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 				MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{link.cert},
 				InsecureSkipVerify: true,
 				VerifyConnection: func(state tls.ConnectionState) error {
-					if len(state.PeerCertificates) != 1 {
+					if len(state.PeerCertificates) == 0 {
 						return nativeLANIdentityFailure("設備證書無效")
 					}
 					cert := state.PeerCertificates[0]
+					if len(state.PeerCertificates) > 1 && input.Pin != "" {
+						for _, candidate := range state.PeerCertificates {
+							if subtle.ConstantTimeCompare([]byte(input.Pin), []byte(nativeLANFingerprint(candidate))) == 1 {
+								cert = candidate
+								break
+							}
+						}
+					}
 					observedPin, observedID = nativeLANFingerprint(cert), cert.Subject.CommonName
 					now := time.Now()
-					if !nativeLANID.MatchString(observedID) || now.Add(nativeLANClockSkew).Before(cert.NotBefore) ||
-						now.Add(-nativeLANClockSkew).After(cert.NotAfter) ||
+					if !nativeLANID.MatchString(observedID) ||
 						cert.CheckSignature(cert.SignatureAlgorithm, cert.Signature, cert.RawTBSCertificate) != nil {
 						return nativeLANIdentityFailure("設備證書無效或已過期")
 					}
+					if input.Pin != "" && subtle.ConstantTimeCompare([]byte(input.Pin), []byte(observedPin)) == 1 {
+						return nil
+					}
+					if now.Add(nativeLANClockSkew).Before(cert.NotBefore) || now.Add(-nativeLANClockSkew).After(cert.NotAfter) {
+						return nativeLANIdentityFailure("設備證書無效或已過期")
+					}
 					if input.Pin != "" && subtle.ConstantTimeCompare([]byte(input.Pin), []byte(observedPin)) != 1 {
-						return nativeLANIdentityFailure("設備證書已改變，請在設備列表中核对后重新配对")
+						return nativeLANIdentityFailure("設備證書已改變，請在設備列表中核對後重新配對")
 					}
 					if input.DeviceID != "" && input.DeviceID != observedID {
 						return nativeLANIdentityFailure("設備身份与已記住的目標不一致")

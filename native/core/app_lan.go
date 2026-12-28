@@ -191,6 +191,34 @@ func nativeLANPrivate(host string) bool {
 	return ip != nil && (ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLoopback())
 }
 
+func nativeLANFallbackAddress(port int) string {
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			_, network, err := net.ParseCIDR(addr.String())
+			if err != nil {
+				continue
+			}
+			host := network.IP
+			if host.To4() == nil || !nativeLANPrivate(host.String()) {
+				continue
+			}
+			return net.JoinHostPort(host.String(), strconv.Itoa(port))
+		}
+	}
+	return ""
+}
+
 func nativeLANAddress(address string) (string, error) {
 	host, port, err := net.SplitHostPort(address)
 	number, parseErr := strconv.Atoi(port)
@@ -326,6 +354,11 @@ func (link *nativeLANServer) info(private bool) map[string]any {
 				text += "%" + network.Name
 			}
 			addresses = append(addresses, net.JoinHostPort(text, strconv.Itoa(port)))
+		}
+	}
+	if len(addresses) == 0 {
+		if fallback := nativeLANFallbackAddress(port); fallback != "" {
+			addresses = append(addresses, fallback)
 		}
 	}
 	result := map[string]any{
