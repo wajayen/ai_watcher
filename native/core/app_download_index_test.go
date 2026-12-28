@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestDownloadIndexRescuePreservesOriginalAndRejectsWrites(t *testing.T) {
@@ -100,5 +101,40 @@ func TestDownloadIndexRescanRecoversOrphanedDirectories(t *testing.T) {
 	}
 	if jobs[0].State != "completed" || jobs[0].File != "media.mp4" {
 		t.Fatalf("unexpected rescued job %+v", jobs[0])
+	}
+}
+
+func TestDownloadIndexMarksMissingDownloadFiles(t *testing.T) {
+	root := t.TempDir()
+	id := "0123456789abcdef0123456789abcdef"
+	previous := nativeSourceRegistryStatus[sourceHongguo]
+	nativeSourceRegistryStatus[sourceHongguo] = "active"
+	t.Cleanup(func() { nativeSourceRegistryStatus[sourceHongguo] = previous })
+	directory := filepath.Join(root, id)
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".download-naming.json"), []byte("[]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	manager := &nativeDownloads{root: root, jobs: map[string]*nativeDownloadRecord{
+		id: {
+			nativeDownloadJob: nativeDownloadJob{
+				ID:      id,
+				Drama:   nativeDrama{ID: "hongguo:" + id, Source: "hongguo", Title: "遺失檔案測試"},
+				Index:   1,
+				State:   "paused",
+				Created: time.Now().Unix(),
+			},
+			File: "media.mp4",
+		},
+	}}
+	manager.loadErr = manager.load()
+	jobs, err := manager.snapshot()
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("jobs %v, error %v", jobs, err)
+	}
+	if jobs[0].State != "failed" || jobs[0].StopReason != "missing_file" || jobs[0].Error != "文件已遺失，請重新下載" {
+		t.Fatalf("unexpected job %+v", jobs[0])
 	}
 }

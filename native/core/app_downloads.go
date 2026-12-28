@@ -204,7 +204,7 @@ func (manager *nativeDownloads) load() error {
 			continue
 		case "downloading", "queued":
 			record.State = "paused"
-			record.Error = "上次下載已暫停，点擊继续"
+			record.Error = "上次下載已暫停，點擊繼續"
 			record.StopReason = "interrupted"
 		case "waiting", "paused", "failed", "completed", "processing":
 		default:
@@ -215,7 +215,24 @@ func (manager *nativeDownloads) load() error {
 	if err := manager.migrateDownloadNames(); err != nil {
 		return err
 	}
+	manager.markMissingDownloadFiles()
 	return manager.recoverDownloadMP4()
+}
+
+func (manager *nativeDownloads) markMissingDownloadFiles() {
+	for _, record := range manager.jobs {
+		if record.State != "completed" && record.State != "paused" || record.File == "" {
+			continue
+		}
+		path := filepath.Join(manager.namedDirectory(record.nativeDownloadJob), record.File)
+		info, err := os.Stat(path)
+		if err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+			continue
+		}
+		record.State = "failed"
+		record.StopReason = "missing_file"
+		record.Error = "文件已遺失，請重新下載"
+	}
 }
 
 func nativeHexDirectory(name string) bool {
