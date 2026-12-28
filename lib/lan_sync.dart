@@ -426,14 +426,26 @@ extension LanSynchronization on LanController {
       return;
     }
     syncMessage = '正在同步對方函式庫（影片與封面）';
+    final deadline = DateTime.now().add(const Duration(minutes: 12));
     _notify();
     var after = '';
     var snapshot = '';
     var pages = 0;
     while (pages < 40) {
       pages++;
+      if (DateTime.now().isAfter(deadline)) {
+        syncMessage = '函式庫同步已中止（超過 12 分鐘），下次同步會續傳';
+        _notify();
+        return;
+      }
+      syncMessage = '正在同步對方函式庫（第 $pages / 40 頁）';
+      _notify();
       final data = await readIndexedDownloads(snapshot: snapshot, after: after);
       if (_disposed || connection != remote || store.profileEpoch != epoch) {
+        if (connection != remote) {
+          syncMessage = '函式庫同步已中止：與對方連線中斷';
+          _notify();
+        }
         return;
       }
       for (final raw in data['items'] as List? ?? const <Object?>[]) {
@@ -457,9 +469,14 @@ extension LanSynchronization on LanController {
                   connection != remote ||
                   store.profileEpoch != epoch,
               onProgress: (_) {},
-            );
+            ).timeout(const Duration(minutes: 4));
           } catch (_) {}
         }
+      }
+      if (connection != remote && !_disposed) {
+        syncMessage = '函式庫同步已中止：與對方連線中斷';
+        _notify();
+        return;
       }
       final next = lanText(data['next'] ?? '', 512, empty: true);
       snapshot = lanText(data['snapshot'] ?? '', 32, empty: true);
