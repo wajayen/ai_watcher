@@ -364,6 +364,8 @@ extension LanPlayback on LanController {
         'prepared',
         valid,
         const Duration(seconds: 75),
+        stage: '等待對方準備',
+        totalSeconds: 75,
       );
       final replacing = ready['replacing'] as String? ?? '';
       if (replacing.isNotEmpty && !await confirmReplace(replacing)) {
@@ -378,7 +380,14 @@ extension LanPlayback on LanController {
         'identity': intent.identity,
         'position': latest.position,
       }, owner: 'play');
-      await _waitPlayback(id, 'playing', valid, const Duration(seconds: 50));
+      await _waitPlayback(
+        id,
+        'playing',
+        valid,
+        const Duration(seconds: 50),
+        stage: '等待對方開始播放',
+        totalSeconds: 50,
+      );
       if (!valid()) throw StateError('播放內容已變更，忽略過期交接');
       await onAccepted();
       accepted = true;
@@ -402,15 +411,25 @@ extension LanPlayback on LanController {
     String id,
     String goal,
     bool Function() valid,
-    Duration timeout,
-  ) async {
-    final deadline = DateTime.now().add(timeout);
+    Duration timeout, {
+    required String stage,
+    required int totalSeconds,
+  }) async {
+    final start = DateTime.now();
+    final deadline = start.add(timeout);
+    var lastReported = 0;
     while (DateTime.now().isBefore(deadline)) {
       if (!valid()) throw StateError('推送已取消，本機會繼續播放');
       final response = await _request('play/status', {'id': id}, owner: 'play');
       if (response['state'] == goal) return response;
       if (response['state'] == 'failed' || response['state'] == 'cancelled') {
         throw StateError(response['message'] as String? ?? '對方無法完成播放');
+      }
+      final elapsed = DateTime.now().difference(start).inSeconds;
+      if (elapsed - lastReported >= 5) {
+        lastReported = elapsed;
+        pushMessage = '$stage $elapsed/$totalSeconds 秒';
+        _notify();
       }
       await Future<void>.delayed(const Duration(milliseconds: 650));
     }

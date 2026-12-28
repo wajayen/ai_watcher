@@ -323,7 +323,8 @@ extension LanFileTransfer on LanController {
       throw StateError('請更新並連線兩端應用，且等待目前傳輸結束');
     }
     _fileTransferActive = true;
-    String? token, localID;
+    String? token;
+    var localID = '';
     var saved = false;
     try {
       onPhase?.call('核對來源');
@@ -379,6 +380,7 @@ extension LanFileTransfer on LanController {
         },
       );
       localID = lanText(started['id'], 512);
+      var resumed = false;
       while (valid()) {
         _markMediaActivity();
         final status = await repository.downloadTransfer('status', id: localID);
@@ -386,6 +388,22 @@ extension LanFileTransfer on LanController {
         if (status['state'] == 'completed') {
           saved = true;
           break;
+        }
+        if (status['state'] == 'failed' && !resumed) {
+          resumed = true;
+          onPhase?.call('斷點接續');
+          final again = await repository.downloadTransfer(
+            'begin',
+            job: job,
+            transfer: {
+              'url': opened['url'],
+              'digest': digest,
+              'size': size,
+              'peer': remote.peer.id,
+            },
+          );
+          localID = lanText(again['id'], 512);
+          continue;
         }
         if (!{'downloading', 'verifying'}.contains(status['state'])) {
           throw StateError('傳輸未完成，來源檔案已保留；重新操作可接續傳輸');
@@ -429,7 +447,7 @@ extension LanFileTransfer on LanController {
       }
       return const LanFileTransferReceipt('本機已完整保存，來源檔案已保留');
     } finally {
-      if (!saved && localID != null) {
+      if (!saved && localID.isNotEmpty) {
         await repository
             .controlDownloads('pause', id: localID)
             .catchError((Object _) {});
