@@ -1247,24 +1247,37 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
     return _requests.track(
       request,
       () async {
-        final result = await _native('request', {
-          'deviceId': remote.peer.id,
-          'pin': remote.peer.pin,
-          'address': address ?? remote.address,
-          'token': remote.token,
-          'path': path,
-          if (timeoutMs > 0) 'timeoutMs': timeoutMs,
-          'payload': payload,
-          'requestId': request,
-        });
-        if (!allowStale &&
-            (_disposed ||
-                run != _run ||
-                connection != remote ||
-                store.profileEpoch != _sessionEpoch)) {
-          throw StateError('裝置或使用者已變更，請重新操作');
+        Object? lastBusy;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          try {
+            final result = await _native('request', {
+              'deviceId': remote.peer.id,
+              'pin': remote.peer.pin,
+              'address': address ?? remote.address,
+              'token': remote.token,
+              'path': path,
+              if (timeoutMs > 0) 'timeoutMs': timeoutMs,
+              'payload': payload,
+              'requestId': request,
+            });
+            if (!allowStale &&
+                (_disposed ||
+                    run != _run ||
+                    connection != remote ||
+                    store.profileEpoch != _sessionEpoch)) {
+              throw StateError('裝置或使用者已變更，請重新操作');
+            }
+            return result;
+          } on AppFailure catch (failure) {
+            if (failure.code != 'lan_busy' || attempt == 2) rethrow;
+            lastBusy = failure;
+            await Future<void>.delayed(Duration(seconds: attempt + 1));
+            if (_disposed || run != _run || connection != remote) {
+              throw StateError('裝置或使用者已變更，請重新操作');
+            }
+          }
         }
-        return result;
+        throw lastBusy ?? StateError('區網裝置暫時無法回應');
       },
       owner: owner,
       group: requestGroup,
