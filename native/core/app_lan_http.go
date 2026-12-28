@@ -74,6 +74,38 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 		return nil, &nativeLANFailure{code: "lan_local_busy", message: "设备连接正忙，请稍后重试"}
 	}
 	link.requests[input.RequestID] = cancel
+	var observedPin, observedID string
+	transport := link.transportCache[address]
+	if transport == nil {
+		transport = &http.Transport{
+			Proxy: nil, DialContext: (&net.Dialer{Timeout: 7 * time.Second}).DialContext,
+			TLSHandshakeTimeout: 7 * time.Second, ResponseHeaderTimeout: 55 * time.Second,
+			TLSClientConfig: &tls.Config{
+				MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{link.cert},
+				InsecureSkipVerify: true,
+				VerifyConnection: func(state tls.ConnectionState) error {
+					if len(state.PeerCertificates) != 1 {
+						return nativeLANIdentityFailure("设备证书无效")
+					}
+					cert := state.PeerCertificates[0]
+					observedPin, observedID = nativeLANFingerprint(cert), cert.Subject.CommonName
+					if !nativeLANID.MatchString(observedID) || time.Now().Before(cert.NotBefore) ||
+						time.Now().After(cert.NotAfter) ||
+						cert.CheckSignature(cert.SignatureAlgorithm, cert.Signature, cert.RawTBSCertificate) != nil {
+						return nativeLANIdentityFailure("设备证书无效或已过期")
+					}
+					if input.Pin != "" && subtle.ConstantTimeCompare([]byte(input.Pin), []byte(observedPin)) != 1 {
+						return nativeLANIdentityFailure("设备证书已改变，请在设备列表中核对后重新配对")
+					}
+					if input.DeviceID != "" && input.DeviceID != observedID {
+						return nativeLANIdentityFailure("设备身份与已记住的目标不一致")
+					}
+					return nil
+				},
+			},
+		}
+		link.transportCache[address] = transport
+	}
 	now := time.Now()
 	start := link.nextRequest
 	if start.Before(now) {
@@ -97,36 +129,6 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 			return nil, errors.New("设备接收已关闭")
 		}
 	}
-	var observedPin, observedID string
-	transport := &http.Transport{
-		Proxy: nil, DialContext: (&net.Dialer{Timeout: 7 * time.Second}).DialContext,
-		TLSHandshakeTimeout: 7 * time.Second, ResponseHeaderTimeout: 55 * time.Second,
-		DisableKeepAlives: true,
-		TLSClientConfig: &tls.Config{
-			MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{link.cert},
-			InsecureSkipVerify: true,
-			VerifyConnection: func(state tls.ConnectionState) error {
-				if len(state.PeerCertificates) != 1 {
-					return nativeLANIdentityFailure("设备证书无效")
-				}
-				cert := state.PeerCertificates[0]
-				observedPin, observedID = nativeLANFingerprint(cert), cert.Subject.CommonName
-				if !nativeLANID.MatchString(observedID) || time.Now().Before(cert.NotBefore) ||
-					time.Now().After(cert.NotAfter) ||
-					cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature) != nil {
-					return nativeLANIdentityFailure("设备证书无效或已过期")
-				}
-				if input.Pin != "" && subtle.ConstantTimeCompare([]byte(input.Pin), []byte(observedPin)) != 1 {
-					return nativeLANIdentityFailure("设备证书已改变，请在设备列表中核对后重新配对")
-				}
-				if input.DeviceID != "" && input.DeviceID != observedID {
-					return nativeLANIdentityFailure("设备身份与已记住的目标不一致")
-				}
-				return nil
-			},
-		},
-	}
-	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return errors.New("设备连接不接受重定向")
 	}}
@@ -148,6 +150,9 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 	if err != nil {
 		var identity *nativeLANFailure
 		if errors.As(err, &identity) {
+			link.mu.Lock()
+			delete(link.transportCache, address)
+			link.mu.Unlock()
 			return nil, identity
 		}
 		code := "lan_network"
@@ -299,7 +304,7 @@ func (link *nativeLANServer) serve(w http.ResponseWriter, request *http.Request)
 		delete(link.pending, id)
 		link.mu.Unlock()
 	}()
-	timer := time.NewTimer(50 * time.Second)
+	timer := time.NewTimer(55 * time.Second)
 	defer timer.Stop()
 	select {
 	case link.events <- nativeLANEvent{id, path, peerID, pin, host, data}:

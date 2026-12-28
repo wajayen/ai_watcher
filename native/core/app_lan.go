@@ -104,6 +104,7 @@ type nativeLANServer struct {
 	events            chan nativeLANEvent
 	pending           map[string]chan nativeLANReply
 	requests          map[string]context.CancelFunc
+	transportCache    map[string]*http.Transport
 	nextRequest       time.Time
 	rates             map[string]nativeLANRate
 	allowedID         string
@@ -252,7 +253,8 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 		mediaInboundSlots: make(chan struct{}, 4), mediaLocalSlots: make(chan struct{}, 8),
 		identity: identity, cert: cert, pin: nativeLANFingerprint(leaf), generation: generation, config: config,
 		listener: listener, events: make(chan nativeLANEvent, 16), pending: map[string]chan nativeLANReply{},
-		requests: map[string]context.CancelFunc{}, rates: map[string]nativeLANRate{}, done: make(chan struct{}),
+		requests: map[string]context.CancelFunc{}, transportCache: map[string]*http.Transport{},
+		rates: map[string]nativeLANRate{}, done: make(chan struct{}),
 		slots: make(chan struct{}, 16),
 	}
 	link.server = &http.Server{
@@ -272,6 +274,9 @@ func (link *nativeLANServer) close() {
 	link.closeOnce.Do(func() {
 		close(link.done)
 		link.closeMedia()
+		for _, transport := range link.transportCache {
+			transport.CloseIdleConnections()
+		}
 		_ = link.server.Close()
 		link.mu.Lock()
 		for _, cancel := range link.requests {
