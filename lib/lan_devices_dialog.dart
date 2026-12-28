@@ -49,16 +49,16 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
   String _subtitle(LanController link, LanPeer peer) {
     final preview = link.peerCatalog(peer);
     if (preview != null && preview.ok) {
-      return '目錄預譓：${preview.total} 部';
+      return '目錄預覽：${preview.total} 部';
     }
     if (preview != null && !preview.ok) {
-      return '目錄預譓失敗：${preview.message}';
+      return '目錄預覽失敗：${preview.message}';
     }
     return link.connection?.peer.id == peer.id
-        ? '已蹿連'
+        ? '已連線'
         : link.peers.any((found) => found.id == peer.id)
-        ? '可蹿連'
-        : '上次蹿連的裝置';
+        ? '可連線'
+        : '上次連連的裝置';
   }
 
   void _changed() {
@@ -255,7 +255,7 @@ class _LanDevicesDialogState extends State<LanDevicesDialog> {
                               }
                             },
                       icon: const Icon(Icons.list_alt_rounded),
-                      label: const Text('預譓所選裝置目錄'),
+                      label: const Text('預覽所選裝置目錄'),
                     ),
                   ),
 

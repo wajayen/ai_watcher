@@ -120,7 +120,7 @@ type nativeLANServer struct {
 func nativeLANRandom(size int) (string, error) {
 	value := make([]byte, size)
 	if _, err := rand.Read(value); err != nil {
-		return "", errors.New("无法创建设备连接身份")
+		return "", errors.New("無法創建設備連接身份")
 	}
 	return hex.EncodeToString(value), nil
 }
@@ -131,11 +131,11 @@ func nativeLANCertificate(directory string) (nativeLANIdentity, tls.Certificate,
 	data, err := os.ReadFile(file)
 	if err == nil {
 		if len(data) > 32768 || json.Unmarshal(data, &identity) != nil || !nativeLANID.MatchString(identity.ID) {
-			return identity, tls.Certificate{}, errors.New("设备互联身份损坏，原身份文件已保留")
+			return identity, tls.Certificate{}, errors.New("設備互联身份損壞，原身份文件已保留")
 		}
 		cert, loadErr := tls.X509KeyPair([]byte(identity.Certificate), []byte(identity.Key))
 		if loadErr != nil {
-			return identity, cert, errors.New("无法读取设备互联证书")
+			return identity, cert, errors.New("無法讀取設備互联證書")
 		}
 		return identity, cert, nil
 	}
@@ -195,7 +195,7 @@ func nativeLANAddress(address string) (string, error) {
 	host, port, err := net.SplitHostPort(address)
 	number, parseErr := strconv.Atoi(port)
 	if err != nil || parseErr != nil || number < 1 || number > 65535 || !nativeLANPrivate(host) {
-		return "", errors.New("请输入局域网 IP 与端口，例如 192.168.1.8:53120")
+		return "", errors.New("請輸入局域网 IP 与端口，例如 192.168.1.8:53120")
 	}
 	return net.JoinHostPort(host, port), nil
 }
@@ -207,24 +207,24 @@ func nativeLANFingerprint(cert *x509.Certificate) string {
 
 func nativeLANValidateConfig(config nativeLANConfig) error {
 	if strings.TrimSpace(config.Name) == "" {
-		return errors.New("设备名称不能为空")
+		return errors.New("設備名稱不能为空")
 	}
 	if len(config.Name) > 240 {
-		return errors.New("设备名称过长，最多 240 字")
+		return errors.New("設備名稱過長，最多 240 字")
 	}
 	if len(config.User) > 240 {
-		return errors.New("用户名过长，最多 240 字")
+		return errors.New("用戶名過長，最多 240 字")
 	}
 	if !nativeLANID.MatchString(config.Account) {
-		return errors.New("账号必须是 32 位十六进制字符")
+		return errors.New("帳號必须是 32 位十六进制字符")
 	}
 	if len(config.Sources) > 128 {
-		return errors.New("同步站源过多，最多 128 个")
+		return errors.New("同步站源過多，最多 128 个")
 	}
 	switch config.Kind {
 	case "phone", "computer", "tv":
 	default:
-		return errors.New("设备类型无效，请选择手机、电脑或电视")
+		return errors.New("設備類型無效，請選擇手機、電腦或電視")
 	}
 	seen := map[string]bool{}
 	for _, source := range config.Sources {
@@ -253,7 +253,7 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 	}
 	if leaf.Subject.CommonName != identity.ID || time.Now().Before(leaf.NotBefore) || time.Now().After(leaf.NotAfter) ||
 		leaf.CheckSignature(leaf.SignatureAlgorithm, leaf.RawTBSCertificate, leaf.Signature) != nil {
-		return nil, errors.New("设备互联证书失效，原身份文件已保留")
+		return nil, errors.New("設備互联證書失效，原身份文件已保留")
 	}
 	generation, err := nativeLANRandom(16)
 	if err != nil {
@@ -261,7 +261,7 @@ func newNativeLANServer(directory string, config nativeLANConfig) (*nativeLANSer
 	}
 	listener, err := net.Listen("tcp", ":0")
 	if err != nil {
-		return nil, errors.New("无法打开局域网接收端口")
+		return nil, errors.New("無法打开局域网接收端口")
 	}
 	link := &nativeLANServer{
 		mediaShares: map[string]nativeMediaShare{}, mediaGateways: map[string]*nativeMediaGateway{},
@@ -342,7 +342,7 @@ func (link *nativeLANServer) info(private bool) map[string]any {
 func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw json.RawMessage) (any, error) {
 	var input nativeLANInput
 	if len(raw) > nativeLANLimit || json.Unmarshal(raw, &input) != nil {
-		return nil, errors.New("设备连接请求无效")
+		return nil, errors.New("設備連接請求無效")
 	}
 	engine.lanMu.Lock()
 	if command == "stop" {
@@ -375,7 +375,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		if command == "mediaClose" || command == "mediaUnpublish" {
 			return true, nil
 		}
-		return nil, errors.New("设备连接已失效，请重新连接")
+		return nil, errors.New("設備連接已失效，請重新連接")
 	}
 	switch command {
 	case "coverSyncFetch":
@@ -399,14 +399,14 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		link.mu.Lock()
 		if input.Config.Account != link.config.Account {
 			link.mu.Unlock()
-			return nil, errors.New("当前用户已变更，请重新连接")
+			return nil, errors.New("當前用戶已變更，請重新連接")
 		}
 		link.config = input.Config
 		link.mu.Unlock()
 		return true, nil
 	case "allow":
 		if !nativeLANID.MatchString(input.DeviceID) || !nativeLANPin.MatchString(input.Pin) || input.DeviceID == link.identity.ID {
-			return nil, errors.New("目标设备身份无效")
+			return nil, errors.New("目標設備身份無效")
 		}
 		link.mu.Lock()
 		defer link.mu.Unlock()
@@ -435,7 +435,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		case event := <-link.events:
 			return map[string]any{"event": event}, nil
 		case <-link.done:
-			return nil, errors.New("设备接收已关闭")
+			return nil, errors.New("設備接收已关閉")
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-timer.C:
@@ -453,7 +453,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 		case reply <- nativeLANReply{input.Payload, input.Error}:
 			return map[string]bool{"accepted": true}, nil
 		default:
-			return nil, errors.New("连接请求已结束")
+			return nil, errors.New("連接請求已结束")
 		}
 	case "cancel":
 		link.mu.Lock()
@@ -465,7 +465,7 @@ func (engine *nativeEngine) nativeLAN(ctx context.Context, command string, raw j
 	case "request", "probe":
 		return link.request(ctx, input, command == "probe")
 	default:
-		return nil, errors.New("设备互联操作无效")
+		return nil, errors.New("設備互联操作無效")
 	}
 }
 
