@@ -911,7 +911,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
             if (visible is List) {
               store.applyLanVisibleSources(lanSources(visible).toList());
             }
-            store.applyLanVisibleSources(lanSources(visible).toList());
           } catch (_) {}
           if (_disposed || run != _run || _selected != peer.id) {
             throw StateError('連線已取消');
@@ -1067,7 +1066,6 @@ class LanController extends ChangeNotifier with WidgetsBindingObserver {
       if (visible is List) {
         store.applyLanVisibleSources(lanSources(visible).toList());
       }
-      store.applyLanVisibleSources(lanSources(visible).toList());
     } catch (_) {}
     _healthy();
     _selected = peer.id;
