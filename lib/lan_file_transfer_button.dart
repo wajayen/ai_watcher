@@ -23,7 +23,7 @@ class LanFileTransferButton extends StatelessWidget {
         scrollable: true,
         title: Text(move ? '搬移到本機？' : '複製到本機？'),
         content: Text(
-          '${job.drama.title} · ${episodeStreamLabel(job.drama.category, job.episode.number)}\n${move ? '本機完整保存並核對成功後，才刪除對方檔案。' : '對方檔案會保留。'}\n同集成品不會被覆寫；中斷時保留來源與暫存，再次操作可接續傳輸。',
+          '${job.drama.title} · ${episodeStreamLabel(job.drama.category, job.episode.number, movie: isMovieDrama(job.drama))}\n${move ? '本機完整保存並核對成功後，才刪除對方檔案。' : '對方檔案會保留。'}\n同集成品不會被覆寫；中斷時保留來源與暫存，再次操作可接續傳輸。',
         ),
         actions: [
           TextButton(
@@ -143,7 +143,7 @@ class _TransferDialogState extends State<_TransferDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '${widget.job.drama.title} · ${episodeStreamLabel(widget.job.drama.category, widget.job.episode.number)}',
+            '${widget.job.drama.title} · ${episodeStreamLabel(widget.job.drama.category, widget.job.episode.number, movie: isMovieDrama(widget.job.drama))}',
           ),
           if (!_done) ...[
             Text(_phase),

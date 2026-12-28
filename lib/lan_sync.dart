@@ -142,8 +142,16 @@ extension LanSynchronization on LanController {
     var remoteSkipped = 0;
     syncMessage = '正在比對雙方記錄';
     _notify();
+    var summaryPages = 0;
+    final syncDeadline = DateTime.now().add(const Duration(minutes: 12));
     while (true) {
       _checkSync(ticket, remote);
+      summaryPages++;
+      if (summaryPages > 40 || DateTime.now().isAfter(syncDeadline)) {
+        throw StateError('記錄比對已中止（超過 12 分鐘或 40 頁），請稍後重新同步');
+      }
+      syncMessage = '正在比對雙方記錄（第 $summaryPages 頁）';
+      _notify();
       final summary = await _request('sync/summary', {
         'sources': sources.toList(),
         'offset': offset,
@@ -450,6 +458,11 @@ extension LanSynchronization on LanController {
       }
       for (final raw in data['items'] as List? ?? const <Object?>[]) {
         if (_disposed || connection != remote) break;
+        if (DateTime.now().isAfter(deadline)) {
+          syncMessage = '函式庫同步已中止（超過 12 分鐘），下次同步會續傳';
+          _notify();
+          return;
+        }
         final row = lanMap(raw);
         final drama = lanDrama(row['drama']);
         if (!store.allowsSource(drama.source) ||
@@ -492,7 +505,10 @@ extension LanSynchronization on LanController {
       'drama': lanCompactDrama(drama).toJson(),
     }, timeoutMs: 30000);
     if (lanMap(result)['found'] != true) {
-      await repository.cover(drama).catchError((Object _) => '');
+      await repository
+          .cover(drama)
+          .timeout(const Duration(seconds: 30))
+          .catchError((Object _) => '');
       return;
     }
     final encoded = lanText(lanMap(result)['data'] ?? '', 760000, empty: true);

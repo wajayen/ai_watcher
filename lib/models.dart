@@ -118,6 +118,7 @@ class Drama {
     this.cover = '',
     this.episodes = 0,
     this.category = '',
+    this.movie = false,
     bool? vip,
     this.heat = '',
     this.views = '',
@@ -133,6 +134,7 @@ class Drama {
   final String cover;
   final int episodes;
   final String category;
+  final bool movie;
   final bool? vipStatus;
   bool get vip => vipStatus == true;
   final String heat;
@@ -155,6 +157,7 @@ class Drama {
     cover: json['cover'] as String? ?? '',
     episodes: intValue(json['episodes']),
     category: json['category'] as String? ?? '',
+    movie: json['movie'] == true,
     vip: json['vip'] == true
         ? true
         : json['vip'] == false &&
@@ -178,6 +181,7 @@ class Drama {
     'cover': cover,
     'episodes': episodes,
     'category': category,
+    'movie': movie,
     'vip': vipStatus,
     'heat': heat,
     'views': views,
@@ -214,6 +218,7 @@ class Drama {
                   !genericCategories.contains(category)
           ? category
           : fresh.category,
+      movie: fresh.movie || movie,
       vip: fresh.vipStatus ?? vipStatus,
       heat: fresh.heat.isEmpty ? heat : fresh.heat,
       views: fresh.views.isEmpty ? views : fresh.views,

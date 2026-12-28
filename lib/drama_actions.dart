@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'follow_state.dart';
 import 'local_store.dart';
 import 'models.dart';
+import 'movie_stream.dart';
 import 'widgets.dart';
 
 Future<void> showDramaActions(
@@ -37,7 +38,11 @@ Future<void> showDramaActions(
         Icons.mark_email_read_outlined,
       ),
     if (onDownload != null && store.canDownload)
-      ('download', '下載選集', Icons.download_outlined),
+      (
+        'download',
+        isMovieDrama(drama) ? '下載分流' : '下載選集',
+        Icons.download_outlined,
+      ),
     if (onSelect != null && store.canDownload)
       ('select', '多選下載', Icons.checklist_rounded),
     if (history && store.watched(drama.id) != null)

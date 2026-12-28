@@ -153,7 +153,11 @@ class DramaCover extends StatelessWidget {
               left: 9,
               bottom: 9,
               child: Text(
-                episodeStreamTotalLabel(drama.category, drama.episodes),
+                episodeStreamTotalLabel(
+                  drama.category,
+                  drama.episodes,
+                  movie: isMovieDrama(drama),
+                ),
                 style: const TextStyle(color: Colors.white, fontSize: 12),
               ),
             ),
@@ -472,7 +476,7 @@ class DramaTile extends StatelessWidget {
           onPressed: onTap,
           selected: selected ?? false,
           label:
-              '${drama.title}，${episodeStreamCountLabel(drama.category, drama.episodes)}${badge == null ? '' : '，$badge'}',
+              '${drama.title}，${episodeStreamCountLabel(drama.category, drama.episodes, movie: isMovieDrama(drama))}${badge == null ? '' : '，$badge'}',
           child: content,
         ),
       );
@@ -481,7 +485,7 @@ class DramaTile extends StatelessWidget {
       button: true,
       selected: selected,
       label:
-          '${drama.title}，${episodeStreamCountLabel(drama.category, drama.episodes)}',
+          '${drama.title}，${episodeStreamCountLabel(drama.category, drama.episodes, movie: isMovieDrama(drama))}',
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress ?? onMore,

@@ -43,7 +43,7 @@ class CastPlaybackCoordinator {
         selectedPlan,
         tracks: tracks,
         title:
-            '${drama.title} · ${episodeStreamLabel(drama.category, episode.number)}',
+            '${drama.title} · ${episodeStreamLabel(drama.category, episode.number, movie: isMovieDrama(drama))}',
         position: position,
         duration: selectedPlan.duration > Duration.zero
             ? selectedPlan.duration

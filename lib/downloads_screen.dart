@@ -735,7 +735,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
       context: context,
       builder: (dialogContext) => SimpleDialog(
         title: Text(
-          '${job.drama.title} · ${episodeStreamLabel(job.drama.category, job.episode.number)}',
+          '${job.drama.title} · ${episodeStreamLabel(job.drama.category, job.episode.number, movie: isMovieDrama(job.drama))}',
         ),
         children: [
           for (final entry in entries.entries)
@@ -788,7 +788,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
         focusNode: node,
         onFocus: onFocus,
         label:
-            '${job.drama.title} · ${episodeStreamLabel(job.drama.category, job.episode.number)} · ${job.stateLabel}',
+            '${job.drama.title} · ${episodeStreamLabel(job.drama.category, job.episode.number, movie: isMovieDrama(job.drama))} · ${job.stateLabel}',
         onPressed: _busy
             ? null
             : _selecting
@@ -820,7 +820,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                         : Icons.downloading_rounded,
                   ),
             title: Text(
-              '${episodeStreamLabel(job.drama.category, job.episode.number)}${job.episode.vip ? ' · VIP' : ''}',
+              '${episodeStreamLabel(job.drama.category, job.episode.number, movie: isMovieDrama(job.drama))}${job.episode.vip ? ' · VIP' : ''}',
             ),
             subtitle: Text(
               '${job.archived ? '已保留影片' : job.stateLabel} · ${storageSize(job.bytes)}'

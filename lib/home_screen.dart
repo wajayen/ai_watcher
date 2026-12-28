@@ -31,6 +31,7 @@ import 'batch_download_screen.dart';
 import 'batch_downloads.dart';
 import 'drama_actions.dart';
 import 'library_updater.dart';
+import 'movie_stream.dart';
 import 'saved_library.dart';
 
 part 'home_catalog_view.dart';
@@ -1265,7 +1266,13 @@ class _AggregateSearchSheet extends StatelessWidget {
                             dense: true,
                             title: Text(drama.title),
                             subtitle: Text(
-                              drama.episodes > 0 ? '${drama.episodes} 集' : '',
+                              drama.episodes > 0
+                                  ? episodeStreamCountLabel(
+                                      drama.category,
+                                      drama.episodes,
+                                      movie: isMovieDrama(drama),
+                                    )
+                                  : '',
                             ),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () {

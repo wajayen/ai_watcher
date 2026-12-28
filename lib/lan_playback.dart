@@ -215,6 +215,7 @@ extension LanPlayback on LanController {
           'title': episodeStreamLabel(
             pending.intent.drama.category,
             pending.intent.episode,
+            movie: isMovieDrama(pending.intent.drama),
           ),
           'currentEpisode': pending.intent.episode,
         }, pending.intent.episode);

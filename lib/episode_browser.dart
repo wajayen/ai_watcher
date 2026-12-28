@@ -18,6 +18,7 @@ class EpisodeRangeBar extends StatelessWidget {
     required this.onLocate,
     this.currentNumber,
     this.category = '',
+    this.movie = false,
     this.title = '選集',
   });
   final List<Episode> episodes;
@@ -25,9 +26,11 @@ class EpisodeRangeBar extends StatelessWidget {
   final ValueChanged<int> onLocate;
   final int? currentNumber;
   final String category;
+  final bool movie;
   final String title;
 
   Future<void> _jump(BuildContext context) async {
+    final isMovie = movie || isMovieCategory(category);
     final controller = TextEditingController();
     String? error;
     final index = await showDialog<int>(
@@ -41,9 +44,8 @@ class EpisodeRangeBar extends StatelessWidget {
             );
             if (found < 0) {
               setState(
-                () => error = isMovieCategory(category)
-                    ? '找不到這個分流，請輸入已存在的分流號'
-                    : '找不到這一集，請輸入已存在的集數',
+                () =>
+                    error = isMovie ? '找不到這個分流，請輸入已存在的分流號' : '找不到這一集，請輸入已存在的集數',
               );
             } else {
               Navigator.pop(context, found);
@@ -51,14 +53,14 @@ class EpisodeRangeBar extends StatelessWidget {
           }
 
           return AlertDialog(
-            title: Text(isMovieCategory(category) ? '跳轉至指定分流' : '跳轉至指定集數'),
+            title: Text(isMovie ? '跳轉至指定分流' : '跳轉至指定集數'),
             content: TextField(
               controller: controller,
               autofocus: true,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: InputDecoration(
-                labelText: isMovieCategory(category) ? '分流' : '集數',
+                labelText: isMovie ? '分流' : '集數',
                 errorText: error,
               ),
               onSubmitted: (_) => submit(),
@@ -80,6 +82,8 @@ class EpisodeRangeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMovie = movie || isMovieCategory(category);
+    final heading = isMovie && title == '選集' ? '分流' : title;
     final count = (episodes.length / episodePageSize).ceil();
     final current = episodes.indexWhere(
       (episode) => episode.number == currentNumber,
@@ -93,17 +97,17 @@ class EpisodeRangeBar extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '$title · ${episodeStreamCountLabel(category, episodes.length)}',
+                  '$heading · ${episodeStreamCountLabel(category, episodes.length, movie: isMovie)}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               if (current >= 0)
                 TextButton(
                   onPressed: () => onLocate(current),
-                  child: Text(isMovieCategory(category) ? '定位目前分流' : '定位目前集數'),
+                  child: Text(isMovie ? '定位目前分流' : '定位目前集數'),
                 ),
               IconButton(
-                tooltip: isMovieCategory(category) ? '跳轉分流' : '跳轉集數',
+                tooltip: isMovie ? '跳轉分流' : '跳轉集數',
                 onPressed: episodes.isEmpty ? null : () => _jump(context),
                 icon: const Icon(Icons.pin_outlined),
               ),
@@ -113,7 +117,7 @@ class EpisodeRangeBar extends StatelessWidget {
             Row(
               children: [
                 IconButton(
-                  tooltip: '上一組選集',
+                  tooltip: isMovie ? '上一組分流' : '上一組選集',
                   onPressed: page > 0
                       ? () => onLocate((page - 1) * episodePageSize)
                       : null,
@@ -132,6 +136,7 @@ class EpisodeRangeBar extends StatelessWidget {
                             child: Text(
                               episodeStreamRange(
                                 category,
+                                movie: isMovie,
                                 episodes[i * episodePageSize].number,
                                 episodes[min(
                                           (i + 1) * episodePageSize,
@@ -150,7 +155,7 @@ class EpisodeRangeBar extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: '下一組選集',
+                  tooltip: isMovie ? '下一組分流' : '下一組選集',
                   onPressed: page + 1 < count
                       ? () => onLocate((page + 1) * episodePageSize)
                       : null,
@@ -173,6 +178,7 @@ class EpisodeBrowser extends StatefulWidget {
     this.selectedNumbers,
     this.keyPrefix = 'episode',
     this.category = '',
+    this.movie = false,
     this.title = '選集',
   });
   final List<Episode> episodes;
@@ -180,6 +186,7 @@ class EpisodeBrowser extends StatefulWidget {
   final int? currentNumber;
   final Set<int>? selectedNumbers;
   final String category;
+  final bool movie;
   final String keyPrefix;
   final String title;
   @override
@@ -235,6 +242,8 @@ class _EpisodeBrowserState extends State<EpisodeBrowser> {
           episodes: widget.episodes,
           page: _page,
           title: widget.title,
+          category: widget.category,
+          movie: widget.movie,
           currentNumber: widget.currentNumber,
           onLocate: (index) => setState(() {
             _page = index ~/ episodePageSize;
@@ -301,6 +310,7 @@ class _EpisodeBrowserState extends State<EpisodeBrowser> {
                     number: episode.number,
                     vip: episode.vip,
                     category: widget.category,
+                    movie: widget.movie,
                     current:
                         widget.selectedNumbers?.contains(episode.number) ??
                         (episode.number == widget.currentNumber ||

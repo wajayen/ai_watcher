@@ -12,10 +12,10 @@ bool _validShowFolder(String folder) {
 
 String embySpecialNfo(LocalMediaItem item, int number) =>
     '<?xml version="1.0" encoding="utf-8"?>\n<episodedetails>'
-    '<title>${xmlText(item.drama.title)} · 合併第 ${item.episodes.first}–${item.episodes.last} 集</title>'
+    '<title>${xmlText(item.drama.title)} · 合併${isMovieDrama(item.drama) ? '分流' : '第'}${item.episodes.first}${isMovieDrama(item.drama) ? '' : '–第${item.episodes.last}集'}</title>'
     '<showtitle>${xmlText(item.drama.title)}</showtitle><season>0</season><episode>$number</episode>'
     '<displayseason>1</displayseason><displayepisode>${item.episodes.last + 1}</displayepisode>'
-    '<plot>${xmlText('合併第 ${item.episodes.first}–${item.episodes.last} 集，共 ${item.episodes.length} 集。\n${item.drama.description}')}</plot>'
+    '<plot>${xmlText(isMovieDrama(item.drama) ? '合併分流 ${item.episodes.first}–${item.episodes.last}，共 ${item.episodes.length} 條分流。\n${item.drama.description}' : '合併第 ${item.episodes.first}–${item.episodes.last} 集，共 ${item.episodes.length} 集。\n${item.drama.description}')}</plot>'
     '<uniqueid type="zhenguojian" default="true">${xmlText(item.special ? item.id : 'special-${item.id}')}</uniqueid></episodedetails>\n';
 
 int? exportEpisodeNumber(String file) => int.tryParse(

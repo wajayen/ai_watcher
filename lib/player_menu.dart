@@ -33,6 +33,7 @@ class PlayerMenu extends StatefulWidget {
     this.onSkipClear,
     this.preloadStatus = '',
     this.category = '',
+    this.movie = false,
     this.onTracks,
   });
 
@@ -53,6 +54,7 @@ class PlayerMenu extends StatefulWidget {
   final Future<void> Function()? onSkipClear;
   final String preloadStatus;
   final String category;
+  final bool movie;
   final VoidCallback? onTracks;
   final ValueChanged<int> onEpisode;
   final Future<void> Function(PlaybackPreferences) onPreferences;
@@ -92,7 +94,7 @@ class _PlayerMenuState extends State<PlayerMenu> {
     final landscape = size.width > size.height;
     final title = switch (widget.section) {
       PlayerMenuSection.episodes =>
-        '選集 · ${episodeStreamTotalLabel(widget.category, widget.episodes.length)}',
+        '${widget.movie ? '分流' : '選集'} · ${episodeStreamTotalLabel(widget.category, widget.episodes.length, movie: widget.movie)}',
       PlayerMenuSection.speed => '播放倍速',
       PlayerMenuSection.quality => '清晰度',
       PlayerMenuSection.settings => '播放設定',
@@ -143,6 +145,7 @@ class _PlayerMenuState extends State<PlayerMenu> {
                   ? PlayerEpisodeGrid(
                       episodes: widget.episodes,
                       category: widget.category,
+                      movie: widget.movie,
                       currentIndex: widget.currentIndex,
                       keyPrefix: 'menu-episode',
                       onSelected: widget.onEpisode,
@@ -357,16 +360,19 @@ class PlayerEpisodeGrid extends StatelessWidget {
     required this.onSelected,
     this.keyPrefix = 'play-episode',
     this.category = '',
+    this.movie = false,
   });
   final List<Episode> episodes;
   final int currentIndex;
   final ValueChanged<int> onSelected;
   final String keyPrefix;
   final String category;
+  final bool movie;
   @override
   Widget build(BuildContext context) => EpisodeBrowser(
     episodes: episodes,
     category: category,
+    movie: movie,
     currentNumber: episodes.isEmpty
         ? null
         : episodes[currentIndex.clamp(0, episodes.length - 1)].number,

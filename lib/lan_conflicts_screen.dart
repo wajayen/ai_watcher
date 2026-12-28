@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'models.dart';
 import 'movie_stream.dart';
 
 import 'lan_controller.dart';
@@ -9,7 +10,7 @@ class LanConflictsScreen extends StatelessWidget {
   const LanConflictsScreen({super.key, required this.controller});
   final LanController controller;
 
-  String _value(String field, Object? value, String category) {
+  String _value(String field, Object? value, Drama drama) {
     if (field == 'member') return value == true ? '保留追劇' : '取消追劇';
     if (value == null) return '清除續播進度';
     final row = lanMap(value);
@@ -22,7 +23,13 @@ class LanConflictsScreen extends StatelessWidget {
     }
     final number = row['episode'];
     final label = number is num
-        ? episodeStreamLabel(category, number.toInt())
+        ? episodeStreamLabel(
+            drama.category,
+            number.toInt(),
+            movie: isMovieDrama(drama),
+          )
+        : isMovieDrama(drama)
+        ? '分流 $number'
         : '第 $number 集';
     return '$label · ${formatPosition((row['position'] as num).toDouble())}';
   }
@@ -85,7 +92,7 @@ class LanConflictsScreen extends StatelessWidget {
                                       _value(
                                         field.key,
                                         candidate.value,
-                                        record.drama.category,
+                                        record.drama,
                                       ),
                                     ),
                                     subtitle: const Text('使用這筆記錄'),

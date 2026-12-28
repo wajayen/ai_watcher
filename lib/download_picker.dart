@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'models.dart';
 import 'download_preferences.dart';
 import 'episode_browser.dart';
+import 'movie_stream.dart';
 
 class DownloadSelection {
   const DownloadSelection(this.episodes, this.quality);
@@ -39,16 +40,28 @@ class _DownloadPickerState extends State<DownloadPicker> {
     });
     if (choices.length > 500) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已選取前 500 集；可清空後依分組選擇其他集數，或從探索頁使用整劇批次下載')),
+        SnackBar(
+          content: Text(
+            isMovieDrama(widget.detail.drama)
+                ? '已選取前 500 條分流；可清空後依分組選擇其他分流，或從探索頁使用整劇批次下載'
+                : '已選取前 500 集；可清空後依分組選擇其他集數，或從探索頁使用整劇批次下載',
+          ),
+        ),
       );
     }
   }
 
   void _toggle(Episode episode) {
     if (!_selected.contains(episode.identity) && _selected.length >= 500) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('一次最多加入 500 集，請分批下載')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isMovieDrama(widget.detail.drama)
+                ? '一次最多加入 500 條分流，請分批下載'
+                : '一次最多加入 500 集，請分批下載',
+          ),
+        ),
+      );
       return;
     }
     setState(() {
@@ -64,7 +77,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('下載選集'),
+        title: Text(isMovieDrama(widget.detail.drama) ? '下載分流' : '下載選集'),
         actions: [
           TextButton(
             onPressed: () => _select(episodes),
@@ -144,7 +157,9 @@ class _DownloadPickerState extends State<DownloadPicker> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
                     child: Text(
-                      '已選 VIP 集可能只能下載試看內容。',
+                      isMovieDrama(widget.detail.drama)
+                          ? '已選 VIP 分流可能只能下載試看內容。'
+                          : '已選 VIP 集可能只能下載試看內容。',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.tertiary,
                       ),
@@ -154,6 +169,7 @@ class _DownloadPickerState extends State<DownloadPicker> {
                   child: EpisodeBrowser(
                     episodes: episodes,
                     category: widget.detail.drama.category,
+                    movie: isMovieDrama(widget.detail.drama),
                     selectedNumbers: {
                       for (final episode in episodes)
                         if (_selected.contains(episode.identity))
@@ -182,7 +198,9 @@ class _DownloadPickerState extends State<DownloadPicker> {
                             ),
                           ),
                     icon: const Icon(Icons.download_rounded),
-                    label: Text('加入下載 · ${_selected.length} 集'),
+                    label: Text(
+                      '加入下載 · ${_selected.length} ${isMovieDrama(widget.detail.drama) ? '條分流' : '集'}',
+                    ),
                   ),
                 ),
               ],

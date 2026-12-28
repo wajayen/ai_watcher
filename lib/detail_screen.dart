@@ -211,7 +211,11 @@ class _DetailScreenState extends State<DetailScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(added == 0 ? '所選集數已在下載列表中' : '已加入 $added 集，已有工作會自動略過'),
+          content: Text(
+            isMovieDrama(detail.drama)
+                ? (added == 0 ? '所選分流已在下載列表中' : '已加入 $added 條分流，已有工作會自動略過')
+                : (added == 0 ? '所選集數已在下載列表中' : '已加入 $added 集，已有工作會自動略過'),
+          ),
           action: SnackBarAction(
             label: '查看',
             onPressed: () {
@@ -262,7 +266,13 @@ class _DetailScreenState extends State<DetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            added == 0 ? '整季集數已在下載列表中' : '整季已加入 $added 集（上限 500），已有工作會自動略過',
+            isMovieDrama(detail.drama)
+                ? (added == 0
+                      ? '整季分流已在下載列表中'
+                      : '整季已加入 $added 條分流（上限 500），已有工作會自動略過')
+                : (added == 0
+                      ? '整季集數已在下載列表中'
+                      : '整季已加入 $added 集（上限 500），已有工作會自動略過'),
           ),
           action: SnackBarAction(
             label: '查看',
@@ -442,6 +452,7 @@ class _DetailScreenState extends State<DetailScreen> {
                               : EpisodeBrowser(
                                   episodes: episodes,
                                   category: drama.category,
+                                  movie: isMovieDrama(drama),
                                   currentNumber: watched?.episode,
                                   onSelected: (index) => _play(index),
                                 ),
@@ -503,6 +514,7 @@ class _DetailScreenState extends State<DetailScreen> {
                               final episode = visible[index];
                               return RemoteEpisodeButton(
                                 category: drama.category,
+                                movie: isMovieDrama(drama),
                                 key: ValueKey('episode-${episode.number}'),
                                 number: episode.number,
                                 vip: episode.vip,
@@ -552,7 +564,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         ),
                         const SizedBox(width: 8),
                         IconButton.filledTonal(
-                          tooltip: '下載選集',
+                          tooltip: isMovieDrama(drama) ? '下載分流' : '下載選集',
                           onPressed: allowed && !_loading && episodes.isNotEmpty
                               ? _download
                               : null,
@@ -607,7 +619,9 @@ class _DetailScreenState extends State<DetailScreen> {
       );
     }
     return StatusPanel(
-      title: _error != null ? '劇集資訊暫時無法使用' : '暫時沒有可播放的集數',
+      title: _error != null
+          ? '劇集資訊暫時無法使用'
+          : (isMovieDrama(_detail!.drama) ? '暫時沒有可播放的分流' : '暫時沒有可播放的集數'),
       message: _error ?? '可以更新劇集資訊後重試。',
       onRetry: _load,
       secondaryAction: _sourceDiagnostics,
@@ -663,7 +677,11 @@ class _DetailScreenState extends State<DetailScreen> {
     final meta = [
       SourceSite.byId(drama.source).name,
       if (drama.episodes > 0)
-        episodeStreamTotalLabel(drama.category, drama.episodes),
+        episodeStreamTotalLabel(
+          drama.category,
+          drama.episodes,
+          movie: isMovieDrama(drama),
+        ),
       if (drama.releaseStatus.isNotEmpty && drama.releaseStatus != 'unknown')
         drama.releaseLabel,
     ];

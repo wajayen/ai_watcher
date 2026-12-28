@@ -234,7 +234,11 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
       'id': item.id,
       'title': item.merged
           ? '合併影片'
-          : episodeStreamLabel(item.drama.category, item.episodes.first),
+          : episodeStreamLabel(
+              item.drama.category,
+              item.episodes.first,
+              movie: isMovieDrama(item.drama),
+            ),
       'currentEpisode': item.episodes.first,
     }, 1);
     await Navigator.push(
@@ -449,8 +453,8 @@ class _LocalMediaScreenState extends State<LocalMediaScreen> {
                                   '${item.merged
                                       ? '已合併 ${item.episodes.length} 集'
                                       : item.special
-                                      ? '特别篇 ${item.specialNumber} · ${episodeStreamRange(item.drama.category, item.episodes.first, item.episodes.last)}'
-                                      : episodeStreamLabel(item.drama.category, item.episodes.first)} · ${storageSize(item.bytes)}',
+                                      ? '特别篇 ${item.specialNumber} · ${episodeStreamRange(item.drama.category, item.episodes.first, item.episodes.last, movie: isMovieDrama(item.drama))}'
+                                      : episodeStreamLabel(item.drama.category, item.episodes.first, movie: isMovieDrama(item.drama))} · ${storageSize(item.bytes)}',
                                 ),
                                 if (item.merged)
                                   Text(

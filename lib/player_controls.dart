@@ -37,6 +37,7 @@ class PlayerControls extends StatefulWidget {
     this.onCast,
     this.castController,
     this.category = '',
+    this.movie = false,
   });
 
   final Player player;
@@ -62,6 +63,7 @@ class PlayerControls extends StatefulWidget {
   final Future<void> Function()? onCast;
   final CastController? castController;
   final String category;
+  final bool movie;
 
   @override
   State<PlayerControls> createState() => _PlayerControlsState();
@@ -323,6 +325,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       tooltip: episodeStreamStepLabel(
                                         widget.category,
                                         previous: true,
+                                        movie: widget.movie,
                                       ),
                                       onPressed: widget.onPrevious,
                                       icon: const Icon(
@@ -348,6 +351,7 @@ class _PlayerControlsState extends State<PlayerControls> {
                                       tooltip: episodeStreamStepLabel(
                                         widget.category,
                                         previous: false,
+                                        movie: widget.movie,
                                       ),
                                       onPressed: widget.onNext,
                                       icon: const Icon(Icons.skip_next_rounded),
@@ -523,7 +527,9 @@ class _PlayerControlsState extends State<PlayerControls> {
                                                     Icons.grid_view_rounded,
                                                     size: 18,
                                                   ),
-                                                  label: const Text('選集'),
+                                                  label: Text(
+                                                    widget.movie ? '分流' : '選集',
+                                                  ),
                                                 ),
                                               ],
                                             ),

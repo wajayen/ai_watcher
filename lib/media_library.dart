@@ -17,6 +17,7 @@ import 'media_pipeline.dart';
 import 'media_workspace.dart';
 import 'app_diagnostics.dart';
 import 'models.dart';
+import 'movie_stream.dart';
 
 part 'media_merge_queue.dart';
 part 'media_merge.dart';

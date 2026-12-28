@@ -31,6 +31,7 @@ class TelevisionControls extends StatefulWidget {
     this.onCast,
     this.castController,
     this.category = '',
+    this.movie = false,
   });
   final Player player;
   final String title;
@@ -46,6 +47,7 @@ class TelevisionControls extends StatefulWidget {
   final Future<void> Function()? onCast;
   final CastController? castController;
   final String category;
+  final bool movie;
 
   @override
   State<TelevisionControls> createState() => _TelevisionControlsState();
@@ -415,6 +417,7 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                               label: episodeStreamStepLabel(
                                 widget.category,
                                 previous: true,
+                                movie: widget.movie,
                               ),
                               icon: Icons.skip_previous_rounded,
                               onPressed: widget.onPrevious,
@@ -436,13 +439,14 @@ class _TelevisionControlsState extends State<TelevisionControls> {
                               label: episodeStreamStepLabel(
                                 widget.category,
                                 previous: false,
+                                movie: widget.movie,
                               ),
                               icon: Icons.skip_next_rounded,
                               onPressed: widget.onNext,
                             ),
                             RemoteButton(
                               key: const ValueKey('tv-episodes'),
-                              label: '選集',
+                              label: widget.movie ? '分流' : '選集',
                               icon: Icons.grid_view_rounded,
                               focusNode: _episodes,
                               onPressed: () =>
@@ -500,16 +504,20 @@ class TelevisionEpisodeDialog extends StatelessWidget {
     required this.episodes,
     required this.currentIndex,
     this.category = '',
+    this.movie = false,
   });
   final List<Episode> episodes;
   final int currentIndex;
   final String category;
+  final bool movie;
 
   @override
   Widget build(BuildContext context) {
     final keys = episodeFocusKeys(episodes);
     return AlertDialog(
-      title: Text('選集 · ${episodeStreamTotalLabel(category, episodes.length)}'),
+      title: Text(
+        '${movie ? '分流' : '選集'} · ${episodeStreamTotalLabel(category, episodes.length, movie: movie)}',
+      ),
       content: SizedBox(
         width: 700,
         height: MediaQuery.sizeOf(context).height * .55,
@@ -526,6 +534,7 @@ class TelevisionEpisodeDialog extends StatelessWidget {
               number: episodes[index].number,
               vip: episodes[index].vip,
               category: category,
+              movie: movie,
               current: index == currentIndex,
               focusNode: node,
               onFocus: onFocus,

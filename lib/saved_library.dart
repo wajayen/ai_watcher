@@ -99,7 +99,7 @@ class _SavedLibraryState extends State<SavedLibrary> {
       badge: badge,
       subtitle: watched == null
           ? SourceSite.byId(drama.source).name
-          : '${episodeStreamLabel(drama.category, watched.episode)} · ${formatPosition(watched.position)}',
+          : '${episodeStreamLabel(drama.category, watched.episode, movie: isMovieDrama(drama))} · ${formatPosition(watched.position)}',
     );
   }
 
@@ -210,7 +210,7 @@ class _SavedLibraryState extends State<SavedLibrary> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 subtitle: Text(
-                  '${episodeStreamLabel(resume.drama.category, resume.episode)} · ${formatPosition(resume.position)}',
+                  '${episodeStreamLabel(resume.drama.category, resume.episode, movie: isMovieDrama(resume.drama))} · ${formatPosition(resume.position)}',
                 ),
                 onTap: () => widget.onContinue(resume.drama),
               ),

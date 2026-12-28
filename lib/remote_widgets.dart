@@ -348,6 +348,7 @@ class RemoteEpisodeButton extends StatelessWidget {
     required this.onPressed,
     this.vip = false,
     this.category = '',
+    this.movie = false,
     this.current = false,
     this.focusNode,
     this.onFocus,
@@ -355,6 +356,7 @@ class RemoteEpisodeButton extends StatelessWidget {
   final int number;
   final bool vip;
   final String category;
+  final bool movie;
   final bool current;
   final VoidCallback onPressed;
   final FocusNode? focusNode;
@@ -366,7 +368,8 @@ class RemoteEpisodeButton extends StatelessWidget {
     onFocus: onFocus,
     selected: current,
     onPressed: onPressed,
-    label: '${episodeStreamLabel(category, number)}${vip ? '，VIP 試看' : ''}',
+    label:
+        '${episodeStreamLabel(category, number, movie: movie)}${vip ? '，VIP 試看' : ''}',
     child: Center(
       child: Row(
         mainAxisSize: MainAxisSize.min,

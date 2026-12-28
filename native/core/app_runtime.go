@@ -128,6 +128,7 @@ type nativeDrama struct {
 	Cover          string   `json:"cover"`
 	Episodes       int      `json:"episodes"`
 	Category       string   `json:"category"`
+	Movie          bool     `json:"movie,omitempty"`
 	VIP            *bool    `json:"vip"`
 	Heat           string   `json:"heat,omitempty"`
 	Views          string   `json:"views,omitempty"`
@@ -297,7 +298,7 @@ func nativeNormalize(drama Drama) nativeDrama {
 	source, sourceID, _ := splitProviderDramaID(drama.ID)
 	return nativeDrama{MetadataSchema: 1, ID: drama.ID, Source: source, SourceID: sourceID, Title: drama.DisplayTitle(),
 		Description: firstNonEmpty(drama.Desc, drama.Intro), Cover: cover, Episodes: episodes,
-		Category: nativeDramaCategory(drama), VIP: drama.VIP,
+		Category: nativeDramaCategory(drama), Movie: isMovieCatalogSource(source) || strings.Contains(nativeDramaCategory(drama), "電影"), VIP: drama.VIP,
 		Heat: drama.Heat, Views: drama.Views, OnlineDate: providerReleaseDate(drama.OnlineDate),
 		Tags: append([]string(nil), drama.Tags...), ReleaseStatus: drama.ReleaseStatus}
 }

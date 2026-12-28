@@ -153,7 +153,7 @@ class _LanSeasonTransferDialogState extends State<LanSeasonTransferDialog> {
                 ),
                 if (progress?.current case final job?)
                   Text(
-                    '${episodeStreamLabel(widget.drama.category, job.episode.number)} · ${progress!.fileBytes > 0 ? '${storageSize(progress.bytes)} / ${storageSize(progress.fileBytes)}' : '準備與核對中'}',
+                    '${episodeStreamLabel(widget.drama.category, job.episode.number, movie: isMovieDrama(widget.drama))} · ${progress!.fileBytes > 0 ? '${storageSize(progress.bytes)} / ${storageSize(progress.fileBytes)}' : '準備與核對中'}',
                   ),
               ],
               if (progress != null && progress.phase.isNotEmpty && !_done)
@@ -177,7 +177,7 @@ class _LanSeasonTransferDialogState extends State<LanSeasonTransferDialog> {
                       };
                       return ListTile(
                         title: Text(
-                          '${episodeStreamLabel(entry.job.drama.category, entry.job.episode.number)} · $label',
+                          '${episodeStreamLabel(entry.job.drama.category, entry.job.episode.number, movie: isMovieDrama(entry.job.drama))} · $label',
                         ),
                         subtitle: Text(entry.message),
                       );

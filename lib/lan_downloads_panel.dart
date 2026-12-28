@@ -300,6 +300,7 @@ class _LanDownloadsPanelState extends State<LanDownloadsPanel> {
                           episodeStreamLabel(
                             job.drama.category,
                             job.episode.number,
+                            movie: isMovieDrama(job.drama),
                           ),
                         ),
                         subtitle: Text(

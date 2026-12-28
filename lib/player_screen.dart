@@ -247,18 +247,21 @@ class _PlayerScreenState extends State<PlayerScreen>
         if (next < 0) {
           return episodeStreamBoundaryLabel(
             widget.detail.drama.category,
+            movie: isMovieDrama(widget.detail.drama),
             first: true,
           );
         }
         if (next >= widget.detail.episodes.length) {
           return episodeStreamBoundaryLabel(
             widget.detail.drama.category,
+            movie: isMovieDrama(widget.detail.drama),
             first: false,
           );
         }
         unawaited(_play(next));
         return episodeStreamLabel(
           widget.detail.drama.category,
+          movie: isMovieDrama(widget.detail.drama),
           widget.detail.episodes[next].number,
         );
       },
@@ -485,7 +488,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       LanPlaybackHost(
         identity: _lanIdentity,
         title:
-            '${widget.detail.drama.title} · ${episodeStreamLabel(widget.detail.drama.category, widget.detail.episodes[_index].number)}',
+            '${widget.detail.drama.title} · ${episodeStreamLabel(widget.detail.drama.category, widget.detail.episodes[_index].number, movie: isMovieDrama(widget.detail.drama))}',
         stop: _stopForLan,
       ),
     );
@@ -1309,6 +1312,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             builder: (_, _) => PlayerMenu(
               section: section,
               category: widget.detail.drama.category,
+              movie: isMovieDrama(widget.detail.drama),
               episodes: widget.detail.episodes,
               currentIndex: _index,
               preferences: _preferences,
@@ -1401,6 +1405,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         builder: (_) => TelevisionEpisodeDialog(
           episodes: widget.detail.episodes,
           category: widget.detail.drama.category,
+          movie: isMovieDrama(widget.detail.drama),
           currentIndex: _index,
         ),
       );
@@ -1636,11 +1641,12 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Widget _videoPane(BuildContext context) {
     final title =
-        '${widget.detail.drama.title} · ${episodeStreamLabel(widget.detail.drama.category, widget.detail.episodes[_index].number)}${_plan?.local == true ? ' · 本機' : ''}${widget.detail.episodes[_index].vip ? ' · VIP 試看' : ''}${(_plan?.routeIndex ?? 0) > 0 ? ' · 線路 ${_plan!.routeIndex + 1}' : ''}';
+        '${widget.detail.drama.title} · ${episodeStreamLabel(widget.detail.drama.category, widget.detail.episodes[_index].number, movie: isMovieDrama(widget.detail.drama))}${_plan?.local == true ? ' · 本機' : ''}${widget.detail.episodes[_index].vip ? ' · VIP 試看' : ''}${(_plan?.routeIndex ?? 0) > 0 ? ' · 線路 ${_plan!.routeIndex + 1}' : ''}';
     final Widget controls = _television
         ? TelevisionControls(
             player: _player,
             category: widget.detail.drama.category,
+            movie: isMovieDrama(widget.detail.drama),
             title: title,
             enabled: !_loading && _error == null,
             onTogglePlayback: _togglePlayback,
@@ -1666,6 +1672,8 @@ class _PlayerScreenState extends State<PlayerScreen>
         : PlayerControls(
             player: _player,
             interactions: _interactions,
+            category: widget.detail.drama.category,
+            movie: isMovieDrama(widget.detail.drama),
             enabled: !_loading && _error == null,
             panelOpen: _panelOpen,
             fullscreen: _showFullscreen,
@@ -1738,6 +1746,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           IconButton(
             tooltip: episodeStreamStepLabel(
               widget.detail.drama.category,
+              movie: isMovieDrama(widget.detail.drama),
               previous: true,
             ),
             onPressed: _index > 0 ? () => _play(_index - 1) : null,
@@ -1747,7 +1756,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             child: TextButton(
               onPressed: () => _openPanel(PlayerMenuSection.episodes),
               child: Text(
-                '${episodeStreamLabel(widget.detail.drama.category, episode.number)} ▾',
+                '${episodeStreamLabel(widget.detail.drama.category, episode.number, movie: isMovieDrama(widget.detail.drama))} ▾',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1756,6 +1765,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           IconButton(
             tooltip: episodeStreamStepLabel(
               widget.detail.drama.category,
+              movie: isMovieDrama(widget.detail.drama),
               previous: false,
             ),
             onPressed: _index + 1 < widget.detail.episodes.length
@@ -1801,6 +1811,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     child: PlayerEpisodeGrid(
       episodes: widget.detail.episodes,
       category: widget.detail.drama.category,
+      movie: isMovieDrama(widget.detail.drama),
       currentIndex: _index,
       onSelected: (index) => _play(index),
     ),
