@@ -257,9 +257,7 @@ class CastMediaPreparer {
             active._processFinished = true;
           });
       final deadline = DateTime.now().add(
-        waitForCompletion
-            ? const Duration(minutes: 3)
-            : const Duration(seconds: 45),
+        waitForCompletion ? _vodPrepareTimeout : _livePrepareTimeout,
       );
       while (DateTime.now().isBefore(deadline)) {
         if (worker._disposed) throw StateError('投放前處理已取消');
@@ -295,6 +293,9 @@ class CastMediaPreparer {
       rethrow;
     }
   }
+
+  static const Duration _vodPrepareTimeout = Duration(minutes: 3);
+  static const Duration _livePrepareTimeout = Duration(seconds: 45);
 
   bool _hasCompletePlaylist(Duration expectedDuration) {
     final playlist = File(p.join(directory.path, 'index.m3u8'));
