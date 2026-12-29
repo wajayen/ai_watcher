@@ -75,7 +75,12 @@ var adultEdgeDomains = []string{
 	"goodav17.com",
 	"hayav.com",
 	"www1.ikanbot.com",
-	"missav.ws", "jable.tv", "18jav.tv", "hanime1.me", "avbebe.com",
+	"missav.ws", "jable.tv", "18jav.tv", "hanime1.me", "avbebe.com", "tnmr.org",
+}
+
+func isTnmrHost(hostname string) bool {
+	host := strings.ToLower(strings.TrimPrefix(hostname, "www."))
+	return host == "tnmr.org" || strings.HasSuffix(host, ".tnmr.org")
 }
 
 func isAdultEdgeHost(hostname string) bool {

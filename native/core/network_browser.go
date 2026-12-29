@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -249,6 +250,26 @@ func (transport *huangguoBrowserTransport) RoundTrip(request *http.Request) (*ht
 				Header: http.Header{"Content-Type": {"text/html; charset=UTF-8"}},
 				Body:   io.NopCloser(strings.NewReader(html)), Request: request,
 			}, nil
+		}
+	}
+	if isTnmrHost(request.URL.Hostname()) && transport.edge != nil && isBrowserMediaSegmentRequest(request) {
+		body, contentType, tnmrErr := transport.tnmrEdgeFetch(request)
+		if tnmrErr == nil {
+			if transport.record != nil {
+				transport.record(diagnosticEvent{Event: "network.edge_unlock", Level: "info", Source: providerSourceForURL(request.URL.String()),
+					Host: request.URL.Hostname(), HTTPStatus: 200, Client: "edge-cdp",
+					ResponseType: contentType, Message: "tnmr.org 頁內 fetch 取得播放串流"})
+			}
+			return &http.Response{
+				Status: "200 OK", StatusCode: http.StatusOK, Proto: "HTTP/2.0", ProtoMajor: 2,
+				Header: http.Header{"Content-Type": {contentType}},
+				Body:   io.NopCloser(bytes.NewReader(body)), Request: request,
+			}, nil
+		}
+		if transport.record != nil {
+			transport.record(diagnosticEvent{Event: "network.edge_fallback", Level: "warn", Source: providerSourceForURL(request.URL.String()),
+				Host: request.URL.Hostname(), Client: "edge-cdp",
+				Message: "tnmr.org 頁內 fetch 失敗，回落 TLS HTTP: " + tnmrErr.Error()})
 		}
 	}
 	client, err := transport.client(request)
@@ -527,4 +548,54 @@ func isBrowserMediaSegmentRequest(request *http.Request) bool {
 func isHuangguoVideoHost(hostname string) bool {
 	lower := strings.ToLower(strings.TrimSpace(hostname))
 	return lower == "huangguo.video" || strings.HasSuffix(lower, ".huangguo.video")
+}
+
+func (transport *huangguoBrowserTransport) tnmrEdgeFetch(request *http.Request) ([]byte, string, error) {
+	ctx := request.Context()
+	unlocker, ok := transport.edge.(*edgeUnlocker)
+	if !ok {
+		return nil, "", errors.New("tnmr.org Edge 頁內取流不可用")
+	}
+	if err := unlocker.ensureBrowser(ctx); err != nil {
+		return nil, "", err
+	}
+	conn, err := dialCDP(unlocker.wsHost, unlocker.wsPath)
+	if err != nil {
+		return nil, "", err
+	}
+	defer conn.close()
+	if err := conn.call(ctx, "Page.navigate", map[string]any{"url": "https://hayav.com/"}); err != nil {
+		return nil, "", err
+	}
+	time.Sleep(6 * time.Second)
+	rangeJS := ""
+	if rangeHeader := request.Header.Get("Range"); rangeHeader != "" {
+		rangeJS = `,headers:{"Range":"` + rangeHeader + `"}`
+	}
+	expr := `(async()=>{try{const response=await fetch("` + request.URL.String() + `"` + rangeJS + `);if(!response.ok)return "http "+response.status;const buf=await response.arrayBuffer();const bytes=new Uint8Array(buf);let s="";for(let i=0;i<bytes.length;i+=0x8000){s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));}return "b64:"+btoa(s);}catch(e){return "err:"+e.message;}})()`
+	value, err := conn.evaluate(ctx, expr)
+	if err != nil {
+		return nil, "", err
+	}
+	if strings.HasPrefix(value, "http ") || strings.HasPrefix(value, "err:") {
+		return nil, "", errors.New(value)
+	}
+	if !strings.HasPrefix(value, "b64:") {
+		return nil, "", errors.New("tnmr.org 頁內 fetch 回傳格式異常")
+	}
+	decoded, err := base64.StdEncoding.DecodeString(value[len("b64:"):])
+	if err != nil {
+		return nil, "", err
+	}
+	contentType := "application/octet-stream"
+	lowerPath := strings.ToLower(request.URL.Path)
+	switch {
+	case strings.HasSuffix(lowerPath, ".m3u8"):
+		contentType = "application/vnd.apple.mpegurl"
+	case strings.HasSuffix(lowerPath, ".ts"):
+		contentType = "video/mp2t"
+	case strings.HasSuffix(lowerPath, ".mp4"):
+		contentType = "video/mp4"
+	}
+	return decoded, contentType, nil
 }
