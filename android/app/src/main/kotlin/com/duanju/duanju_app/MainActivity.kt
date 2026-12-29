@@ -411,9 +411,10 @@ class MainActivity : FlutterActivity() {
                 .setContentType("text/vtt")
                 .build()
         } ?: emptyList()
+        val isLiveStream = arguments["isLive"] as? Boolean ?: false
         val mediaInfo = MediaInfo.Builder(url)
             .setContentType(contentType)
-            .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+            .setStreamType(if (isLiveStream) MediaInfo.STREAM_TYPE_LIVE else MediaInfo.STREAM_TYPE_BUFFERED)
             .setMetadata(metadata)
             .setMediaTracks(tracks)
             .apply {
@@ -436,6 +437,9 @@ class MainActivity : FlutterActivity() {
             if (activeRemoteMediaClient !== client || generation != castLoadGeneration) {
                 result.error("CAST_LOAD_SUPERSEDED", "投放影片已切換或工作階段已結束", null)
             } else if (loadResult.status.isSuccess) {
+                (arguments["playbackRate"] as? Number)?.toFloat()?.takeIf { it > 0f }?.let {
+                    client.setPlaybackRate(it.toDouble())
+                }
                 client.requestStatus()
                 emitMediaStatus()
                 result.success(null)

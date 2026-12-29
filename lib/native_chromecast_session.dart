@@ -148,6 +148,8 @@ class NativeChromecastSession extends CastSession
       'startPositionMs': media.startPosition?.inMilliseconds,
       'tracks': tracks,
       'activeTrackId': activeTrackId,
+      'isLive': media.duration == null,
+      'playbackRate': 1.0,
     });
   }
 
