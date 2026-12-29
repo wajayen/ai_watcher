@@ -128,6 +128,8 @@ func providerSourceForURL(raw string) string {
 		return sourceHanime1
 	case host == "njavtv.com" || strings.HasSuffix(host, ".njavtv.com"):
 		return sourceNjavtv
+	case host == "avbebe.com" || strings.HasSuffix(host, ".avbebe.com"):
+		return sourceAVBebe
 	case host == "goodav17.com" || strings.HasSuffix(host, ".goodav17.com") || strings.HasPrefix(host, "video-") && strings.HasSuffix(host, ".ggjav.com"):
 		return sourceGoodav17
 	case host == "hayav.com" || strings.HasSuffix(host, ".hayav.com") || host == "hglink.to" || host == "masukestin.com" || host == "dhcplay.com":

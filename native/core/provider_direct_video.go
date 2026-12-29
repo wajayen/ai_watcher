@@ -234,7 +234,7 @@ var (
 		id: sourceHanime1, name: "Hanime1", base: baseHanime1,
 		catalogID:  "v",
 		detailPath: func(id string) string { return "/download?v=" + id },
-		mediaURL:   regexp.MustCompile(`(?i)https://vdownload\\.hembed\\.com/\d+-\d+p\.mp4\?secure=[^"\s<>\\]+`),
+		mediaURL:   regexp.MustCompile(`(?i)https://vdownload\.hembed\.com/\d+-\d+p\.mp4\?secure=[^"\s<>\\]+`),
 		directMP4:  true,
 	}
 
@@ -249,14 +249,44 @@ var (
 // fetchWithMirrors 依序常試主站與鏡像網域，回傳第一個成功且非空的頁面內容。
 func (site directVideoSite) fetchWithMirrors(ctx context.Context, d *Downloader, address string) (string, error) {
 	var lastErr error
-	for _, candidate := range append([]string{site.base}, site.mirrors...) {
-		body, err := d.fetchProviderText(ctx, address, candidate+"/")
-		if err == nil && strings.TrimSpace(body) != "" {
-			return body, nil
+	var lastBody string
+	maxAttempts := 1
+	if site.detailPath != nil && site.mediaURL != nil {
+		maxAttempts = 3
+	}
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		if attempt > 1 {
+			select {
+			case <-time.After(time.Duration(attempt) * time.Second):
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
 		}
-		if err != nil {
-			lastErr = err
+		target := address
+		if !strings.Contains(address, "?") {
+			target += "/"
 		}
+		for _, candidate := range append([]string{site.base}, site.mirrors...) {
+			mirrorTarget := target
+			if candidate != site.base && !strings.Contains(address, "?") {
+				mirrorTarget = candidate + "/"
+			}
+			body, err := d.fetchProviderText(ctx, address, mirrorTarget)
+			if err == nil && strings.TrimSpace(body) != "" {
+				if site.mediaURL == nil || len(siteMediaURLMatches(site, body)) > 0 {
+					return body, nil
+				}
+				lastBody = body
+				lastErr = fmt.Errorf("%s 頁面未取得播放位址", site.name)
+				continue
+			}
+			if err != nil {
+				lastErr = err
+			}
+		}
+	}
+	if lastBody != "" {
+		return lastBody, nil
 	}
 	if lastErr != nil {
 		return "", lastErr

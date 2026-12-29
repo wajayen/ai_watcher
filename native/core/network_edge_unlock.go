@@ -61,6 +61,11 @@ func isHanimeHost(hostname string) bool {
 	return host == "hanime1.me" || strings.HasSuffix(host, ".hanime1.me")
 }
 
+func isAvbebeHost(hostname string) bool {
+	host := strings.ToLower(strings.TrimPrefix(hostname, "www."))
+	return host == "avbebe.com" || strings.HasSuffix(host, ".avbebe.com")
+}
+
 func isJableHost(hostname string) bool {
 	host := strings.ToLower(strings.TrimPrefix(hostname, "www."))
 	return host == "jable.tv" || strings.HasSuffix(host, ".jable.tv")

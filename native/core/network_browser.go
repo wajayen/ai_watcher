@@ -90,6 +90,9 @@ func (transport *huangguoBrowserTransport) matches(request *http.Request) bool {
 	if strings.EqualFold(request.URL.Host, transport.host) || strings.EqualFold(request.URL.Hostname(), "huangguo.video") {
 		return true
 	}
+	if isHanimeHost(request.URL.Hostname()) || isAvbebeHost(request.URL.Hostname()) {
+		return false
+	}
 	return isAdultBrowserHost(request.URL.Hostname())
 }
 
