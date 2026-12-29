@@ -57,6 +57,7 @@ class CastController extends ChangeNotifier {
   CastDevice? _device;
   StreamSubscription<List<CastDevice>>? _discovery;
   StreamSubscription<SessionState>? _sessionUpdates;
+  bool _reconnectAttempted = false;
   StreamSubscription<Duration>? _positionUpdates;
   StreamSubscription<Duration>? _durationUpdates;
   CastMediaPreparer? _transmuxer;
@@ -360,6 +361,7 @@ class CastController extends ChangeNotifier {
       connectingSession = session;
       checkCurrent();
       _session = session;
+      _reconnectAttempted = false;
       _device = device;
       _phase = CastPhase.loading;
       session.updatePosition(_timeline.startPosition);
@@ -381,6 +383,10 @@ class CastController extends ChangeNotifier {
             _phase = CastPhase.connecting;
             notificationHiddenForReconnect = playbackConfirmed;
             unawaited(BackgroundDownloads.hideCastNotification());
+            if (Platform.isWindows && !_reconnectAttempted) {
+              _reconnectAttempted = true;
+              unawaited(session.connect().catchError((Object _) {}));
+            }
           case SessionState.loading:
             _completionNotified = false;
             _timeline.beginLoading();

@@ -288,6 +288,9 @@ func (u *edgeUnlocker) clearanceCookies(ctx context.Context, targetURL string) (
 		time.Sleep(edgeUnlockPollInterval)
 		cookies, cookieErr := conn.cookies(ctx, origin)
 		if cookieErr == nil && hasCFClearance(cookies) {
+			if parsed, perr := url.Parse(targetURL); perr == nil {
+				storeSharedClearance(parsed.Hostname(), cookies)
+			}
 			return cookies, nil
 		}
 	}
@@ -347,6 +350,9 @@ func (u *edgeUnlocker) fetchPage(ctx context.Context, targetURL string) (string,
 			time.Sleep(edgeUnlockPollInterval)
 			cookies, cookieErr = conn.cookies(ctx, origin)
 			if cookieErr == nil && hasCFClearance(cookies) {
+				if parsed, perr := url.Parse(targetURL); perr == nil {
+					storeSharedClearance(parsed.Hostname(), cookies)
+				}
 				break
 			}
 		}

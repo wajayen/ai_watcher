@@ -389,6 +389,34 @@ func (transport *huangguoBrowserTransport) unlockOrigin(ctx context.Context, tar
 	return html, cookies, err
 }
 
+var sharedClearancePool sync.Map
+
+type sharedClearanceEntry struct {
+	cookies []string
+	expires time.Time
+}
+
+func storeSharedClearance(hostname string, cookies []string) {
+	key := registrableDomainKey(hostname)
+	if key == "" || len(cookies) == 0 {
+		return
+	}
+	sharedClearancePool.Store(key, sharedClearanceEntry{cookies: cookies, expires: time.Now().Add(10 * time.Minute)})
+}
+
+func sharedDomainClearance(hostname string) []string {
+	key := registrableDomainKey(hostname)
+	if key == "" {
+		return nil
+	}
+	if raw, ok := sharedClearancePool.Load(key); ok {
+		if entry, ok := raw.(sharedClearanceEntry); ok && time.Now().Before(entry.expires) && len(entry.cookies) > 0 {
+			return entry.cookies
+		}
+	}
+	return nil
+}
+
 func registrableDomainKey(hostname string) string {
 	host := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(hostname), "www."))
 	labels := strings.Split(host, ".")
@@ -406,7 +434,10 @@ func (transport *huangguoBrowserTransport) domainClearance(hostname string) []st
 	transport.cfDomainMu.Lock()
 	defer transport.cfDomainMu.Unlock()
 	entry, ok := transport.cfDomainCache[key]
-	if !ok || time.Now().After(entry.expires) || len(entry.cookies) == 0 {
+	if !ok {
+		return sharedDomainClearance(hostname)
+	}
+	if time.Now().After(entry.expires) || len(entry.cookies) == 0 {
 		return nil
 	}
 	return entry.cookies
@@ -422,7 +453,9 @@ func (transport *huangguoBrowserTransport) storeDomainClearance(hostname string,
 	if transport.cfDomainCache == nil {
 		transport.cfDomainCache = make(map[string]domainClearanceEntry)
 	}
-	transport.cfDomainCache[key] = domainClearanceEntry{cookies: cookies, expires: time.Now().Add(10 * time.Minute)}
+	expires := time.Now().Add(10 * time.Minute)
+	transport.cfDomainCache[key] = domainClearanceEntry{cookies: cookies, expires: expires}
+	sharedClearancePool.Store(key, sharedClearanceEntry{cookies: cookies, expires: expires})
 }
 
 func (transport *huangguoBrowserTransport) finishBrowserResponse(request *http.Request, response *fhttp.Response) (*http.Response, error) {
