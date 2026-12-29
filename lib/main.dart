@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'app_routes.dart';
 import 'dart:async';
 
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core_bridge.dart';
@@ -284,6 +286,73 @@ class _AppBootstrapState extends State<AppBootstrap>
     }
   }
 
+  SharedPreferences? _prefs;
+
+  Future<void> _checkReleaseUpdate() async {
+    final prefs = _prefs;
+    if (prefs == null || !mounted) return;
+    final current = appVersion.split('+').first.trim();
+    if (current.isEmpty) return;
+    final dismissed = prefs.getString('updateDismissedTag');
+    String? latestTag;
+    String? releaseUrl;
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 8);
+      final request = await client.getUrl(
+        Uri.parse('https://api.github.com/repos/wajayen/ai_watcher/releases/latest'),
+      );
+      request.headers.set('User-Agent', 'ai-watcher/$current');
+      final response = await request.close();
+      if (response.statusCode != 200) {
+        client.close();
+        return;
+      }
+      final body = await response.transform(utf8.decoder).join();
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      latestTag = json['tag_name'] as String?;
+      releaseUrl = json['html_url'] as String?;
+      client.close();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || latestTag == null || releaseUrl == null) return;
+    if (latestTag == 'v$current' || dismissed == latestTag) return;
+    final navigator = this.navigator.currentState;
+    if (navigator == null) return;
+    final accepted = await showDialog<String>(
+      context: navigator.context,
+      builder: (context) => AlertDialog(
+        title: const Text('偵測到新版本'),
+        content: Text('目前 $current，最新 $latestTag。是否前往下載？'),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await prefs.setString('updateDismissedTag', latestTag!);
+              if (context.mounted) Navigator.pop(context, 'dismiss');
+            },
+            child: const Text('不再提示'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, releaseUrl!),
+            child: const Text('前往下載'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != null && accepted != 'dismiss') await _openRelease(accepted);
+  }
+
+  Future<void> _openRelease(String url) async {
+    try {
+      if (Platform.isWindows) {
+        await Process.run('cmd', ['/c', 'start', '', url]);
+      } else {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {}
+  }
+
   Future<void> _initialize() async {
     setState(() {
       error = null;
@@ -298,7 +367,8 @@ class _AppBootstrapState extends State<AppBootstrap>
           cause: failure,
         );
       }
-      final preferences = await SharedPreferences.getInstance();
+      _prefs = await SharedPreferences.getInstance();
+      final preferences = _prefs!;
       device = await AppDevice.detect();
       await repository.initialize();
       final localStore = LocalStore(preferences);
@@ -362,6 +432,7 @@ class _AppBootstrapState extends State<AppBootstrap>
           };
         });
       }
+      await Future.delayed(const Duration(seconds: 2), _checkReleaseUpdate);
     } catch (failure) {
       if (mounted) {
         setState(() {

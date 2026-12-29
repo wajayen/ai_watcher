@@ -419,6 +419,23 @@ class LocalStore extends ChangeNotifier {
 
   Future<void> clearRecentSearches() => _setting(_key('recentSearches'), '[]');
 
+  Future<void> removeRecentSearch(String text) {
+    final query = text.trim();
+    if (query.isEmpty) return Future.value();
+    final epoch = _epoch;
+    return _queue(() async {
+      if (locked || epoch != _epoch) return;
+      final entries = recentSearches
+          .where(
+            (entry) =>
+                normalizedSearchText(entry) != normalizedSearchText(query),
+          )
+          .toList();
+      await _commit({_key('recentSearches'): jsonEncode(entries)});
+      _notify();
+    });
+  }
+
   Future<void> _commit(
     Map<String, Object> changes, {
     Iterable<String> remove = const [],

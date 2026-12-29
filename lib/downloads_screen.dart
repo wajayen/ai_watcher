@@ -148,6 +148,8 @@ class _DownloadsScreenState extends State<DownloadsScreen>
     super.dispose();
   }
 
+  int? _diskFree;
+
   Future<void> _refresh({bool force = true}) async {
     if (_refreshing || !_allowed || !_visible || !_foreground) return;
     _refreshing = true;
@@ -161,6 +163,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
           _selected.retainAll(jobs.map((job) => job.id));
           _error = null;
         });
+        _refreshDisk();
       }
     } catch (error) {
       if (mounted && _allowed) setState(() => _error = error.toString());
@@ -168,6 +171,19 @@ class _DownloadsScreenState extends State<DownloadsScreen>
       _refreshing = false;
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _refreshDisk() async {
+    try {
+      final info = await widget.repository.storage();
+      final free = info['free'];
+      if (mounted) setState(() => _diskFree = free is int ? free : null);
+    } catch (_) {}
+  }
+
+  String _errorDomain(String error) {
+    final match = RegExp(r'https?://([^/\s]+)').firstMatch(error);
+    return match?.group(1) ?? error;
   }
 
   void _message(String message) {
@@ -631,6 +647,11 @@ class _DownloadsScreenState extends State<DownloadsScreen>
         enabled: !_busy,
         onSelected: (value) async {
           switch (value) {
+            case 'retryFailed':
+              await _batch(
+                'resume',
+                _jobs.where((job) => job.state == 'failed'),
+              );
             case 'refresh':
               await _refresh();
             case 'cleanup':
@@ -651,6 +672,7 @@ class _DownloadsScreenState extends State<DownloadsScreen>
           PopupMenuItem(value: 'merge', child: Text('同劇集合併')),
           PopupMenuItem(value: 'zip', child: Text('打包全季 ZIP')),
           PopupMenuItem(value: 'refresh', child: Text('重新整理記錄')),
+          PopupMenuItem(value: 'retryFailed', child: Text('重試全部失敗項目')),
         ],
       ),
     ],
@@ -822,10 +844,17 @@ class _DownloadsScreenState extends State<DownloadsScreen>
             title: Text(
               '${episodeStreamLabel(job.drama.category, job.episode.number, movie: isMovieDrama(job.drama))}${job.episode.vip ? ' · VIP' : ''}',
             ),
-            subtitle: Text(
-              '${job.archived ? '已保留影片' : job.stateLabel} · ${storageSize(job.bytes)}'
-              '${job.qualityLabel.isNotEmpty ? ' · ${job.qualityLabel}' : ''}${job.error.isNotEmpty ? '\n${job.error}' : ''}',
-            ),
+            subtitle: job.state == 'failed' && job.error.isNotEmpty
+                ? Tooltip(
+                    message: '失敗域名：${_errorDomain(job.error)}',
+                    child: Text(
+                      '${job.stateLabel} · ${storageSize(job.bytes)}\n${job.error}',
+                    ),
+                  )
+                : Text(
+                    '${job.archived ? '已保留影片' : job.stateLabel} · ${storageSize(job.bytes)}'
+                    '${job.qualityLabel.isNotEmpty ? ' · ${job.qualityLabel}' : ''}${job.error.isNotEmpty ? '\n${job.error}' : ''}',
+                  ),
             onTap: _busy
                 ? null
                 : _selecting
@@ -1012,6 +1041,34 @@ class _DownloadsScreenState extends State<DownloadsScreen>
                   ),
                 ),
               ),
+              if (_diskFree != null &&
+                  _diskFree! < 512 * 1024 * 1024 &&
+                  _jobs.any((job) => !job.completed))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Material(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.storage_rounded, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '磁碟剩餘空間不足（${storageSize(_diskFree!)}），下載可能失敗。',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 18,

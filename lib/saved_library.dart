@@ -36,6 +36,8 @@ class SavedLibrary extends StatefulWidget {
 class _SavedLibraryState extends State<SavedLibrary> {
   final _search = TextEditingController();
   String _filter = '';
+  bool _selecting = false;
+  final _selected = <String>{};
 
   @override
   void dispose() {
@@ -67,6 +69,41 @@ class _SavedLibraryState extends State<SavedLibrary> {
     }
   }
 
+  void _toggle(String id) => setState(() {
+    if (_selected.contains(id)) {
+      _selected.remove(id);
+    } else {
+      _selected.add(id);
+    }
+    if (_selected.isEmpty) _selecting = false;
+  });
+
+  Future<void> _deleteSelected() async {
+    final ids = _selected.toList();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('刪除 ${ids.length} 筆觀看記錄？'),
+        content: const Text('只刪除選取的觀看進度，不影響追劇狀態與已下載影片。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('刪除'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+    for (final id in ids) {
+      await saveUserChange(context, () => widget.store.removeHistory(id));
+    }
+    if (mounted) setState(() { _selected.clear(); _selecting = false; });
+  }
+
   void _actions(Drama drama) => showDramaActions(
     context,
     drama: drama,
@@ -84,13 +121,15 @@ class _SavedLibraryState extends State<SavedLibrary> {
     final badge = state == null
         ? null
         : '${state.label}${state.newEpisodes > 0 ? ' · 更新 ${state.newEpisodes} 集' : ''}';
-    return DramaTile(
+    final tile = DramaTile(
       key: ValueKey('saved-${drama.id}'),
       drama: drama,
       repository: widget.repository,
       focusNode: focusNode,
       onFocus: onFocus,
-      onTap: () => widget.onOpen(drama),
+      onTap: () => widget.history && _selecting
+          ? _toggle(drama.id)
+          : () => widget.onOpen(drama),
       onMore: () => _actions(drama),
       actions: DramaActionButton(
         drama: drama,
@@ -100,6 +139,20 @@ class _SavedLibraryState extends State<SavedLibrary> {
       subtitle: watched == null
           ? SourceSite.byId(drama.source).name
           : '${episodeStreamLabel(drama.category, watched.episode, movie: isMovieDrama(drama))} · ${formatPosition(watched.position)}',
+    );
+    if (!widget.history || !_selecting) return tile;
+    return Stack(
+      children: [
+        tile,
+        Positioned(
+          left: 8,
+          top: 8,
+          child: Checkbox(
+            value: _selected.contains(drama.id),
+            onChanged: (_) => _toggle(drama.id),
+          ),
+        ),
+      ],
     );
   }
 
@@ -141,12 +194,29 @@ class _SavedLibraryState extends State<SavedLibrary> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              if (widget.history && all.isNotEmpty)
+              if (widget.history && all.isNotEmpty) ...[
+                IconButton(
+                  tooltip: _selecting ? '結束多選' : '多選刪除',
+                  onPressed: () => setState(() {
+                    _selecting = !_selecting;
+                    _selected.clear();
+                  }),
+                  icon: Icon(
+                    _selecting ? Icons.close_rounded : Icons.checklist_rounded,
+                  ),
+                ),
+                if (_selected.isNotEmpty)
+                  IconButton(
+                    tooltip: '刪除所選記錄',
+                    onPressed: _deleteSelected,
+                    icon: const Icon(Icons.delete_rounded),
+                  ),
                 IconButton(
                   tooltip: '清空觀看記錄',
                   onPressed: _clearHistory,
                   icon: const Icon(Icons.delete_outline_rounded),
                 ),
+              ],
             ],
           ),
         ),

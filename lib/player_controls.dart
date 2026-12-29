@@ -134,7 +134,7 @@ class _PlayerControlsState extends State<PlayerControls> {
         _seekValue != null) {
       return;
     }
-    _hideTimer = Timer(const Duration(seconds: 4), () {
+    _hideTimer = Timer(const Duration(seconds: 5), () {
       if (mounted &&
           widget.enabled &&
           !widget.panelOpen &&
@@ -215,7 +215,10 @@ class _PlayerControlsState extends State<PlayerControls> {
                   height: constraints.maxHeight,
                 );
               },
-              onPointerMove: widget.interactions.pointerMove,
+              onPointerMove: (event) {
+                widget.interactions.pointerMove(event);
+                _show();
+              },
               onPointerUp: widget.interactions.pointerUp,
               onPointerCancel: widget.interactions.pointerCancel,
               child: GestureDetector(

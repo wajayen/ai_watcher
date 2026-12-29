@@ -404,8 +404,10 @@ class TelevisionSearchDialog extends StatefulWidget {
     this.suggestions,
     this.recentSearches = const [],
     this.onCancel,
+    this.onRemoveRecent,
   });
   final Future<List<String>> Function(String)? suggestions;
+  final ValueChanged<String>? onRemoveRecent;
   final List<String> recentSearches;
   final VoidCallback? onCancel;
   final String initialValue;
@@ -451,10 +453,13 @@ class _TelevisionSearchDialogState extends State<TelevisionSearchDialog> {
                   runSpacing: 8,
                   children: [
                     for (final query in widget.recentSearches)
-                      ActionChip(
-                        label: Text(query),
-                        avatar: const Icon(Icons.history_rounded, size: 16),
-                        onPressed: () => Navigator.pop(context, query),
+                      GestureDetector(
+                        onLongPress: () => widget.onRemoveRecent?.call(query),
+                        child: ActionChip(
+                          label: Text(query),
+                          avatar: const Icon(Icons.history_rounded, size: 16),
+                          onPressed: () => Navigator.pop(context, query),
+                        ),
                       ),
                   ],
                 ),

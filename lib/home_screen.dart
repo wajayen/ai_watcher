@@ -440,6 +440,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ? '搜尋${_group.name}短劇'
             : '篩選目前已載入短劇',
         recentSearches: widget.store.recentSearches,
+        onRemoveRecent: (query) => saveUserChange(
+          context,
+          () => widget.store.removeRecentSearch(query),
+        ),
         onCancel: () => unawaited(widget.repository.cancelSuggestions()),
         suggestions: _searchSuggestions ? widget.repository.suggestions : null,
       ),
@@ -1060,7 +1064,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const VerticalDivider(width: 1),
                 ] else if (desktop) ...[
-                  NavigationRail(
+                  SizedBox(
+                    width: 160,
+                    child: NavigationRail(
                     selectedIndex: _tab,
                     onDestinationSelected: _changeTab,
                     labelType: NavigationRailLabelType.all,
@@ -1087,6 +1093,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           label: Text('下載'),
                         ),
                     ],
+                  ),
                   ),
                   const VerticalDivider(width: 1, thickness: 1),
                 ],

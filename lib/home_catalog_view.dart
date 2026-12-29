@@ -60,13 +60,19 @@ extension _HomeCatalogView on _HomeScreenState {
                         for (final query in widget.store.recentSearches)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: ActionChip(
-                              avatar: const Icon(
-                                Icons.history_rounded,
-                                size: 16,
+                            child: GestureDetector(
+                              onLongPress: () => saveUserChange(
+                                context,
+                                () => widget.store.removeRecentSearch(query),
                               ),
-                              label: Text(query),
-                              onPressed: () => _submitSearch(query),
+                              child: ActionChip(
+                                avatar: const Icon(
+                                  Icons.history_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(query),
+                                onPressed: () => _submitSearch(query),
+                              ),
                             ),
                           ),
                       ],
