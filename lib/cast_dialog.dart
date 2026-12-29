@@ -212,13 +212,16 @@ class _CastDialogState extends State<_CastDialog> {
             ),
           ],
         ),
-        if (_error != null || controller.playbackError != null) ...[
+        if (_error != null ||
+            controller.playbackError != null ||
+            controller.transmuxRetryNotice != null) ...[
           const SizedBox(height: 12),
           Text(
-            (_error ?? controller.playbackError.toString()).replaceFirst(
-              RegExp(r'^Bad state: '),
-              '',
-            ),
+            (_error ??
+                    controller.playbackError?.toString() ??
+                    controller.transmuxRetryNotice ??
+                    '')
+                .replaceFirst(RegExp(r'^Bad state: '), ''),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           _diagnosticsInfo(controller),

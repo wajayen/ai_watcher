@@ -66,6 +66,8 @@ class CastController extends ChangeNotifier {
   String? _activeTransmuxSession;
   String? _failedNextTransmuxSession;
   DateTime _nextTransmuxRetryAt = DateTime(2000);
+  int _transmuxFailures = 0;
+  String? _transmuxRetryNotice;
   int _nextTransmuxGeneration = 0;
   Timer? _orphanedPlaybackCleanup;
   Timer? _positionTicker;
@@ -117,6 +119,9 @@ class CastController extends ChangeNotifier {
       _phase == CastPhase.playing || _phase == CastPhase.buffering;
   bool get isBuffering => _phase == CastPhase.buffering;
   double get playbackRate => _playbackRate;
+
+  /// 預轉譯自動重試被暫停時給使用者的提示。
+  String? get transmuxRetryNotice => _transmuxRetryNotice;
   bool isTransmuxPreparedFor(String session) =>
       _nextTransmuxSession == session || _activeTransmuxSession == session;
 
@@ -151,11 +156,22 @@ class CastController extends ChangeNotifier {
     final prepared = await ready;
     if (nextGeneration == _nextTransmuxGeneration && prepared == null) {
       _failedNextTransmuxSession = plan.session;
-      _nextTransmuxRetryAt = DateTime.now().add(const Duration(seconds: 30));
+      _transmuxFailures++;
+      final backoffSeconds = _transmuxFailures <= 3
+          ? 30 * (1 << (_transmuxFailures - 1))
+          : 300;
+      _nextTransmuxRetryAt = DateTime.now().add(
+        Duration(seconds: backoffSeconds),
+      );
+      if (backoffSeconds >= 300) {
+        _transmuxRetryNotice = '下一集預轉譯連續失敗，已延後 5 分鐘再自動重試';
+      }
       _nextTransmuxSession = null;
       _nextTransmuxReady = null;
     } else if (prepared != null) {
       _failedNextTransmuxSession = null;
+      _transmuxFailures = 0;
+      _transmuxRetryNotice = null;
       _nextTransmuxRetryAt = DateTime(2000);
     }
   }
