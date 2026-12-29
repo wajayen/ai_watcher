@@ -664,6 +664,10 @@ class _PlayerScreenState extends State<PlayerScreen>
               cast.position < const Duration(seconds: 30))) {
         return;
       }
+      if (cast.duration >= const Duration(seconds: 600)) {
+        _preloader.clear();
+        return;
+      }
       _preloader.prepareEpisodes(
         widget.detail.drama,
         widget.detail.episodes.skip(_index + 1).take(3).toList(),
@@ -703,6 +707,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     final position = state.position.inMilliseconds;
     final remaining = duration - position;
     if (duration <= 0 || position < 2000 || remaining > 90000) return;
+    if (duration >= 600000) return;
     if (remaining > 12000 && state.buffer.inMilliseconds - position < 5000) {
       return;
     }
