@@ -21,6 +21,21 @@ class CastPlaybackFormat {
     };
   }
 
+  /// 依回應 Content-Type 判定容器；空值或未知回傳 null。
+  static CastMediaType? fromContentType(String mimeType) {
+    final mime = mimeType.split(';').first.trim().toLowerCase();
+    return switch (mime) {
+      'video/mp4' || 'application/mp4' => CastMediaType.mp4,
+      'video/x-matroska' || 'video/matroska' => CastMediaType.mkv,
+      'video/mp2t' => CastMediaType.mpegTs,
+      'application/vnd.apple.mpegurl' ||
+      'application/x-mpegurl' ||
+      'audio/mpegurl' ||
+      'audio/x-mpegurl' => CastMediaType.hls,
+      _ => null,
+    };
+  }
+
   static CastMediaType fromUrl(String rawUrl) {
     final path = Uri.tryParse(rawUrl)?.path.toLowerCase() ?? '';
     if (path.endsWith('.mp4') || path.endsWith('.m4v')) {

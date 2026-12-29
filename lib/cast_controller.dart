@@ -569,49 +569,78 @@ class CastController extends ChangeNotifier {
         await _waitForPlayableState(session);
       } catch (initialError) {
         checkCurrent();
-        if (!CastPlaybackFormat.shouldRetryWithH264(
-          protocol: device.protocol,
-          mediaType: mediaType,
-          state: session.state,
-        )) {
+        var guessedRecovered = false;
+        final guessedType = CastPlaybackFormat.fromContentType(plan.mimeType);
+        if (guessedType != null && guessedType != mediaType) {
+          try {
+            await session.loadMedia(
+              CastMedia(
+                url: mediaUrl,
+                type: guessedType,
+                httpHeaders: mediaHeaders,
+                title: title,
+                startPosition: startPosition,
+                duration: knownDuration,
+                subtitles: prepared?.selectedSubtitle == null
+                    ? const []
+                    : [prepared!.selectedSubtitle!],
+                defaultSubtitle: prepared?.selectedSubtitle,
+              ),
+            );
+            checkCurrent();
+            await _waitForPlayableState(session);
+            mediaType = guessedType;
+            guessedRecovered = true;
+          } catch (_) {
+            // Content-Type 猜測載入也失敗，繼續走 H.264 轉碼備援
+          }
+        }
+        if (!guessedRecovered &&
+            !CastPlaybackFormat.shouldRetryWithH264(
+              protocol: device.protocol,
+              mediaType: mediaType,
+              state: session.state,
+            )) {
           rethrow;
         }
-        await prepared?.dispose();
-        prepared = null;
-        checkCurrent();
-        prepared = await CastMediaPreparer.start(
-          plan: plan,
-          position: position,
-          forceCompatibleCodecs: true,
-          tracks: tracks,
-        );
-        checkCurrent();
-        _timeline.beginMedia(
-          position: position,
-          duration: mediaDuration,
-          transformed: true,
-        );
-        final compatibleMedia = CastMedia(
-          url: prepared.playlistUrl,
-          type: CastMediaType.hls,
-          title: title,
-          startPosition: Duration.zero,
-          duration: mediaDuration > position
-              ? mediaDuration - position
-              : knownDuration,
-          subtitles: prepared.selectedSubtitle == null
-              ? const []
-              : [prepared.selectedSubtitle!],
-          defaultSubtitle: prepared.selectedSubtitle,
-        );
-        try {
-          await session.loadMedia(compatibleMedia);
+        if (!guessedRecovered) {
+          await prepared?.dispose();
+          prepared = null;
           checkCurrent();
-          await _waitForPlayableState(session);
-        } catch (fallbackError) {
-          throw StateError(
-            'Chromecast 原始 HLS 載入失敗（$initialError）；H.264 相容轉碼重試失敗（$fallbackError）',
+          prepared = await CastMediaPreparer.start(
+            plan: plan,
+            position: position,
+            forceCompatibleCodecs: true,
+            tracks: tracks,
           );
+          checkCurrent();
+          _timeline.beginMedia(
+            position: position,
+            duration: mediaDuration,
+            transformed: true,
+          );
+          final compatibleMedia = CastMedia(
+            url: prepared.playlistUrl,
+            type: CastMediaType.hls,
+            title: title,
+            startPosition: Duration.zero,
+            duration: mediaDuration > position
+                ? mediaDuration - position
+                : knownDuration,
+            subtitles: prepared.selectedSubtitle == null
+                ? const []
+                : [prepared.selectedSubtitle!],
+            defaultSubtitle: prepared.selectedSubtitle,
+          );
+          try {
+            await session.loadMedia(compatibleMedia);
+            checkCurrent();
+            await _waitForPlayableState(session);
+          } catch (fallbackError) {
+            throw StateError(
+              'Chromecast 原始 HLS 載入失敗（$initialError）；H.264 相容轉碼重試失敗（$fallbackError）',
+            );
+          }
         }
       }
       checkCurrent();
