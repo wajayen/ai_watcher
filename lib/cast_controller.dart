@@ -638,7 +638,7 @@ class CastController extends ChangeNotifier {
             await _waitForPlayableState(session);
           } catch (fallbackError) {
             throw StateError(
-              'Chromecast 原始 HLS 載入失敗（$initialError）；H.264 相容轉碼重試失敗（$fallbackError）',
+              '投放裝置原始載入失敗（$initialError）；H.264 相容轉碼重試失敗（$fallbackError）',
             );
           }
         }
