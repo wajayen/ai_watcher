@@ -130,9 +130,18 @@ class NativeChromecastSession extends CastSession
         });
         subtitleUrl = 'http://127.0.0.1:${server.port}/selected.vtt';
       }
+      String registeredSubtitleUrl = subtitleUrl;
+      try {
+        registeredSubtitleUrl = proxy.registerSubtitle(
+          subtitleUrl,
+          headers: media.httpHeaders,
+        );
+      } catch (error) {
+        CastLogger.warning('Chromecast 字幕代理註冊失敗，改用原始字幕 URL：$error');
+      }
       tracks.add({
         'id': id,
-        'url': proxy.registerSubtitle(subtitleUrl, headers: media.httpHeaders),
+        'url': registeredSubtitleUrl,
         'label': subtitle.label,
         'language': subtitle.language,
       });
