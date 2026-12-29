@@ -348,7 +348,10 @@ class DlnaSession extends CastSession {
   @override
   Future<void> play() async {
     CastLogger.info('DLNA: Play');
-    await _sendAvTransport('Play', DlnaSoapBuilder.buildPlay());
+    await _sendAvTransport(
+      'Play',
+      DlnaSoapBuilder.buildPlayWithSpeed(_desiredPlaybackRate ?? 1.0),
+    );
     if (stateMachine.canTransitionTo(SessionState.playing)) {
       stateMachine.transitionTo(SessionState.playing);
     }
@@ -471,6 +474,18 @@ class DlnaSession extends CastSession {
       protocolInfo: _currentProtocolInfo ?? 'http-get:*:video/mp4:*',
       duration: _currentDurationStr,
       size: _currentFileSize,
+    );
+  }
+
+  double? _desiredPlaybackRate;
+
+  @override
+  Future<void> setPlaybackRate(double rate) async {
+    _desiredPlaybackRate = rate.clamp(0.25, 4.0).toDouble();
+    if (state != SessionState.playing) return;
+    await _sendAvTransport(
+      'Play',
+      DlnaSoapBuilder.buildPlayWithSpeed(_desiredPlaybackRate!),
     );
   }
 

@@ -233,6 +233,12 @@ abstract class CastSession {
   /// Sets the volume level (0.0 to 1.0).
   Future<void> setVolume(double volume);
 
+  /// Sets the playback rate (1.0 = normal speed).
+  ///
+  /// Protocols without a rate control keep the default no-op so callers can
+  /// always forward the request without branching on device protocol.
+  Future<void> setPlaybackRate(double rate) async {}
+
   /// Sets the active subtitle track.
   Future<void> setSubtitle(CastSubtitle? subtitle);
 

@@ -105,6 +105,16 @@ class DlnaSoapBuilder {
     );
   }
 
+  /// Builds a Play SOAP envelope carrying an explicit playback speed.
+  static String buildPlayWithSpeed(double speed) {
+    return _wrapSoap(
+      DlnaServiceType.avTransport,
+      'Play',
+      '<InstanceID>0</InstanceID>'
+          '<Speed>${speed.toStringAsFixed(2)}</Speed>',
+    );
+  }
+
   /// Builds a Pause SOAP envelope.
   static String buildPause() {
     return _wrapSoap(

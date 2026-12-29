@@ -714,6 +714,23 @@ class ChromecastSession extends CastSession {
   }
 
   @override
+  Future<void> setPlaybackRate(double rate) async {
+    _requireMediaSession();
+    final clamped = rate.clamp(0.25, 4.0).toDouble();
+    CastLogger.info('Chromecast: SET_PLAYBACK_RATE $clamped');
+    try {
+      _sendMediaCommand(jsonEncode({
+        'type': 'SET_PLAYBACK_RATE',
+        'mediaSessionId': _mediaSessionId,
+        'playbackRate': clamped,
+        'requestId': _mediaChannel.nextRequestId(),
+      }));
+    } catch (error) {
+      CastLogger.warning('Chromecast: 倍速命令被接收端拒絕：$error');
+    }
+  }
+
+  @override
   Future<void> setSubtitle(CastSubtitle? subtitle) async {
     _requireMediaSession();
     if (subtitle == null) {

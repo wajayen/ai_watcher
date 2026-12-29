@@ -81,6 +81,7 @@ class CastController extends ChangeNotifier {
   String? _mediaEndDetail;
   bool _disposed = false;
   bool _completionNotified = false;
+  double _playbackRate = 1.0;
 
   CastSession? get session => _session;
   Stream<void> get mediaCompleted => _mediaCompleted.stream;
@@ -115,6 +116,7 @@ class CastController extends ChangeNotifier {
   bool get isPlaying =>
       _phase == CastPhase.playing || _phase == CastPhase.buffering;
   bool get isBuffering => _phase == CastPhase.buffering;
+  double get playbackRate => _playbackRate;
   bool isTransmuxPreparedFor(String session) =>
       _nextTransmuxSession == session || _activeTransmuxSession == session;
 
@@ -876,6 +878,14 @@ class CastController extends ChangeNotifier {
   Future<void> setVolume(double volume) async {
     final active = await _activePlaybackSession();
     await active.setVolume(volume.clamp(0.0, 1.0).toDouble());
+  }
+
+  /// 套用倍速到電視端；接收端不支援時由 session 端降級處理。
+  Future<void> setPlaybackRate(double rate) async {
+    final active = await _activePlaybackSession();
+    await active.setPlaybackRate(rate.clamp(0.25, 4.0).toDouble());
+    _playbackRate = rate.clamp(0.25, 4.0).toDouble();
+    notifyListeners();
   }
 
   Future<void> stop({bool closing = false}) => _stopping ??= _stop(
