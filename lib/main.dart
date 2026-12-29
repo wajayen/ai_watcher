@@ -318,6 +318,7 @@ class _AppBootstrapState extends State<AppBootstrap>
     }
     if (!mounted || latestTag == null || releaseUrl == null) return;
     if (latestTag == 'v$current' || dismissed == latestTag) return;
+    if (!_releaseTagIsNewer(latestTag, current)) return;
     final navigator = this.navigator.currentState;
     if (navigator == null) return;
     final accepted = await showDialog<String>(
@@ -341,6 +342,18 @@ class _AppBootstrapState extends State<AppBootstrap>
       ),
     );
     if (accepted != null && accepted != 'dismiss') await _openRelease(accepted);
+  }
+
+  static bool _releaseTagIsNewer(String tag, String current) {
+    final latest = RegExp(r'^v(\d+)\.(\d+)\.(\d+)$').firstMatch(tag);
+    final cur = RegExp(r'^(\d+)\.(\d+)\.(\d+)$').firstMatch(current);
+    if (latest == null || cur == null) return false;
+    for (var i = 1; i <= 3; i++) {
+      final l = int.parse(latest.group(i)!);
+      final c = int.parse(cur.group(i)!);
+      if (l != c) return l > c;
+    }
+    return false;
   }
 
   Future<void> _openRelease(String url) async {
