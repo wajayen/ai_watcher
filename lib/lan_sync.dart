@@ -436,9 +436,12 @@ extension LanSynchronization on LanController {
 
   Future<void> _syncPeerLibrary(LanConnection remote) async {
     final epoch = store.profileEpoch;
-    if (remote.mediaCatalog < 2 ||
-        remote.fileTransfer < 1 ||
-        !store.canDownload ||
+    if (remote.mediaCatalog < 2 || remote.fileTransfer < 1) {
+      syncMessage = '對方設備的函式庫協議版本過舊，已略過函式庫同步';
+      _notify();
+      return;
+    }
+    if (!store.canDownload ||
         _fileTransferActive ||
         _fileTransferBatchOwner != null ||
         _disposed ||
@@ -467,7 +470,17 @@ extension LanSynchronization on LanController {
       }
       syncMessage = '正在同步對方函式庫（第 $pages / 40 頁）';
       _notify();
-      final data = await readIndexedDownloads(snapshot: snapshot, after: after);
+      final Map<String, dynamic> data;
+      try {
+        data = await readIndexedDownloads(
+          snapshot: snapshot,
+          after: after,
+        ).timeout(const Duration(seconds: 20));
+      } on TimeoutException {
+        syncMessage = '函式庫同步中止：對方回應逾時，可稍後重新同步';
+        _notify();
+        return;
+      }
       if (_disposed || connection != remote || store.profileEpoch != epoch) {
         if (connection != remote) {
           syncMessage = '函式庫同步已中止：與對方連線中斷';

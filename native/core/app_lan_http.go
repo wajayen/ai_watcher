@@ -192,10 +192,38 @@ func (link *nativeLANServer) request(parent context.Context, input nativeLANInpu
 		Error string          `json:"error"`
 		Data  json.RawMessage `json:"data"`
 	}
-	if json.Unmarshal(data, &envelope) != nil {
-		return nil, &nativeLANFailure{code: "lan_protocol", message: "对方設備的協議版本不兼容"}
+	if response.StatusCode != http.StatusOK {
+		preview := strings.TrimSpace(string(data))
+		if len(preview) > 200 {
+			preview = preview[:200]
+		}
+		return nil, nativeLANResponseFailure(response.StatusCode, preview)
 	}
-	if response.StatusCode != http.StatusOK || !envelope.OK {
+	if json.Unmarshal(data, &envelope) != nil {
+		if !probe && input.Token != "" {
+			retryRequest, retryErr := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), bytes.NewReader(body))
+			if retryErr == nil {
+				retryRequest.Header.Set("Content-Type", "application/json")
+				retryRequest.Header.Set("X-Zgj-Device", link.identity.ID)
+				retryResponse, retryDoErr := client.Do(retryRequest)
+				if retryDoErr == nil {
+					retryData, retryReadErr := io.ReadAll(io.LimitReader(retryResponse.Body, nativeLANLimit+1))
+					retryResponse.Body.Close()
+					if retryReadErr == nil && len(retryData) <= nativeLANLimit && json.Unmarshal(retryData, &envelope) == nil {
+						if !envelope.OK {
+							message := envelope.Error
+							if message == "" || len(message) > 1000 {
+								message = "对方未接受連接，請重新選擇設備"
+							}
+							return nil, nativeLANResponseFailure(retryResponse.StatusCode, message)
+						}
+					}
+				}
+			}
+		}
+		return nil, &nativeLANFailure{code: "lan_protocol", message: fmt.Sprintf("对方設備的協議版本不兼容（HTTP %d）", response.StatusCode)}
+	}
+	if !envelope.OK {
 		message := envelope.Error
 		if message == "" || len(message) > 1000 {
 			message = "对方未接受連接，請重新選擇設備"
