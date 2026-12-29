@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'cast_controller.dart';
+import 'cast_error_text.dart';
 import 'widgets.dart';
 
 Future<void> showCastDialog(
@@ -52,7 +53,7 @@ class _CastDialogState extends State<_CastDialog> {
       await widget.onCast(device);
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
-      if (mounted) setState(() => _error = '無法投放：$error');
+      if (mounted) setState(() => _error = '無法投放：${castErrorText(error)}');
     } finally {
       if (mounted) setState(() => _connectingDevice = null);
     }
@@ -121,7 +122,8 @@ class _CastDialogState extends State<_CastDialog> {
                   Duration(milliseconds: (value * 1000).round()),
                 );
               } catch (error) {
-                if (mounted) setState(() => _error = '跳轉失敗：$error');
+                if (mounted)
+                  setState(() => _error = '跳轉失敗：${castErrorText(error)}');
               } finally {
                 if (mounted) setState(() => _seekPreview = null);
               }
@@ -161,7 +163,9 @@ class _CastDialogState extends State<_CastDialog> {
                         await controller.setVolume(value);
                       } catch (error) {
                         if (mounted) {
-                          setState(() => _error = '調整電視音量失敗：$error');
+                          setState(
+                            () => _error = '調整電視音量失敗：${castErrorText(error)}',
+                          );
                         }
                       } finally {
                         if (mounted) setState(() => _volumePreview = null);
@@ -193,7 +197,8 @@ class _CastDialogState extends State<_CastDialog> {
                     await controller.play();
                   }
                 } catch (error) {
-                  if (mounted) setState(() => _error = '控制失敗：$error');
+                  if (mounted)
+                    setState(() => _error = '控制失敗：${castErrorText(error)}');
                 }
               },
               icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow),
@@ -204,7 +209,8 @@ class _CastDialogState extends State<_CastDialog> {
                 try {
                   await controller.stop();
                 } catch (error) {
-                  if (mounted) setState(() => _error = '停止投放失敗：$error');
+                  if (mounted)
+                    setState(() => _error = '停止投放失敗：${castErrorText(error)}');
                 }
               },
               icon: const Icon(Icons.stop_rounded),
