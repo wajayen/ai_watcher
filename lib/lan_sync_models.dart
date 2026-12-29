@@ -206,12 +206,24 @@ Drama lanDrama(Object? input) {
   ]) {
     lanText(row[key] ?? '', key == 'description' ? 4000 : 2048, empty: true);
   }
-  lanText(row['title'], 300);
+  final rawTitle = lanText(row['title'], 1200, empty: true).trim();
+  var title = rawTitle.isEmpty
+      ? (sourceId.isNotEmpty ? sourceId : id)
+      : rawTitle;
+  if (title.length > 300) title = title.substring(0, 300);
+  row['title'] = title;
   final tags = row['tags'] ?? [];
   if (tags is! List || tags.length > 32) {
     throw const FormatException('劇目標籤無效');
   }
-  for (final tag in tags) {
+  final cleanTags = tags
+      .whereType<String>()
+      .where((tag) => tag.trim().isNotEmpty)
+      .map((tag) => tag.length <= 100 ? tag : tag.substring(0, 100))
+      .take(32)
+      .toList();
+  row['tags'] = cleanTags;
+  for (final tag in cleanTags) {
     lanText(tag, 100);
   }
   final cover = row['cover'] as String? ?? '';

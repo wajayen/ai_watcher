@@ -95,7 +95,9 @@ extension LanSynchronization on LanController {
       return await operation(ticket);
     } catch (failure) {
       if (run == _run && epoch == store.profileEpoch) {
-        syncMessage = failure.toString();
+        syncMessage = failure is FormatException
+            ? '同步資料格式異常：${failure.message}'
+            : failure.toString();
       }
       rethrow;
     } finally {
