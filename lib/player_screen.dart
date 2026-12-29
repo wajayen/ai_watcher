@@ -685,7 +685,6 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (!_preloadEnabled ||
         !_foreground ||
         widget.localOnly ||
-        _plan?.local == true ||
         _loading ||
         _error != null ||
         _openedIndex != _index ||
@@ -702,10 +701,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
     final duration = state.duration.inMilliseconds;
     final position = state.position.inMilliseconds;
-    if (duration <= 0 ||
-        position < 2000 ||
-        duration - position > 45000 ||
-        state.buffer.inMilliseconds - position < 5000) {
+    final remaining = duration - position;
+    if (duration <= 0 || position < 2000 || remaining > 90000) return;
+    if (remaining > 12000 && state.buffer.inMilliseconds - position < 5000) {
       return;
     }
     _preloader.prepare(

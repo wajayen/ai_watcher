@@ -147,7 +147,7 @@ class PlaybackPreloader extends ChangeNotifier {
             } catch (failure) {
               if (_closed || ticket != _generation) return;
               error = failure.toString();
-              _retryAt = _now().add(const Duration(seconds: 30));
+              _retryAt = _now().add(const Duration(seconds: 10));
               break;
             }
           }
