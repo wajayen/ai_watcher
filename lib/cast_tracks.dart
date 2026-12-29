@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:dart_cast/dart_cast.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'media_pipeline.dart';
 import 'subtitle_import.dart';
@@ -14,7 +15,13 @@ class CastTrackChoice {
 
   int resolve(List<Map<String, dynamic>> streams, bool sameSource) {
     if (sameSource && index >= 0 && index < streams.length) return index;
-    if (sameSource) throw StateError('選取的軌道已不存在，請重新選擇');
+    if (sameSource) {
+      if (streams.isNotEmpty) {
+        CastLogger.warning('投放軌道索引 $index 越界，自動改用第 1 條軌道');
+        return 0;
+      }
+      throw StateError('選取的軌道已不存在，請重新選擇');
+    }
     String lang(String value) => switch (value.trim().toLowerCase()) {
       'eng' => 'en',
       'jpn' => 'ja',
