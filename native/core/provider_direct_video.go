@@ -451,11 +451,17 @@ func (site directVideoSite) parseCatalog(body string) []Drama {
 
 			for _, image := range reDirectVideoImage.FindAllString(link[1], -1) {
 
+				if strings.Contains(strings.ToLower(image), "placeholder") {
+
+					continue
+
+				}
+
 				for _, attr := range []string{"data-src", "data-original", "data-lazy-src", "src"} {
 
-					cover = providerCoverAddress(extractAttr(image, attr), site.base)
+					if address := providerCoverAddress(extractAttr(image, attr), site.base); address != "" {
 
-					if cover != "" {
+						cover = address
 
 						break
 
@@ -463,13 +469,11 @@ func (site directVideoSite) parseCatalog(body string) []Drama {
 
 				}
 
-				if cover != "" {
+			}
 
-					covers[id] = cover
+			if cover != "" {
 
-					break
-
-				}
+				covers[id] = cover
 
 			}
 
@@ -515,6 +519,28 @@ func directVideoDetailCover(body, page string) string {
 		case "og:image", "og:image:secure_url", "twitter:image", "twitter:image:src":
 
 			if address := providerCoverAddress(extractAttr(tag, "content"), page); address != "" {
+
+				return address
+
+			}
+
+		}
+
+	}
+
+	for _, image := range reDirectVideoImage.FindAllString(body, -1) {
+
+		class := strings.ToLower(extractAttr(image, "class"))
+
+		if !strings.Contains(class, "poster-preload") && !strings.Contains(class, "fifu-featured") {
+
+			continue
+
+		}
+
+		for _, attr := range []string{"data-src", "data-original", "src"} {
+
+			if address := providerCoverAddress(extractAttr(image, attr), page); address != "" {
 
 				return address
 
