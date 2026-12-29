@@ -23,6 +23,7 @@ class NativeChromecastSession extends CastSession
   StreamSubscription<dynamic>? _eventSubscription;
   bool _connecting = false;
   bool _disconnecting = false;
+  bool _proxyStarted = false;
   String? _receiverStatusDetail;
   String? _receiverIdleReason;
 
@@ -71,7 +72,10 @@ class NativeChromecastSession extends CastSession
     updateDuration(Duration.zero);
     _transition(SessionState.loading);
     final proxy = _proxy ??= MediaProxy();
-    await proxy.start(targetDeviceIp: device.address.address);
+    if (!_proxyStarted) {
+      await proxy.start(targetDeviceIp: device.address.address);
+      _proxyStarted = true;
+    }
     final transformed =
         media.type == CastMediaType.hls &&
             !media.isLocalFile &&
@@ -148,6 +152,7 @@ class NativeChromecastSession extends CastSession
       _eventSubscription = null;
       await _proxy?.stop();
       _proxy = null;
+      _proxyStarted = false;
       _transition(SessionState.disconnected);
     }
   }
@@ -157,6 +162,7 @@ class NativeChromecastSession extends CastSession
     _disconnecting = true;
     unawaited(_eventSubscription?.cancel());
     unawaited(_proxy?.stop());
+    _proxyStarted = false;
     super.dispose();
   }
 
