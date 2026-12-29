@@ -499,9 +499,6 @@ class CastController extends ChangeNotifier {
       var mediaType = CastPlaybackFormat.fromPlan(plan);
       var mediaHeaders = plan.headers;
       var startPosition = position;
-      final mediaDuration = plan.duration > Duration.zero
-          ? plan.duration
-          : duration;
       var knownDuration = mediaDuration > Duration.zero ? mediaDuration : null;
       if (plan.decryptionKey.isNotEmpty || tracks.requiresPreparation) {
         if (tracks.requiresPreparation) {
