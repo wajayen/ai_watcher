@@ -45,6 +45,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  double _railWidth = 160;
   void _hideUpdateNotice() => setState(() => _updateNotice = false);
   static const _recommendationCategory = 'app:recommendations';
   final _search = TextEditingController();
@@ -1065,7 +1066,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const VerticalDivider(width: 1),
                 ] else if (desktop) ...[
                   SizedBox(
-                    width: 160,
+                    width: _railWidth,
                     child: NavigationRail(
                     selectedIndex: _tab,
                     onDestinationSelected: _changeTab,
@@ -1095,7 +1096,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   ),
-                  const VerticalDivider(width: 1, thickness: 1),
+                  MouseRegion(
+                    cursor: SystemMouseCursors.resizeLeftRight,
+                    child: GestureDetector(
+                      onHorizontalDragUpdate: (d) => setState(() {
+                        _railWidth = (_railWidth + d.delta.dx).clamp(120.0, 320.0);
+                      }),
+                      child: const VerticalDivider(width: 6, thickness: 1),
+                    ),
+                  ),
                 ],
                 Expanded(
                   child: _tab == 0
