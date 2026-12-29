@@ -108,19 +108,19 @@ void main() {
         now: start,
       );
       timeline.observe(
-        position: const Duration(seconds: 2),
+        position: const Duration(microseconds: 2750000),
         duration: const Duration(minutes: 2),
         playing: true,
         now: start.add(const Duration(seconds: 1)),
       );
 
-      expect(timeline.audioClockOffset, const Duration(microseconds: 187500));
+      expect(timeline.audioClockOffset, const Duration(microseconds: 750000));
       expect(
         timeline.position(
           Duration.zero,
           now: start.add(const Duration(seconds: 3)),
         ),
-        const Duration(microseconds: 4187500),
+        const Duration(microseconds: 5500000),
       );
     });
 

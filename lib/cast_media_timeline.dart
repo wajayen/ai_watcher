@@ -13,7 +13,6 @@ class CastMediaTimeline {
   Duration _audioClockOffset = Duration.zero;
 
   static const Duration _maxAudioClockDrift = Duration(seconds: 2);
-  static const double _audioClockOffsetGain = 0.25;
 
   Duration get audioClockOffset => _audioClockOffset;
 
@@ -147,12 +146,13 @@ class CastMediaTimeline {
     final started = _playingSince;
     var estimated = _estimatedPosition;
     if (started != null) estimated += now.difference(started);
-    final drift = receiverPosition - (estimated + _audioClockOffset);
+    final drift = receiverPosition - estimated;
     if (playing &&
         !receiverPositionIsStale(receiverPosition, now: now) &&
         drift.abs() <= _maxAudioClockDrift) {
-      _audioClockOffset += Duration(
-        microseconds: (drift.inMicroseconds * _audioClockOffsetGain).round(),
+      _audioClockOffset = Duration(
+        microseconds:
+            receiverPosition.inMicroseconds - estimated.inMicroseconds,
       );
       final micros = _audioClockOffset.inMicroseconds.clamp(
         -_maxAudioClockDrift.inMicroseconds,
