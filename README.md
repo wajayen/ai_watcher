@@ -2,7 +2,7 @@
 
 
 
-目前功能版本 `0.7.20`。提供站源管理（`scripts/source_registry.json` 全部 37 個啟用站源，含紅果、黃果、Janime、missav、jable 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
+目前功能版本 `0.7.30`。提供站源管理（`scripts/source_registry.json` 全部 37 個啟用站源，含紅果、黃果、Janime、missav、jable 等）與劇目入口、分類、分集目錄、線上搜尋及播放解析；紅果播放走多路由備援——N3 V5 簽名、Argus video_tab（Simon128 簽章）、無簽名 multi_video_model、官方 vas-lf-x.snssdk.com fallback_api（codec_type 1/3/4 依序）、hongguoduanju.com 網頁公開頁 360p mp4，失敗時自動降級與冷卻重試。播放端支援畫質四級排序（1080p→720p→540p→360p）、音軌與字幕選取、同集重試保留外掛字幕、切集不沿用上一集字幕。下載與後製提供自訂下載目錄與移轉、MP4 封裝摘要唯讀驗證、單集及整季複製搬移（逐集核對後才刪來源）、中斷續傳與整季恢復清單 SQLite 逐筆交易。區網傳輸以觀影者節點互傳並優先播放本機已下載內容；投影投放共用同一條 webvtt 字幕轉檔管線（FFmpeg 轉換後經本機回環 HTTP 服務提供給接收端），Chromecast MediaProxy 只在未啟動時載入媒體並在斷線後重置狀態；Emby 匯出使用獨立穩定位置。Windows 桌面端純失焦不中斷播放。下載索引提供唯讀救援、備份還原使用有界串流、損毀設定救援先驗證管理員密碼再暫停背景工作。
 
 
 

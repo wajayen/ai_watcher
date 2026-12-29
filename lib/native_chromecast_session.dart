@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'cast_media_preparer.dart';
 
 import 'package:dart_cast/dart_cast.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +27,7 @@ class NativeChromecastSession extends CastSession
   bool _connecting = false;
   bool _disconnecting = false;
   bool _proxyStarted = false;
+  HttpServer? _subtitleServer;
   String? _receiverStatusDetail;
   String? _receiverIdleReason;
 
@@ -95,9 +99,40 @@ class NativeChromecastSession extends CastSession
       final subtitle = media.subtitles[index];
       final id = index + 1;
       _trackIds[subtitle.url] = id;
+      var subtitleUrl = subtitle.url;
+      if (subtitle.format != 'vtt' &&
+          !subtitleUrl.startsWith('http://127.0.0.1:')) {
+        final directory = await Directory.systemTemp.createTemp(
+          'cast_subtitle_',
+        );
+        final convertedPath = await CastMediaPreparer.convertSubtitleToWebvtt(
+          subtitleUrl,
+          directoryPath: directory.path,
+          position: media.startPosition ?? Duration.zero,
+          headers: media.httpHeaders,
+        );
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        await _subtitleServer?.close(force: true);
+        _subtitleServer = server;
+        server.listen((request) async {
+          if (request.uri.path == '/selected.vtt') {
+            request.response.headers.contentType = ContentType(
+              'text',
+              'vtt',
+              charset: 'utf-8',
+            );
+            final bytes = await File(convertedPath).readAsBytes();
+            request.response.add(bytes);
+          } else {
+            request.response.statusCode = HttpStatus.notFound;
+          }
+          await request.response.close();
+        });
+        subtitleUrl = 'http://127.0.0.1:${server.port}/selected.vtt';
+      }
       tracks.add({
         'id': id,
-        'url': proxy.registerSubtitle(subtitle.url, headers: media.httpHeaders),
+        'url': proxy.registerSubtitle(subtitleUrl, headers: media.httpHeaders),
         'label': subtitle.label,
         'language': subtitle.language,
       });
@@ -153,6 +188,8 @@ class NativeChromecastSession extends CastSession
       await _proxy?.stop();
       _proxy = null;
       _proxyStarted = false;
+      await _subtitleServer?.close(force: true);
+      _subtitleServer = null;
       _transition(SessionState.disconnected);
     }
   }
@@ -163,6 +200,7 @@ class NativeChromecastSession extends CastSession
     unawaited(_eventSubscription?.cancel());
     unawaited(_proxy?.stop());
     _proxyStarted = false;
+    unawaited(_subtitleServer?.close(force: true));
     super.dispose();
   }
 

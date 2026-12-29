@@ -13,6 +13,67 @@ import 'package:dart_cast/dart_cast.dart';
 import 'media_pipeline.dart';
 
 class CastMediaPreparer {
+  static Future<String> convertSubtitleToWebvtt(
+    String source, {
+    required String directoryPath,
+    Duration position = Duration.zero,
+    Map<String, String> headers = const {},
+    String? decryptionKey,
+    String subtitleMapIndex = '0:s:0',
+    int limitBytes = subtitleImportLimit,
+  }) async {
+    final subtitleFile = File(p.join(directoryPath, 'selected.vtt'));
+    final executor = FFmpegExecutor();
+    await executor
+        .run([
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-nostdin',
+          '-y',
+          '-protocol_whitelist',
+          'file,http,https,tcp,tls,crypto,data',
+          '-rw_timeout',
+          '20000000',
+          if (position > Duration.zero) ...[
+            '-ss',
+            (position.inMilliseconds / 1000).toStringAsFixed(3),
+          ],
+          if (headers.isNotEmpty) ...[
+            '-headers',
+            '${headers.entries.map((entry) => '${entry.key}: ${entry.value}').join('\r\n')}\r\n',
+          ],
+          if (decryptionKey != null && decryptionKey.isNotEmpty) ...[
+            '-decryption_key',
+            decryptionKey,
+          ],
+          '-i',
+          source,
+          '-map',
+          subtitleMapIndex,
+          '-c:s',
+          'webvtt',
+          '-f',
+          'webvtt',
+          '-fs',
+          '$limitBytes',
+          subtitleFile.path,
+        ])
+        .timeout(
+          const Duration(seconds: 45),
+          onTimeout: () {
+            throw StateError('字幕準備逾時，請關閉字幕或改用外掛文字字幕後重試');
+          },
+        );
+    if (await subtitleFile.length() >= limitBytes) {
+      throw const FormatException('字幕檔案過大');
+    }
+    if (!(await subtitleFile.readAsString()).trimLeft().startsWith('WEBVTT')) {
+      throw const FormatException('字幕轉換失敗');
+    }
+    return subtitleFile.path;
+  }
+
   CastMediaPreparer({
     required this.directory,
     required this.server,
@@ -86,56 +147,16 @@ class CastMediaPreparer {
             source = p.join(directory.path, 'source-subtitle.$extension');
             await File(source).writeAsString(external, flush: true);
           }
-          final subtitleFile = File(p.join(directory.path, 'selected.vtt'));
-          await executor
-              .run([
-                '-hide_banner',
-                '-loglevel',
-                'error',
-                '-nostdin',
-                '-y',
-                '-protocol_whitelist',
-                'file,http,https,tcp,tls,crypto,data',
-                '-rw_timeout',
-                '20000000',
-                if (position > Duration.zero) ...[
-                  '-ss',
-                  (position.inMilliseconds / 1000).toStringAsFixed(3),
-                ],
-                if (external == null && plan.headers.isNotEmpty) ...[
-                  '-headers',
-                  '${plan.headers.entries.map((entry) => '${entry.key}: ${entry.value}').join('\r\n')}\r\n',
-                ],
-                if (external == null && plan.decryptionKey.isNotEmpty) ...[
-                  '-decryption_key',
-                  plan.decryptionKey,
-                ],
-                '-i',
-                source,
-                '-map',
-                '0:s:${external == null ? resolved.subtitle : 0}',
-                '-c:s',
-                'webvtt',
-                '-f',
-                'webvtt',
-                '-fs',
-                '$subtitleImportLimit',
-                subtitleFile.path,
-              ])
-              .timeout(
-                const Duration(seconds: 45),
-                onTimeout: () {
-                  throw StateError('字幕準備逾時，請關閉字幕或改用外掛文字字幕後重試');
-                },
-              );
-          if (await subtitleFile.length() >= subtitleImportLimit) {
-            throw const FormatException('字幕檔案過大');
-          }
-          if (!(await subtitleFile.readAsString()).trimLeft().startsWith(
-            'WEBVTT',
-          )) {
-            throw const FormatException('字幕轉換失敗');
-          }
+          await CastMediaPreparer.convertSubtitleToWebvtt(
+            source,
+            directoryPath: directory.path,
+            position: position,
+            headers: plan.headers,
+            decryptionKey: plan.decryptionKey.isNotEmpty
+                ? plan.decryptionKey
+                : null,
+            subtitleMapIndex: '0:s:${external == null ? resolved.subtitle : 0}',
+          );
           worker.selectedSubtitle = CastSubtitle(
             url: 'http://127.0.0.1:${server.port}/$token/selected.vtt',
             label: '選取字幕',
