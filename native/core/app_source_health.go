@@ -246,6 +246,10 @@ func (engine *nativeEngine) checkSource(ctx context.Context, source string, sele
 				return fmt.Sprintf("%d 集，檢測第 %s 集", len(chapters), item.EpisodeString(1)), nil
 			}
 		}
+		if len(chapters) > 0 {
+			chapter = chapters[0]
+			return fmt.Sprintf("%d 集，無免費集，改檢測第 %s 集", len(chapters), chapter.EpisodeString(1)), nil
+		}
 		return "", errors.New("没有可用于檢測的免费分集")
 	}) {
 		return failure

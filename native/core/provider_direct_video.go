@@ -358,7 +358,15 @@ func (site directVideoSite) adapter() nativeProviderAdapter {
 
 			if !hasMedia {
 
-				return title, drama, nil, nil
+				return title, drama, []Chapter{{
+
+					ID: providerChapterID(site.id, sourceID, "video"), Source: site.id,
+
+					Title: title, PageURL: page, VideoURL: site.id + "-play://" + sourceID,
+
+					CurrentEpisode: []byte("1"),
+
+				}}, nil
 
 			}
 
@@ -391,7 +399,19 @@ func (site directVideoSite) adapter() nativeProviderAdapter {
 
 			}
 
-			return site.resolveMedia(ctx, d, site.mediaCandidates(body, page))
+			if media, err := site.resolveMedia(ctx, d, site.mediaCandidates(body, page)); err == nil {
+
+				return media, nil
+
+			}
+
+			if renderMedia, renderErr := d.adultEdgeRenderPlayback(ctx, site, page, body); renderErr == nil {
+
+				return renderMedia, nil
+
+			}
+
+			return providerMedia{}, errors.New("成人站源靜態與 Edge 渲染均未取得播放位址")
 
 		},
 	}
@@ -601,7 +621,7 @@ func (site directVideoSite) fetchPage(ctx context.Context, d *Downloader, source
 
 	match := site.videoPath.FindStringSubmatch(path)
 
-	if len(match) == 0 || match[1] != sourceID {
+	if len(match) == 0 || (match[1] != sourceID && strings.Trim(path, "/") != sourceID) {
 
 		return "", "", errors.New("影片識別碼無效")
 
@@ -852,6 +872,9 @@ func decodeJSPackerM3U8(body string) string {
 }
 
 var reNjavIframeURL = regexp.MustCompile(`(?i)<iframe[^>]+src="([^"]+)"`)
+
+var reMissavSurritUUID = regexp.MustCompile(`(?i)https?://c\.surrit\.com/([a-z0-9-]{8,64})/(?:playlist|\d+p)?[^"\s]*\.m3u8`)
+var reJableHLSURL   = regexp.MustCompile(`(?i)var\s+hlsUrl\s*=\s*["']([^"']+\.m3u8)["']`)
 var re3korPayload = regexp.MustCompile(`(?i)data-payload="([A-Za-z0-9+/=]{48,})"`)
 var reGGJavMirrorURL = regexp.MustCompile(`(?i)https?://video-[a-z0-9.-]+\.ggjav\.com/[^"'<>\s\\]+?\.m3u8(?:\?[^"'<>\s\\]*)?`)
 
@@ -1143,6 +1166,55 @@ func unpackJSPacker(body string) string {
 	out = strings.ReplaceAll(out, `\'`, "'")
 	out = html.UnescapeString(strings.ReplaceAll(out, `\/`, "/"))
 	return out
+}
+
+func (d *Downloader) adultEdgeRenderPlayback(ctx context.Context, site directVideoSite, page, body string) (providerMedia, error) {
+	u := newEdgeUnlocker(d.cfg.dataDir)
+	if !u.available() {
+		return providerMedia{}, errors.New("Edge 渲染取流僅限 Windows")
+	}
+	if err := u.ensureBrowser(ctx); err != nil {
+		return providerMedia{}, err
+	}
+	defer u.shutdown()
+	conn, err := dialCDP(u.wsHost, u.wsPath)
+	if err != nil {
+		return providerMedia{}, err
+	}
+	defer conn.close()
+	if err := conn.call(ctx, "Page.enable", nil); err != nil {
+		return providerMedia{}, err
+	}
+	if err := conn.call(ctx, "Page.navigate", map[string]any{"url": page}); err != nil {
+		return providerMedia{}, err
+	}
+	time.Sleep(12 * time.Second)
+	rendered, err := conn.evaluate(ctx, `(()=>{try{return document.documentElement.outerHTML;}catch(e){return "";}})()`)
+	if err != nil || strings.TrimSpace(rendered) == "" {
+		return providerMedia{}, errors.New("Edge 渲染頁無內容")
+	}
+	candidates := site.mediaCandidates(rendered, page)
+	if site.id == sourceMissav {
+		for _, match := range reMissavSurritUUID.FindAllStringSubmatch(rendered, -1) {
+			if len(match) != 2 || match[1] == "" {
+				continue
+			}
+			base := "https://c.surrit.com/" + match[1]
+			candidates = append(candidates,
+				providerMedia{URL: base + "/playlist.m3u8", Referer: page},
+				providerMedia{URL: base + "/1080p/video.m3u8", Referer: page},
+				providerMedia{URL: base + "/720p/video.m3u8", Referer: page})
+		}
+	}
+	if site.id == sourceJable {
+		if match := reJableHLSURL.FindStringSubmatch(rendered); len(match) == 2 && strings.HasPrefix(match[1], "http") {
+			candidates = append([]providerMedia{{URL: match[1], Referer: page}}, candidates...)
+		}
+	}
+	if len(candidates) == 0 {
+		return providerMedia{}, errors.New("Edge 渲染頁無播放位址")
+	}
+	return d.resolvePlaylistCandidates(ctx, candidates)
 }
 
 func hayavPlayback(ctx context.Context, d *Downloader, site directVideoSite, page, body string) (providerMedia, error) {

@@ -184,7 +184,32 @@ func (d *Downloader) fetchMediaPlaylist(ctx context.Context, address, referer st
 	request.Header.Set("Referer", referer)
 	response, err := d.doMediaRequest(request)
 	if err != nil {
-		return "", "", err
+		var block *requestBackoff
+		if errors.As(err, &block) && block.status == http.StatusForbidden && block.reason == "" {
+			delay := time.Until(block.until)
+			if delay < 30*time.Second {
+				delay = 30 * time.Second
+			}
+			if delay > 65*time.Second {
+				delay = 65 * time.Second
+			}
+			select {
+			case <-ctx.Done():
+				return "", "", ctx.Err()
+			case <-time.After(delay):
+			}
+			retryRequest, retryErr := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+			if retryErr != nil {
+				return "", "", retryErr
+			}
+			retryRequest.Header.Set("Referer", referer)
+			response, err = d.doMediaRequest(retryRequest)
+			if err != nil {
+				return "", "", err
+			}
+		} else {
+			return "", "", err
+		}
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(response.Body, (4<<20)+1))

@@ -109,6 +109,8 @@ func buildNativeProviderAdapters() map[string]nativeProviderAdapter {
 		sourceJable:         jableSite.adapter(),
 		sourceHayav:         SiteHayav.adapter(),
 		sourceReelShort:   newReelShortAdapter(),
+		sourceTinyAVideo:  tinyAVideoSite.adapter(),
+		sourceAVJoy:       avJoySite.adapter(),
 
 		sourceXiaoyakankan: newXiaoyakankanAdapter(),
 		sourceGimyAnime:    newGimyAnimeAdapter(),

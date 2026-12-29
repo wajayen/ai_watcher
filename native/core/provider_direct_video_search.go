@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/html"
 )
@@ -140,6 +141,26 @@ func (site directVideoSite) searchPage(ctx context.Context, d *Downloader, query
 	visit(document)
 	if scope == nil && directVideoFallbackScope(site.id) {
 		scope = document
+	}
+	if scope == nil {
+		select {
+		case <-ctx.Done():
+			return nativeProviderSearchPage{}, ctx.Err()
+		case <-time.After(5 * time.Second):
+		}
+		body, err = site.fetchWithMirrors(ctx, d, site.searchAddress(query, page))
+		if err != nil {
+			return nativeProviderSearchPage{}, err
+		}
+		document, err = html.Parse(strings.NewReader(body))
+		if err != nil {
+			return nativeProviderSearchPage{}, errors.New("搜尋頁無法解析")
+		}
+		scope = nil
+		visit(document)
+		if scope == nil && directVideoFallbackScope(site.id) {
+			scope = document
+		}
 	}
 	if scope == nil {
 		return nativeProviderSearchPage{}, errors.New("未找到搜尋結果區塊，請稍後重試")
