@@ -157,6 +157,8 @@ type directVideoSite struct {
 
 	detailPath func(id string) string
 
+	fallbackPage func(id string) string
+
 	catalogID string
 
 	detailHasMedia func(body string) bool
@@ -234,6 +236,7 @@ var (
 		id: sourceHanime1, name: "Hanime1", base: baseHanime1,
 		catalogID:  "v",
 		detailPath: func(id string) string { return "/download?v=" + id },
+		fallbackPage: func(id string) string { return "/watch?v=" + id },
 		mediaURL:   regexp.MustCompile(`(?i)https://vdownload\.hembed\.com/\d+-\d+p\.mp4\?secure=[^"\s<>\\]+`),
 		directMP4:  true,
 	}
@@ -559,6 +562,16 @@ func (site directVideoSite) fetchPage(ctx context.Context, d *Downloader, source
 	if site.detailPath != nil {
 		page := site.base + site.detailPath(sourceID)
 		body, err := site.fetchWithMirrors(ctx, d, page)
+		if err == nil && (site.mediaURL == nil || len(siteMediaURLMatches(site, body)) > 0) {
+			return page, body, nil
+		}
+		if site.fallbackPage != nil {
+			fallback := site.base + site.fallbackPage(sourceID)
+			fallbackBody, fallbackErr := d.fetchProviderText(ctx, fallback, site.base+"/")
+			if fallbackErr == nil && len(siteMediaURLMatches(site, fallbackBody)) > 0 {
+				return fallback, fallbackBody, nil
+			}
+		}
 		return page, body, err
 	}
 
