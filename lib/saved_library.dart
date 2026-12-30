@@ -101,11 +101,12 @@ class _SavedLibraryState extends State<SavedLibrary> {
     for (final id in ids) {
       await saveUserChange(context, () => widget.store.removeHistory(id));
     }
-    if (mounted)
+    if (mounted) {
       setState(() {
         _selected.clear();
         _selecting = false;
       });
+    }
   }
 
   void _actions(Drama drama) => showDramaActions(

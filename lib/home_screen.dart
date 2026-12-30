@@ -227,13 +227,14 @@ class _HomeScreenState extends State<HomeScreen> {
         );
         if (!mounted || epoch != widget.store.profileEpoch) return;
         if (_group.sources.any((source) => sources.contains(source.id))) {
-          await _loadCategories(cacheOnly: true);
-          if (mounted &&
+          final reloadDramas =
               !_loading &&
               !_loadingMore &&
-              (!_onlineSearch || _search.text.trim().isEmpty)) {
-            await _load(cacheOnly: true);
-          }
+              (!_onlineSearch || _search.text.trim().isEmpty);
+          await Future.wait<void>([
+            _loadCategories(cacheOnly: true),
+            if (reloadDramas) _load(cacheOnly: true),
+          ]);
         }
       }
     } finally {
@@ -377,10 +378,11 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
     if (visible.isEmpty) return;
-    await _loadCategories();
-    if (mounted && (!_onlineSearch || _submittedQuery.isEmpty)) {
-      await _load(useCache: true);
-    }
+    final loadDramas = !_onlineSearch || _submittedQuery.isEmpty;
+    await Future.wait<void>([
+      _loadCategories(),
+      if (loadDramas) _load(useCache: true),
+    ]);
   }
 
   Future<void> _openSettings() async {
