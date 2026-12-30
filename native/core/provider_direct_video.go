@@ -14,6 +14,7 @@ import (
 	"context"
 
 	"encoding/base64"
+	"encoding/hex"
 
 	"encoding/json"
 
@@ -28,6 +29,8 @@ import (
 	"net/http"
 
 	"net/url"
+	"os"
+	"path/filepath"
 
 
 	"regexp"
@@ -248,6 +251,39 @@ var (
 		playback:   hayavPlayback,
 	}
 )
+
+const pageCacheTTL = 15 * time.Minute
+
+func pageCachePath(d *Downloader, address string) string {
+	sum := sha256.Sum256([]byte(address))
+	return filepath.Join(d.cfg.dataDir, "pagecache", hex.EncodeToString(sum[:])+".html")
+}
+
+// cachedPage 回傳 15 分鐘內同址目錄頁快取，命中即免過 Edge 盾。
+func (d *Downloader) cachedPage(address string) (string, bool) {
+	if d.cfg.dataDir == "" {
+		return "", false
+	}
+	info, err := os.Stat(pageCachePath(d, address))
+	if err != nil || info.Size() == 0 {
+		return "", false
+	}
+	if time.Since(info.ModTime()) > pageCacheTTL {
+		return "", false
+	}
+	body, err := os.ReadFile(pageCachePath(d, address))
+	if err != nil || strings.TrimSpace(string(body)) == "" {
+		return "", false
+	}
+	return string(body), true
+}
+
+func (d *Downloader) storePage(address, body string) {
+	if d.cfg.dataDir == "" || strings.TrimSpace(body) == "" {
+		return
+	}
+	_ = writeNativeCacheFile(pageCachePath(d, address), []byte(body))
+}
 
 // fetchWithMirrors 依序常試主站與鏡像網域，回傳第一個成功且非空的頁面內容。
 func (site directVideoSite) fetchWithMirrors(ctx context.Context, d *Downloader, address string) (string, error) {

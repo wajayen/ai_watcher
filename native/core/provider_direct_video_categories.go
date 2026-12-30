@@ -100,9 +100,14 @@ func (site directVideoSite) catalogPage(ctx context.Context, d *Downloader, page
 			address += "?page=" + strconv.Itoa(page-pageOffset)
 		}
 	}
-	body, err := site.fetchWithMirrors(ctx, d, address)
-	if err != nil {
-		return nativeProviderCatalogPage{}, err
+	body, cached := d.cachedPage(address)
+	if !cached {
+		fetched, err := site.fetchWithMirrors(ctx, d, address)
+		if err != nil {
+			return nativeProviderCatalogPage{}, err
+		}
+		body = fetched
+		d.storePage(address, body)
 	}
 	items := site.parseCatalog(body)
 	if len(items) == 0 {
