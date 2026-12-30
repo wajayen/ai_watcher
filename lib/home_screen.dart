@@ -1068,39 +1068,42 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(
                     width: _railWidth,
                     child: NavigationRail(
-                    selectedIndex: _tab,
-                    onDestinationSelected: _changeTab,
-                    labelType: NavigationRailLabelType.all,
-                    groupAlignment: -.8,
-                    destinations: [
-                      NavigationRailDestination(
-                        icon: Icon(Icons.explore_outlined),
-                        selectedIcon: Icon(Icons.explore),
-                        label: Text('探索'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.bookmark_border_rounded),
-                        selectedIcon: Icon(Icons.bookmark_rounded),
-                        label: Text('追劇'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.history_rounded),
-                        label: Text('最近观看'),
-                      ),
-                      if (widget.store.canDownload)
+                      selectedIndex: _tab,
+                      onDestinationSelected: _changeTab,
+                      labelType: NavigationRailLabelType.all,
+                      groupAlignment: -.8,
+                      destinations: [
                         NavigationRailDestination(
-                          icon: Icon(Icons.download_outlined),
-                          selectedIcon: Icon(Icons.download_rounded),
-                          label: Text('下載'),
+                          icon: Icon(Icons.explore_outlined),
+                          selectedIcon: Icon(Icons.explore),
+                          label: Text('探索'),
                         ),
-                    ],
-                  ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.bookmark_border_rounded),
+                          selectedIcon: Icon(Icons.bookmark_rounded),
+                          label: Text('追劇'),
+                        ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.history_rounded),
+                          label: Text('最近观看'),
+                        ),
+                        if (widget.store.canDownload)
+                          NavigationRailDestination(
+                            icon: Icon(Icons.download_outlined),
+                            selectedIcon: Icon(Icons.download_rounded),
+                            label: Text('下載'),
+                          ),
+                      ],
+                    ),
                   ),
                   MouseRegion(
                     cursor: SystemMouseCursors.resizeLeftRight,
                     child: GestureDetector(
                       onHorizontalDragUpdate: (d) => setState(() {
-                        _railWidth = (_railWidth + d.delta.dx).clamp(120.0, 320.0);
+                        _railWidth = (_railWidth + d.delta.dx).clamp(
+                          120.0,
+                          320.0,
+                        );
                       }),
                       child: const VerticalDivider(width: 6, thickness: 1),
                     ),

@@ -300,7 +300,9 @@ class _AppBootstrapState extends State<AppBootstrap>
       final client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 8);
       final request = await client.getUrl(
-        Uri.parse('https://api.github.com/repos/wajayen/ai_watcher/releases/latest'),
+        Uri.parse(
+          'https://api.github.com/repos/wajayen/ai_watcher/releases/latest',
+        ),
       );
       request.headers.set('User-Agent', 'ai-watcher/$current');
       final response = await request.close();
@@ -383,9 +385,8 @@ class _AppBootstrapState extends State<AppBootstrap>
       _prefs = await SharedPreferences.getInstance();
       final preferences = _prefs!;
       device = await AppDevice.detect();
-      await repository.initialize();
       final localStore = LocalStore(preferences);
-      await localStore.ready;
+      await Future.wait<void>([repository.initialize(), localStore.ready]);
       if (!mounted) {
         localStore.dispose();
         return;
@@ -445,7 +446,9 @@ class _AppBootstrapState extends State<AppBootstrap>
           };
         });
       }
-      await Future.delayed(const Duration(seconds: 2), _checkReleaseUpdate);
+      unawaited(
+        Future<void>.delayed(const Duration(seconds: 2), _checkReleaseUpdate),
+      );
     } catch (failure) {
       if (mounted) {
         setState(() {
