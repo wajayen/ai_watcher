@@ -103,13 +103,23 @@ class DramaCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final placeholder = Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [colors.surfaceContainerHighest, colors.surfaceContainer],
+    final placeholder = TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 0.06),
+      duration: const Duration(seconds: 2),
+      curve: Curves.easeInOut,
+      builder: (context, shimmer, child) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xFF101114),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withAlpha((shimmer * 255).round()),
+              Colors.transparent,
+            ],
+          ),
         ),
+        child: child,
       ),
       child: Center(
         child: Icon(
