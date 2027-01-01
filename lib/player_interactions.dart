@@ -9,6 +9,7 @@ import 'package:media_kit/media_kit.dart';
 import 'widgets.dart';
 
 class PlayerInteractions extends ChangeNotifier {
+  static const MethodChannel _screenBrightness = MethodChannel('duanju/device');
   PlayerInteractions({
     required this.player,
     required this.available,
@@ -40,6 +41,13 @@ class PlayerInteractions extends ChangeNotifier {
   Offset? _lastPosition;
   Duration _started = Duration.zero;
   double _swipeThreshold = 70;
+  double _dragWidth = 0;
+  double _dragHeight = 0;
+  bool _seekDrag = false;
+  bool _brightnessDrag = false;
+  bool _volumeDrag = false;
+  double _brightnessPercent = 100;
+  double _volumePercent = 100;
   bool _swipeEnabled = false;
   bool _moved = false;
   bool _held = false;
@@ -126,6 +134,8 @@ class PlayerInteractions extends ChangeNotifier {
     _pointer = null;
     _origin = null;
     _lastPosition = null;
+    _dragWidth = _dragHeight = 0;
+    _seekDrag = _brightnessDrag = _volumeDrag = false;
     _endHold(silent: true);
     hint('');
   }
@@ -134,6 +144,7 @@ class PlayerInteractions extends ChangeNotifier {
     PointerDownEvent event, {
     required bool swipeEnabled,
     required double height,
+    required double width,
   }) {
     _pointers.add(event.pointer);
     if (_pointers.length != 1 || _cancelUntilRelease) {
@@ -146,6 +157,9 @@ class PlayerInteractions extends ChangeNotifier {
     _started = event.timeStamp;
     _swipeEnabled = swipeEnabled && event.kind == PointerDeviceKind.touch;
     _swipeThreshold = math.max(56, math.min(100, height * .1));
+    _dragWidth = width;
+    _dragHeight = height;
+    _seekDrag = _brightnessDrag = _volumeDrag = false;
     _moved = _held = false;
     _beginHold();
   }
@@ -153,10 +167,48 @@ class PlayerInteractions extends ChangeNotifier {
   void pointerMove(PointerMoveEvent event) {
     if (_pointer != event.pointer || _origin == null) return;
     _lastPosition = event.localPosition;
-    if ((event.localPosition - _origin!).distance > 12) {
+    final delta = event.localPosition - _origin!;
+    if (delta.distance > 12) {
       _moved = true;
       _endHold();
     }
+    if (!_moved || !available() || _dragWidth <= 0 || _dragHeight <= 0) return;
+    if (delta.dx.abs() >= _swipeThreshold &&
+        delta.dx.abs() > delta.dy.abs() * 1.5 &&
+        player.state.duration > Duration.zero) {
+      _seekDrag = true;
+      hint('快進至 ${formatPosition(_dragTarget(delta.dx) / 1000)}');
+    } else if (delta.dy.abs() >= _swipeThreshold &&
+        delta.dy.abs() > delta.dx.abs() * 1.5) {
+      final percent = (100 - (-delta.dy / _dragHeight) * 100).clamp(0.0, 100.0);
+      if (_origin!.dx < _dragWidth / 2) {
+        _brightnessDrag = true;
+        _brightnessPercent = percent;
+        unawaited(_setScreenBrightness(percent));
+        hint('亮度 ${percent.round()}%');
+      } else {
+        _volumeDrag = true;
+        _volumePercent = percent;
+        if (percent > 0) _unmutedVolume = percent;
+        unawaited(player.setVolume(percent));
+        hint(percent == 0 ? '已静音' : '音量 ${percent.round()}%');
+      }
+    }
+  }
+
+  double _dragTarget(double dx) {
+    final duration = player.state.duration.inMilliseconds.toDouble();
+    return (player.state.position.inMilliseconds +
+            (dx / _dragWidth) * duration * 1.5)
+        .clamp(0, duration);
+  }
+
+  Future<void> _setScreenBrightness(double percent) async {
+    try {
+      await _screenBrightness.invokeMethod('screenBrightness', {
+        'percent': percent,
+      });
+    } catch (_) {}
   }
 
   void pointerUp(PointerUpEvent event) {
@@ -168,12 +220,19 @@ class PlayerInteractions extends ChangeNotifier {
     }
     if (_pointer != event.pointer || _origin == null) return;
     final delta = (_lastPosition ?? event.localPosition) - _origin!;
-    final swipe =
+    final leftHalf = _origin!.dx < _dragWidth / 2;
+    final horizontal =
+        delta.dx.abs() >= _swipeThreshold &&
+        delta.dx.abs() > delta.dy.abs() * 1.5;
+    final vertical =
+        delta.dy.abs() >= _swipeThreshold &&
+        delta.dy.abs() > delta.dx.abs() * 1.5;
+    final quickSwipe =
         _swipeEnabled &&
         !_held &&
         _moved &&
-        delta.dy.abs() >= _swipeThreshold &&
-        delta.dy.abs() > delta.dx.abs() * 1.5 &&
+        vertical &&
+        !leftHalf &&
         event.timeStamp - _started < const Duration(milliseconds: 1500);
     if (_moved || _held) {
       _ignoreTapUntil = DateTime.now().add(const Duration(milliseconds: 600));
@@ -181,7 +240,18 @@ class PlayerInteractions extends ChangeNotifier {
     _pointer = null;
     _origin = null;
     _endHold();
-    if (swipe && available()) hint(onEpisode(delta.dy < 0 ? 1 : -1));
+    if (!available()) return;
+    if (_seekDrag && horizontal && player.state.duration > Duration.zero) {
+      final target = _dragTarget(delta.dx).round();
+      unawaited((onSeek ?? player.seek)(Duration(milliseconds: target)));
+      hint('快進至 ${formatPosition(target / 1000)}');
+    } else if (quickSwipe) {
+      hint(onEpisode(delta.dy < 0 ? 1 : -1));
+    } else if (_brightnessDrag && vertical && leftHalf) {
+      hint('亮度 ${_brightnessPercent.round()}%');
+    } else if (_volumeDrag && vertical && !leftHalf) {
+      hint('音量 ${_volumePercent.round()}%');
+    }
   }
 
   void pointerCancel(PointerCancelEvent event) {

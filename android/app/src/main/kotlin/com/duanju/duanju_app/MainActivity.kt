@@ -185,6 +185,12 @@ class MainActivity : FlutterActivity() {
                     }
                 } else if (call.method == "lanStatus") {
                     result.success(LanConnectionService.status())
+                } else if (call.method == "screenBrightness") {
+                    val percent = (call.argument<Number>("percent")?.toDouble() ?: 100.0).coerceIn(0.0, 100.0)
+                    val attributes = window.attributes
+                    attributes.screenBrightness = (percent / 100.0).toFloat()
+                    window.attributes = attributes
+                    result.success(null)
                 } else if (call.method == "deviceInfo") {
                     val mode = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
                     val television = mode.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
