@@ -194,7 +194,7 @@ class CastMediaPreparer {
         '-i',
         plan.url,
         '-map',
-        '0:v:0?',
+        forceCompatibleCodecs ? '0:v:0' : '0:v:0?',
         if (tracks.mute)
           '-an'
         else ...[

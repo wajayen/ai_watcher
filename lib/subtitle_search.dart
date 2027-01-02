@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:rar/rar.dart';
 
 import 'subtitle_import.dart';
+import 'l10n.dart';
 
 const subtitleSearchUserAgent =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -135,16 +136,15 @@ Future<SubtitleSearchOutcome> searchSubtitles(List<String> queries) async {
 
 /// 與任一關鍵字相符（忽略大小寫與空白）視為相關。
 bool _isRelevant(SubtitleCandidate candidate, List<String> keywords) {
-  final normalized = candidate.title.toLowerCase().replaceAll(
-    RegExp(r'\s+'),
-    '',
-  );
+  final normalized = SubtitleText.normalize(
+    candidate.title,
+  ).replaceAll(RegExp(r'\s+'), '');
   if (normalized.isEmpty) return false;
-  final path = Uri.parse(
-    candidate.downloadUrl,
-  ).path.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+  final path = SubtitleText.normalize(Uri.parse(candidate.downloadUrl).path);
   return keywords.any((keyword) {
-    final value = keyword.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final value = SubtitleText.normalize(
+      keyword,
+    ).replaceAll(RegExp(r'\s+'), '');
     return value.isNotEmpty &&
         (normalized.contains(value) || path.contains(value));
   });
@@ -152,7 +152,10 @@ bool _isRelevant(SubtitleCandidate candidate, List<String> keywords) {
 
 /// 排序：標題含關鍵字最優先，其次依副檔名與語言好壞。
 int _rank(SubtitleCandidate candidate, String query) {
-  final matchBonus = candidate.title.toLowerCase().contains(query.toLowerCase())
+  final matchBonus =
+      SubtitleText.normalize(
+        candidate.title,
+      ).contains(SubtitleText.normalize(query))
       ? (subtitleCodePattern.hasMatch(query) ? -40 : -20)
       : 0;
   return matchBonus +
