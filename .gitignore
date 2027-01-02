@@ -41,3 +41,5 @@ ios/DuanjuCore/*.xcframework/
 
 android/.kotlin/
 .chrome-agent/
+a20.txt
+analyze_out.txt
