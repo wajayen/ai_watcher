@@ -177,21 +177,24 @@ func (d *Downloader) resolveHongguoOpenHGMedia(ctx context.Context, videoID stri
 	if err != nil {
 		return providerMedia{}, err
 	}
-	pb, err := client.ResolvePlayback(ctx, videoID, sdk.PlaybackOptions{})
-	if err != nil {
-		if resetErr := client.ResetDevice(ctx); resetErr == nil {
-			if retryPlayback, retryErr := client.ResolvePlayback(ctx, videoID, sdk.PlaybackOptions{}); retryErr == nil && retryPlayback != nil {
-				pb, err = retryPlayback, nil
-			} else if retryErr != nil {
-				err = retryErr
+	var pb *model.Playback
+	var resolveErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		pb, resolveErr = client.ResolvePlayback(ctx, videoID, sdk.PlaybackOptions{})
+		if resolveErr == nil || errors.Is(resolveErr, sdk.ErrDRMProtected) {
+			break
+		}
+		if attempt < 2 {
+			if resetErr := client.ResetDevice(ctx); resetErr == nil {
+				time.Sleep(300 * time.Millisecond)
 			}
 		}
 	}
 	if pb == nil {
-		if err == nil {
+		if resolveErr == nil {
 			return providerMedia{}, errors.New("红果 V5 未返回播放信息")
 		}
-		return providerMedia{}, err
+		return providerMedia{}, resolveErr
 	}
 	media := providerMedia{Referer: "https://novel.snssdk.com/", Duration: time.Duration(pb.DurationSeconds) * time.Second}
 	if pb.Protected {

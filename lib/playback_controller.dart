@@ -343,16 +343,34 @@ class PlaybackController extends ChangeNotifier {
             await platform.setProperty('network-timeout', '20');
           }
           if (!isCurrent(ticket)) return;
-          await player.open(
-            Media(
-              ready.url,
-              httpHeaders: ready.headers,
-              start: position > 0
-                  ? Duration(milliseconds: (position * 1000).round())
-                  : null,
-            ),
-            play: shouldPlay(),
+          final media = Media(
+            ready.url,
+            httpHeaders: ready.headers,
+            start: position > 0
+                ? Duration(milliseconds: (position * 1000).round())
+                : null,
           );
+          try {
+            await player.open(media, play: shouldPlay());
+          } catch (_) {
+            if (!isCurrent(ticket) ||
+                ready.decryptionKey.isEmpty ||
+                platform is! NativePlayer)
+              rethrow;
+            await platform.setProperty(
+              'demuxer-lavf-o',
+              [
+                'seg_max_retry=3',
+                'strict=experimental',
+                'allowed_extensions=ALL',
+                ready.local
+                    ? 'protocol_whitelist=[file,crypto,data]'
+                    : 'protocol_whitelist=[http,https,tcp,tls,crypto,data,file]',
+              ].join(','),
+            );
+            if (!isCurrent(ticket)) return;
+            await player.open(media, play: shouldPlay());
+          }
           if (!isCurrent(ticket)) return;
           await applySpeed();
           try {

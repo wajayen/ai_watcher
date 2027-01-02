@@ -918,7 +918,7 @@ func (d *Downloader) resolveHongguoV5Playback(ctx context.Context, seriesID, vid
 				lastErr = errors.New("红果 V5 接口未返回有效資料")
 				emptyStreak++
 				emptyHits++
-				if emptyStreak >= 3 {
+				if emptyStreak >= 2 {
 					cdid = newHongguoDeviceID()
 					if reg, regErr := d.registerHongguoDevice(ctx); regErr == nil && reg != nil && reg.DeviceID != "" {
 						deviceID, installID = reg.DeviceID, reg.InstallID
